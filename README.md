@@ -51,13 +51,21 @@ El archivo JSON contiene un objeto `tasks`. Cada tarea requiere una lista `argv`
 
 Los comandos se ejecutan sin intérprete de órdenes y con el directorio del flujo como directorio de trabajo. Ejecuta únicamente flujos de confianza. Las tareas tienen los permisos de tu usuario y pueden modificar archivos o acceder a la red.
 
+Para recuperar salidas desde el almacén local usa `--restore`.
+
+```sh
+python3 -m runledger run examples/basic/workflow.json report --restore --explain
+```
+
+La opción puede sobrescribir archivos de salida modificados. Antes de restaurar, Runledger verifica los artefactos y rechaza destinos con enlaces simbólicos. Si falta un artefacto o está dañado, vuelve a ejecutar la tarea. Los resultados nuevos de tareas con caché se guardan en `.runledger/objects/`. Los registros antiguos pueden requerir una ejecución con `--no-cache` para incorporar sus artefactos.
+
 Para ver las decisiones de caché durante una ejecución
 
 ```sh
 python3 -m runledger run examples/basic/workflow.json report --explain
 ```
 
-El historial y la salida de `run --json` incluyen `cache.reason` y `cache.paths` por tarea. Los motivos posibles son `hit`, `missing_entry`, `invalid_entry`, `unreadable_entry`, `missing_outputs`, `changed_outputs`, `unreadable_outputs`, `disabled` y `forced`. Un registro con `not_checked` indica que la tarea falló antes de consultar la caché. `missing_entry` puede indicar una huella nueva.
+El historial y la salida de `run --json` incluyen `cache.reason` y `cache.paths` por tarea. Los motivos posibles son `hit`, `missing_entry`, `invalid_entry`, `unreadable_entry`, `missing_outputs`, `changed_outputs`, `unreadable_outputs`, `disabled`, `forced`, `restored` y `artifact_unavailable`. Un registro con `not_checked` indica que la tarea falló antes de consultar la caché. `missing_entry` puede indicar una huella nueva.
 
 La caché depende de que declares todas las entradas relevantes. Las tareas que dependen de la hora, de servicios externos o de otros estados cambiantes suelen requerir `cache: false`. Usa `--no-cache` para forzar una ejecución.
 

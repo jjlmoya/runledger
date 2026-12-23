@@ -33,6 +33,19 @@ class CliTests(unittest.TestCase):
         show = self.cli("show", record["id"][:8], "--root", self.root)
         self.assertEqual(json.loads(show.stdout), record)
 
+    def test_restore_option_recovers_output(self):
+        self.manifest.write_text(json.dumps({"tasks": {
+            "build": {"argv": [sys.executable, "-c", "open('out', 'w').write('ok')"],
+                      "outputs": ["out"], "cache": True}
+        }}))
+        self.assertEqual(self.cli("run", self.manifest).returncode, 0)
+        (self.root / "out").unlink()
+        result = self.cli("run", self.manifest, "--restore", "--json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["tasks"][0]["status"], "restored")
+        self.assertEqual((self.root / "out").read_text(), "ok")
+        self.assertEqual(self.cli("run", self.manifest, "--restore", "--no-cache").returncode, 2)
+
     def test_validate_returns_json_for_invalid_workflow(self):
         self.manifest.write_text('{"tasks": {}}')
         result = self.cli("validate", self.manifest, "--json")
