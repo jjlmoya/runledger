@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from dataclasses import dataclass
@@ -48,6 +49,8 @@ class Task:
 class Workflow:
     root: Path
     tasks: dict[str, Task]
+    source_name: str | None = None
+    source_sha256: str | None = None
 
     def path(self, value: str) -> Path:
         """Resolve a declared file without allowing it to leave the project."""
@@ -127,7 +130,8 @@ def _strings(value: Any, label: str, *, location: str, nonempty: bool = False) -
 def load_workflow(filename: str | Path) -> Workflow:
     path = Path(filename).resolve()
     try:
-        data = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_unique_object)
+        raw_bytes = path.read_bytes()
+        data = json.loads(raw_bytes.decode("utf-8"), object_pairs_hook=_unique_object)
     except json.JSONDecodeError as exc:
         raise WorkflowError(f"JSON no válido: {exc.msg}", code="invalid_json",
                             line=exc.lineno, column=exc.colno) from exc
@@ -174,7 +178,7 @@ def load_workflow(filename: str | Path) -> Workflow:
             raise WorkflowError(f"{name}.timeout debe ser un número positivo finito", code="invalid_timeout", location=_pointer("tasks", name, "timeout"))
         tasks[name] = Task(name, argv, depends, inputs, outputs, env, cache, timeout)
 
-    workflow = Workflow(path.parent, tasks)
+    workflow = Workflow(path.parent, tasks, path.name, hashlib.sha256(raw_bytes).hexdigest())
     owners: dict[Path, str] = {}
     for task in tasks.values():
         for field, names in (("inputs", task.inputs), ("outputs", task.outputs)):

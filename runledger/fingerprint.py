@@ -64,10 +64,10 @@ def executable_digest(root: Path, argv0: str, env: dict[str, str]) -> str | None
     return None
 
 
-def fingerprint_task(
+def task_snapshot(
     workflow: Workflow, task: Task, previous: dict[str, dict[str, Any]], env: dict[str, str]
-) -> str:
-    return digest_json({
+) -> dict[str, Any]:
+    return {
         "format": 1,
         "root": str(workflow.root),
         "platform": platform.platform(),
@@ -86,6 +86,10 @@ def fingerprint_task(
             }
             for name in task.depends_on
         },
-    })
+    }
 
 
+def fingerprint_task(
+    workflow: Workflow, task: Task, previous: dict[str, dict[str, Any]], env: dict[str, str]
+) -> str:
+    return digest_json(task_snapshot(workflow, task, previous, env))
