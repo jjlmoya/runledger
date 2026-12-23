@@ -73,6 +73,17 @@ def _valid_record(record: Any, directory: str) -> bool:
                     "running", "succeeded", "failed", "interrupted", "cached", "restored", "resumed"
                 ) or not isinstance(task.get("outputs"), dict)):
             return False
+        outputs = task["outputs"]
+        if any(not isinstance(name, str) or not name or "\0" in name
+               or not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest)
+               for name, digest in outputs.items()):
+            return False
+        modes = task.get("output_modes")
+        if modes is not None and (
+            not isinstance(modes, dict) or set(modes) != set(outputs)
+            or any(type(mode) is not int or not 0 <= mode <= 0o777 for mode in modes.values())
+        ):
+            return False
     return True
 
 

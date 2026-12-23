@@ -1,4 +1,5 @@
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -20,6 +21,15 @@ class ResumeTests(unittest.TestCase):
                        "depends_on": ["build"]},
         }}))
         self.workflow = load_workflow(manifest)
+
+    @unittest.skipIf(os.name == "nt", "Permisos POSIX")
+    def test_resume_rechecks_output_permissions(self):
+        failed = run_workflow(self.workflow)
+        (self.root / "allow").touch()
+        output = self.root / "out"
+        output.chmod((output.stat().st_mode & 0o777) ^ 0o100)
+        result = run_workflow(self.workflow, resume=failed["id"])
+        self.assertEqual(result["tasks"][0]["status"], "succeeded")
 
     def test_resume_reuses_only_matching_outputs(self):
         failed = run_workflow(self.workflow)

@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from .fingerprint import hash_files
+from .fingerprint import file_modes, hash_files
 from .model import Task, Workflow, WorkflowError
 from .storage import show_run
 
@@ -31,6 +31,7 @@ def matches(candidate: dict[str, Any] | None, workflow: Workflow, task: Task,
     if previous.get("fingerprint") != fingerprint:
         return False
     try:
-        return previous.get("outputs") == hash_files(workflow, task.outputs)
+        return (previous.get("outputs") == hash_files(workflow, task.outputs)
+                and previous.get("output_modes") == file_modes(workflow, task.outputs))
     except (OSError, WorkflowError):
         return False

@@ -1,4 +1,5 @@
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -32,6 +33,18 @@ class VerifyTests(unittest.TestCase):
         self.assertEqual(changed["files"][0]["status"], "changed")
         (self.root / "out").unlink()
         self.assertEqual(verify_run(result["id"], self.root)["files"][0]["status"], "missing")
+
+    @unittest.skipIf(os.name == "nt", "Permisos POSIX")
+    def test_detects_permission_changes(self):
+        result = self.run_tasks({
+            "write": {"argv": [sys.executable, "-c", "open('out', 'w').write('ok')"],
+                      "outputs": ["out"]},
+        })
+        output = self.root / "out"
+        output.chmod((output.stat().st_mode & 0o777) ^ 0o100)
+        report = verify_run(result["id"], self.root)
+        self.assertEqual(report["status"], "changed")
+        self.assertNotEqual(report["files"][0]["expected_mode"], report["files"][0]["actual_mode"])
 
     def test_failed_run_is_incomplete(self):
         result = self.run_tasks({"fail": {"argv": [sys.executable, "-c", "raise SystemExit(1)"]}})

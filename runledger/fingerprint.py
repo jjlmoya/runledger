@@ -36,6 +36,10 @@ def hash_files(workflow: Workflow, names: tuple[str, ...]) -> dict[str, str]:
     return result
 
 
+
+def file_modes(workflow: Workflow, names: tuple[str, ...]) -> dict[str, int]:
+    return {name: workflow.path(name).stat().st_mode & 0o777 for name in names}
+
 def task_environment(task: Task) -> dict[str, str]:
     # Only PATH and the Windows system directory are inherited by default.
     env = {"PATH": os.environ.get("PATH", os.defpath)}
@@ -78,6 +82,7 @@ def fingerprint_task(
             name: {
                 "fingerprint": previous[name]["fingerprint"],
                 "outputs": previous[name]["outputs"],
+                "output_modes": previous[name].get("output_modes"),
             }
             for name in task.depends_on
         },

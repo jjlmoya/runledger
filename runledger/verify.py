@@ -26,6 +26,12 @@ def verify_run(identifier: str, root: str | Path = ".") -> dict[str, Any]:
                 else:
                     item["actual"] = digest_file(path)
                     item["status"] = "match" if item["actual"] == expected else "changed"
+                    modes = task.get("output_modes", {})
+                    if name in modes:
+                        item["expected_mode"] = modes[name]
+                        item["actual_mode"] = path.stat().st_mode & 0o777
+                        if item["actual_mode"] != item["expected_mode"]:
+                            item["status"] = "changed"
             except (OSError, WorkflowError) as exc:
                 item.update(status="unreadable", error=str(exc))
             files.append(item)

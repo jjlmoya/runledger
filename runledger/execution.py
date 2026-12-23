@@ -10,7 +10,7 @@ from typing import Any
 
 from .artifacts import ArtifactStore, capture_outputs, restore_outputs
 from .cache import CacheDecision, inspect_entry
-from .fingerprint import fingerprint_task, hash_files, task_environment
+from .fingerprint import file_modes, fingerprint_task, hash_files, task_environment
 from .model import Task, Workflow, WorkflowError
 from .process import run_process
 from .storage import write_json
@@ -31,6 +31,7 @@ def execute_task(
         result["fingerprint"] = fingerprint
         if matches(resume_candidate, workflow, task, fingerprint):
             result.update(status="resumed", outputs=resume_candidate["task"]["outputs"],
+                          output_modes=resume_candidate["task"]["output_modes"],
                           resumed_from=resume_candidate["run_id"],
                           cache={"reason": "resumed", "paths": []})
             return result
@@ -54,7 +55,8 @@ def execute_task(
         result["cache"] = decision.summary()
         if decision.reason in ("hit", "restored") and decision.record is not None:
             result.update(status="cached" if decision.reason == "hit" else "restored",
-                          outputs=decision.record["outputs"], cached_from=decision.record["run_id"])
+                          outputs=decision.record["outputs"], output_modes=file_modes(workflow, task.outputs),
+                          cached_from=decision.record["run_id"])
         else:
             if task.cache:
                 entry.unlink(missing_ok=True)
@@ -71,6 +73,7 @@ def execute_task(
             if returncode != 0:
                 raise WorkflowError(f"El comando terminó con código {returncode}")
             result["outputs"] = hash_files(workflow, task.outputs)
+            result["output_modes"] = file_modes(workflow, task.outputs)
             result["status"] = "succeeded"
             if task.cache:
                 modes = capture_outputs(artifacts, workflow, result["outputs"])
