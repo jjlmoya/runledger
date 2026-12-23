@@ -24,6 +24,8 @@ class CacheDecision:
 
 
 def inspect_entry(path: Path, workflow: Workflow, task: Task) -> CacheDecision:
+    if path.is_symlink():
+        return CacheDecision("invalid_entry")
     try:
         record = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
