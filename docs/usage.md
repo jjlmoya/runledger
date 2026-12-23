@@ -1,0 +1,133 @@
+# Referencia de uso de Runledger
+
+Runledger ejecuta flujos de tareas en tu equipo y conserva un historial consultable. Está pensado para pequeños procesos de datos, compilaciones y experimentos en los que importa saber qué se ejecutó y qué archivos cambiaron.
+
+Requiere Python 3.11 o posterior. El núcleo utiliza la biblioteca estándar.
+
+## Panel local de demostración
+
+Ejecuta `python3 -m runledger dashboard` desde el repositorio para abrir una demostración interactiva. El panel utiliza un proyecto temporal con tareas reales y elimina sus archivos al cerrar el servidor con Ctrl+C. Usa `--no-browser` para mostrar únicamente la dirección y `--port 8765` para elegir un puerto.
+
+## Primer flujo
+
+Desde el directorio del repositorio ejecuta
+
+```sh
+python3 -m runledger plan examples/basic/workflow.json report
+python3 -m runledger run examples/basic/workflow.json report
+python3 -m runledger run examples/basic/workflow.json report
+python3 -m runledger history --root examples/basic
+```
+
+La primera ejecución genera `examples/basic/build/summary.json` y `report.md`. La segunda reutiliza ambos resultados si las entradas y salidas siguen coincidiendo. Consulta una ejecución con `python3 -m runledger show ID --root examples/basic`. El identificador admite un prefijo único. Usa `python3 -m runledger verify ID --root examples/basic` para comprobar los archivos actuales frente a las huellas y los permisos guardados. Los registros antiguos pueden contener solo huellas.
+
+Para instalar el comando en un entorno virtual
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -e .
+.venv/bin/runledger --help
+```
+
+## Definir un flujo
+
+En Windows, activa el entorno con `.venv\Scripts\Activate.ps1` y ejecuta `python -m pip install -e .`. La instalación también puede realizarse con `python -m pip install .` desde el repositorio.
+
+El archivo JSON contiene un objeto `tasks`. Cada tarea requiere una lista `argv` con el programa y sus argumentos.
+
+```json
+{
+  "tasks": {
+    "build": {
+      "argv": ["python3", "build.py"],
+      "inputs": ["build.py", "source.csv"],
+      "outputs": ["result.json"],
+      "cache": true,
+      "timeout": 60
+    }
+  }
+}
+```
+
+- `depends_on` enumera las tareas previas. Una entrada producida por otra tarea requiere una dependencia directa o transitiva.
+- `inputs` y `outputs` contienen rutas de archivos relativas al directorio del flujo. Las rutas fuera del proyecto y las del estado interno se rechazan.
+- `cache` está desactivado por defecto y requiere al menos una salida. Se comprueban los hashes de las salidas existentes antes de reutilizarlas. Si faltan o han cambiado, la tarea vuelve a ejecutarse.
+- En macOS y Windows se rechazan nombres de tareas o salidas que solo difieren en mayúsculas. En Windows se rechazan también los [nombres reservados y caracteres no válidos](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file).
+- `env` añade variables de entorno explícitas. Solo se hereda `PATH` y, en Windows, `SYSTEMROOT`. La huella incluye el entorno utilizado, el ejecutable, las entradas y los resultados de las dependencias.
+- `timeout` indica el tiempo máximo del proceso en segundos.
+
+La opción `run --jobs 2` permite ejecutar hasta dos tareas independientes a la vez. El valor predeterminado es 1. Si una tarea falla, no se inician más tareas y se espera a las que ya estaban en ejecución. Declara las dependencias de cualquier archivo compartido y evita efectos externos simultáneos. Al interrumpir o agotar el tiempo, Runledger termina el grupo de procesos de la tarea en POSIX. En Windows termina el proceso directo. Los procesos que se separen del grupo o los secundarios de Windows pueden seguir ejecutándose.
+
+Runledger busca el ejecutable en el `PATH` de la tarea y utiliza la ruta encontrada para calcular la huella y lanzar el proceso. Las rutas relativas se interpretan desde el directorio del flujo. En Windows, `PATHEXT` puede configurarse en `env`. Los archivos `.bat` y `.cmd` requieren invocar explícitamente su intérprete. La resolución explícita evita diferencias de búsqueda descritas en la [documentación de subprocess](https://docs.python.org/3/library/subprocess.html#popen-constructor).
+
+Los comandos se ejecutan sin intérprete de órdenes y con el directorio del flujo como directorio de trabajo. Ejecuta únicamente flujos de confianza. Las tareas tienen los permisos de tu usuario y pueden modificar archivos o acceder a la red.
+
+Para recuperar salidas desde el almacén local usa `--restore`.
+
+```sh
+python3 -m runledger run examples/basic/workflow.json report --restore --explain
+```
+
+La opción puede sobrescribir archivos de salida modificados. Antes de restaurar, Runledger verifica los artefactos y rechaza destinos con enlaces simbólicos. Si falta un artefacto o está dañado, vuelve a ejecutar la tarea. Los resultados nuevos de tareas con caché se guardan en `.runledger/objects/`. Los registros antiguos pueden requerir una ejecución con `--no-cache` para incorporar sus artefactos.
+
+Para consultar artefactos sin referencias usa `python3 -m runledger prune --root DIRECTORIO`. Añade `--apply` para eliminarlos. La limpieza conserva las huellas citadas por la caché y el historial, y se detiene si no puede comprobar los registros. `--json` ofrece una salida estructurada.
+
+Para prever la reutilización de caché sin ejecutar comandos usa
+
+```sh
+python3 -m runledger preview examples/basic/workflow.json report --json
+```
+
+La vista previa indica `cached`, `execute`, `deferred` o `blocked`. Una tarea queda pendiente de evaluar si alguna dependencia va a ejecutarse. La previsión usa el estado actual y puede cambiar antes de ejecutar el flujo.
+
+Para ver las decisiones de caché durante una ejecución
+
+```sh
+python3 -m runledger run examples/basic/workflow.json report --explain
+```
+
+El historial y la salida de `run --json` incluyen `cache.reason` y `cache.paths` por tarea. Los motivos posibles son `hit`, `missing_entry`, `invalid_entry`, `unreadable_entry`, `missing_outputs`, `changed_outputs`, `unreadable_outputs`, `disabled`, `forced`, `restored` y `artifact_unavailable`. Un registro con `not_checked` indica que la tarea falló antes de consultar la caché. `missing_entry` puede indicar una huella nueva.
+
+Al terminar un comando, Runledger vuelve a comprobar las entradas y el ejecutable. Si detecta cambios, marca la tarea como fallida y evita guardar su resultado en caché. Los archivos que el comando haya escrito permanecen disponibles para inspección. La comprobación compara los estados inicial y final.
+
+La caché depende de que declares todas las entradas relevantes. Las tareas que dependen de la hora, de servicios externos o de otros estados cambiantes suelen requerir `cache: false`. Usa `--no-cache` para forzar una ejecución.
+
+## Validación
+
+```sh
+python3 -m runledger validate examples/basic/workflow.json --json
+```
+
+Para obtener el esquema usado por los editores ejecuta `python3 -m runledger schema`. El archivo también está disponible en [runledger/workflow.schema.json](../runledger/workflow.schema.json).
+
+El esquema describe la estructura del documento. La validación de Runledger comprueba además las rutas, las dependencias y los ciclos.
+
+La validación comprueba el documento, las rutas y las dependencias sin ejecutar comandos ni crear registros. Devuelve `valid`, `diagnostics` y, si el flujo es válido, `order`. Un diagnóstico incluye `code`, `message` y `location` como puntero JSON cuando se conoce. Los errores de sintaxis incluyen también `line` y `column`. Se informa del primer error y el proceso devuelve 2 si el documento no es válido.
+
+## Reanudar una ejecución
+
+Después de un fallo, usa `python3 -m runledger run FLUJO --resume ID`. Runledger reutiliza tareas completadas cuyos archivos y huellas siguen coincidiendo. Las tareas sin salidas verificables vuelven a ejecutarse. La opción admite `--jobs` y es incompatible con `--no-cache`.
+
+## Historial
+
+Los registros quedan en `.runledger/runs/` dentro del directorio del flujo. Cada registro incluye el estado, las huellas y las rutas de los archivos de salida estándar y error. Cada ejecución registra la huella del archivo del flujo y las opciones usadas. Cada tarea incluye sus argumentos, huellas y permisos de entrada, dependencias, plataforma y huella del entorno. Las variables de entorno se registran por nombre y huella conjunta, sin guardar sus valores.
+
+Para comparar dos ejecuciones usa `python3 -m runledger diff ID_ANTERIOR ID_NUEVO --root DIRECTORIO`. Añade `--json` para consultar los campos y las rutas que cambiaron. Los registros antiguos pueden carecer de procedencia y se señalan como desconocidos.
+
+Los registros pueden contener información sensible en las rutas locales, los argumentos o la salida de los comandos. Evita pasar secretos como argumentos.
+
+Los comandos `plan`, `run`, `history` y `verify` aceptan `--json`. La verificación devuelve 1 si la ejecución está incompleta, carece de salidas o sus archivos ya no coinciden. El proceso devuelve 0 si termina correctamente, 1 si falla una tarea y 2 si el flujo o la invocación son inválidos.
+
+Solo se permite una ejecución activa por directorio. Tras una terminación abrupta puede quedar `.runledger/lock`. Comprueba que el proceso anterior haya terminado antes de retirar ese archivo.
+
+## Desarrollo
+
+```sh
+python3 -m unittest discover -s tests -v
+```
+
+El flujo de GitHub Actions se puede iniciar manualmente cuando el repositorio disponga de un ejecutor. Las pruebas locales funcionan sin ese servicio.
+
+Para comprobar también el esquema JSON instala las dependencias opcionales con `python3 -m pip install -e '.[test]'`. El núcleo funciona sin ellas.
+
+La hoja de ruta está en [ROADMAP.md](../ROADMAP.md). El ciclo de desarrollo se describe en [DEVELOPMENT.md](../DEVELOPMENT.md). Cada cambio debe incluir pruebas cuando corresponda.

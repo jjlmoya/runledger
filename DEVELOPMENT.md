@@ -13,6 +13,23 @@ Cada avance verificado se publica en un commit pequeño. La publicación utiliza
 La integración de GitHub Actions se inicia manualmente y requiere ejecutores disponibles. La matriz incluye Linux, macOS y Windows. Las pruebas locales se pueden ejecutar sin Actions.
 
 
+## Publicación en la cuenta personal
+
+El destino es el repositorio privado `jjlmoya/runledger`. Antes de publicar, comprueba la identidad de GitHub y la URL de `origin`. Si hay varias cuentas configuradas en `gh`, puedes limitar la credencial al proceso de publicación.
+
+```sh
+(
+  set +x
+  export GH_TOKEN="$(gh auth token --hostname github.com --user jjlmoya)"
+  test -n "$GH_TOKEN" || exit 1
+  test "$(gh api user --jq .login)" = jjlmoya || exit 1
+  test "$(git remote get-url origin)" = https://github.com/jjlmoya/runledger.git || exit 1
+  git -c credential.helper= -c credential.helper='!gh auth git-credential' push
+)
+```
+
+La credencial se mantiene en el entorno del subshell. Evita imprimirla o activar el trazado de órdenes durante la publicación.
+
 ## Verificación de la instalación
 
 Después de instalar el paquete en un entorno virtual con `python -m pip install .`, comprueba el ejecutable y los recursos instalados desde un directorio temporal.
