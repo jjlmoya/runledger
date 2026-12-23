@@ -32,7 +32,7 @@ def storage_path(root: Path) -> Path:
     storage = root / ".runledger"
     if storage.is_symlink() or not storage.resolve().is_relative_to(root):
         raise WorkflowError("El directorio .runledger no puede ser un enlace externo")
-    for child in ("runs", "cache"):
+    for child in ("runs", "cache", "objects"):
         path = storage / child
         if path.is_symlink():
             raise WorkflowError(f"El directorio de estado no puede ser un enlace: {path}")
