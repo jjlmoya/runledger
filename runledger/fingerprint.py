@@ -49,7 +49,7 @@ def task_environment(task: Task) -> dict[str, str]:
     return env
 
 
-def executable_digest(root: Path, argv0: str, env: dict[str, str]) -> str | None:
+def executable_snapshot(root: Path, argv0: str, env: dict[str, str]) -> dict[str, Any]:
     if os.path.dirname(argv0):
         executable = root / argv0
     else:
@@ -57,25 +57,26 @@ def executable_digest(root: Path, argv0: str, env: dict[str, str]) -> str | None
         search_path = os.pathsep.join(str(root / entry) for entry in entries)
         found = shutil.which(argv0, path=search_path)
         if not found:
-            return None
+            return {"sha256": None, "mode": None}
         executable = Path(found)
     if executable.is_file():
-        return digest_file(executable)
-    return None
+        return {"sha256": digest_file(executable), "mode": executable.stat().st_mode & 0o777}
+    return {"sha256": None, "mode": None}
 
 
 def task_snapshot(
     workflow: Workflow, task: Task, previous: dict[str, dict[str, Any]], env: dict[str, str]
 ) -> dict[str, Any]:
     return {
-        "format": 1,
+        "format": 2,
         "root": str(workflow.root),
         "platform": platform.platform(),
         "task": task.name,
         "argv": task.argv,
         "env": env,
-        "executable": executable_digest(workflow.root, task.argv[0], env),
+        "executable": executable_snapshot(workflow.root, task.argv[0], env),
         "inputs": hash_files(workflow, task.inputs),
+        "input_modes": file_modes(workflow, task.inputs),
         "outputs": task.outputs,
         "timeout": task.timeout,
         "dependencies": {

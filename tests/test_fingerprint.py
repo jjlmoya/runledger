@@ -1,4 +1,5 @@
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -31,6 +32,25 @@ class FingerprintTests(unittest.TestCase):
         self.assertNotEqual(first, fingerprint_task(self.workflow, task, {}, {**env, "MODE": "other"}))
         (self.root / "source").write_text("two")
         self.assertNotEqual(first, fingerprint_task(self.workflow, task, {}, env))
+
+    @unittest.skipIf(os.name == "nt", "Permisos POSIX")
+    def test_input_and_executable_permissions_change_the_key(self):
+        task = self.workflow.tasks["build"]
+        env = task_environment(task)
+        first = fingerprint_task(self.workflow, task, {}, env)
+        source = self.root / "source"
+        source.chmod((source.stat().st_mode & 0o777) ^ 0o100)
+        self.assertNotEqual(first, fingerprint_task(self.workflow, task, {}, env))
+
+        tool = self.root / "tool"
+        tool.write_text("command")
+        manifest = self.root / "tool.json"
+        manifest.write_text(json.dumps({"tasks": {"a": {"argv": ["./tool"]}}}))
+        workflow = load_workflow(manifest)
+        task = workflow.tasks["a"]
+        first = fingerprint_task(workflow, task, {}, task_environment(task))
+        tool.chmod((tool.stat().st_mode & 0o777) ^ 0o100)
+        self.assertNotEqual(first, fingerprint_task(workflow, task, {}, task_environment(task)))
 
     def test_dependency_outputs_change_the_key(self):
         task = self.workflow.tasks["read"]

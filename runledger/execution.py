@@ -33,10 +33,12 @@ def execute_task(
         result["provenance"] = {
             "argv": list(task.argv),
             "inputs": snapshot["inputs"],
+            "input_modes": snapshot["input_modes"],
             "dependencies": snapshot["dependencies"],
             "environment_keys": sorted(env),
             "environment_sha256": digest_json(env),
-            "executable_sha256": snapshot["executable"],
+            "executable": snapshot["executable"],
+            "fingerprint_format": snapshot["format"],
             "platform": snapshot["platform"],
             "outputs": list(task.outputs),
             "timeout": task.timeout,
