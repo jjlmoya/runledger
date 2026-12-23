@@ -67,4 +67,6 @@ Solo se permite una ejecución activa por directorio. Tras una terminación abru
 python3 -m unittest discover -s tests -v
 ```
 
+El flujo de GitHub Actions se puede iniciar manualmente cuando el repositorio disponga de un ejecutor. Las pruebas locales funcionan sin ese servicio.
+
 La hoja de ruta está en [ROADMAP.md](ROADMAP.md). Cada cambio debe incluir pruebas cuando corresponda.
