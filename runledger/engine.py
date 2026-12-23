@@ -55,7 +55,7 @@ def run_workflow(
                     else:
                         decision = inspect_entry(entry, workflow, task)
                     result["cache"] = decision.summary()
-                    if decision.record is not None:
+                    if decision.reason == "hit" and decision.record is not None:
                         result.update(status="cached", outputs=decision.record["outputs"],
                                       cached_from=decision.record["run_id"])
                     else:

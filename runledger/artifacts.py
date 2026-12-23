@@ -10,7 +10,7 @@ import tempfile
 from pathlib import Path
 
 from .fingerprint import digest_file
-from .model import WorkflowError
+from .model import Workflow, WorkflowError
 
 
 class ArtifactStore:
@@ -57,3 +57,36 @@ class ArtifactStore:
             os.replace(temporary, destination)
         finally:
             temporary.unlink(missing_ok=True)
+
+
+def capture_outputs(store: ArtifactStore, workflow: Workflow, outputs: dict[str, str]) -> dict[str, int]:
+    modes = {}
+    for name, digest in outputs.items():
+        path = workflow.path(name)
+        modes[name] = path.stat().st_mode & 0o777
+        store.put(path, digest)
+    return modes
+
+
+def restore_outputs(store: ArtifactStore, workflow: Workflow, outputs: dict[str, str],
+                    modes: dict[str, int] | None) -> bool:
+    """Restore only when every object is available and destinations are safe."""
+    if modes is None or set(modes) != set(outputs):
+        return False
+    destinations = {}
+    for name, digest in outputs.items():
+        destination = workflow.path(name)
+        logical = workflow.root / name
+        current = logical
+        while current != workflow.root:
+            if current.is_symlink():
+                raise WorkflowError(f"No se restaura sobre enlaces: {name}")
+            current = current.parent
+        if destination.exists() and not destination.is_file():
+            raise WorkflowError(f"El destino no es un archivo: {name}")
+        if not store.contains(digest):
+            return False
+        destinations[name] = destination
+    for name, destination in destinations.items():
+        store.restore(outputs[name], destination, modes[name])
+    return True
