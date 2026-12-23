@@ -21,6 +21,8 @@ def run_workflow(
         raise WorkflowError("jobs debe ser un entero positivo")
     if restore and not use_cache:
         raise WorkflowError("No se puede restaurar con la caché desactivada")
+    if resume and not use_cache:
+        raise WorkflowError("No se puede reanudar con --no-cache")
     order = workflow.plan(targets)
     candidates = load_candidates(resume, workflow.root)
     storage = storage_path(workflow.root)

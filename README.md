@@ -81,6 +81,10 @@ python3 -m runledger validate examples/basic/workflow.json --json
 
 La validación comprueba el documento, las rutas y las dependencias sin ejecutar comandos ni crear registros. Devuelve `valid`, `diagnostics` y, si el flujo es válido, `order`. Un diagnóstico incluye `code`, `message` y `location` como puntero JSON cuando se conoce. Los errores de sintaxis incluyen también `line` y `column`. Se informa del primer error y el proceso devuelve 2 si el documento no es válido.
 
+## Reanudar una ejecución
+
+Después de un fallo, usa `python3 -m runledger run FLUJO --resume ID`. Runledger reutiliza tareas completadas cuyos archivos y huellas siguen coincidiendo. Las tareas sin salidas verificables vuelven a ejecutarse. La opción admite `--jobs` y es incompatible con `--no-cache`.
+
 ## Historial
 
 Los registros quedan en `.runledger/runs/` dentro del directorio del flujo. Cada registro incluye el estado, las huellas y las rutas de los archivos de salida estándar y error. Los registros pueden contener información sensible si los comandos la imprimen.

@@ -34,6 +34,8 @@ class ResumeTests(unittest.TestCase):
         self.assertEqual((self.root / "out").read_text(), "ok")
         with self.assertRaises(WorkflowError):
             run_workflow(self.workflow, resume=resumed["id"])
+        with self.assertRaises(WorkflowError):
+            run_workflow(self.workflow, resume=failed["id"], use_cache=False)
 
 
 if __name__ == "__main__":
