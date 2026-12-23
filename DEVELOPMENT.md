@@ -25,3 +25,10 @@ Si falla un caso, el mensaje indica la semilla para repetirlo con `--cases 1`. U
 
 
 La ejecución de referencia en macOS con Python 3.11.10 superó las semillas 1000 a 1099 con cuatro tareas simultáneas y hasta diez tareas por flujo.
+
+
+En el commit `c78c2d8` también pasaron 200 semillas, de 5000 a 5199, con seis tareas simultáneas y hasta veinte tareas por flujo en macOS.
+
+```sh
+python3 -m tools.soak --cases 200 --seed 5000 --jobs 6 --max-tasks 20
+```
