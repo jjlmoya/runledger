@@ -22,3 +22,6 @@ python3 -m tools.soak --cases 100 --seed 1000 --jobs 4 --max-tasks 10
 ```
 
 Si falla un caso, el mensaje indica la semilla para repetirlo con `--cases 1`. Usa la misma versión de Python para reproducir la generación. Los archivos temporales se eliminan al terminar cada caso.
+
+
+La ejecución de referencia en macOS con Python 3.11.10 superó las semillas 1000 a 1099 con cuatro tareas simultáneas y hasta diez tareas por flujo.
