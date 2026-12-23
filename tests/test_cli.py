@@ -33,6 +33,12 @@ class CliTests(unittest.TestCase):
         show = self.cli("show", record["id"][:8], "--root", self.root)
         self.assertEqual(json.loads(show.stdout), record)
 
+    def test_prune_defaults_to_preview(self):
+        result = self.cli("prune", "--root", self.root, "--json")
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(json.loads(result.stdout), {"applied": False, "files": [], "bytes": 0})
+        self.assertFalse((self.root / ".runledger").exists())
+
     def test_restore_option_recovers_output(self):
         self.manifest.write_text(json.dumps({"tasks": {
             "build": {"argv": [sys.executable, "-c", "open('out', 'w').write('ok')"],

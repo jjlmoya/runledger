@@ -59,6 +59,8 @@ python3 -m runledger run examples/basic/workflow.json report --restore --explain
 
 La opción puede sobrescribir archivos de salida modificados. Antes de restaurar, Runledger verifica los artefactos y rechaza destinos con enlaces simbólicos. Si falta un artefacto o está dañado, vuelve a ejecutar la tarea. Los resultados nuevos de tareas con caché se guardan en `.runledger/objects/`. Los registros antiguos pueden requerir una ejecución con `--no-cache` para incorporar sus artefactos.
 
+Para consultar artefactos sin referencias usa `python3 -m runledger prune --root DIRECTORIO`. Añade `--apply` para eliminarlos. La limpieza conserva las huellas citadas por la caché y el historial, y se detiene si no puede comprobar los registros. `--json` ofrece una salida estructurada.
+
 Para ver las decisiones de caché durante una ejecución
 
 ```sh

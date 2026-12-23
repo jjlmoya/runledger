@@ -10,6 +10,7 @@ from . import __version__
 from .engine import run_workflow
 from .storage import history, show_run
 from .model import WorkflowError, load_workflow
+from .maintenance import prune_artifacts
 from .verify import verify_run
 from .validation import validate_workflow
 
@@ -30,6 +31,10 @@ def _parser() -> argparse.ArgumentParser:
             sub.add_argument("--explain", action="store_true", help="Explicar las decisiones de caché")
     sub = commands.add_parser("validate")
     sub.add_argument("workflow", help="Archivo JSON del flujo")
+    sub.add_argument("--json", action="store_true")
+    sub = commands.add_parser("prune")
+    sub.add_argument("--root", default=".", help="Directorio del proyecto")
+    sub.add_argument("--apply", action="store_true", help="Eliminar los artefactos sin referencias")
     sub.add_argument("--json", action="store_true")
     sub = commands.add_parser("history")
     sub.add_argument("--root", default=".", help="Directorio del proyecto")
@@ -86,6 +91,16 @@ def main(argv: list[str] | None = None) -> int:
                     if "error" in task:
                         print(f"    {task['error']}")
             return 0 if result["status"] == "succeeded" else 1
+        if args.command == "prune":
+            result = prune_artifacts(args.root, apply=args.apply)
+            if args.json:
+                _json(result)
+            else:
+                print("Eliminados" if result["applied"] else "Vista previa")
+                for digest in result["files"]:
+                    print(f"  {digest}")
+                print(f"{len(result['files'])} artefactos, {result['bytes']} bytes")
+            return 0
         if args.command == "history":
             records = history(args.root)
             if args.json:
