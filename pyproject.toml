@@ -16,3 +16,6 @@ packages = ["runledger"]
 
 [tool.setuptools.package-data]
 runledger = ["workflow.schema.json"]
+
+[project.optional-dependencies]
+test = ["jsonschema>=4.18"]

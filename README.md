@@ -107,4 +107,6 @@ python3 -m unittest discover -s tests -v
 
 El flujo de GitHub Actions se puede iniciar manualmente cuando el repositorio disponga de un ejecutor. Las pruebas locales funcionan sin ese servicio.
 
+Para comprobar también el esquema JSON instala las dependencias opcionales con `python3 -m pip install -e '.[test]'`. El núcleo funciona sin ellas.
+
 La hoja de ruta está en [ROADMAP.md](ROADMAP.md). El ciclo de desarrollo se describe en [DEVELOPMENT.md](DEVELOPMENT.md). Cada cambio debe incluir pruebas cuando corresponda.
