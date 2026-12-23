@@ -12,12 +12,14 @@ from .cache import CacheDecision, inspect_entry
 from .fingerprint import fingerprint_task, hash_files, task_environment
 from .model import Task, Workflow, WorkflowError
 from .storage import write_json
+from .resume import matches
 
 
 def execute_task(
     workflow: Workflow, task: Task, previous: dict[str, dict[str, Any]],
     run_dir: Path, cache: Path, artifacts: ArtifactStore, run_id: str,
     result: dict[str, Any], *, use_cache: bool, restore: bool,
+    resume_candidate: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     name = task.name
     started = time.monotonic()
@@ -25,6 +27,11 @@ def execute_task(
         env = task_environment(task)
         fingerprint = fingerprint_task(workflow, task, previous, env)
         result["fingerprint"] = fingerprint
+        if matches(resume_candidate, workflow, task, fingerprint):
+            result.update(status="resumed", outputs=resume_candidate["task"]["outputs"],
+                          resumed_from=resume_candidate["run_id"],
+                          cache={"reason": "resumed", "paths": []})
+            return result
         entry = cache / (fingerprint + ".json")
         if not task.cache:
             decision = CacheDecision("disabled")

@@ -28,6 +28,7 @@ def _parser() -> argparse.ArgumentParser:
             cache_mode = sub.add_mutually_exclusive_group()
             cache_mode.add_argument("--no-cache", action="store_true", help="Ejecutar también las tareas en caché")
             cache_mode.add_argument("--restore", action="store_true", help="Restaurar salidas desde el almacén local")
+            sub.add_argument("--resume", help="Reutilizar resultados verificados de una ejecución fallida")
             sub.add_argument("--jobs", type=int, default=1, help="Máximo de tareas simultáneas")
             sub.add_argument("--explain", action="store_true", help="Explicar las decisiones de caché")
     sub = commands.add_parser("validate")
@@ -79,7 +80,7 @@ def main(argv: list[str] | None = None) -> int:
                     print("\n".join(order))
                 return 0
             result = run_workflow(workflow, args.targets, use_cache=not args.no_cache,
-                                  restore=args.restore, jobs=args.jobs)
+                                  restore=args.restore, jobs=args.jobs, resume=args.resume)
             if args.json:
                 _json(result)
             else:

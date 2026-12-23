@@ -22,7 +22,7 @@ def new_result(name: str) -> dict[str, Any]:
 def run_parallel(
     workflow: Workflow, order: list[str], jobs: int, record: dict[str, Any],
     record_path: Path, run_dir: Path, cache: Path, artifacts: ArtifactStore,
-    *, use_cache: bool, restore: bool,
+    *, use_cache: bool, restore: bool, candidates: dict[str, dict[str, Any]],
 ) -> bool:
     pending = set(order)
     completed: dict[str, dict[str, Any]] = {}
@@ -46,6 +46,7 @@ def run_parallel(
                     future = pool.submit(
                         execute_task, workflow, task, dependencies, run_dir, cache,
                         artifacts, record["id"], result, use_cache=use_cache, restore=restore,
+                        resume_candidate=candidates.get(name),
                     )
                     running[future] = placeholder
             if not running:

@@ -1,0 +1,36 @@
+"""Select verified outputs from an earlier failed execution."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+from .fingerprint import hash_files
+from .model import Task, Workflow, WorkflowError
+from .storage import show_run
+
+
+def load_candidates(identifier: str | None, root: Path) -> dict[str, dict[str, Any]]:
+    if identifier is None:
+        return {}
+    record = show_run(identifier, root)
+    if record.get("status") not in ("failed", "interrupted"):
+        raise WorkflowError("Solo se pueden reanudar ejecuciones fallidas o interrumpidas")
+    return {
+        task["name"]: {"run_id": record["id"], "task": task}
+        for task in record["tasks"]
+        if task.get("status") in ("succeeded", "cached", "restored", "resumed")
+    }
+
+
+def matches(candidate: dict[str, Any] | None, workflow: Workflow, task: Task,
+            fingerprint: str) -> bool:
+    if not candidate or not task.outputs:
+        return False
+    previous = candidate["task"]
+    if previous.get("fingerprint") != fingerprint:
+        return False
+    try:
+        return previous.get("outputs") == hash_files(workflow, task.outputs)
+    except (OSError, WorkflowError):
+        return False

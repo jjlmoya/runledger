@@ -8,19 +8,21 @@ from typing import Any
 from .artifacts import ArtifactStore
 from .execution import execute_task
 from .model import Workflow, WorkflowError
+from .resume import load_candidates
 from .scheduler import new_result, run_parallel
 from .storage import now, run_lock, storage_path, write_json
 
 
 def run_workflow(
     workflow: Workflow, targets: list[str] | None = None, *, use_cache: bool = True,
-    restore: bool = False, jobs: int = 1,
+    restore: bool = False, jobs: int = 1, resume: str | None = None,
 ) -> dict[str, Any]:
     if type(jobs) is not int or jobs < 1:
         raise WorkflowError("jobs debe ser un entero positivo")
     if restore and not use_cache:
         raise WorkflowError("No se puede restaurar con la caché desactivada")
     order = workflow.plan(targets)
+    candidates = load_candidates(resume, workflow.root)
     storage = storage_path(workflow.root)
     with run_lock(storage):
         runs = storage / "runs"
@@ -42,7 +44,7 @@ def run_workflow(
             if jobs > 1:
                 success = run_parallel(
                     workflow, order, jobs, record, record_path, run_dir, cache, artifacts,
-                    use_cache=use_cache, restore=restore,
+                    use_cache=use_cache, restore=restore, candidates=candidates,
                 )
                 record["status"] = "succeeded" if success else "failed"
                 return record
@@ -55,6 +57,7 @@ def run_workflow(
                     execute_task(
                         workflow, task, previous, run_dir, cache, artifacts, run_id,
                         result, use_cache=use_cache, restore=restore,
+                        resume_candidate=candidates.get(name),
                     )
                 finally:
                     write_json(record_path, record)
