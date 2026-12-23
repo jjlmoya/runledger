@@ -9,9 +9,10 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import Event
+from unittest.mock import Mock, call, patch
 
 from runledger.model import WorkflowError
-from runledger.process import run_process
+from runledger.process import _stop_process, run_process
 from runledger.storage import history
 
 
@@ -26,6 +27,25 @@ class ProcessTests(unittest.TestCase):
         while not marker.exists() and time.monotonic() < deadline:
             time.sleep(0.01)
         self.assertTrue(marker.exists())
+
+    @unittest.skipUnless(os.name == "posix", "Grupos de procesos POSIX")
+    def test_inaccessible_group_probe_does_not_mask_timeout(self):
+        process = Mock(pid=123)
+        process.poll.return_value = 0
+        with patch("runledger.process.os.killpg", side_effect=[None, PermissionError()]) as kill_group:
+            _stop_process(process, group=True)
+        self.assertEqual(kill_group.call_args_list, [call(123, signal.SIGTERM), call(123, 0)])
+        process.kill.assert_not_called()
+        process.wait.assert_called_once()
+
+    @unittest.skipUnless(os.name == "posix", "Grupos de procesos POSIX")
+    def test_inaccessible_group_falls_back_to_direct_child(self):
+        process = Mock(pid=123)
+        process.poll.return_value = None
+        with patch("runledger.process.os.killpg", side_effect=PermissionError()):
+            _stop_process(process, group=True)
+        process.kill.assert_called_once()
+        process.wait.assert_called_once()
 
     def test_cancellation_stops_a_running_child(self):
         cancelled = Event()

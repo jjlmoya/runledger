@@ -19,20 +19,27 @@ def _stop_process(process: subprocess.Popen, *, group: bool) -> None:
     if group:
         try:
             os.killpg(process.pid, signal.SIGTERM)
-        except ProcessLookupError:
+        except (ProcessLookupError, PermissionError):
             pass
         deadline = time.monotonic() + 1
         while time.monotonic() < deadline:
             process.poll()
             try:
                 os.killpg(process.pid, 0)
-            except ProcessLookupError:
+            except (ProcessLookupError, PermissionError):
+                # The group may have disappeared or become inaccessible after SIGTERM.
                 break
             time.sleep(0.05)
-        try:
-            os.killpg(process.pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
+        else:
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except (ProcessLookupError, PermissionError):
+                pass
+        if process.poll() is None:
+            try:
+                process.kill()
+            except ProcessLookupError:
+                pass
         process.wait()
     elif process.poll() is None:
         process.terminate()
