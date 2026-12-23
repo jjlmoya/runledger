@@ -5,6 +5,8 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import sys
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -33,6 +35,21 @@ def _pointer(*parts: str) -> str:
     return "".join("/" + part.replace("~", "~0").replace("/", "~1") for part in parts)
 
 
+def _windows_component_valid(component: str) -> bool:
+    if (not component or component.endswith((" ", "."))
+            or re.search(r'[<>:"|?*\\/\x00-\x1f]', component)):
+        return False
+    stem = component.split(".", 1)[0].rstrip(" ").upper()
+    return not re.fullmatch(r"CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³]", stem)
+
+
+def _path_key(path: Path) -> str:
+    value = str(path)
+    if sys.platform in ("darwin", "win32"):
+        return unicodedata.normalize("NFC", value).casefold()
+    return value
+
+
 @dataclass(frozen=True)
 class Task:
     name: str
@@ -56,10 +73,14 @@ class Workflow:
         """Resolve a declared file without allowing it to leave the project."""
         if not value or "\\" in value:
             raise WorkflowError(f"Ruta de archivo no válida: {value!r}", code="unsafe_path")
+        if sys.platform == "win32" and any(
+            not _windows_component_valid(part) for part in value.split("/")
+        ):
+            raise WorkflowError(f"Ruta no válida en Windows: {value!r}", code="unsafe_path")
         relative = Path(value)
         if relative.is_absolute() or any(part in (".", "..") for part in value.split("/")):
             raise WorkflowError(f"La ruta debe ser relativa y sin '..': {value!r}", code="unsafe_path")
-        if relative.parts[0] == ".runledger":
+        if relative.parts[0].casefold() == ".runledger":
             raise WorkflowError(f"La ruta está reservada: {value!r}", code="unsafe_path")
         try:
             resolved = (self.root / relative).resolve()
@@ -67,7 +88,8 @@ class Workflow:
             raise WorkflowError(f"No se pudo resolver la ruta: {value!r}", code="unsafe_path") from exc
         if not resolved.is_relative_to(self.root):
             raise WorkflowError(f"La ruta sale del proyecto: {value!r}", code="unsafe_path")
-        if resolved.is_relative_to(self.root / ".runledger"):
+        parts = resolved.relative_to(self.root).parts
+        if parts and parts[0].casefold() == ".runledger":
             raise WorkflowError(f"La ruta está reservada: {value!r}", code="unsafe_path")
         return resolved
 
@@ -147,9 +169,18 @@ def load_workflow(filename: str | Path) -> Workflow:
 
     tasks: dict[str, Task] = {}
     allowed = {"argv", "depends_on", "inputs", "outputs", "env", "cache", "timeout"}
+    task_names: set[str] = set()
     for name, raw in raw_tasks.items():
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", name):
             raise WorkflowError(f"Nombre de tarea no válido: {name!r}", code="invalid_task_name", location=_pointer("tasks", name))
+        if sys.platform == "win32" and not _windows_component_valid(name):
+            raise WorkflowError(f"Nombre de tarea no válido en Windows: {name!r}",
+                                code="invalid_task_name", location=_pointer("tasks", name))
+        name_key = name.casefold() if sys.platform in ("darwin", "win32") else name
+        if name_key in task_names:
+            raise WorkflowError(f"Nombre de tarea duplicado en el sistema de archivos: {name}",
+                                code="duplicate_task_name", location=_pointer("tasks", name))
+        task_names.add(name_key)
         if not isinstance(raw, dict) or set(raw) - allowed:
             raise WorkflowError(f"Campos no válidos en la tarea {name}", code="invalid_fields", location=_pointer("tasks", name))
         argv = _strings(raw.get("argv"), f"{name}.argv", location=_pointer("tasks", name, "argv"), nonempty=True)
@@ -179,7 +210,7 @@ def load_workflow(filename: str | Path) -> Workflow:
         tasks[name] = Task(name, argv, depends, inputs, outputs, env, cache, timeout)
 
     workflow = Workflow(path.parent, tasks, path.name, hashlib.sha256(raw_bytes).hexdigest())
-    owners: dict[Path, str] = {}
+    owners: dict[str, str] = {}
     for task in tasks.values():
         for field, names in (("inputs", task.inputs), ("outputs", task.outputs)):
             for index, item in enumerate(names):
@@ -189,14 +220,14 @@ def load_workflow(filename: str | Path) -> Workflow:
                     exc.location = _pointer("tasks", task.name, field, str(index))
                     raise
         for item in task.outputs:
-            resolved = workflow.path(item)
+            resolved = _path_key(workflow.path(item))
             if resolved in owners:
                 raise WorkflowError(f"Salida compartida por {owners[resolved]} y {task.name}: {item}",
                                     code="duplicate_output", location=_pointer("tasks", task.name, "outputs"))
             owners[resolved] = task.name
     workflow.plan()
     for task in tasks.values():
-        produced_inputs = [(item, owners.get(workflow.path(item))) for item in task.inputs]
+        produced_inputs = [(item, owners.get(_path_key(workflow.path(item)))) for item in task.inputs]
         if not any(producer for _, producer in produced_inputs):
             continue
         ancestors = set(workflow.plan(list(task.depends_on))) if task.depends_on else set()

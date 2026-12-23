@@ -2,9 +2,10 @@ from link_support import symlink
 import json
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
-from runledger.model import WorkflowError, load_workflow
+from runledger.model import WorkflowError, _windows_component_valid, load_workflow
 
 
 class WorkflowTests(unittest.TestCase):
@@ -27,6 +28,34 @@ class WorkflowTests(unittest.TestCase):
         })
         self.assertEqual(workflow.plan(["finish"]), ["start", "left", "right", "finish"])
         self.assertEqual(workflow.plan(["right"]), ["start", "right"])
+
+    def test_reserved_state_is_case_insensitive(self):
+        for path in (".RUNLEDGER/lock", ".RunLedger/cache"):
+            with self.subTest(path=path), self.assertRaisesRegex(WorkflowError, "reservada"):
+                self.load({"a": {"argv": ["a"], "outputs": [path]}})
+
+    def test_case_collisions_on_macos_and_windows(self):
+        for platform in ("darwin", "win32"):
+            with self.subTest(platform=platform), patch("runledger.model.sys.platform", platform):
+                with self.assertRaisesRegex(WorkflowError, "duplicado"):
+                    self.load({"Build": {"argv": ["a"]}, "build": {"argv": ["b"]}})
+                with self.assertRaisesRegex(WorkflowError, "compartida"):
+                    self.load({"a": {"argv": ["a"], "outputs": ["Result"]},
+                               "b": {"argv": ["b"], "outputs": ["result"]}})
+                with self.assertRaisesRegex(WorkflowError, "debe depender"):
+                    self.load({"a": {"argv": ["a"], "outputs": ["Result"]},
+                               "b": {"argv": ["b"], "inputs": ["result"]}})
+
+    def test_windows_reserved_components(self):
+        for value in ("CON", "nul.txt", "COM¹.log", "LPT9", "file:", "name.", "bad?"):
+            with self.subTest(value=value):
+                self.assertFalse(_windows_component_valid(value))
+        self.assertTrue(_windows_component_valid(".config"))
+        with patch("runledger.model.sys.platform", "win32"):
+            with self.assertRaisesRegex(WorkflowError, "Windows"):
+                self.load({"CON": {"argv": ["a"]}})
+            with self.assertRaisesRegex(WorkflowError, "Windows"):
+                self.load({"a": {"argv": ["a"], "outputs": ["build/NUL.txt"]}})
 
     def test_deep_dependency_chain_does_not_use_python_recursion(self):
         tasks = {f"t{i}": {"argv": ["task"], "depends_on": [f"t{i-1}"] if i else []}
