@@ -88,9 +88,19 @@ class WorkflowTests(unittest.TestCase):
         (self.root / ".runledger").mkdir()
         symlink(self.root / "state-link", self.root / ".runledger", target_is_directory=True)
         symlink(self.root / "loop", "loop")
-        for path in ("state-link/file", "loop"):
+        for path in ("state-link/file", "loop", "loop/file"):
             with self.subTest(path=path), self.assertRaises(WorkflowError):
                 self.load({"one": {"argv": ["one"], "outputs": [path]}})
+
+    def test_missing_nested_output_is_allowed(self):
+        workflow = self.load({"build": {"argv": ["build"], "outputs": ["new/nested/result"]}})
+        self.assertEqual(workflow.path("new/nested/result"), self.root.resolve() / "new/nested/result")
+
+    def test_dangling_link_outside_project_is_rejected(self):
+        with tempfile.TemporaryDirectory() as external:
+            symlink(self.root / "dangling", Path(external) / "missing", target_is_directory=True)
+            with self.assertRaisesRegex(WorkflowError, "sale"):
+                self.load({"build": {"argv": ["build"], "outputs": ["dangling/result"]}})
 
     def test_requires_dependency_for_generated_input(self):
         tasks = {

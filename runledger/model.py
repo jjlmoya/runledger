@@ -83,7 +83,13 @@ class Workflow:
         if relative.parts[0].casefold() == ".runledger":
             raise WorkflowError(f"La ruta está reservada: {value!r}", code="unsafe_path")
         try:
-            resolved = (self.root / relative).resolve()
+            candidate = self.root / relative
+            try:
+                resolved = candidate.resolve(strict=True)
+            except FileNotFoundError:
+                # Outputs may not exist yet. Strict resolution first detects link loops
+                # on Python versions that ignore them with strict=False.
+                resolved = candidate.resolve(strict=False)
         except (OSError, RuntimeError) as exc:
             raise WorkflowError(f"No se pudo resolver la ruta: {value!r}", code="unsafe_path") from exc
         if not resolved.is_relative_to(self.root):
