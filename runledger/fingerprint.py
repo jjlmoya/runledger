@@ -1,0 +1,86 @@
+"""Content fingerprints for declared workflow inputs and dependencies."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import platform
+import shutil
+from pathlib import Path
+from typing import Any
+
+from .model import Task, Workflow, WorkflowError
+
+
+def digest_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def digest_json(value: Any) -> str:
+    data = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+    return hashlib.sha256(data.encode("utf-8")).hexdigest()
+
+
+def hash_files(workflow: Workflow, names: tuple[str, ...]) -> dict[str, str]:
+    result = {}
+    for name in names:
+        path = workflow.path(name)
+        if not path.is_file():
+            raise WorkflowError(f"Archivo ausente o no regular: {name}")
+        result[name] = digest_file(path)
+    return result
+
+
+def task_environment(task: Task) -> dict[str, str]:
+    # Only PATH and the Windows system directory are inherited by default.
+    env = {"PATH": os.environ.get("PATH", os.defpath)}
+    if os.name == "nt" and "SYSTEMROOT" in os.environ:
+        env["SYSTEMROOT"] = os.environ["SYSTEMROOT"]
+    env.update(task.env)
+    return env
+
+
+def executable_digest(root: Path, argv0: str, env: dict[str, str]) -> str | None:
+    if os.path.dirname(argv0):
+        executable = root / argv0
+    else:
+        entries = env.get("PATH", os.defpath).split(os.pathsep)
+        search_path = os.pathsep.join(str(root / entry) for entry in entries)
+        found = shutil.which(argv0, path=search_path)
+        if not found:
+            return None
+        executable = Path(found)
+    if executable.is_file():
+        return digest_file(executable)
+    return None
+
+
+def fingerprint_task(
+    workflow: Workflow, task: Task, previous: dict[str, dict[str, Any]], env: dict[str, str]
+) -> str:
+    return digest_json({
+        "format": 1,
+        "root": str(workflow.root),
+        "platform": platform.platform(),
+        "task": task.name,
+        "argv": task.argv,
+        "env": env,
+        "executable": executable_digest(workflow.root, task.argv[0], env),
+        "inputs": hash_files(workflow, task.inputs),
+        "outputs": task.outputs,
+        "timeout": task.timeout,
+        "dependencies": {
+            name: {
+                "fingerprint": previous[name]["fingerprint"],
+                "outputs": previous[name]["outputs"],
+            }
+            for name in task.depends_on
+        },
+    })
+
+
