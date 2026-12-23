@@ -1,3 +1,4 @@
+from link_support import symlink
 import json
 import os
 import sys
@@ -57,7 +58,7 @@ class RestoreTests(unittest.TestCase):
         self.out.unlink()
         protected = self.root / "protected"
         protected.write_text("keep")
-        self.out.symlink_to(protected)
+        symlink(self.out, protected)
         result = run_workflow(self.workflow, restore=True)
         self.assertEqual(result["status"], "failed")
         self.assertIn("enlaces", result["tasks"][0]["error"])

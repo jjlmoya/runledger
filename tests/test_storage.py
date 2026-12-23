@@ -1,3 +1,4 @@
+from link_support import symlink
 import json
 import tempfile
 import unittest
@@ -39,7 +40,7 @@ class StorageTests(unittest.TestCase):
 
     def test_rejects_storage_symlink(self):
         with tempfile.TemporaryDirectory() as external:
-            (self.root / ".runledger").symlink_to(external, target_is_directory=True)
+            symlink(self.root / ".runledger", external, target_is_directory=True)
             with self.assertRaises(WorkflowError):
                 storage_path(self.root)
 

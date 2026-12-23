@@ -1,3 +1,4 @@
+from link_support import symlink
 import os
 import tempfile
 import unittest
@@ -53,7 +54,7 @@ class ArtifactTests(unittest.TestCase):
         outside = self.root / "outside"
         outside.mkdir()
         self.store.root.parent.mkdir()
-        self.store.root.symlink_to(outside, target_is_directory=True)
+        symlink(self.store.root, outside, target_is_directory=True)
         with self.assertRaisesRegex(WorkflowError, "enlace"):
             self.store.put(self.source, self.digest)
 
