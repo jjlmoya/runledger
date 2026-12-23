@@ -58,7 +58,8 @@ class ParallelTests(unittest.TestCase):
             for i in range(4)
         }
         workflow = self.workflow(tasks)
-        self.assertEqual(run_workflow(workflow, jobs=4)["status"], "succeeded")
+        first = run_workflow(workflow, jobs=4)
+        self.assertEqual(first["status"], "succeeded", first)
         for i in range(4):
             (self.root / f"t{i}.txt").unlink()
         restored = run_workflow(workflow, jobs=4, restore=True)

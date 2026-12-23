@@ -1,7 +1,11 @@
 from link_support import symlink
 import os
 import tempfile
+import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier, Lock
+from unittest.mock import patch
 from pathlib import Path
 
 from runledger.artifacts import ArtifactStore
@@ -29,6 +33,30 @@ class ArtifactTests(unittest.TestCase):
         if os.name != "nt":
             self.assertEqual(destination.stat().st_mode & 0o777, 0o755)
         self.assertEqual(len([p for p in self.store.root.rglob("*") if p.is_file()]), 1)
+
+    def test_concurrent_writers_copy_each_digest_once(self):
+        workers = 12
+        start = Barrier(workers)
+        counter_lock = Lock()
+        copies = 0
+        original = self.store._copy_verified
+
+        def copy(*args):
+            nonlocal copies
+            with counter_lock:
+                copies += 1
+            time.sleep(0.03)
+            return original(*args)
+
+        def put():
+            start.wait(timeout=5)
+            self.store.put(self.source, self.digest)
+
+        with patch.object(self.store, "_copy_verified", side_effect=copy):
+            with ThreadPoolExecutor(max_workers=workers) as pool:
+                list(pool.map(lambda _: put(), range(workers)))
+        self.assertEqual(copies, 1)
+        self.assertTrue(self.store.contains(self.digest))
 
     def test_corruption_never_replaces_destination(self):
         self.store.put(self.source, self.digest)
