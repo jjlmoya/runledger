@@ -8,6 +8,7 @@ import sys
 from importlib.resources import files
 
 from . import __version__
+from .compare import compare_runs
 from .engine import run_workflow
 from .storage import history, show_run
 from .model import WorkflowError, load_workflow
@@ -46,6 +47,11 @@ def _parser() -> argparse.ArgumentParser:
     sub = commands.add_parser("show")
     sub.add_argument("id", help="Identificador completo o prefijo único")
     sub.add_argument("--root", default=".", help="Directorio del proyecto")
+    sub = commands.add_parser("diff", help="Comparar dos ejecuciones")
+    sub.add_argument("before", help="Identificador de la primera ejecución")
+    sub.add_argument("after", help="Identificador de la segunda ejecución")
+    sub.add_argument("--root", default=".", help="Directorio del proyecto")
+    sub.add_argument("--json", action="store_true")
     sub = commands.add_parser("verify")
     sub.add_argument("id", help="Identificador completo o prefijo único")
     sub.add_argument("--root", default=".", help="Directorio del proyecto")
@@ -116,6 +122,20 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 for record in records:
                     print(f"{record['id']}  {record['status']:11}  {record['started_at']}")
+            return 0
+        if args.command == "diff":
+            result = compare_runs(args.before, args.after, args.root)
+            if args.json:
+                _json(result)
+            else:
+                print(f"{result['before']} -> {result['after']}")
+                if not result["workflow"]["available"]:
+                    print("Flujo sin datos suficientes")
+                elif result["workflow"]["changed"]:
+                    print("Flujo modificado")
+                for task in result["tasks"]:
+                    fields = ", ".join(task["fields"])
+                    print(f"  {task['name']}: {task['change']}" + (f" ({fields})" if fields else ""))
             return 0
         if args.command == "verify":
             result = verify_run(args.id, args.root)

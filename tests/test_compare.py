@@ -1,5 +1,6 @@
 import json
 import sys
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -44,6 +45,15 @@ class CompareTests(unittest.TestCase):
         self.assertTrue(report["workflow"]["changed"])
         self.assertNotIn("secret-one", json.dumps(report))
         self.assertNotIn("secret-two", json.dumps(report))
+
+    def test_cli_json_diff(self):
+        first = self.run_flow()
+        second = self.run_flow()
+        result = subprocess.run(
+            [sys.executable, "-m", "runledger", "diff", first["id"], second["id"],
+             "--root", str(self.root), "--json"], capture_output=True, text=True, check=True,
+        )
+        self.assertEqual(json.loads(result.stdout)["tasks"][0]["change"], "unchanged")
 
     def test_added_removed_and_legacy_provenance(self):
         first = self.run_flow()
