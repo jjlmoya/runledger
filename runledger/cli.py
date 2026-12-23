@@ -11,6 +11,7 @@ from .engine import run_workflow
 from .storage import history, show_run
 from .model import WorkflowError, load_workflow
 from .verify import verify_run
+from .validation import validate_workflow
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -25,6 +26,9 @@ def _parser() -> argparse.ArgumentParser:
         if command == "run":
             sub.add_argument("--no-cache", action="store_true", help="Ejecutar también las tareas en caché")
             sub.add_argument("--explain", action="store_true", help="Explicar las decisiones de caché")
+    sub = commands.add_parser("validate")
+    sub.add_argument("workflow", help="Archivo JSON del flujo")
+    sub.add_argument("--json", action="store_true")
     sub = commands.add_parser("history")
     sub.add_argument("--root", default=".", help="Directorio del proyecto")
     sub.add_argument("--json", action="store_true")
@@ -45,6 +49,18 @@ def _json(value: object) -> None:
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
+        if args.command == "validate":
+            result = validate_workflow(args.workflow)
+            if args.json:
+                _json(result)
+            elif result["valid"]:
+                print("Flujo válido")
+            else:
+                diagnostic = result["diagnostics"][0]
+                print(f"{diagnostic['code']}: {diagnostic['message']}", file=sys.stderr)
+                if diagnostic["location"] is not None:
+                    print(f"  {diagnostic['location']}", file=sys.stderr)
+            return 0 if result["valid"] else 2
         if args.command in ("plan", "run"):
             workflow = load_workflow(args.workflow)
             if args.command == "plan":
