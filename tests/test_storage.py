@@ -1,0 +1,48 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from runledger.model import WorkflowError
+from runledger.storage import history, run_lock, show_run, storage_path, write_json
+
+
+class StorageTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+
+    def test_lock_is_exclusive_and_released_after_exception(self):
+        storage = storage_path(self.root)
+        with self.assertRaisesRegex(RuntimeError, "test"):
+            with run_lock(storage):
+                with self.assertRaisesRegex(WorkflowError, "otra ejecución"):
+                    with run_lock(storage):
+                        self.fail("lock acquired twice")
+                raise RuntimeError("test")
+        self.assertFalse((storage / "lock").exists())
+        with run_lock(storage):
+            self.assertTrue((storage / "lock").exists())
+
+    def test_atomic_records_and_unique_prefixes(self):
+        runs = storage_path(self.root) / "runs"
+        for identifier, date in (("abcd0000", "2026-01-01"), ("abcd1111", "2026-02-01")):
+            directory = runs / identifier
+            directory.mkdir(parents=True)
+            write_json(directory / "record.json", {"id": identifier, "started_at": date})
+        self.assertEqual([r["id"] for r in history(self.root)], ["abcd1111", "abcd0000"])
+        self.assertEqual(show_run("abcd0", self.root)["id"], "abcd0000")
+        with self.assertRaisesRegex(WorkflowError, "ambiguo"):
+            show_run("abcd", self.root)
+        self.assertFalse(list(runs.glob("*/*.tmp")))
+
+    def test_rejects_storage_symlink(self):
+        with tempfile.TemporaryDirectory() as external:
+            (self.root / ".runledger").symlink_to(external, target_is_directory=True)
+            with self.assertRaises(WorkflowError):
+                storage_path(self.root)
+
+
+if __name__ == "__main__":
+    unittest.main()
