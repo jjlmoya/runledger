@@ -86,6 +86,12 @@ def execute_task(
             result["returncode"] = returncode
             if returncode != 0:
                 raise WorkflowError(f"El comando terminó con código {returncode}")
+            current = task_snapshot(workflow, task, previous, env)
+            if current != snapshot:
+                result["snapshot_changes"] = sorted(
+                    key for key in snapshot if snapshot[key] != current.get(key)
+                )
+                raise WorkflowError("Las entradas o el ejecutable cambiaron durante la tarea")
             result["outputs"] = hash_files(workflow, task.outputs)
             result["output_modes"] = file_modes(workflow, task.outputs)
             result["status"] = "succeeded"

@@ -81,6 +81,23 @@ class EngineTests(unittest.TestCase):
                 self.assertEqual(result["status"], "failed")
                 self.assertIn("ausente", result["tasks"][0]["error"])
 
+    def test_input_changes_during_execution_are_not_cached(self):
+        (self.root / "source").write_text("before")
+        workflow = self.workflow({
+            "build": {
+                "argv": [sys.executable, "-c",
+                         "from pathlib import Path; Path('source').write_text('after'); Path('out').write_text('result')"],
+                "inputs": ["source"], "outputs": ["out"], "cache": True,
+            }
+        })
+        result = run_workflow(workflow)
+        self.assertEqual(result["status"], "failed")
+        task = result["tasks"][0]
+        self.assertIn("inputs", task["snapshot_changes"])
+        self.assertIn("cambiaron", task["error"])
+        self.assertFalse(list((self.root / ".runledger" / "cache").glob("*.json")))
+        self.assertEqual((self.root / "out").read_text(), "result")
+
     def test_timeout_is_recorded(self):
         workflow = self.workflow({
             "slow": {"argv": [sys.executable, "-c", "import time; time.sleep(2)"], "timeout": 0.1},
