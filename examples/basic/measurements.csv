@@ -1,0 +1,6 @@
+service,latency_ms
+api,120
+api,140
+worker,250
+worker,200
+api,100
