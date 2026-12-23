@@ -1,60 +1,53 @@
 <div align="center">
   <h1>Runledger</h1>
-  <p><strong>Ejecuta tus flujos. Recupera resultados. Entiende cada ejecución.</strong></p>
-  <p>Un ejecutor local de tareas reproducibles con historial, caché y trazabilidad.</p>
-  <p><code>PYTHON 3.11+</code> &nbsp;·&nbsp; <code>LOCAL</code> &nbsp;·&nbsp; <code>CLI + PANEL</code></p>
-  <p>
-    <a href="#prueba-el-panel">Probar el panel</a> &nbsp;·&nbsp;
-    <a href="#por-qué-usarlo">Por qué usarlo</a> &nbsp;·&nbsp;
-    <a href="docs/usage.md">Referencia de uso</a>
-  </p>
+  <h3>Repite tus flujos. Recupera resultados. Entiende cada ejecución.</h3>
+  <p>Un ejecutor local para procesos de datos, compilaciones y experimentos con varios pasos.</p>
+  <p><code>Python 3.11+</code> &nbsp;·&nbsp; <code>CLI + panel local</code> &nbsp;·&nbsp; <a href="LICENSE">MIT</a></p>
+  <p><a href="#pruébalo-en-local">Pruébalo en local</a> &nbsp;·&nbsp; <a href="#por-qué-runledger">Por qué usarlo</a> &nbsp;·&nbsp; <a href="docs/usage.md">Referencia</a></p>
+  <img src="docs/screenshots/overview.jpg" alt="Panel de Runledger con el grafo de cuatro tareas, sus detalles y el historial de ejecuciones" width="100%">
+  <p><sub>Panel real del flujo de demostración. Selecciona una tarea o una ejecución para inspeccionarla.</sub></p>
 </div>
 
 ---
 
-Imagina un proceso que lee datos, calcula métricas y genera un informe. Cuando algo cambia, quieres saber **qué se ejecutó, qué se pudo reutilizar y dónde falló**. Runledger organiza esas tareas y guarda un registro consultable de cada ejecución.
+## ¿Qué hace?
 
-## Prueba el panel
+Imagina que cada mañana lees un CSV, calculas métricas, compruebas la calidad y generas un informe. Si cambian los datos, quieres actualizar el informe. Si nada cambió, quieres reutilizar el resultado. Si algo falla, necesitas encontrar el paso y saber qué ocurrió.
 
-Desde el repositorio, con Python 3.11 o posterior
+**Runledger organiza esos pasos, los ejecuta en el orden correcto y guarda un historial verificable.** Tú defines los comandos y sus archivos. Runledger calcula las dependencias, registra las huellas y puede reutilizar resultados válidos.
+
+## Por qué Runledger
+
+| Tu necesidad | Lo que puedes hacer |
+| --- | --- |
+| Evitar repetir trabajo | Reutilizar tareas cuando sus entradas, comando, entorno y salidas siguen coincidiendo. |
+| Entender un fallo | Consultar tareas, estados y registros de cada ejecución. |
+| Continuar después de un error | Reanudar las tareas cuyos resultados se pueden verificar. |
+| Recuperar un resultado | Restaurar archivos desde el almacén local de artefactos. |
+| Comparar dos resultados | Ver qué cambió entre ejecuciones y verificar las salidas actuales. |
+
+## Mira la caché en acción
+
+<div align="center">
+  <img src="docs/screenshots/cache.jpg" alt="Panel de Runledger mostrando cuatro tareas reutilizadas desde la caché y el detalle del informe" width="100%">
+  <p><sub>La misma demostración con cuatro resultados reutilizados. La duración mostrada corresponde a esa ejecución de ejemplo.</sub></p>
+</div>
+
+Runledger compara las huellas de las entradas y comprueba las salidas antes de reutilizarlas. Si una tarea necesita ejecutarse de nuevo, sus dependientes se evalúan con los resultados actualizados.
+
+## Pruébalo en local
+
+Necesitas Python 3.11 o posterior. El núcleo usa la biblioteca estándar.
 
 ```sh
+git clone https://github.com/jjlmoya/runledger.git
+cd runledger
 python3 -m runledger dashboard
 ```
 
-Se abre un panel local con un flujo real de demostración. Puedes ejecutar el flujo, ignorar la caché, seleccionar una tarea en el grafo y consultar las ejecuciones anteriores. La demostración trabaja en un directorio temporal que se elimina al cerrar el servidor con Ctrl+C.
+El comando abre una demostración interactiva en el navegador. Pulsa **Ejecutar flujo**, marca **Ignorar caché** para repetir todos los pasos y selecciona cualquier tarea del grafo. Los archivos de la demostración son temporales y se eliminan al cerrar el servidor con Ctrl+C.
 
-Para consultar el historial de tu propio proyecto en modo de solo lectura
-
-```sh
-python3 -m runledger dashboard --root DIRECTORIO
-```
-
-## Por qué usarlo
-
-| Cuando necesitas… | Runledger te ayuda a… |
-| --- | --- |
-| Repetir un proceso con varios pasos | Ordenar las tareas según sus dependencias. |
-| Evitar trabajo repetido | Reutilizar resultados cuando entradas, comando y salidas coinciden. |
-| Investigar un fallo | Consultar estados, registros y diferencias entre ejecuciones. |
-| Continuar tras un error | Reanudar tareas cuyos resultados siguen siendo verificables. |
-| Recuperar un archivo | Restaurar salidas guardadas en el almacén local. |
-
-## Así funciona
-
-```mermaid
-flowchart LR
-    A["Leer datos"] --> B["Agregar métricas"]
-    A --> C["Validar calidad"]
-    B --> D["Publicar informe"]
-    C --> D
-    classDef task fill:#e4f3e7,stroke:#397759,color:#173126,stroke-width:1.5px
-    class A,B,C,D task
-```
-
-Defines tareas y archivos en un JSON. Runledger calcula el orden, ejecuta las tareas independientes en paralelo si lo indicas y registra las huellas de entradas y salidas. En una ejecución posterior puede reutilizar resultados que siguen coincidiendo.
-
-## Ejecuta tu primer flujo
+### Ejecuta el ejemplo desde la terminal
 
 ```sh
 python3 -m runledger run examples/basic/workflow.json report --explain
@@ -62,36 +55,50 @@ python3 -m runledger run examples/basic/workflow.json report --explain
 python3 -m runledger history --root examples/basic
 ```
 
-La primera ejecución genera el informe. La siguiente puede mostrar tareas **en caché**. Usa el identificador del historial para inspeccionar o verificar sus archivos.
+La primera ejecución genera el informe. La segunda puede reutilizar las salidas. Sustituye `ID` por un identificador del historial para consultar o verificar una ejecución.
 
 ```sh
 python3 -m runledger show ID --root examples/basic
 python3 -m runledger verify ID --root examples/basic
 ```
 
-También puedes instalar el comando en un entorno virtual con `python3 -m pip install .`. El núcleo utiliza la biblioteca estándar.
+### Conecta tu proyecto
 
-## Un flujo en JSON
+Define tus tareas en un archivo JSON. Cada comando se ejecuta en el directorio del flujo.
 
 ```json
 {
   "tasks": {
-    "build": {
-      "argv": ["python3", "build.py"],
-      "inputs": ["build.py", "source.csv"],
-      "outputs": ["result.json"],
+    "summary": {
+      "argv": ["python3", "process.py", "summarize"],
+      "inputs": ["process.py", "measurements.csv"],
+      "outputs": ["build/summary.json"],
+      "cache": true
+    },
+    "report": {
+      "argv": ["python3", "process.py", "report"],
+      "depends_on": ["summary"],
+      "inputs": ["process.py", "build/summary.json"],
+      "outputs": ["build/report.md"],
       "cache": true
     }
   }
 }
 ```
 
-Declara todas las entradas relevantes para que la caché pueda detectar cambios. Ejecuta únicamente flujos de confianza. Los comandos tienen los permisos de tu usuario.
+```sh
+python3 -m runledger run workflow.json report
+python3 -m runledger dashboard --root .
+```
 
-## Sigue explorando
+El panel de un proyecto existente es de solo lectura y muestra sus 30 ejecuciones más recientes. Usa **Actualizar** para ver los nuevos registros de la terminal. Declara todas las entradas relevantes para que la caché detecte cambios y ejecuta únicamente flujos de confianza.
+
+## Más información
 
 - [Referencia de comandos y opciones](docs/usage.md)
 - [Ejemplo completo](examples/basic/workflow.json)
 - [Esquema JSON](runledger/workflow.schema.json)
 - [Hoja de ruta](ROADMAP.md)
 - [Guía de desarrollo](DEVELOPMENT.md)
+
+Runledger se distribuye bajo la [licencia MIT](LICENSE).

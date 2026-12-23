@@ -134,7 +134,7 @@ Solo se permite una ejecución activa por directorio. Tras una terminación abru
 python3 -m unittest discover -s tests -v
 ```
 
-El flujo de GitHub Actions se puede iniciar manualmente cuando el repositorio disponga de un ejecutor. Las pruebas locales funcionan sin ese servicio.
+GitHub Actions ejecuta las pruebas en cambios a main, en solicitudes de incorporación y bajo demanda. Las pruebas locales funcionan sin ese servicio.
 
 Para comprobar también el esquema JSON instala las dependencias opcionales con `python3 -m pip install -e '.[test]'`. El núcleo funciona sin ellas.
 

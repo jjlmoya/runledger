@@ -10,7 +10,7 @@ python3 -m unittest discover -s tests -v
 
 Cada avance verificado se publica en un commit pequeño. La publicación utiliza la rama principal del repositorio personal. Si hay cambios ajenos o divergencias, se conservan y se revisan antes de publicar. No se fuerza el historial.
 
-La integración de GitHub Actions se inicia manualmente y requiere ejecutores disponibles. La matriz incluye Linux, macOS y Windows. Las pruebas locales se pueden ejecutar sin Actions.
+GitHub Actions ejecuta las pruebas en cambios a main y en solicitudes de incorporación. También admite ejecución manual. La matriz incluye Linux, macOS y Windows y requiere ejecutores disponibles.
 
 
 ## Publicación en la cuenta personal
