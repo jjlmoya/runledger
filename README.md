@@ -61,6 +61,14 @@ El historial y la salida de `run --json` incluyen `cache.reason` y `cache.paths`
 
 La caché depende de que declares todas las entradas relevantes. Las tareas que dependen de la hora, de servicios externos o de otros estados cambiantes suelen requerir `cache: false`. Usa `--no-cache` para forzar una ejecución.
 
+## Validación
+
+```sh
+python3 -m runledger validate examples/basic/workflow.json --json
+```
+
+La validación comprueba el documento, las rutas y las dependencias sin ejecutar comandos ni crear registros. Devuelve `valid`, `diagnostics` y, si el flujo es válido, `order`. Un diagnóstico incluye `code`, `message` y `location` como puntero JSON cuando se conoce. Los errores de sintaxis incluyen también `line` y `column`. Se informa del primer error y el proceso devuelve 2 si el documento no es válido.
+
 ## Historial
 
 Los registros quedan en `.runledger/runs/` dentro del directorio del flujo. Cada registro incluye el estado, las huellas y las rutas de los archivos de salida estándar y error. Los registros pueden contener información sensible si los comandos la imprimen.

@@ -33,6 +33,13 @@ class CliTests(unittest.TestCase):
         show = self.cli("show", record["id"][:8], "--root", self.root)
         self.assertEqual(json.loads(show.stdout), record)
 
+    def test_validate_returns_json_for_invalid_workflow(self):
+        self.manifest.write_text('{"tasks": {}}')
+        result = self.cli("validate", self.manifest, "--json")
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(json.loads(result.stdout)["diagnostics"][0]["code"], "invalid_structure")
+        self.assertFalse((self.root / ".runledger").exists())
+
     def test_explain_shows_cache_reason(self):
         result = self.cli("run", self.manifest, "--explain")
         self.assertEqual(result.returncode, 0)
