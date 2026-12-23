@@ -2,27 +2,15 @@
 
 from __future__ import annotations
 
-import json
 import subprocess
 import time
 import uuid
-from pathlib import Path
 from typing import Any
 
+from .cache import CacheDecision, inspect_entry
 from .fingerprint import fingerprint_task, hash_files, task_environment
 from .model import Task, Workflow, WorkflowError
 from .storage import now, run_lock, storage_path, write_json
-
-
-def _cached_outputs(path: Path, workflow: Workflow, task: Task) -> dict[str, Any] | None:
-    try:
-        record = json.loads(path.read_text(encoding="utf-8"))
-        actual = hash_files(workflow, task.outputs)
-        if record.get("outputs") == actual:
-            return record
-    except (OSError, ValueError, AttributeError):
-        pass
-    return None
 
 
 def run_workflow(
@@ -51,7 +39,7 @@ def run_workflow(
                 started = time.monotonic()
                 result: dict[str, Any] = {
                     "name": name, "status": "running", "fingerprint": None,
-                    "outputs": {}, "returncode": None,
+                    "outputs": {}, "returncode": None, "cache": {"reason": "not_checked", "paths": []},
                 }
                 record["tasks"].append(result)
                 write_json(record_path, record)
@@ -60,9 +48,16 @@ def run_workflow(
                     fingerprint = fingerprint_task(workflow, task, previous, env)
                     result["fingerprint"] = fingerprint
                     entry = cache / (fingerprint + ".json")
-                    hit = _cached_outputs(entry, workflow, task) if task.cache and use_cache else None
-                    if hit is not None:
-                        result.update(status="cached", outputs=hit["outputs"], cached_from=hit.get("run_id"))
+                    if not task.cache:
+                        decision = CacheDecision("disabled")
+                    elif not use_cache:
+                        decision = CacheDecision("forced")
+                    else:
+                        decision = inspect_entry(entry, workflow, task)
+                    result["cache"] = decision.summary()
+                    if decision.record is not None:
+                        result.update(status="cached", outputs=decision.record["outputs"],
+                                      cached_from=decision.record["run_id"])
                     else:
                         if task.cache:
                             entry.unlink(missing_ok=True)

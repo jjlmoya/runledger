@@ -44,14 +44,22 @@ class EngineTests(unittest.TestCase):
                 "inputs": ["source"], "outputs": ["out"], "cache": True,
             }
         })
-        self.assertEqual(run_workflow(workflow)["tasks"][0]["status"], "succeeded")
-        self.assertEqual(run_workflow(workflow)["tasks"][0]["status"], "cached")
+        first = run_workflow(workflow)["tasks"][0]
+        self.assertEqual(first["status"], "succeeded")
+        self.assertEqual(first["cache"]["reason"], "missing_entry")
+        cached = run_workflow(workflow)["tasks"][0]
+        self.assertEqual(cached["status"], "cached")
+        self.assertEqual(cached["cache"]["reason"], "hit")
         (self.root / "out").write_text("tampered")
-        self.assertEqual(run_workflow(workflow)["tasks"][0]["status"], "succeeded")
+        repaired = run_workflow(workflow)["tasks"][0]
+        self.assertEqual(repaired["status"], "succeeded")
+        self.assertEqual(repaired["cache"], {"reason": "changed_outputs", "paths": ["out"]})
         (self.root / "source").write_text("two")
         self.assertEqual(run_workflow(workflow)["tasks"][0]["status"], "succeeded")
         self.assertEqual((self.root / "out").read_text(), "two")
-        self.assertEqual(run_workflow(workflow, use_cache=False)["tasks"][0]["status"], "succeeded")
+        forced = run_workflow(workflow, use_cache=False)["tasks"][0]
+        self.assertEqual(forced["status"], "succeeded")
+        self.assertEqual(forced["cache"]["reason"], "forced")
 
     def test_failure_stops_dependents_and_preserves_stderr(self):
         workflow = self.workflow({

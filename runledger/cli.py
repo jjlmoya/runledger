@@ -24,6 +24,7 @@ def _parser() -> argparse.ArgumentParser:
         sub.add_argument("--json", action="store_true", help="Mostrar JSON")
         if command == "run":
             sub.add_argument("--no-cache", action="store_true", help="Ejecutar también las tareas en caché")
+            sub.add_argument("--explain", action="store_true", help="Explicar las decisiones de caché")
     sub = commands.add_parser("history")
     sub.add_argument("--root", default=".", help="Directorio del proyecto")
     sub.add_argument("--json", action="store_true")
@@ -60,6 +61,10 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"{result['id']}  {result['status']}")
                 for task in result["tasks"]:
                     print(f"  {task['name']}: {task['status']}")
+                    if args.explain:
+                        decision = task["cache"]
+                        detail = ", ".join(decision["paths"])
+                        print(f"    caché: {decision['reason']}" + (f" ({detail})" if detail else ""))
                     if "error" in task:
                         print(f"    {task['error']}")
             return 0 if result["status"] == "succeeded" else 1
