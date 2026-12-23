@@ -1,0 +1,82 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from runledger.model import WorkflowError, load_workflow
+
+
+class WorkflowTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.manifest = self.root / "workflow.json"
+
+    def load(self, tasks):
+        self.manifest.write_text(json.dumps({"tasks": tasks}), encoding="utf-8")
+        return load_workflow(self.manifest)
+
+    def test_orders_shared_dependencies_once(self):
+        workflow = self.load({
+            "finish": {"argv": ["finish"], "depends_on": ["left", "right"]},
+            "left": {"argv": ["left"], "depends_on": ["start"]},
+            "right": {"argv": ["right"], "depends_on": ["start"]},
+            "start": {"argv": ["start"]},
+        })
+        self.assertEqual(workflow.plan(["finish"]), ["start", "left", "right", "finish"])
+        self.assertEqual(workflow.plan(["right"]), ["start", "right"])
+
+    def test_rejects_cycles_and_missing_dependencies(self):
+        with self.assertRaisesRegex(WorkflowError, "circular"):
+            self.load({
+                "one": {"argv": ["one"], "depends_on": ["two"]},
+                "two": {"argv": ["two"], "depends_on": ["one"]},
+            })
+        with self.assertRaisesRegex(WorkflowError, "desconocida"):
+            self.load({"one": {"argv": ["one"], "depends_on": ["missing"]}})
+
+    def test_rejects_unsafe_paths(self):
+        for path in ("../outside", "/tmp/file", ".runledger/state", "a/../b", "a\\b"):
+            with self.subTest(path=path), self.assertRaises(WorkflowError):
+                self.load({"one": {"argv": ["one"], "inputs": [path]}})
+
+    def test_rejects_symlink_escape(self):
+        with tempfile.TemporaryDirectory() as external:
+            (self.root / "link").symlink_to(external, target_is_directory=True)
+            with self.assertRaisesRegex(WorkflowError, "sale"):
+                self.load({"one": {"argv": ["one"], "outputs": ["link/file"]}})
+
+    def test_requires_dependency_for_generated_input(self):
+        tasks = {
+            "build": {"argv": ["build"], "outputs": ["artifact"]},
+            "read": {"argv": ["read"], "inputs": ["artifact"]},
+        }
+        with self.assertRaisesRegex(WorkflowError, "debe depender"):
+            self.load(tasks)
+        tasks["read"]["depends_on"] = ["build"]
+        self.assertEqual(self.load(tasks).plan(["read"]), ["build", "read"])
+
+    def test_rejects_shared_output_and_invalid_cache(self):
+        with self.assertRaisesRegex(WorkflowError, "compartida"):
+            self.load({
+                "a": {"argv": ["a"], "outputs": ["x"]},
+                "b": {"argv": ["b"], "outputs": ["x"]},
+            })
+        with self.assertRaisesRegex(WorkflowError, "cache"):
+            self.load({"a": {"argv": ["a"], "cache": True}})
+
+    def test_rejects_duplicate_json_keys(self):
+        self.manifest.write_text('{"tasks":{"a":{"argv":["a"],"argv":["b"]}}}')
+        with self.assertRaisesRegex(WorkflowError, "duplicada"):
+            load_workflow(self.manifest)
+
+    def test_rejects_invalid_fields_and_timeout(self):
+        for fields in ({"argv": []}, {"argv": ["a"], "unknown": 1},
+                       {"argv": ["a"], "timeout": -1}, {"argv": ["a"], "env": {"A=B": "c"}}):
+            with self.subTest(fields=fields), self.assertRaises(WorkflowError):
+                self.load({"a": fields})
+
+
+if __name__ == "__main__":
+    unittest.main()
