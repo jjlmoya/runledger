@@ -33,6 +33,12 @@ class CliTests(unittest.TestCase):
         show = self.cli("show", record["id"][:8], "--root", self.root)
         self.assertEqual(json.loads(show.stdout), record)
 
+    def test_jobs_option_is_validated(self):
+        result = self.cli("run", self.manifest, "--jobs", "2", "--json")
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(json.loads(result.stdout)["jobs"], 2)
+        self.assertEqual(self.cli("run", self.manifest, "--jobs", "0").returncode, 2)
+
     def test_prune_defaults_to_preview(self):
         result = self.cli("prune", "--root", self.root, "--json")
         self.assertEqual(result.returncode, 0)

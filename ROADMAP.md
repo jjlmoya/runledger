@@ -9,7 +9,7 @@ Las prioridades pueden cambiar cuando las pruebas o el uso del ejemplo revelen u
 - [x] Añadir validación del flujo sin ejecutar comandos y diagnósticos útiles para herramientas externas.
 - [x] Conservar artefactos en un almacén por contenido y permitir su restauración explícita.
 - [x] Añadir una limpieza explícita de artefactos sin referencias con vista previa.
-- [ ] Ejecutar tareas independientes en paralelo con un límite configurable.
+- [x] Ejecutar tareas independientes en paralelo con un límite configurable.
 - [ ] Reanudar una ejecución fallida después de comprobar los resultados previos.
 - [ ] Comprobar la instalación y las rutas en distintas plataformas.
 

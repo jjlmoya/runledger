@@ -49,6 +49,8 @@ El archivo JSON contiene un objeto `tasks`. Cada tarea requiere una lista `argv`
 - `env` añade variables de entorno explícitas. Solo se hereda `PATH` y, en Windows, `SYSTEMROOT`. La huella incluye el entorno utilizado, el ejecutable, las entradas y los resultados de las dependencias.
 - `timeout` indica el tiempo máximo del proceso en segundos.
 
+La opción `run --jobs 2` permite ejecutar hasta dos tareas independientes a la vez. El valor predeterminado es 1. Si una tarea falla, no se inician más tareas y se espera a las que ya estaban en ejecución. Declara las dependencias de cualquier archivo compartido y evita efectos externos simultáneos. Una interrupción puede esperar a que terminen las tareas activas.
+
 Los comandos se ejecutan sin intérprete de órdenes y con el directorio del flujo como directorio de trabajo. Ejecuta únicamente flujos de confianza. Las tareas tienen los permisos de tu usuario y pueden modificar archivos o acceder a la red.
 
 Para recuperar salidas desde el almacén local usa `--restore`.
