@@ -15,7 +15,7 @@ python3 -m runledger run examples/basic/workflow.json report
 python3 -m runledger history --root examples/basic
 ```
 
-La primera ejecución genera `examples/basic/build/summary.json` y `report.md`. La segunda reutiliza ambos resultados si las entradas y salidas siguen coincidiendo. Consulta una ejecución con `python3 -m runledger show ID --root examples/basic`. El identificador admite un prefijo único. Usa `python3 -m runledger verify ID --root examples/basic` para comprobar los archivos actuales frente a las huellas guardadas.
+La primera ejecución genera `examples/basic/build/summary.json` y `report.md`. La segunda reutiliza ambos resultados si las entradas y salidas siguen coincidiendo. Consulta una ejecución con `python3 -m runledger show ID --root examples/basic`. El identificador admite un prefijo único. Usa `python3 -m runledger verify ID --root examples/basic` para comprobar los archivos actuales frente a las huellas y los permisos guardados. Los registros antiguos pueden contener solo huellas.
 
 Para instalar el comando en un entorno virtual
 
@@ -80,6 +80,10 @@ La caché depende de que declares todas las entradas relevantes. Las tareas que 
 ```sh
 python3 -m runledger validate examples/basic/workflow.json --json
 ```
+
+Para obtener el esquema usado por los editores ejecuta `python3 -m runledger schema`. El archivo también está disponible en [runledger/workflow.schema.json](runledger/workflow.schema.json).
+
+El esquema describe la estructura del documento. La validación de Runledger comprueba además las rutas, las dependencias y los ciclos.
 
 La validación comprueba el documento, las rutas y las dependencias sin ejecutar comandos ni crear registros. Devuelve `valid`, `diagnostics` y, si el flujo es válido, `order`. Un diagnóstico incluye `code`, `message` y `location` como puntero JSON cuando se conoce. Los errores de sintaxis incluyen también `line` y `column`. Se informa del primer error y el proceso devuelve 2 si el documento no es válido.
 

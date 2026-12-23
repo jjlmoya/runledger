@@ -26,7 +26,7 @@ def verify_run(identifier: str, root: str | Path = ".") -> dict[str, Any]:
                 else:
                     item["actual"] = digest_file(path)
                     item["status"] = "match" if item["actual"] == expected else "changed"
-                    modes = task.get("output_modes", {})
+                    modes = task.get("output_modes") or {}
                     if name in modes:
                         item["expected_mode"] = modes[name]
                         item["actual_mode"] = path.stat().st_mode & 0o777
