@@ -48,6 +48,7 @@ El archivo JSON contiene un objeto `tasks`. Cada tarea requiere una lista `argv`
 - `depends_on` enumera las tareas previas. Una entrada producida por otra tarea requiere una dependencia directa o transitiva.
 - `inputs` y `outputs` contienen rutas de archivos relativas al directorio del flujo. Las rutas fuera del proyecto y las del estado interno se rechazan.
 - `cache` está desactivado por defecto y requiere al menos una salida. Se comprueban los hashes de las salidas existentes antes de reutilizarlas. Si faltan o han cambiado, la tarea vuelve a ejecutarse.
+- En macOS y Windows se rechazan nombres de tareas o salidas que solo difieren en mayúsculas. En Windows se rechazan también los [nombres reservados y caracteres no válidos](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file).
 - `env` añade variables de entorno explícitas. Solo se hereda `PATH` y, en Windows, `SYSTEMROOT`. La huella incluye el entorno utilizado, el ejecutable, las entradas y los resultados de las dependencias.
 - `timeout` indica el tiempo máximo del proceso en segundos.
 
