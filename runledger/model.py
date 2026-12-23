@@ -12,6 +12,25 @@ from typing import Any
 class WorkflowError(ValueError):
     """An invalid workflow or an unsafe workflow path."""
 
+    def __init__(self, message: str, *, code: str = "invalid_workflow",
+                 location: str | None = None, line: int | None = None,
+                 column: int | None = None):
+        super().__init__(message)
+        self.code = code
+        self.location = location
+        self.line = line
+        self.column = column
+
+    def diagnostic(self) -> dict[str, Any]:
+        result = {"code": self.code, "message": str(self), "location": self.location}
+        if self.line is not None:
+            result.update(line=self.line, column=self.column)
+        return result
+
+
+def _pointer(*parts: str) -> str:
+    return "".join("/" + part.replace("~", "~0").replace("/", "~1") for part in parts)
+
 
 @dataclass(frozen=True)
 class Task:
@@ -33,15 +52,15 @@ class Workflow:
     def path(self, value: str) -> Path:
         """Resolve a declared file without allowing it to leave the project."""
         if not value or "\\" in value:
-            raise WorkflowError(f"Ruta de archivo no válida: {value!r}")
+            raise WorkflowError(f"Ruta de archivo no válida: {value!r}", code="unsafe_path")
         relative = Path(value)
         if relative.is_absolute() or any(part in (".", "..") for part in value.split("/")):
-            raise WorkflowError(f"La ruta debe ser relativa y sin '..': {value!r}")
+            raise WorkflowError(f"La ruta debe ser relativa y sin '..': {value!r}", code="unsafe_path")
         if relative.parts[0] == ".runledger":
-            raise WorkflowError(f"La ruta está reservada: {value!r}")
+            raise WorkflowError(f"La ruta está reservada: {value!r}", code="unsafe_path")
         resolved = (self.root / relative).resolve()
         if not resolved.is_relative_to(self.root):
-            raise WorkflowError(f"La ruta sale del proyecto: {value!r}")
+            raise WorkflowError(f"La ruta sale del proyecto: {value!r}", code="unsafe_path")
         return resolved
 
     def plan(self, targets: list[str] | None = None) -> list[str]:
@@ -53,10 +72,12 @@ class Workflow:
 
         def visit(name: str) -> None:
             if name not in self.tasks:
-                raise WorkflowError(f"Tarea desconocida: {name}")
+                location = _pointer("tasks", stack[-1], "depends_on") if stack else None
+                raise WorkflowError(f"Tarea desconocida: {name}", code="unknown_task", location=location)
             if state.get(name) == 1:
                 cycle = stack[stack.index(name):] + [name]
-                raise WorkflowError("Dependencia circular: " + " -> ".join(cycle))
+                raise WorkflowError("Dependencia circular: " + " -> ".join(cycle),
+                                    code="dependency_cycle", location=_pointer("tasks", name, "depends_on"))
             if state.get(name) == 2:
                 return
             state[name] = 1
@@ -76,18 +97,18 @@ def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     result = {}
     for key, value in pairs:
         if key in result:
-            raise WorkflowError(f"Clave JSON duplicada: {key}")
+            raise WorkflowError(f"Clave JSON duplicada: {key}", code="duplicate_key")
         result[key] = value
     return result
 
 
-def _strings(value: Any, label: str, *, nonempty: bool = False) -> tuple[str, ...]:
+def _strings(value: Any, label: str, *, location: str, nonempty: bool = False) -> tuple[str, ...]:
     if not isinstance(value, list) or any(
         not isinstance(item, str) or not item or "\0" in item for item in value
     ):
-        raise WorkflowError(f"{label} debe ser una lista de cadenas no vacías")
+        raise WorkflowError(f"{label} debe ser una lista de cadenas no vacías", code="invalid_list", location=location)
     if nonempty and not value:
-        raise WorkflowError(f"{label} no puede estar vacío")
+        raise WorkflowError(f"{label} no puede estar vacío", code="empty_list", location=location)
     return tuple(value)
 
 
@@ -95,56 +116,67 @@ def load_workflow(filename: str | Path) -> Workflow:
     path = Path(filename).resolve()
     try:
         data = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_unique_object)
-    except (OSError, json.JSONDecodeError, UnicodeError) as exc:
-        raise WorkflowError(f"No se pudo leer {path}: {exc}") from exc
+    except json.JSONDecodeError as exc:
+        raise WorkflowError(f"JSON no válido: {exc.msg}", code="invalid_json",
+                            line=exc.lineno, column=exc.colno) from exc
+    except UnicodeError as exc:
+        raise WorkflowError(f"Codificación no válida en {path}: {exc}", code="invalid_encoding") from exc
+    except OSError as exc:
+        raise WorkflowError(f"No se pudo leer {path}: {exc}", code="read_error") from exc
     if not isinstance(data, dict) or set(data) != {"tasks"}:
-        raise WorkflowError("El documento debe contener únicamente la clave 'tasks'")
+        raise WorkflowError("El documento debe contener únicamente la clave 'tasks'", code="invalid_structure", location="")
     raw_tasks = data["tasks"]
     if not isinstance(raw_tasks, dict) or not raw_tasks:
-        raise WorkflowError("'tasks' debe ser un objeto no vacío")
+        raise WorkflowError("'tasks' debe ser un objeto no vacío", code="invalid_structure", location="/tasks")
 
     tasks: dict[str, Task] = {}
     allowed = {"argv", "depends_on", "inputs", "outputs", "env", "cache", "timeout"}
     for name, raw in raw_tasks.items():
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", name):
-            raise WorkflowError(f"Nombre de tarea no válido: {name!r}")
+            raise WorkflowError(f"Nombre de tarea no válido: {name!r}", code="invalid_task_name", location=_pointer("tasks", name))
         if not isinstance(raw, dict) or set(raw) - allowed:
-            raise WorkflowError(f"Campos no válidos en la tarea {name}")
-        argv = _strings(raw.get("argv"), f"{name}.argv", nonempty=True)
-        depends = _strings(raw.get("depends_on", []), f"{name}.depends_on")
-        inputs = _strings(raw.get("inputs", []), f"{name}.inputs")
-        outputs = _strings(raw.get("outputs", []), f"{name}.outputs")
+            raise WorkflowError(f"Campos no válidos en la tarea {name}", code="invalid_fields", location=_pointer("tasks", name))
+        argv = _strings(raw.get("argv"), f"{name}.argv", location=_pointer("tasks", name, "argv"), nonempty=True)
+        depends = _strings(raw.get("depends_on", []), f"{name}.depends_on", location=_pointer("tasks", name, "depends_on"))
+        inputs = _strings(raw.get("inputs", []), f"{name}.inputs", location=_pointer("tasks", name, "inputs"))
+        outputs = _strings(raw.get("outputs", []), f"{name}.outputs", location=_pointer("tasks", name, "outputs"))
         if any(len(set(items)) != len(items) for items in (depends, inputs, outputs)):
-            raise WorkflowError(f"Hay elementos duplicados en la tarea {name}")
+            raise WorkflowError(f"Hay elementos duplicados en la tarea {name}", code="duplicate_item", location=_pointer("tasks", name))
         if set(inputs) & set(outputs):
-            raise WorkflowError(f"Una tarea no puede leer y escribir el mismo archivo: {name}")
+            raise WorkflowError(f"Una tarea no puede leer y escribir el mismo archivo: {name}", code="input_output_overlap", location=_pointer("tasks", name))
         env = raw.get("env", {})
         if not isinstance(env, dict) or any(
             not isinstance(k, str) or not k or "=" in k or "\0" in k
             or not isinstance(v, str) or "\0" in v
             for k, v in env.items()
         ):
-            raise WorkflowError(f"{name}.env debe contener variables de entorno válidas")
+            raise WorkflowError(f"{name}.env debe contener variables de entorno válidas", code="invalid_env", location=_pointer("tasks", name, "env"))
         cache = raw.get("cache", False)
         if not isinstance(cache, bool) or (cache and not outputs):
-            raise WorkflowError(f"{name}.cache requiere un booleano y archivos de salida")
+            raise WorkflowError(f"{name}.cache requiere un booleano y archivos de salida", code="invalid_cache", location=_pointer("tasks", name, "cache"))
         timeout = raw.get("timeout")
         if timeout is not None and (
             isinstance(timeout, bool) or not isinstance(timeout, (int, float))
             or not 0 < timeout < float("inf")
         ):
-            raise WorkflowError(f"{name}.timeout debe ser un número positivo finito")
+            raise WorkflowError(f"{name}.timeout debe ser un número positivo finito", code="invalid_timeout", location=_pointer("tasks", name, "timeout"))
         tasks[name] = Task(name, argv, depends, inputs, outputs, env, cache, timeout)
 
     workflow = Workflow(path.parent, tasks)
     owners: dict[Path, str] = {}
     for task in tasks.values():
-        for item in task.inputs:
-            workflow.path(item)
+        for field, names in (("inputs", task.inputs), ("outputs", task.outputs)):
+            for index, item in enumerate(names):
+                try:
+                    workflow.path(item)
+                except WorkflowError as exc:
+                    exc.location = _pointer("tasks", task.name, field, str(index))
+                    raise
         for item in task.outputs:
             resolved = workflow.path(item)
             if resolved in owners:
-                raise WorkflowError(f"Salida compartida por {owners[resolved]} y {task.name}: {item}")
+                raise WorkflowError(f"Salida compartida por {owners[resolved]} y {task.name}: {item}",
+                                    code="duplicate_output", location=_pointer("tasks", task.name, "outputs"))
             owners[resolved] = task.name
     workflow.plan()
     for task in tasks.values():
@@ -152,5 +184,6 @@ def load_workflow(filename: str | Path) -> Workflow:
         for item in task.inputs:
             producer = owners.get(workflow.path(item))
             if producer and producer not in ancestors:
-                raise WorkflowError(f"{task.name} debe depender de {producer} para leer {item}")
+                raise WorkflowError(f"{task.name} debe depender de {producer} para leer {item}",
+                                    code="missing_dependency", location=_pointer("tasks", task.name, "inputs"))
     return workflow
