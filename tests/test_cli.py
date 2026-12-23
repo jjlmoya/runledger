@@ -33,6 +33,11 @@ class CliTests(unittest.TestCase):
         show = self.cli("show", record["id"][:8], "--root", self.root)
         self.assertEqual(json.loads(show.stdout), record)
 
+    def test_explain_shows_cache_reason(self):
+        result = self.cli("run", self.manifest, "--explain")
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("caché: disabled", result.stdout)
+
     def test_verify_reports_no_outputs(self):
         record = json.loads(self.cli("run", self.manifest, "--json").stdout)
         result = self.cli("verify", record["id"], "--root", self.root, "--json")
