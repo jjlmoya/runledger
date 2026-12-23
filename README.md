@@ -54,6 +54,8 @@ El archivo JSON contiene un objeto `tasks`. Cada tarea requiere una lista `argv`
 
 La opción `run --jobs 2` permite ejecutar hasta dos tareas independientes a la vez. El valor predeterminado es 1. Si una tarea falla, no se inician más tareas y se espera a las que ya estaban en ejecución. Declara las dependencias de cualquier archivo compartido y evita efectos externos simultáneos. Al interrumpir, Runledger termina los procesos directos activos. Los procesos secundarios que estos creen pueden seguir ejecutándose.
 
+Runledger busca el ejecutable en el `PATH` de la tarea y utiliza la ruta encontrada para calcular la huella y lanzar el proceso. Las rutas relativas se interpretan desde el directorio del flujo. En Windows, `PATHEXT` puede configurarse en `env`. Los archivos `.bat` y `.cmd` requieren invocar explícitamente su intérprete. La resolución explícita evita diferencias de búsqueda descritas en la [documentación de subprocess](https://docs.python.org/3/library/subprocess.html#popen-constructor).
+
 Los comandos se ejecutan sin intérprete de órdenes y con el directorio del flujo como directorio de trabajo. Ejecuta únicamente flujos de confianza. Las tareas tienen los permisos de tu usuario y pueden modificar archivos o acceder a la red.
 
 Para recuperar salidas desde el almacén local usa `--restore`.
@@ -108,7 +110,7 @@ Los registros quedan en `.runledger/runs/` dentro del directorio del flujo. Cada
 
 Para comparar dos ejecuciones usa `python3 -m runledger diff ID_ANTERIOR ID_NUEVO --root DIRECTORIO`. Añade `--json` para consultar los campos y las rutas que cambiaron. Los registros antiguos pueden carecer de procedencia y se señalan como desconocidos.
 
-Los registros pueden contener información sensible en los argumentos o en la salida de los comandos. Evita pasar secretos como argumentos.
+Los registros pueden contener información sensible en las rutas locales, los argumentos o la salida de los comandos. Evita pasar secretos como argumentos.
 
 Los comandos `plan`, `run`, `history` y `verify` aceptan `--json`. La verificación devuelve 1 si la ejecución está incompleta, carece de salidas o sus archivos ya no coinciden. El proceso devuelve 0 si termina correctamente, 1 si falla una tarea y 2 si el flujo o la invocación son inválidos.
 

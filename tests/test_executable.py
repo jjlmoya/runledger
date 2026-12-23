@@ -6,6 +6,7 @@ from pathlib import Path
 
 from runledger.engine import run_workflow
 from runledger.executable import resolve_executable
+from runledger.fingerprint import executable_snapshot
 from runledger.model import WorkflowError, load_workflow
 
 
@@ -26,6 +27,22 @@ class ExecutableTests(unittest.TestCase):
         (self.bin / "batch.CMD").write_text("echo test")
         with self.assertRaisesRegex(WorkflowError, "intérprete"):
             resolve_executable(self.root, "batch", env, windows=True)
+
+    @unittest.skipIf(os.name == "nt", "Permisos POSIX")
+    def test_same_content_at_different_paths_changes_snapshot(self):
+        first = self.root / "first"
+        first.mkdir()
+        original = self.bin / "tool"
+        original.write_text("same")
+        original.chmod(0o755)
+        env = {"PATH": os.pathsep.join(("first", "bin"))}
+        before = executable_snapshot(self.root, "tool", env)
+        replacement = first / "tool"
+        replacement.write_text("same")
+        replacement.chmod(0o755)
+        after = executable_snapshot(self.root, "tool", env)
+        self.assertEqual(before["sha256"], after["sha256"])
+        self.assertNotEqual(before["path"], after["path"])
 
     @unittest.skipIf(os.name == "nt", "Script POSIX")
     def test_execution_uses_the_same_path_as_the_fingerprint(self):

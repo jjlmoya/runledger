@@ -54,15 +54,16 @@ def task_environment(task: Task) -> dict[str, str]:
 def executable_snapshot(root: Path, argv0: str, env: dict[str, str]) -> dict[str, Any]:
     executable = resolve_executable(root, argv0, env)
     if executable is not None:
-        return {"sha256": digest_file(executable), "mode": executable.stat().st_mode & 0o777}
-    return {"sha256": None, "mode": None}
+        return {"path": str(executable), "sha256": digest_file(executable),
+                "mode": executable.stat().st_mode & 0o777}
+    return {"path": None, "sha256": None, "mode": None}
 
 
 def task_snapshot(
     workflow: Workflow, task: Task, previous: dict[str, dict[str, Any]], env: dict[str, str]
 ) -> dict[str, Any]:
     return {
-        "format": 3,
+        "format": 4,
         "root": str(workflow.root),
         "platform": platform.platform(),
         "task": task.name,
