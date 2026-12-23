@@ -74,6 +74,8 @@ python3 -m runledger run examples/basic/workflow.json report --explain
 
 El historial y la salida de `run --json` incluyen `cache.reason` y `cache.paths` por tarea. Los motivos posibles son `hit`, `missing_entry`, `invalid_entry`, `unreadable_entry`, `missing_outputs`, `changed_outputs`, `unreadable_outputs`, `disabled`, `forced`, `restored` y `artifact_unavailable`. Un registro con `not_checked` indica que la tarea falló antes de consultar la caché. `missing_entry` puede indicar una huella nueva.
 
+Al terminar un comando, Runledger vuelve a comprobar las entradas y el ejecutable. Si detecta cambios, marca la tarea como fallida y evita guardar su resultado en caché. Los archivos que el comando haya escrito permanecen disponibles para inspección. La comprobación compara los estados inicial y final.
+
 La caché depende de que declares todas las entradas relevantes. Las tareas que dependen de la hora, de servicios externos o de otros estados cambiantes suelen requerir `cache: false`. Usa `--no-cache` para forzar una ejecución.
 
 ## Validación

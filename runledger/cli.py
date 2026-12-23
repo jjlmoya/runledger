@@ -104,6 +104,8 @@ def main(argv: list[str] | None = None) -> int:
                         print(f"    caché: {decision['reason']}" + (f" ({detail})" if detail else ""))
                     if "error" in task:
                         print(f"    {task['error']}")
+                    if "snapshot_changes" in task:
+                        print("    Cambios: " + ", ".join(task["snapshot_changes"]))
             return 0 if result["status"] == "succeeded" else 1
         if args.command == "prune":
             result = prune_artifacts(args.root, apply=args.apply)
