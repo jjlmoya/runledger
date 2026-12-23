@@ -27,6 +27,8 @@ python3 -m venv .venv
 
 ## Definir un flujo
 
+En Windows, activa el entorno con `.venv\Scripts\Activate.ps1` y ejecuta `python -m pip install -e .`. La instalación también puede realizarse con `python -m pip install .` desde el repositorio.
+
 El archivo JSON contiene un objeto `tasks`. Cada tarea requiere una lista `argv` con el programa y sus argumentos.
 
 ```json
