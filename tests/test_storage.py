@@ -28,15 +28,22 @@ class StorageTests(unittest.TestCase):
 
     def test_atomic_records_and_unique_prefixes(self):
         runs = storage_path(self.root) / "runs"
-        for identifier, date in (("abcd0000", "2026-01-01"), ("abcd1111", "2026-02-01")):
+        for identifier, date in (("abcd" + "0" * 28, "2026-01-01"), ("abcd" + "1" * 28, "2026-02-01")):
             directory = runs / identifier
             directory.mkdir(parents=True)
-            write_json(directory / "record.json", {"id": identifier, "started_at": date})
-        self.assertEqual([r["id"] for r in history(self.root)], ["abcd1111", "abcd0000"])
-        self.assertEqual(show_run("abcd0", self.root)["id"], "abcd0000")
+            write_json(directory / "record.json", {"id": identifier, "started_at": date, "status": "succeeded", "tasks": []})
+        self.assertEqual([r["id"] for r in history(self.root)], ["abcd" + "1" * 28, "abcd" + "0" * 28])
+        self.assertEqual(show_run("abcd0", self.root)["id"], "abcd" + "0" * 28)
         with self.assertRaisesRegex(WorkflowError, "ambiguo"):
             show_run("abcd", self.root)
         self.assertFalse(list(runs.glob("*/*.tmp")))
+
+    def test_history_skips_malformed_records(self):
+        directory = storage_path(self.root) / "runs" / ("a" * 32)
+        directory.mkdir(parents=True)
+        for record in ({}, [], {"id": "a" * 32, "started_at": 123}):
+            write_json(directory / "record.json", record)
+            self.assertEqual(history(self.root), [])
 
     def test_rejects_storage_symlink(self):
         with tempfile.TemporaryDirectory() as external:

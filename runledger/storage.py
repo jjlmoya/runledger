@@ -58,6 +58,24 @@ def run_lock(storage: Path) -> Iterator[None]:
         lock.unlink(missing_ok=True)
 
 
+def _valid_record(record: Any, directory: str) -> bool:
+    if not isinstance(record, dict):
+        return False
+    if (not re.fullmatch(r"[0-9a-f]{32}", directory)
+            or record.get("id") != directory
+            or record.get("status") not in ("running", "succeeded", "failed", "interrupted")
+            or not isinstance(record.get("started_at"), str)
+            or not isinstance(record.get("tasks"), list)):
+        return False
+    for task in record["tasks"]:
+        if (not isinstance(task, dict) or not isinstance(task.get("name"), str)
+                or task.get("status") not in (
+                    "running", "succeeded", "failed", "interrupted", "cached", "restored", "resumed"
+                ) or not isinstance(task.get("outputs"), dict)):
+            return False
+    return True
+
+
 def history(root: str | Path = ".") -> list[dict[str, Any]]:
     storage = storage_path(Path(root))
     runs = storage / "runs"
@@ -65,8 +83,12 @@ def history(root: str | Path = ".") -> list[dict[str, Any]]:
         return []
     records = []
     for path in runs.glob("*/record.json"):
+        if path.parent.is_symlink() or path.is_symlink():
+            continue
         try:
-            records.append(json.loads(path.read_text(encoding="utf-8")))
+            record = json.loads(path.read_text(encoding="utf-8"))
+            if _valid_record(record, path.parent.name):
+                records.append(record)
         except (OSError, ValueError):
             continue
     return sorted(records, key=lambda item: item["started_at"], reverse=True)
