@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import subprocess
+from threading import Event
 import time
 from pathlib import Path
 from typing import Any
@@ -11,6 +12,7 @@ from .artifacts import ArtifactStore, capture_outputs, restore_outputs
 from .cache import CacheDecision, inspect_entry
 from .fingerprint import fingerprint_task, hash_files, task_environment
 from .model import Task, Workflow, WorkflowError
+from .process import run_process
 from .storage import write_json
 from .resume import matches
 
@@ -19,7 +21,7 @@ def execute_task(
     workflow: Workflow, task: Task, previous: dict[str, dict[str, Any]],
     run_dir: Path, cache: Path, artifacts: ArtifactStore, run_id: str,
     result: dict[str, Any], *, use_cache: bool, restore: bool,
-    resume_candidate: dict[str, Any] | None = None,
+    resume_candidate: dict[str, Any] | None = None, cancelled: Event | None = None,
 ) -> dict[str, Any]:
     name = task.name
     started = time.monotonic()
@@ -61,14 +63,13 @@ def execute_task(
             result["stdout"] = stdout_path.name
             result["stderr"] = stderr_path.name
             with stdout_path.open("wb") as stdout, stderr_path.open("wb") as stderr:
-                completed = subprocess.run(
-                    task.argv, cwd=workflow.root, env=env,
-                    stdout=stdout, stderr=stderr, timeout=task.timeout,
-                    check=False, shell=False,
+                returncode = run_process(
+                    task.argv, cwd=workflow.root, env=env, stdout=stdout, stderr=stderr,
+                    timeout=task.timeout, cancelled=cancelled,
                 )
-            result["returncode"] = completed.returncode
-            if completed.returncode != 0:
-                raise WorkflowError(f"El comando terminó con código {completed.returncode}")
+            result["returncode"] = returncode
+            if returncode != 0:
+                raise WorkflowError(f"El comando terminó con código {returncode}")
             result["outputs"] = hash_files(workflow, task.outputs)
             result["status"] = "succeeded"
             if task.cache:

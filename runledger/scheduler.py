@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from pathlib import Path
+from threading import Event
 from typing import Any
 
 from .artifacts import ArtifactStore
@@ -28,38 +29,43 @@ def run_parallel(
     completed: dict[str, dict[str, Any]] = {}
     running = {}
     failed = False
+    cancelled = Event()
     with ThreadPoolExecutor(max_workers=jobs) as pool:
-        while pending or running:
-            if not failed:
-                for name in order:
-                    if len(running) >= jobs:
-                        break
-                    task = workflow.tasks[name]
-                    if name not in pending or not all(dep in completed for dep in task.depends_on):
-                        continue
-                    pending.remove(name)
-                    result = new_result(name)
-                    placeholder = new_result(name)
-                    record["tasks"].append(placeholder)
-                    write_json(record_path, record)
-                    dependencies = {dep: completed[dep] for dep in task.depends_on}
-                    future = pool.submit(
-                        execute_task, workflow, task, dependencies, run_dir, cache,
-                        artifacts, record["id"], result, use_cache=use_cache, restore=restore,
-                        resume_candidate=candidates.get(name),
-                    )
-                    running[future] = placeholder
-            if not running:
-                break
-            done, _ = wait(running, return_when=FIRST_COMPLETED)
-            for future in done:
-                placeholder = running.pop(future)
-                result = future.result()
-                placeholder.update(result)
-                completed[result["name"]] = result
-                if result["status"] == "failed":
-                    failed = True
-            write_json(record_path, record)
+        try:
+            while pending or running:
+                if not failed:
+                    for name in order:
+                        if len(running) >= jobs:
+                            break
+                        task = workflow.tasks[name]
+                        if name not in pending or not all(dep in completed for dep in task.depends_on):
+                            continue
+                        pending.remove(name)
+                        result = new_result(name)
+                        placeholder = new_result(name)
+                        record["tasks"].append(placeholder)
+                        write_json(record_path, record)
+                        dependencies = {dep: completed[dep] for dep in task.depends_on}
+                        future = pool.submit(
+                            execute_task, workflow, task, dependencies, run_dir, cache,
+                            artifacts, record["id"], result, use_cache=use_cache, restore=restore,
+                            resume_candidate=candidates.get(name), cancelled=cancelled,
+                        )
+                        running[future] = placeholder
+                if not running:
+                    break
+                done, _ = wait(running, return_when=FIRST_COMPLETED)
+                for future in done:
+                    placeholder = running.pop(future)
+                    result = future.result()
+                    placeholder.update(result)
+                    completed[result["name"]] = result
+                    if result["status"] == "failed":
+                        failed = True
+                write_json(record_path, record)
+        except BaseException:
+            cancelled.set()
+            raise
     positions = {name: index for index, name in enumerate(order)}
     record["tasks"].sort(key=lambda item: positions[item["name"]])
     return not failed and not pending
