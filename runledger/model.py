@@ -58,9 +58,14 @@ class Workflow:
             raise WorkflowError(f"La ruta debe ser relativa y sin '..': {value!r}", code="unsafe_path")
         if relative.parts[0] == ".runledger":
             raise WorkflowError(f"La ruta está reservada: {value!r}", code="unsafe_path")
-        resolved = (self.root / relative).resolve()
+        try:
+            resolved = (self.root / relative).resolve()
+        except (OSError, RuntimeError) as exc:
+            raise WorkflowError(f"No se pudo resolver la ruta: {value!r}", code="unsafe_path") from exc
         if not resolved.is_relative_to(self.root):
             raise WorkflowError(f"La ruta sale del proyecto: {value!r}", code="unsafe_path")
+        if resolved.is_relative_to(self.root / ".runledger"):
+            raise WorkflowError(f"La ruta está reservada: {value!r}", code="unsafe_path")
         return resolved
 
     def plan(self, targets: list[str] | None = None) -> list[str]:

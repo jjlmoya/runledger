@@ -84,9 +84,9 @@ def restore_outputs(store: ArtifactStore, workflow: Workflow, outputs: dict[str,
             current = current.parent
         if destination.exists() and not destination.is_file():
             raise WorkflowError(f"El destino no es un archivo: {name}")
-        if not store.contains(digest):
-            return False
         destinations[name] = destination
+    if not all(store.contains(digest) for digest in outputs.values()):
+        return False
     for name, destination in destinations.items():
         store.restore(outputs[name], destination, modes[name])
     return True

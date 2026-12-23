@@ -47,6 +47,14 @@ class WorkflowTests(unittest.TestCase):
             with self.assertRaisesRegex(WorkflowError, "sale"):
                 self.load({"one": {"argv": ["one"], "outputs": ["link/file"]}})
 
+    def test_rejects_links_to_internal_state_and_loops(self):
+        (self.root / ".runledger").mkdir()
+        (self.root / "state-link").symlink_to(self.root / ".runledger", target_is_directory=True)
+        (self.root / "loop").symlink_to("loop")
+        for path in ("state-link/file", "loop"):
+            with self.subTest(path=path), self.assertRaises(WorkflowError):
+                self.load({"one": {"argv": ["one"], "outputs": [path]}})
+
     def test_requires_dependency_for_generated_input(self):
         tasks = {
             "build": {"argv": ["build"], "outputs": ["artifact"]},
