@@ -10,7 +10,7 @@ from typing import Any
 
 from .artifacts import ArtifactStore, capture_outputs, restore_outputs
 from .cache import CacheDecision, inspect_entry
-from .fingerprint import file_modes, fingerprint_task, hash_files, task_environment
+from .fingerprint import digest_json, file_modes, hash_files, task_environment, task_snapshot
 from .model import Task, Workflow, WorkflowError
 from .process import run_process
 from .storage import write_json
@@ -27,8 +27,20 @@ def execute_task(
     started = time.monotonic()
     try:
         env = task_environment(task)
-        fingerprint = fingerprint_task(workflow, task, previous, env)
+        snapshot = task_snapshot(workflow, task, previous, env)
+        fingerprint = digest_json(snapshot)
         result["fingerprint"] = fingerprint
+        result["provenance"] = {
+            "argv": list(task.argv),
+            "inputs": snapshot["inputs"],
+            "dependencies": snapshot["dependencies"],
+            "environment_keys": sorted(env),
+            "environment_sha256": digest_json(env),
+            "executable_sha256": snapshot["executable"],
+            "platform": snapshot["platform"],
+            "outputs": list(task.outputs),
+            "timeout": task.timeout,
+        }
         if matches(resume_candidate, workflow, task, fingerprint):
             result.update(status="resumed", outputs=resume_candidate["task"]["outputs"],
                           output_modes=resume_candidate["task"]["output_modes"],

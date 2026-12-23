@@ -39,6 +39,8 @@ def run_workflow(
         record: dict[str, Any] = {
             "id": run_id, "status": "running", "started_at": now(),
             "finished_at": None, "targets": targets or [], "tasks": [], "jobs": jobs,
+            "workflow": {"file": workflow.source_name, "sha256": workflow.source_sha256},
+            "options": {"use_cache": use_cache, "restore": restore, "resume": resume},
         }
         write_json(record_path, record)
         previous: dict[str, dict[str, Any]] = {}
