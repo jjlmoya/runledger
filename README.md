@@ -66,6 +66,14 @@ La opción puede sobrescribir archivos de salida modificados. Antes de restaurar
 
 Para consultar artefactos sin referencias usa `python3 -m runledger prune --root DIRECTORIO`. Añade `--apply` para eliminarlos. La limpieza conserva las huellas citadas por la caché y el historial, y se detiene si no puede comprobar los registros. `--json` ofrece una salida estructurada.
 
+Para prever la reutilización de caché sin ejecutar comandos usa
+
+```sh
+python3 -m runledger preview examples/basic/workflow.json report --json
+```
+
+La vista previa indica `cached`, `execute`, `deferred` o `blocked`. Una tarea queda pendiente de evaluar si alguna dependencia va a ejecutarse. La previsión usa el estado actual y puede cambiar antes de ejecutar el flujo.
+
 Para ver las decisiones de caché durante una ejecución
 
 ```sh

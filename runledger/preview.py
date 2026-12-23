@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from .cache import inspect_entry
-from .fingerprint import digest_json, task_environment, task_snapshot
+from .fingerprint import digest_json, file_modes, task_environment, task_snapshot
 from .model import Workflow, WorkflowError
 from .storage import storage_path
 
@@ -38,7 +38,6 @@ def preview_workflow(workflow: Workflow, targets: list[str] | None = None) -> li
                                "output_modes": decision.record.get("modes")}
                 # Older cache entries have no recorded modes, so read the current files.
                 if known[name]["output_modes"] is None:
-                    from .fingerprint import file_modes
                     known[name]["output_modes"] = file_modes(workflow, task.outputs)
             else:
                 result["status"] = "execute"

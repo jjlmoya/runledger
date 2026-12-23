@@ -1,5 +1,6 @@
 import json
 import sys
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -29,6 +30,14 @@ class PreviewTests(unittest.TestCase):
         self.assertEqual([task["status"] for task in result], ["execute", "deferred", "blocked"])
         self.assertFalse((self.root / ".runledger").exists())
         self.assertFalse((self.root / "out").exists())
+
+    def test_cli_reports_blocked_inputs(self):
+        result = subprocess.run(
+            [sys.executable, "-m", "runledger", "preview", str(self.root / "flow.json"), "--json"],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(json.loads(result.stdout)[-1]["status"], "blocked")
 
     def test_preview_predicts_hits_and_defers_dirty_dependencies(self):
         run_workflow(self.workflow, ["read"])

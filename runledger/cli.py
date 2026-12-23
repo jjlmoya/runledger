@@ -13,6 +13,7 @@ from .engine import run_workflow
 from .storage import history, show_run
 from .model import WorkflowError, load_workflow
 from .maintenance import prune_artifacts
+from .preview import preview_workflow
 from .verify import verify_run
 from .validation import validate_workflow
 
@@ -33,6 +34,10 @@ def _parser() -> argparse.ArgumentParser:
             sub.add_argument("--resume", help="Reutilizar resultados verificados de una ejecución fallida")
             sub.add_argument("--jobs", type=int, default=1, help="Máximo de tareas simultáneas")
             sub.add_argument("--explain", action="store_true", help="Explicar las decisiones de caché")
+    sub = commands.add_parser("preview", help="Prever la reutilización sin ejecutar tareas")
+    sub.add_argument("workflow", help="Archivo JSON del flujo")
+    sub.add_argument("targets", nargs="*", help="Tareas finales, opcionales")
+    sub.add_argument("--json", action="store_true")
     commands.add_parser("schema", help="Mostrar el esquema JSON del flujo")
     sub = commands.add_parser("validate")
     sub.add_argument("workflow", help="Archivo JSON del flujo")
@@ -69,6 +74,14 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "schema":
             print(files("runledger").joinpath("workflow.schema.json").read_text(encoding="utf-8"), end="")
             return 0
+        if args.command == "preview":
+            result = preview_workflow(load_workflow(args.workflow), args.targets)
+            if args.json:
+                _json(result)
+            else:
+                for task in result:
+                    print(f"{task['name']}: {task['status']} ({task['reason']})")
+            return 1 if any(task["status"] == "blocked" for task in result) else 0
         if args.command == "validate":
             result = validate_workflow(args.workflow)
             if args.json:
