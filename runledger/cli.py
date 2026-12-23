@@ -10,6 +10,7 @@ from . import __version__
 from .engine import run_workflow
 from .storage import history, show_run
 from .model import WorkflowError, load_workflow
+from .verify import verify_run
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -29,6 +30,10 @@ def _parser() -> argparse.ArgumentParser:
     sub = commands.add_parser("show")
     sub.add_argument("id", help="Identificador completo o prefijo único")
     sub.add_argument("--root", default=".", help="Directorio del proyecto")
+    sub = commands.add_parser("verify")
+    sub.add_argument("id", help="Identificador completo o prefijo único")
+    sub.add_argument("--root", default=".", help="Directorio del proyecto")
+    sub.add_argument("--json", action="store_true")
     return parser
 
 
@@ -66,6 +71,15 @@ def main(argv: list[str] | None = None) -> int:
                 for record in records:
                     print(f"{record['id']}  {record['status']:11}  {record['started_at']}")
             return 0
+        if args.command == "verify":
+            result = verify_run(args.id, args.root)
+            if args.json:
+                _json(result)
+            else:
+                print(result["run_id"], result["status"])
+                for item in result["files"]:
+                    print(f"  {item['path']}: {item['status']}")
+            return 0 if result["status"] == "verified" else 1
         _json(show_run(args.id, args.root))
         return 0
     except (WorkflowError, OSError) as exc:

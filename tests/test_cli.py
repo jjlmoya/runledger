@@ -33,6 +33,12 @@ class CliTests(unittest.TestCase):
         show = self.cli("show", record["id"][:8], "--root", self.root)
         self.assertEqual(json.loads(show.stdout), record)
 
+    def test_verify_reports_no_outputs(self):
+        record = json.loads(self.cli("run", self.manifest, "--json").stdout)
+        result = self.cli("verify", record["id"], "--root", self.root, "--json")
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(json.loads(result.stdout)["status"], "no_outputs")
+
     def test_invalid_target_has_usage_error(self):
         result = self.cli("plan", self.manifest, "missing")
         self.assertEqual(result.returncode, 2)

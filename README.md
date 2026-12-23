@@ -15,7 +15,7 @@ python3 -m runledger run examples/basic/workflow.json report
 python3 -m runledger history --root examples/basic
 ```
 
-La primera ejecución genera `examples/basic/build/summary.json` y `report.md`. La segunda reutiliza ambos resultados si las entradas y salidas siguen coincidiendo. Consulta una ejecución con `python3 -m runledger show ID --root examples/basic`. El identificador admite un prefijo único.
+La primera ejecución genera `examples/basic/build/summary.json` y `report.md`. La segunda reutiliza ambos resultados si las entradas y salidas siguen coincidiendo. Consulta una ejecución con `python3 -m runledger show ID --root examples/basic`. El identificador admite un prefijo único. Usa `python3 -m runledger verify ID --root examples/basic` para comprobar los archivos actuales frente a las huellas guardadas.
 
 Para instalar el comando en un entorno virtual
 
@@ -57,7 +57,7 @@ La caché depende de que declares todas las entradas relevantes. Las tareas que 
 
 Los registros quedan en `.runledger/runs/` dentro del directorio del flujo. Cada registro incluye el estado, las huellas y las rutas de los archivos de salida estándar y error. Los registros pueden contener información sensible si los comandos la imprimen.
 
-Los comandos `plan`, `run` y `history` aceptan `--json`. El proceso devuelve 0 si termina correctamente, 1 si falla una tarea y 2 si el flujo o la invocación son inválidos.
+Los comandos `plan`, `run`, `history` y `verify` aceptan `--json`. La verificación devuelve 1 si la ejecución está incompleta, carece de salidas o sus archivos ya no coinciden. El proceso devuelve 0 si termina correctamente, 1 si falla una tarea y 2 si el flujo o la invocación son inválidos.
 
 Solo se permite una ejecución activa por directorio. Tras una terminación abrupta puede quedar `.runledger/lock`. Comprueba que el proceso anterior haya terminado antes de retirar ese archivo.
 
