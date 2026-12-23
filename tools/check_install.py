@@ -29,6 +29,15 @@ def main() -> None:
                 raise RuntimeError(f"{args}: {result.stderr or result.stdout}")
             return json.loads(result.stdout)
 
+        assets_check = subprocess.run([
+            sys.executable, "-c",
+            "from importlib.resources import files; "
+            "p=files('runledger').joinpath('dashboard_assets'); "
+            "assert all(p.joinpath(n).is_file() for n in ('index.html','dashboard.css','dashboard.js')); "
+            "assert files('runledger').joinpath('demo_tasks.py').is_file()",
+        ], cwd=root, env=env, capture_output=True, text=True, encoding="utf-8")
+        if assets_check.returncode:
+            raise RuntimeError(f"Recursos del panel ausentes: {assets_check.stderr}")
         schema = invoke("schema")
         if not isinstance(schema, dict) or "tasks" not in schema.get("properties", {}):
             raise AssertionError("Esquema instalado inválido")

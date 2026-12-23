@@ -1,0 +1,177 @@
+"""Local dashboard and isolated demonstration workflow."""
+
+from __future__ import annotations
+
+from contextlib import contextmanager
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from importlib.resources import files
+import json
+from pathlib import Path
+import secrets
+import sys
+import tempfile
+from threading import Lock, Timer
+from typing import Any, Iterator
+import webbrowser
+
+from .engine import run_workflow
+from .model import Workflow, load_workflow
+from .storage import history
+
+
+@contextmanager
+def demo_workflow() -> Iterator[Workflow]:
+    """Build a disposable project with a real, reproducible task graph."""
+    with tempfile.TemporaryDirectory(prefix="runledger-demo-") as directory:
+        root = Path(directory).resolve()
+        (root / "demo_tasks.py").write_bytes(files("runledger").joinpath("demo_tasks.py").read_bytes())
+        (root / "measurements.csv").write_text(
+            "service,latency_ms\nAPI,38\nAPI,44\nAPI,41\nWorker,72\nWorker,67\n"
+            "Worker,75\nStorage,21\nStorage,24\nStorage,19\n", encoding="utf-8",
+        )
+        def task(name: str, inputs: list[str], output: str, dependencies: list[str]) -> dict[str, Any]:
+            return {"argv": [sys.executable, "demo_tasks.py", name], "inputs": ["demo_tasks.py", *inputs],
+                    "outputs": [output], "depends_on": dependencies, "cache": True}
+
+        manifest = {"tasks": {
+            "read_data": task("read_data", ["measurements.csv"], "build/data.json", []),
+            "aggregate": task("aggregate", ["build/data.json"], "build/summary.json", ["read_data"]),
+            "check_quality": task("check_quality", ["build/data.json"], "build/quality.json", ["read_data"]),
+            "publish_report": task("publish_report", ["build/summary.json", "build/quality.json"],
+                                   "build/report.md", ["aggregate", "check_quality"]),
+        }}
+        path = root / "workflow.json"
+        path.write_text(json.dumps(manifest), encoding="utf-8")
+        workflow = load_workflow(path)
+        for fresh in (True, False, True):
+            result = run_workflow(workflow, jobs=2, use_cache=not fresh)
+            if result["status"] != "succeeded":
+                raise RuntimeError("No se pudo preparar el flujo de demostración")
+        yield workflow
+
+
+def public_run(record: dict[str, Any]) -> dict[str, Any]:
+    """Expose only display fields to the browser."""
+    tasks = []
+    for task in record["tasks"]:
+        provenance = task.get("provenance") or {}
+        tasks.append({
+            "name": task["name"], "status": task["status"],
+            "elapsed_seconds": task.get("elapsed_seconds"),
+            "dependencies": list((provenance.get("dependencies") or {}).keys()),
+            "outputs": list(task.get("outputs") or {}),
+            "cache_reason": (task.get("cache") or {}).get("reason"),
+        })
+    return {key: record.get(key) for key in ("id", "status", "started_at", "finished_at", "jobs")} | {"tasks": tasks}
+
+
+class DashboardServer(ThreadingHTTPServer):
+    daemon_threads = False
+
+    def __init__(self, address: tuple[str, int], workflow: Workflow):
+        self.workflow = workflow
+        self.token = secrets.token_urlsafe(32)
+        self.run_lock = Lock()
+        super().__init__(address, DashboardHandler)
+
+    @property
+    def allowed_origins(self) -> set[str]:
+        port = self.server_address[1]
+        return {f"http://127.0.0.1:{port}", f"http://localhost:{port}"}
+
+
+class DashboardHandler(BaseHTTPRequestHandler):
+    server: DashboardServer
+
+    def log_message(self, format: str, *args: Any) -> None:
+        pass
+
+    def send_body(self, status: HTTPStatus, body: bytes, content_type: str) -> None:
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; base-uri 'none'")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def send_json(self, status: HTTPStatus, value: Any) -> None:
+        self.send_body(status, json.dumps(value).encode("utf-8"), "application/json; charset=utf-8")
+
+    def allowed(self) -> bool:
+        host = self.headers.get("Host", "")
+        origin = self.headers.get("Origin")
+        if f"http://{host}" not in self.server.allowed_origins or (
+            origin is not None and origin not in self.server.allowed_origins
+        ):
+            self.send_json(HTTPStatus.FORBIDDEN, {"error": "Origen no permitido"})
+            return False
+        return True
+
+    def do_GET(self) -> None:
+        if not self.allowed():
+            return
+        if self.path == "/api/state":
+            with self.server.run_lock:
+                records = history(self.server.workflow.root)[:30]
+            self.send_json(HTTPStatus.OK, {"runs": [public_run(record) for record in records],
+                                         "token": self.server.token})
+            return
+        assets = {"/": ("index.html", "text/html; charset=utf-8"),
+                  "/dashboard.css": ("dashboard.css", "text/css; charset=utf-8"),
+                  "/dashboard.js": ("dashboard.js", "text/javascript; charset=utf-8")}
+        if self.path not in assets:
+            self.send_json(HTTPStatus.NOT_FOUND, {"error": "Recurso desconocido"})
+            return
+        name, content_type = assets[self.path]
+        body = files("runledger").joinpath("dashboard_assets", name).read_bytes()
+        self.send_body(HTTPStatus.OK, body, content_type)
+
+    def do_POST(self) -> None:
+        if not self.allowed():
+            return
+        if self.path != "/api/run":
+            self.send_json(HTTPStatus.NOT_FOUND, {"error": "Recurso desconocido"})
+            return
+        if not secrets.compare_digest(self.headers.get("X-Runledger-Token", ""), self.server.token):
+            self.send_json(HTTPStatus.FORBIDDEN, {"error": "Token inválido"})
+            return
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if not 0 < length <= 1024 or self.headers.get_content_type() != "application/json":
+                raise ValueError
+            body = json.loads(self.rfile.read(length))
+            if not isinstance(body, dict) or set(body) != {"fresh"} or type(body["fresh"]) is not bool:
+                raise ValueError
+        except (ValueError, UnicodeError):
+            self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Solicitud inválida"})
+            return
+        if not self.server.run_lock.acquire(blocking=False):
+            self.send_json(HTTPStatus.CONFLICT, {"error": "Ya hay una ejecución activa"})
+            return
+        try:
+            result = run_workflow(self.server.workflow, jobs=2, use_cache=not body["fresh"])
+            self.send_json(HTTPStatus.OK, public_run(result))
+        finally:
+            self.server.run_lock.release()
+
+
+def serve_dashboard(port: int = 0, *, browser: bool = True) -> None:
+    if not 0 <= port <= 65535:
+        raise ValueError("El puerto debe estar entre 0 y 65535")
+    with demo_workflow() as workflow:
+        with DashboardServer(("127.0.0.1", port), workflow) as server:
+            url = f"http://127.0.0.1:{server.server_address[1]}"
+            print(f"Panel local de demostración: {url}", flush=True)
+            print("Pulsa Ctrl+C para cerrar.", flush=True)
+            if browser:
+                timer = Timer(0.2, webbrowser.open, args=(url,))
+                timer.daemon = True
+                timer.start()
+            try:
+                server.serve_forever()
+            except KeyboardInterrupt:
+                pass
