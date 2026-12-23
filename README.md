@@ -93,7 +93,9 @@ Después de un fallo, usa `python3 -m runledger run FLUJO --resume ID`. Runledge
 
 ## Historial
 
-Los registros quedan en `.runledger/runs/` dentro del directorio del flujo. Cada registro incluye el estado, las huellas y las rutas de los archivos de salida estándar y error. Los registros pueden contener información sensible si los comandos la imprimen.
+Los registros quedan en `.runledger/runs/` dentro del directorio del flujo. Cada registro incluye el estado, las huellas y las rutas de los archivos de salida estándar y error. Cada ejecución registra la huella del archivo del flujo y las opciones usadas. Cada tarea incluye sus argumentos, huellas y permisos de entrada, dependencias, plataforma y huella del entorno. Las variables de entorno se registran por nombre y huella conjunta, sin guardar sus valores.
+
+Los registros pueden contener información sensible en los argumentos o en la salida de los comandos. Evita pasar secretos como argumentos.
 
 Los comandos `plan`, `run`, `history` y `verify` aceptan `--json`. La verificación devuelve 1 si la ejecución está incompleta, carece de salidas o sus archivos ya no coinciden. El proceso devuelve 0 si termina correctamente, 1 si falla una tarea y 2 si el flujo o la invocación son inválidos.
 
