@@ -1,0 +1,83 @@
+"""Compare recorded executions without exposing command or environment values."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+from .model import WorkflowError
+from .storage import show_run
+
+_MISSING = object()
+
+
+def _changed_keys(before: Any, after: Any) -> list[str]:
+    if not isinstance(before, dict) or not isinstance(after, dict):
+        return []
+    return sorted(key for key in before.keys() | after.keys()
+                  if before.get(key, _MISSING) != after.get(key, _MISSING))
+
+
+def _tasks(record: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    tasks = {}
+    for task in record["tasks"]:
+        name = task["name"]
+        if name in tasks:
+            raise WorkflowError(f"Tarea duplicada en el registro: {name}")
+        tasks[name] = task
+    return tasks
+
+
+def compare_runs(before_id: str, after_id: str, root: str | Path = ".") -> dict[str, Any]:
+    before, after = show_run(before_id, root), show_run(after_id, root)
+    left, right = _tasks(before), _tasks(after)
+    tasks = []
+    for name in sorted(left.keys() | right.keys()):
+        old, new = left.get(name), right.get(name)
+        item: dict[str, Any] = {
+            "name": name, "before_status": old.get("status") if old else None,
+            "after_status": new.get("status") if new else None,
+            "fields": [], "paths": {},
+        }
+        if old is None or new is None:
+            item["change"] = "added" if old is None else "removed"
+            tasks.append(item)
+            continue
+
+        fields = []
+        for field in ("status", "fingerprint", "outputs", "output_modes"):
+            if old.get(field, _MISSING) != new.get(field, _MISSING):
+                fields.append(field)
+        for field in ("outputs", "output_modes"):
+            paths = _changed_keys(old.get(field), new.get(field))
+            if paths:
+                item["paths"][field] = paths
+
+        old_prov, new_prov = old.get("provenance"), new.get("provenance")
+        unavailable = [side for side, value in (("before", old_prov), ("after", new_prov))
+                       if not isinstance(value, dict)]
+        if unavailable:
+            item["provenance_unavailable"] = unavailable
+        else:
+            for field in sorted(old_prov.keys() | new_prov.keys()):
+                if old_prov.get(field, _MISSING) != new_prov.get(field, _MISSING):
+                    fields.append("environment" if field.startswith("environment_") else field)
+                    if field in ("inputs", "input_modes", "dependencies"):
+                        paths = _changed_keys(old_prov.get(field), new_prov.get(field))
+                        if paths:
+                            item["paths"][field] = paths
+        item["fields"] = sorted(set(fields))
+        item["change"] = "changed" if fields else ("unknown" if unavailable else "unchanged")
+        tasks.append(item)
+
+    workflow = {
+        "available": isinstance(before.get("workflow"), dict) and isinstance(after.get("workflow"), dict),
+    }
+    if workflow["available"]:
+        workflow["changed"] = before["workflow"] != after["workflow"]
+    return {
+        "before": before["id"], "after": after["id"], "workflow": workflow,
+        "run_fields": [field for field in ("status", "targets", "jobs", "options")
+                       if before.get(field, _MISSING) != after.get(field, _MISSING)],
+        "tasks": tasks,
+    }
