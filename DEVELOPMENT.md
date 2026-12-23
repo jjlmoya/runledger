@@ -11,3 +11,14 @@ python3 -m unittest discover -s tests -v
 Cada avance verificado se publica en un commit pequeño. La publicación utiliza la rama principal del repositorio personal. Si hay cambios ajenos o divergencias, se conservan y se revisan antes de publicar. No se fuerza el historial.
 
 La integración de GitHub Actions se inicia manualmente y requiere ejecutores disponibles. La matriz incluye Linux, macOS y Windows. Las pruebas locales se pueden ejecutar sin Actions.
+
+
+## Pruebas de estrés
+
+El generador crea flujos temporales y compara los resultados con una referencia independiente. También comprueba la caché, la restauración y la invalidación tras cambiar entradas.
+
+```sh
+python3 -m tools.soak --cases 100 --seed 1000 --jobs 4 --max-tasks 10
+```
+
+Si falla un caso, el mensaje indica la semilla para repetirlo con `--cases 1`. Usa la misma versión de Python para reproducir la generación. Los archivos temporales se eliminan al terminar cada caso.
