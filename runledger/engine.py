@@ -7,6 +7,7 @@ import time
 import uuid
 from typing import Any
 
+from .artifacts import ArtifactStore, capture_outputs, restore_outputs
 from .cache import CacheDecision, inspect_entry
 from .fingerprint import fingerprint_task, hash_files, task_environment
 from .model import Task, Workflow, WorkflowError
@@ -14,13 +15,17 @@ from .storage import now, run_lock, storage_path, write_json
 
 
 def run_workflow(
-    workflow: Workflow, targets: list[str] | None = None, *, use_cache: bool = True
+    workflow: Workflow, targets: list[str] | None = None, *, use_cache: bool = True,
+    restore: bool = False,
 ) -> dict[str, Any]:
+    if restore and not use_cache:
+        raise WorkflowError("No se puede restaurar con la caché desactivada")
     order = workflow.plan(targets)
     storage = storage_path(workflow.root)
     with run_lock(storage):
         runs = storage / "runs"
         cache = storage / "cache"
+        artifacts = ArtifactStore(storage)
         runs.mkdir(exist_ok=True)
         cache.mkdir(exist_ok=True)
         run_id = uuid.uuid4().hex
@@ -54,10 +59,20 @@ def run_workflow(
                         decision = CacheDecision("forced")
                     else:
                         decision = inspect_entry(entry, workflow, task)
+                    if (restore and decision.reason in ("missing_outputs", "changed_outputs")
+                            and decision.record is not None):
+                        entry_record = decision.record
+                        restored = restore_outputs(
+                            artifacts, workflow, entry_record["outputs"], entry_record.get("modes")
+                        )
+                        decision = CacheDecision(
+                            "restored" if restored else "artifact_unavailable",
+                            decision.paths, entry_record,
+                        )
                     result["cache"] = decision.summary()
-                    if decision.reason == "hit" and decision.record is not None:
-                        result.update(status="cached", outputs=decision.record["outputs"],
-                                      cached_from=decision.record["run_id"])
+                    if decision.reason in ("hit", "restored") and decision.record is not None:
+                        result.update(status="cached" if decision.reason == "hit" else "restored",
+                                      outputs=decision.record["outputs"], cached_from=decision.record["run_id"])
                     else:
                         if task.cache:
                             entry.unlink(missing_ok=True)
@@ -77,7 +92,8 @@ def run_workflow(
                         result["outputs"] = hash_files(workflow, task.outputs)
                         result["status"] = "succeeded"
                         if task.cache:
-                            write_json(entry, {"run_id": run_id, "outputs": result["outputs"]})
+                            modes = capture_outputs(artifacts, workflow, result["outputs"])
+                            write_json(entry, {"run_id": run_id, "outputs": result["outputs"], "modes": modes})
                 except (OSError, WorkflowError, subprocess.TimeoutExpired) as exc:
                     result.update(status="failed", error=str(exc))
                 finally:

@@ -24,7 +24,9 @@ def _parser() -> argparse.ArgumentParser:
         sub.add_argument("targets", nargs="*", help="Tareas finales, opcionales")
         sub.add_argument("--json", action="store_true", help="Mostrar JSON")
         if command == "run":
-            sub.add_argument("--no-cache", action="store_true", help="Ejecutar también las tareas en caché")
+            cache_mode = sub.add_mutually_exclusive_group()
+            cache_mode.add_argument("--no-cache", action="store_true", help="Ejecutar también las tareas en caché")
+            cache_mode.add_argument("--restore", action="store_true", help="Restaurar salidas desde el almacén local")
             sub.add_argument("--explain", action="store_true", help="Explicar las decisiones de caché")
     sub = commands.add_parser("validate")
     sub.add_argument("workflow", help="Archivo JSON del flujo")
@@ -70,7 +72,7 @@ def main(argv: list[str] | None = None) -> int:
                 else:
                     print("\n".join(order))
                 return 0
-            result = run_workflow(workflow, args.targets, use_cache=not args.no_cache)
+            result = run_workflow(workflow, args.targets, use_cache=not args.no_cache, restore=args.restore)
             if args.json:
                 _json(result)
             else:

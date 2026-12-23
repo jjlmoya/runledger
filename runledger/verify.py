@@ -15,7 +15,7 @@ def verify_run(identifier: str, root: str | Path = ".") -> dict[str, Any]:
     workflow = Workflow(Path(root).resolve(), {})
     files = []
     for task in record["tasks"]:
-        if task["status"] not in ("succeeded", "cached"):
+        if task["status"] not in ("succeeded", "cached", "restored"):
             continue
         for name, expected in task["outputs"].items():
             item = {"task": task["name"], "path": name, "expected": expected, "actual": None}
