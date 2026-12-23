@@ -28,6 +28,13 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(workflow.plan(["finish"]), ["start", "left", "right", "finish"])
         self.assertEqual(workflow.plan(["right"]), ["start", "right"])
 
+    def test_deep_dependency_chain_does_not_use_python_recursion(self):
+        tasks = {f"t{i}": {"argv": ["task"], "depends_on": [f"t{i-1}"] if i else []}
+                 for i in range(1500)}
+        workflow = self.load(tasks)
+        self.assertEqual(len(workflow.plan(["t1499"])), 1500)
+        self.assertEqual(workflow.plan(["t1499"])[0], "t0")
+
     def test_rejects_cycles_and_missing_dependencies(self):
         with self.assertRaisesRegex(WorkflowError, "circular"):
             self.load({

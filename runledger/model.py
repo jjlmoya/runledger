@@ -74,8 +74,9 @@ class Workflow:
         state: dict[str, int] = {}
         order: list[str] = []
         stack: list[str] = []
+        frames = []
 
-        def visit(name: str) -> None:
+        def push(name: str) -> None:
             if name not in self.tasks:
                 location = _pointer("tasks", stack[-1], "depends_on") if stack else None
                 raise WorkflowError(f"Tarea desconocida: {name}", code="unknown_task", location=location)
@@ -87,14 +88,20 @@ class Workflow:
                 return
             state[name] = 1
             stack.append(name)
-            for dependency in self.tasks[name].depends_on:
-                visit(dependency)
-            stack.pop()
-            state[name] = 2
-            order.append(name)
+            frames.append(iter(self.tasks[name].depends_on))
 
-        for name in requested:
-            visit(name)
+        for target in requested:
+            push(target)
+            while frames:
+                try:
+                    dependency = next(frames[-1])
+                except StopIteration:
+                    name = stack.pop()
+                    frames.pop()
+                    state[name] = 2
+                    order.append(name)
+                else:
+                    push(dependency)
         return order
 
 
@@ -185,9 +192,11 @@ def load_workflow(filename: str | Path) -> Workflow:
             owners[resolved] = task.name
     workflow.plan()
     for task in tasks.values():
+        produced_inputs = [(item, owners.get(workflow.path(item))) for item in task.inputs]
+        if not any(producer for _, producer in produced_inputs):
+            continue
         ancestors = set(workflow.plan(list(task.depends_on))) if task.depends_on else set()
-        for item in task.inputs:
-            producer = owners.get(workflow.path(item))
+        for item, producer in produced_inputs:
             if producer and producer not in ancestors:
                 raise WorkflowError(f"{task.name} debe depender de {producer} para leer {item}",
                                     code="missing_dependency", location=_pointer("tasks", task.name, "inputs"))
