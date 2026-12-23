@@ -1,0 +1,70 @@
+# Runledger
+
+Runledger ejecuta flujos de tareas en tu equipo y conserva un historial consultable. Está pensado para pequeños procesos de datos, compilaciones y experimentos en los que importa saber qué se ejecutó y qué archivos cambiaron.
+
+Requiere Python 3.11 o posterior. El núcleo utiliza la biblioteca estándar.
+
+## Primer flujo
+
+Desde el directorio del repositorio ejecuta
+
+```sh
+python3 -m runledger plan examples/basic/workflow.json report
+python3 -m runledger run examples/basic/workflow.json report
+python3 -m runledger run examples/basic/workflow.json report
+python3 -m runledger history --root examples/basic
+```
+
+La primera ejecución genera `examples/basic/build/summary.json` y `report.md`. La segunda reutiliza ambos resultados si las entradas y salidas siguen coincidiendo. Consulta una ejecución con `python3 -m runledger show ID --root examples/basic`. El identificador admite un prefijo único.
+
+Para instalar el comando en un entorno virtual
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -e .
+.venv/bin/runledger --help
+```
+
+## Definir un flujo
+
+El archivo JSON contiene un objeto `tasks`. Cada tarea requiere una lista `argv` con el programa y sus argumentos.
+
+```json
+{
+  "tasks": {
+    "build": {
+      "argv": ["python3", "build.py"],
+      "inputs": ["build.py", "source.csv"],
+      "outputs": ["result.json"],
+      "cache": true,
+      "timeout": 60
+    }
+  }
+}
+```
+
+- `depends_on` enumera las tareas previas. Una entrada producida por otra tarea requiere una dependencia directa o transitiva.
+- `inputs` y `outputs` contienen rutas de archivos relativas al directorio del flujo. Las rutas fuera del proyecto y las del estado interno se rechazan.
+- `cache` está desactivado por defecto y requiere al menos una salida. Se comprueban los hashes de las salidas existentes antes de reutilizarlas. Si faltan o han cambiado, la tarea vuelve a ejecutarse.
+- `env` añade variables de entorno explícitas. Solo se hereda `PATH` y, en Windows, `SYSTEMROOT`. La huella incluye el entorno utilizado, el ejecutable, las entradas y los resultados de las dependencias.
+- `timeout` indica el tiempo máximo del proceso en segundos.
+
+Los comandos se ejecutan sin intérprete de órdenes y con el directorio del flujo como directorio de trabajo. Ejecuta únicamente flujos de confianza. Las tareas tienen los permisos de tu usuario y pueden modificar archivos o acceder a la red.
+
+La caché depende de que declares todas las entradas relevantes. Las tareas que dependen de la hora, de servicios externos o de otros estados cambiantes suelen requerir `cache: false`. Usa `--no-cache` para forzar una ejecución.
+
+## Historial
+
+Los registros quedan en `.runledger/runs/` dentro del directorio del flujo. Cada registro incluye el estado, las huellas y las rutas de los archivos de salida estándar y error. Los registros pueden contener información sensible si los comandos la imprimen.
+
+Los comandos `plan`, `run` y `history` aceptan `--json`. El proceso devuelve 0 si termina correctamente, 1 si falla una tarea y 2 si el flujo o la invocación son inválidos.
+
+Solo se permite una ejecución activa por directorio. Tras una terminación abrupta puede quedar `.runledger/lock`. Comprueba que el proceso anterior haya terminado antes de retirar ese archivo.
+
+## Desarrollo
+
+```sh
+python3 -m unittest discover -s tests -v
+```
+
+La hoja de ruta está en [ROADMAP.md](ROADMAP.md). Cada cambio debe incluir pruebas cuando corresponda.
