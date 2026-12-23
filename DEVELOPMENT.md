@@ -13,6 +13,16 @@ Cada avance verificado se publica en un commit pequeño. La publicación utiliza
 La integración de GitHub Actions se inicia manualmente y requiere ejecutores disponibles. La matriz incluye Linux, macOS y Windows. Las pruebas locales se pueden ejecutar sin Actions.
 
 
+## Verificación de la instalación
+
+Después de instalar el paquete en un entorno virtual con `python -m pip install .`, comprueba el ejecutable y los recursos instalados desde un directorio temporal.
+
+```sh
+python tools/check_install.py
+```
+
+La integración de GitHub ejecuta esta comprobación en cada sistema de su matriz.
+
 ## Pruebas de estrés
 
 El generador crea flujos temporales y compara los resultados con una referencia independiente. También comprueba la caché, la restauración y la invalidación tras cambiar entradas.
