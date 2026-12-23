@@ -24,6 +24,12 @@ python3 -m runledger dashboard
 
 Se abre un panel local con un flujo real de demostración. Puedes ejecutar el flujo, ignorar la caché, seleccionar una tarea en el grafo y consultar las ejecuciones anteriores. La demostración trabaja en un directorio temporal que se elimina al cerrar el servidor con Ctrl+C.
 
+Para consultar el historial de tu propio proyecto en modo de solo lectura
+
+```sh
+python3 -m runledger dashboard --root DIRECTORIO
+```
+
 ## Por qué usarlo
 
 | Cuando necesitas… | Runledger te ayuda a… |

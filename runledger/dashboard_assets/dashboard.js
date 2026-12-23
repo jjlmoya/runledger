@@ -14,6 +14,7 @@ const reasonLabels = {
 };
 let runs = [];
 let token = "";
+let isDemo = true;
 let selectedRun = null;
 let selectedTask = null;
 
@@ -47,7 +48,7 @@ function runDuration(run) {
 }
 
 function dateLabel(value) {
-  if (!value) return "—";
+  if (!value || Number.isNaN(Date.parse(value))) return "—";
   return new Intl.DateTimeFormat("es", {
     day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit"
   }).format(new Date(value));
@@ -82,7 +83,7 @@ function drawEdges() {
   for (const task of run.tasks) {
     const target = nodes.get(task.name);
     if (!target) continue;
-    for (const dependency of task.dependencies) {
+    for (const dependency of task.dependencies || []) {
       const source = nodes.get(dependency);
       if (!source) continue;
       const a = source.getBoundingClientRect();
@@ -101,20 +102,20 @@ function renderGraph(run) {
   const stages = byId("stages");
   stages.replaceChildren();
   byId("graph-run").textContent = run ? run.id.slice(0, 8) : "—";
-  if (!run) return;
-  const depths = new Map();
-  const tasks = new Map(run.tasks.map((task) => [task.name, task]));
-  function depth(name, visiting = new Set()) {
-    if (depths.has(name)) return depths.get(name);
-    if (visiting.has(name) || !tasks.has(name)) return 0;
-    visiting.add(name);
-    const dependencies = tasks.get(name).dependencies;
-    const value = dependencies.length ? 1 + Math.max(...dependencies.map((dep) => depth(dep, new Set(visiting)))) : 0;
-    depths.set(name, value);
-    return value;
+  if (!run) {
+    stages.append(element("p", "empty", "Selecciona una ejecución del historial para ver el flujo."));
+    return;
   }
+  const depths = new Map();
   const groups = [];
-  for (const task of run.tasks) (groups[depth(task.name)] ||= []).push(task);
+  for (const task of run.tasks) {
+    const depth = (task.dependencies || []).reduce((value, dep) => Math.max(value, (depths.get(dep) ?? -1) + 1), 0);
+    depths.set(task.name, depth);
+    (groups[depth] ||= []).push(task);
+  }
+  byId("graph-description").textContent = run.tasks.some((task) => task.dependencies === null)
+    ? "Algunas dependencias no quedaron registradas en esta ejecución."
+    : "Selecciona una tarea para ver sus detalles.";
   if (!run.tasks.some((task) => task.name === selectedTask)) selectedTask = run.tasks.at(-1)?.name;
   groups.forEach((group, index) => {
     const stage = element("div", "stage");
@@ -124,7 +125,7 @@ function renderGraph(run) {
       button.type = "button";
       button.dataset.name = task.name;
       button.setAttribute("aria-pressed", String(task.name === selectedTask));
-      button.append(element("span", "node-name", taskLabels[task.name] || task.name));
+      button.append(element("span", "node-name", (isDemo && taskLabels[task.name]) || task.name));
       const status = element("span", "node-status");
       status.append(element("i", "dot " + statusClass(task.status)), document.createTextNode(labels[task.status] || task.status));
       button.append(status);
@@ -144,13 +145,16 @@ function renderDetail(run) {
   const detail = byId("task-detail");
   detail.replaceChildren();
   const task = run?.tasks.find((item) => item.name === selectedTask);
-  if (!task) return;
+  if (!task) {
+    detail.append(element("p", "empty", "Selecciona una tarea del grafo."));
+    return;
+  }
   detail.append(element("div", "detail-name", task.name), badge(task.status));
   const list = element("dl", "detail-list");
   for (const [label, value] of [
     ["Duración", duration(task.elapsed_seconds)],
     ["Caché", reasonLabels[task.cache_reason] || task.cache_reason || "—"],
-    ["Dependencias", task.dependencies.length ? task.dependencies.join(", ") : "Ninguna"],
+    ["Dependencias", task.dependencies === null ? "Sin registro" : task.dependencies.length ? task.dependencies.join(", ") : "Ninguna"],
     ["Archivos de salida", task.outputs.join(", ") || "Ninguno"]
   ]) {
     const row = element("div");
@@ -164,6 +168,13 @@ function renderHistory(run) {
   const body = byId("history");
   body.replaceChildren();
   byId("run-count").textContent = runs.length + (runs.length === 1 ? " registro" : " registros");
+  if (!runs.length) {
+    const row = element("tr");
+    const cell = element("td", "empty", "Todavía no hay ejecuciones. Ejecuta un flujo con Runledger y actualiza el historial.");
+    cell.colSpan = 5;
+    row.append(cell);
+    body.append(row);
+  }
   for (const item of runs) {
     const row = element("tr", item.id === run?.id ? "selected" : "");
     const id = element("td");
@@ -202,8 +213,16 @@ async function load(preferred = null) {
   if (!response.ok) throw new Error("No se pudo cargar el historial.");
   const state = await response.json();
   runs = state.runs;
-  token = state.token;
-  selectedRun = preferred || selectedRun || runs[0]?.id;
+  token = state.token || "";
+  isDemo = state.can_run !== false;
+  byId("run-actions").hidden = !isDemo;
+  byId("project-context").textContent = isDemo ? "PROYECTO DE DEMOSTRACIÓN" : "PROYECTO LOCAL · " + state.project;
+  byId("project-subtitle").textContent = isDemo
+    ? "Explora el flujo de tareas y el historial de resultados."
+    : "Consulta las ejecuciones y dependencias de tu proyecto en modo de solo lectura.";
+  byId("footer").textContent = isDemo ? "Runledger · Datos de demostración locales" : "Runledger · Proyecto local de solo lectura";
+  const wanted = preferred || selectedRun;
+  selectedRun = runs.some((run) => run.id === wanted) ? wanted : runs[0]?.id;
   render();
 }
 
@@ -228,6 +247,19 @@ byId("run-button").addEventListener("click", async () => {
   } finally {
     button.disabled = false;
     button.querySelector("span").textContent = "Ejecutar flujo";
+  }
+});
+
+byId("refresh").addEventListener("click", async () => {
+  const button = byId("refresh");
+  button.disabled = true;
+  notice("");
+  try {
+    await load();
+  } catch (error) {
+    notice(error.message);
+  } finally {
+    button.disabled = false;
   }
 });
 

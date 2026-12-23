@@ -8,6 +8,14 @@ Requiere Python 3.11 o posterior. El núcleo utiliza la biblioteca estándar.
 
 Ejecuta `python3 -m runledger dashboard` desde el repositorio para abrir una demostración interactiva. El panel utiliza un proyecto temporal con tareas reales y elimina sus archivos al cerrar el servidor con Ctrl+C. Usa `--no-browser` para mostrar únicamente la dirección y `--port 8765` para elegir un puerto.
 
+Para consultar el historial de un proyecto existente en modo de solo lectura
+
+```sh
+python3 -m runledger dashboard --root DIRECTORIO
+```
+
+El panel muestra las 30 ejecuciones más recientes. Usa «Actualizar» para incorporar ejecuciones realizadas desde la terminal. El servidor escucha únicamente en la interfaz local y no ejecuta comandos en este modo.
+
 ## Primer flujo
 
 Desde el directorio del repositorio ejecuta

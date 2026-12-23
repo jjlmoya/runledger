@@ -39,7 +39,8 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("targets", nargs="*", help="Tareas finales, opcionales")
     sub.add_argument("--json", action="store_true")
     commands.add_parser("schema", help="Mostrar el esquema JSON del flujo")
-    sub = commands.add_parser("dashboard", help="Abrir el panel local de demostración")
+    sub = commands.add_parser("dashboard", help="Abrir el panel local")
+    sub.add_argument("--root", help="Proyecto existente para consultar en modo de solo lectura")
     sub.add_argument("--port", type=int, default=0, help="Puerto local, 0 elige uno libre")
     sub.add_argument("--no-browser", action="store_true", help="Mostrar la dirección sin abrir el navegador")
     sub = commands.add_parser("validate")
@@ -75,10 +76,12 @@ def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
         if args.command == "dashboard":
+            from pathlib import Path
             from .dashboard import serve_dashboard
             if not 0 <= args.port <= 65535:
                 raise WorkflowError("El puerto debe estar entre 0 y 65535")
-            serve_dashboard(args.port, browser=not args.no_browser)
+            serve_dashboard(args.port, browser=not args.no_browser,
+                            root=Path(args.root) if args.root is not None else None)
             return 0
         if args.command == "schema":
             print(files("runledger").joinpath("workflow.schema.json").read_text(encoding="utf-8"), end="")

@@ -24,11 +24,11 @@
   <main>
     <section class="intro">
       <div>
-        <p class="eyebrow">PROYECTO DE DEMOSTRACIÓN</p>
+        <p id="project-context" class="eyebrow">PROYECTO DE DEMOSTRACIÓN</p>
         <h1>Panel de ejecuciones</h1>
-        <p class="subtitle">Explora el flujo de tareas y el historial de resultados.</p>
+        <p id="project-subtitle" class="subtitle">Explora el flujo de tareas y el historial de resultados.</p>
       </div>
-      <div class="actions">
+      <div id="run-actions" class="actions">
         <button id="run-button" class="primary" type="button">
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6 3 11 7-11 7z" fill="currentColor"/></svg>
           <span>Ejecutar flujo</span>
@@ -49,7 +49,7 @@
           <div><p class="eyebrow">FLUJO</p><h2>Dependencias</h2></div>
           <span id="graph-run" class="run-tag">—</span>
         </div>
-        <p class="panel-description">Selecciona una tarea para ver sus detalles.</p>
+        <p id="graph-description" class="panel-description">Selecciona una tarea para ver sus detalles.</p>
         <div class="graph-viewport">
           <div id="graph" class="graph-canvas">
             <svg id="edges" class="edges" aria-hidden="true"></svg>
@@ -66,7 +66,10 @@
     <section class="panel history-panel">
       <div class="panel-heading">
         <div><p class="eyebrow">REGISTRO</p><h2>Historial</h2></div>
-        <span id="run-count" class="run-tag">—</span>
+        <div class="history-actions">
+          <span id="run-count" class="run-tag">—</span>
+          <button id="refresh" class="secondary" type="button">Actualizar</button>
+        </div>
       </div>
       <div class="table-wrap">
         <table>
@@ -75,7 +78,7 @@
         </table>
       </div>
     </section>
-    <footer>Runledger · Datos de demostración locales</footer>
+    <footer id="footer">Runledger · Datos de demostración locales</footer>
   </main>
 </body>
 </html>

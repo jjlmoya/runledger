@@ -10,6 +10,7 @@
   --green-soft: #e4f3e7;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body { margin: 0; min-width: 320px; }
 button, input { font: inherit; }
 button { cursor: pointer; }
@@ -55,9 +56,9 @@ h2 { font-size: 23px; letter-spacing: -.9px; line-height: 1.15; margin-bottom: 0
 .run-tag { background: #f1f4ef; border: 1px solid #e0e6dd; color: #53665a; border-radius: 100px; padding: 5px 10px; font-size: 11px; font-weight: 650; white-space: nowrap; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .panel-description { font-size: 13px; margin: 7px 0 16px; }
 .graph-viewport { overflow-x: auto; border: 1px solid #e2e8de; border-radius: 12px; background-color: #f8faf6; background-image: radial-gradient(#d5ded2 1px, transparent 1px); background-size: 17px 17px; }
-.graph-canvas { position: relative; min-width: 440px; padding: 15px 16px 18px; }
-.stages { display: flex; position: relative; z-index: 1; align-items: center; gap: 17px; min-height: 158px; }
-.stage { flex: 1 1 0; min-width: 0; display: grid; gap: 9px; align-content: center; }
+.graph-canvas { position: relative; width: max-content; min-width: 100%; padding: 15px 16px 18px; }
+.stages { min-width: 408px; display: flex; position: relative; z-index: 1; align-items: center; gap: 17px; min-height: 158px; }
+.stage { flex: 1 0 118px; min-width: 118px; width: 118px; display: grid; gap: 9px; align-content: center; }
 .stage-label { color: #6b796e; font-size: 9px; font-weight: 750; letter-spacing: 1.2px; margin-bottom: 1px; }
 .node { width: 100%; text-align: left; background: white; border: 1px solid #cdd9cd; border-radius: 10px; padding: 10px 10px 9px; color: var(--ink); box-shadow: 0 2px 4px #20362a0b; }
 .node:hover { border-color: #6c9576; }
@@ -85,6 +86,10 @@ h2 { font-size: 23px; letter-spacing: -.9px; line-height: 1.15; margin-bottom: 0
 .detail-list dd { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
 .detail-list code { font-size: 12px; }
 .history-panel .panel-heading { margin-bottom: 15px; }
+.history-actions { display: flex; align-items: center; gap: 8px; }
+.secondary { border: 1px solid var(--line); background: #fff; color: var(--green); border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 650; }
+.secondary:hover { background: #f0f6ee; }
+.empty { color: var(--muted); font-size: 13px; padding: 14px 0; margin: 0; white-space: normal; }
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; white-space: nowrap; }
 th { color: var(--muted); font-size: 11px; font-weight: 650; border-bottom: 1px solid var(--line); padding: 10px 12px; }

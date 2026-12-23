@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
@@ -16,8 +16,8 @@ from typing import Any, Iterator
 import webbrowser
 
 from .engine import run_workflow
-from .model import Workflow, load_workflow
-from .storage import history
+from .model import Workflow, WorkflowError, load_workflow
+from .storage import history, storage_path
 
 
 @contextmanager
@@ -55,13 +55,15 @@ def public_run(record: dict[str, Any]) -> dict[str, Any]:
     """Expose only display fields to the browser."""
     tasks = []
     for task in record["tasks"]:
-        provenance = task.get("provenance") or {}
+        provenance = task.get("provenance")
+        dependencies = provenance.get("dependencies") if isinstance(provenance, dict) else None
+        cache = task.get("cache")
         tasks.append({
             "name": task["name"], "status": task["status"],
             "elapsed_seconds": task.get("elapsed_seconds"),
-            "dependencies": list((provenance.get("dependencies") or {}).keys()),
+            "dependencies": list(dependencies) if isinstance(dependencies, dict) else None,
             "outputs": list(task.get("outputs") or {}),
-            "cache_reason": (task.get("cache") or {}).get("reason"),
+            "cache_reason": cache.get("reason") if isinstance(cache, dict) else None,
         })
     return {key: record.get(key) for key in ("id", "status", "started_at", "finished_at", "jobs")} | {"tasks": tasks}
 
@@ -69,9 +71,16 @@ def public_run(record: dict[str, Any]) -> dict[str, Any]:
 class DashboardServer(ThreadingHTTPServer):
     daemon_threads = False
 
-    def __init__(self, address: tuple[str, int], workflow: Workflow):
+    def __init__(self, address: tuple[str, int], workflow: Workflow | None = None, *, root: Path | None = None):
+        if workflow is not None and root is not None:
+            raise WorkflowError("Indica un flujo de demostración o un proyecto")
+        if workflow is None and (root is None or not root.is_dir()):
+            raise WorkflowError("El directorio del proyecto no existe")
         self.workflow = workflow
-        self.token = secrets.token_urlsafe(32)
+        self.root = workflow.root if workflow is not None else root.resolve()
+        storage_path(self.root)
+        self.is_demo = workflow is not None
+        self.token = secrets.token_urlsafe(32) if self.is_demo else None
         self.run_lock = Lock()
         super().__init__(address, DashboardHandler)
 
@@ -116,9 +125,14 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return
         if self.path == "/api/state":
             with self.server.run_lock:
-                records = history(self.server.workflow.root)[:30]
+                try:
+                    records = history(self.server.root)[:30]
+                except (OSError, WorkflowError) as exc:
+                    self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                    return
             self.send_json(HTTPStatus.OK, {"runs": [public_run(record) for record in records],
-                                         "token": self.server.token})
+                                         "token": self.server.token, "can_run": self.server.is_demo,
+                                         "project": self.server.root.name or "Proyecto"})
             return
         assets = {"/": ("index.html", "text/html; charset=utf-8"),
                   "/dashboard.css": ("dashboard.css", "text/css; charset=utf-8"),
@@ -135,6 +149,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return
         if self.path != "/api/run":
             self.send_json(HTTPStatus.NOT_FOUND, {"error": "Recurso desconocido"})
+            return
+        if not self.server.is_demo:
+            self.send_json(HTTPStatus.FORBIDDEN, {"error": "El proyecto es de solo lectura"})
             return
         if not secrets.compare_digest(self.headers.get("X-Runledger-Token", ""), self.server.token):
             self.send_json(HTTPStatus.FORBIDDEN, {"error": "Token inválido"})
@@ -159,13 +176,13 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self.server.run_lock.release()
 
 
-def serve_dashboard(port: int = 0, *, browser: bool = True) -> None:
+def serve_dashboard(port: int = 0, *, browser: bool = True, root: Path | None = None) -> None:
     if not 0 <= port <= 65535:
         raise ValueError("El puerto debe estar entre 0 y 65535")
-    with demo_workflow() as workflow:
-        with DashboardServer(("127.0.0.1", port), workflow) as server:
+    with (demo_workflow() if root is None else nullcontext(None)) as workflow:
+        with DashboardServer(("127.0.0.1", port), workflow, root=root) as server:
             url = f"http://127.0.0.1:{server.server_address[1]}"
-            print(f"Panel local de demostración: {url}", flush=True)
+            print(f"Panel local: {url}", flush=True)
             print("Pulsa Ctrl+C para cerrar.", flush=True)
             if browser:
                 timer = Timer(0.2, webbrowser.open, args=(url,))
