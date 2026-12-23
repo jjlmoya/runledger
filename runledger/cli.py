@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from importlib.resources import files
 
 from . import __version__
 from .engine import run_workflow
@@ -31,6 +32,7 @@ def _parser() -> argparse.ArgumentParser:
             sub.add_argument("--resume", help="Reutilizar resultados verificados de una ejecución fallida")
             sub.add_argument("--jobs", type=int, default=1, help="Máximo de tareas simultáneas")
             sub.add_argument("--explain", action="store_true", help="Explicar las decisiones de caché")
+    commands.add_parser("schema", help="Mostrar el esquema JSON del flujo")
     sub = commands.add_parser("validate")
     sub.add_argument("workflow", help="Archivo JSON del flujo")
     sub.add_argument("--json", action="store_true")
@@ -58,6 +60,9 @@ def _json(value: object) -> None:
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
+        if args.command == "schema":
+            print(files("runledger").joinpath("workflow.schema.json").read_text(encoding="utf-8"), end="")
+            return 0
         if args.command == "validate":
             result = validate_workflow(args.workflow)
             if args.json:

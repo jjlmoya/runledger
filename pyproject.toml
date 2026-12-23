@@ -13,3 +13,6 @@ runledger = "runledger.cli:main"
 
 [tool.setuptools]
 packages = ["runledger"]
+
+[tool.setuptools.package-data]
+runledger = ["workflow.schema.json"]
