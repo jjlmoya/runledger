@@ -6,11 +6,11 @@ import hashlib
 import json
 import os
 import platform
-import shutil
 from pathlib import Path
 from typing import Any
 
 from .model import Task, Workflow, WorkflowError
+from .executable import resolve_executable
 
 
 def digest_file(path: Path) -> str:
@@ -46,20 +46,14 @@ def task_environment(task: Task) -> dict[str, str]:
     if os.name == "nt" and "SYSTEMROOT" in os.environ:
         env["SYSTEMROOT"] = os.environ["SYSTEMROOT"]
     env.update(task.env)
+    if os.name == "nt":
+        env = {key.upper(): value for key, value in env.items()}
     return env
 
 
 def executable_snapshot(root: Path, argv0: str, env: dict[str, str]) -> dict[str, Any]:
-    if os.path.dirname(argv0):
-        executable = root / argv0
-    else:
-        entries = env.get("PATH", os.defpath).split(os.pathsep)
-        search_path = os.pathsep.join(str(root / entry) for entry in entries)
-        found = shutil.which(argv0, path=search_path)
-        if not found:
-            return {"sha256": None, "mode": None}
-        executable = Path(found)
-    if executable.is_file():
+    executable = resolve_executable(root, argv0, env)
+    if executable is not None:
         return {"sha256": digest_file(executable), "mode": executable.stat().st_mode & 0o777}
     return {"sha256": None, "mode": None}
 
@@ -68,7 +62,7 @@ def task_snapshot(
     workflow: Workflow, task: Task, previous: dict[str, dict[str, Any]], env: dict[str, str]
 ) -> dict[str, Any]:
     return {
-        "format": 2,
+        "format": 3,
         "root": str(workflow.root),
         "platform": platform.platform(),
         "task": task.name,

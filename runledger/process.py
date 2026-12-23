@@ -9,6 +9,7 @@ from threading import Event
 from typing import IO
 
 from .model import WorkflowError
+from .executable import resolve_executable
 
 
 def run_process(argv: tuple[str, ...], *, cwd: Path, env: dict[str, str],
@@ -16,8 +17,12 @@ def run_process(argv: tuple[str, ...], *, cwd: Path, env: dict[str, str],
                 cancelled: Event | None = None) -> int:
     if cancelled is not None and cancelled.is_set():
         raise WorkflowError("Ejecución cancelada")
+    executable = resolve_executable(cwd, argv[0], env)
+    if executable is None:
+        raise WorkflowError(f"Ejecutable no encontrado o no ejecutable: {argv[0]}")
     deadline = None if timeout is None else time.monotonic() + timeout
-    with subprocess.Popen(argv, cwd=cwd, env=env, stdout=stdout, stderr=stderr, shell=False) as process:
+    with subprocess.Popen(argv, executable=str(executable), cwd=cwd, env=env,
+                          stdout=stdout, stderr=stderr, shell=False) as process:
         try:
             while True:
                 if cancelled is not None and cancelled.is_set():
