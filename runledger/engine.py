@@ -8,13 +8,16 @@ from typing import Any
 from .artifacts import ArtifactStore
 from .execution import execute_task
 from .model import Workflow, WorkflowError
+from .scheduler import new_result, run_parallel
 from .storage import now, run_lock, storage_path, write_json
 
 
 def run_workflow(
     workflow: Workflow, targets: list[str] | None = None, *, use_cache: bool = True,
-    restore: bool = False,
+    restore: bool = False, jobs: int = 1,
 ) -> dict[str, Any]:
+    if type(jobs) is not int or jobs < 1:
+        raise WorkflowError("jobs debe ser un entero positivo")
     if restore and not use_cache:
         raise WorkflowError("No se puede restaurar con la caché desactivada")
     order = workflow.plan(targets)
@@ -31,17 +34,21 @@ def run_workflow(
         record_path = run_dir / "record.json"
         record: dict[str, Any] = {
             "id": run_id, "status": "running", "started_at": now(),
-            "finished_at": None, "targets": targets or [], "tasks": [],
+            "finished_at": None, "targets": targets or [], "tasks": [], "jobs": jobs,
         }
         write_json(record_path, record)
         previous: dict[str, dict[str, Any]] = {}
         try:
+            if jobs > 1:
+                success = run_parallel(
+                    workflow, order, jobs, record, record_path, run_dir, cache, artifacts,
+                    use_cache=use_cache, restore=restore,
+                )
+                record["status"] = "succeeded" if success else "failed"
+                return record
             for name in order:
                 task = workflow.tasks[name]
-                result: dict[str, Any] = {
-                    "name": name, "status": "running", "fingerprint": None,
-                    "outputs": {}, "returncode": None, "cache": {"reason": "not_checked", "paths": []},
-                }
+                result = new_result(name)
                 record["tasks"].append(result)
                 write_json(record_path, record)
                 try:
@@ -59,8 +66,9 @@ def run_workflow(
                 record["status"] = "succeeded"
         except KeyboardInterrupt:
             record["status"] = "interrupted"
-            if record["tasks"] and record["tasks"][-1]["status"] == "running":
-                record["tasks"][-1]["status"] = "interrupted"
+            for task in record["tasks"]:
+                if task["status"] == "running":
+                    task["status"] = "interrupted"
             raise
         finally:
             record["finished_at"] = now()
