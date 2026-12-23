@@ -14,6 +14,8 @@ from .model import WorkflowError
 def run_process(argv: tuple[str, ...], *, cwd: Path, env: dict[str, str],
                 stdout: IO[bytes], stderr: IO[bytes], timeout: float | None,
                 cancelled: Event | None = None) -> int:
+    if cancelled is not None and cancelled.is_set():
+        raise WorkflowError("Ejecución cancelada")
     deadline = None if timeout is None else time.monotonic() + timeout
     with subprocess.Popen(argv, cwd=cwd, env=env, stdout=stdout, stderr=stderr, shell=False) as process:
         try:
