@@ -1,0 +1,51 @@
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+
+class CliTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.manifest = self.root / "workflow.json"
+        self.manifest.write_text(json.dumps({"tasks": {
+            "hello": {"argv": [sys.executable, "-c", "print('hola')"]},
+        }}))
+
+    def cli(self, *args):
+        return subprocess.run(
+            [sys.executable, "-m", "runledger", *map(str, args)],
+            capture_output=True, text=True, check=False,
+        )
+
+    def test_plan_run_history_and_show(self):
+        plan = self.cli("plan", self.manifest, "--json")
+        self.assertEqual(json.loads(plan.stdout), ["hello"])
+        run = self.cli("run", self.manifest, "--json")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        record = json.loads(run.stdout)
+        history = self.cli("history", "--root", self.root, "--json")
+        self.assertEqual(json.loads(history.stdout), [record])
+        show = self.cli("show", record["id"][:8], "--root", self.root)
+        self.assertEqual(json.loads(show.stdout), record)
+
+    def test_invalid_target_has_usage_error(self):
+        result = self.cli("plan", self.manifest, "missing")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("desconocida", result.stderr)
+
+    def test_failed_task_exits_one(self):
+        self.manifest.write_text(json.dumps({"tasks": {
+            "fail": {"argv": [sys.executable, "-c", "raise SystemExit(4)"]},
+        }}))
+        result = self.cli("run", self.manifest, "--json")
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(json.loads(result.stdout)["status"], "failed")
+
+
+if __name__ == "__main__":
+    unittest.main()

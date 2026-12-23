@@ -1,0 +1,76 @@
+"""Command-line interface for Runledger."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+
+from . import __version__
+from .engine import run_workflow
+from .storage import history, show_run
+from .model import WorkflowError, load_workflow
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="runledger", description="Ejecuta y registra flujos locales.")
+    parser.add_argument("--version", action="version", version=__version__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    for command in ("plan", "run"):
+        sub = commands.add_parser(command)
+        sub.add_argument("workflow", help="Archivo JSON del flujo")
+        sub.add_argument("targets", nargs="*", help="Tareas finales, opcionales")
+        sub.add_argument("--json", action="store_true", help="Mostrar JSON")
+        if command == "run":
+            sub.add_argument("--no-cache", action="store_true", help="Ejecutar también las tareas en caché")
+    sub = commands.add_parser("history")
+    sub.add_argument("--root", default=".", help="Directorio del proyecto")
+    sub.add_argument("--json", action="store_true")
+    sub = commands.add_parser("show")
+    sub.add_argument("id", help="Identificador completo o prefijo único")
+    sub.add_argument("--root", default=".", help="Directorio del proyecto")
+    return parser
+
+
+def _json(value: object) -> None:
+    print(json.dumps(value, ensure_ascii=False, indent=2))
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = _parser().parse_args(argv)
+    try:
+        if args.command in ("plan", "run"):
+            workflow = load_workflow(args.workflow)
+            if args.command == "plan":
+                order = workflow.plan(args.targets)
+                if args.json:
+                    _json(order)
+                else:
+                    print("\n".join(order))
+                return 0
+            result = run_workflow(workflow, args.targets, use_cache=not args.no_cache)
+            if args.json:
+                _json(result)
+            else:
+                print(f"{result['id']}  {result['status']}")
+                for task in result["tasks"]:
+                    print(f"  {task['name']}: {task['status']}")
+                    if "error" in task:
+                        print(f"    {task['error']}")
+            return 0 if result["status"] == "succeeded" else 1
+        if args.command == "history":
+            records = history(args.root)
+            if args.json:
+                _json(records)
+            else:
+                for record in records:
+                    print(f"{record['id']}  {record['status']:11}  {record['started_at']}")
+            return 0
+        _json(show_run(args.id, args.root))
+        return 0
+    except (WorkflowError, OSError) as exc:
+        print(f"runledger: {exc}", file=sys.stderr)
+        return 2
+    except KeyboardInterrupt:
+        print("runledger: ejecución interrumpida", file=sys.stderr)
+        return 130
