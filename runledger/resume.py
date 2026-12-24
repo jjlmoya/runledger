@@ -16,6 +16,9 @@ def load_candidates(identifier: str | None, root: Path) -> dict[str, dict[str, A
     record = show_run(identifier, root)
     if record.get("status") not in ("failed", "interrupted"):
         raise WorkflowError("Solo se pueden reanudar ejecuciones fallidas o interrumpidas")
+    names = [task["name"] for task in record["tasks"]]
+    if len(names) != len(set(names)):
+        raise WorkflowError("La ejecución contiene nombres de tarea duplicados")
     return {
         task["name"]: {"run_id": record["id"], "task": task}
         for task in record["tasks"]

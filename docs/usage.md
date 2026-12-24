@@ -155,6 +155,8 @@ La validación comprueba el documento, las rutas y las dependencias sin ejecutar
 
 Después de un fallo, usa `python -m runledger run FLUJO --resume ID`. Runledger reutiliza tareas completadas cuyos archivos y huellas siguen coincidiendo. Las tareas sin salidas verificables vuelven a ejecutarse. La opción admite `--jobs` y es incompatible con `--no-cache`.
 
+Para revisar qué tareas se reanudarían sin ejecutar comandos, usa `python -m runledger preview FLUJO --resume ID`. Puedes combinarlo con `--restore` y `--json`.
+
 ## Historial
 
 Los registros quedan en `.runledger/runs/` dentro del directorio del flujo. Cada registro incluye el estado, las huellas y las rutas de los archivos de salida estándar y error. Cada ejecución registra la huella del archivo del flujo y las opciones usadas. Cada tarea incluye sus argumentos, huellas y permisos de entrada, dependencias, plataforma y huella del entorno. Las variables de entorno se registran por nombre y huella conjunta, sin guardar sus valores.

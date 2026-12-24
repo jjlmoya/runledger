@@ -1,5 +1,6 @@
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -7,6 +8,8 @@ from pathlib import Path
 
 from runledger.engine import run_workflow
 from runledger.model import WorkflowError, load_workflow
+from runledger.preview import preview_workflow
+from runledger.storage import write_json
 
 
 class ResumeTests(unittest.TestCase):
@@ -46,6 +49,32 @@ class ResumeTests(unittest.TestCase):
             run_workflow(self.workflow, resume=resumed["id"])
         with self.assertRaises(WorkflowError):
             run_workflow(self.workflow, resume=failed["id"], use_cache=False)
+
+    def test_preview_resume_matches_execution_without_writing(self):
+        failed = run_workflow(self.workflow)
+        storage = self.root / ".runledger"
+        before = {path.relative_to(storage): path.read_bytes() for path in storage.rglob("*") if path.is_file()}
+        preview = preview_workflow(self.workflow, resume=failed["id"], restore=True)
+        self.assertEqual([task["status"] for task in preview], ["resumed", "execute"])
+        self.assertEqual(preview[0]["resumed_from"], failed["id"])
+        after = {path.relative_to(storage): path.read_bytes() for path in storage.rglob("*") if path.is_file()}
+        self.assertEqual(before, after)
+        cli = subprocess.run([sys.executable, "-m", "runledger", "preview", str(self.root / "workflow.json"),
+                              "--resume", failed["id"], "--json"], check=True, capture_output=True, text=True)
+        self.assertEqual(json.loads(cli.stdout)[0]["status"], "resumed")
+        (self.root / "out").write_text("changed")
+        preview = preview_workflow(self.workflow, resume=failed["id"])
+        self.assertEqual([task["status"] for task in preview], ["execute", "deferred"])
+
+    def test_duplicate_task_names_cannot_be_resumed(self):
+        failed = run_workflow(self.workflow)
+        failed["tasks"].append(dict(failed["tasks"][0]))
+        path = self.root / ".runledger" / "runs" / failed["id"] / "record.json"
+        write_json(path, failed)
+        with self.assertRaisesRegex(WorkflowError, "duplicados"):
+            preview_workflow(self.workflow, resume=failed["id"])
+        with self.assertRaisesRegex(WorkflowError, "duplicados"):
+            run_workflow(self.workflow, resume=failed["id"])
 
 
 if __name__ == "__main__":

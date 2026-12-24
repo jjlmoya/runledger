@@ -44,6 +44,7 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("targets", nargs="*", help="Tareas finales, opcionales")
     sub.add_argument("--json", action="store_true")
     sub.add_argument("--restore", action="store_true", help="Prever la restauración de artefactos")
+    sub.add_argument("--resume", help="Prever la reanudación de una ejecución fallida")
     sub = commands.add_parser("impact", help="Consultar tareas afectadas por cambios de archivos")
     sub.add_argument("workflow", help="Archivo JSON del flujo")
     sub.add_argument("paths", nargs="*", help="Rutas relativas al proyecto que cambiaron")
@@ -124,7 +125,7 @@ def main(argv: list[str] | None = None) -> int:
             print(files("runledger").joinpath("workflow.schema.json").read_text(encoding="utf-8"), end="")
             return 0
         if args.command == "preview":
-            result = preview_workflow(load_workflow(args.workflow), args.targets, restore=args.restore)
+            result = preview_workflow(load_workflow(args.workflow), args.targets, restore=args.restore, resume=args.resume)
             if args.json:
                 _json(result)
             else:

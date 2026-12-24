@@ -8,12 +8,14 @@ from .artifacts import ArtifactStore, prepare_restore
 from .cache import OriginRecords, inspect_entry
 from .fingerprint import digest_json, file_modes, task_environment, task_snapshot
 from .model import Workflow, WorkflowError
+from .resume import load_candidates, matches
 from .storage import storage_path
 
 
 def preview_workflow(workflow: Workflow, targets: list[str] | None = None, *,
-                     restore: bool = False) -> list[dict[str, Any]]:
+                     restore: bool = False, resume: str | None = None) -> list[dict[str, Any]]:
     order = workflow.plan(targets)
+    candidates = load_candidates(resume, workflow.root)
     storage = storage_path(workflow.root)
     cache = storage / "cache"
     store = ArtifactStore(storage)
@@ -37,6 +39,13 @@ def preview_workflow(workflow: Workflow, targets: list[str] | None = None, *,
                 continue
             fingerprint = digest_json(snapshot)
             result["fingerprint"] = fingerprint
+            candidate = candidates.get(name)
+            if matches(candidate, workflow, task, fingerprint):
+                previous = candidate["task"]
+                result.update(status="resumed", reason="resumed", resumed_from=candidate["run_id"])
+                known[name] = {"fingerprint": fingerprint, "outputs": previous["outputs"],
+                               "output_modes": previous["output_modes"]}
+                continue
             if not task.cache:
                 result.update(status="execute", reason="disabled")
                 continue
