@@ -11,6 +11,7 @@ from . import __version__
 from .audit import audit_state
 from .compare import compare_runs
 from .engine import run_workflow
+from .logs import task_log_paths
 from .storage import history, show_run
 from .model import WorkflowError, load_workflow
 from .maintenance import prune_artifacts
@@ -63,6 +64,12 @@ def _parser() -> argparse.ArgumentParser:
     sub = commands.add_parser("show")
     sub.add_argument("id", help="Identificador completo o prefijo único")
     sub.add_argument("--root", default=".", help="Directorio del proyecto")
+    sub = commands.add_parser("logs", help="Leer los registros de salida de una tarea")
+    sub.add_argument("id", help="Identificador completo o prefijo único")
+    sub.add_argument("task", help="Nombre de la tarea")
+    sub.add_argument("--root", default=".", help="Directorio del proyecto")
+    sub.add_argument("--stream", choices=("both", "stdout", "stderr"), default="both",
+                     help="Salida que quieres consultar")
     sub = commands.add_parser("report", help="Exportar un informe Markdown de una ejecución")
     sub.add_argument("id", help="Identificador completo o prefijo único")
     sub.add_argument("--root", default=".", help="Directorio del proyecto")
@@ -180,6 +187,22 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 for record in records:
                     print(f"{record['id']}  {record['status']:11}  {record['started_at']}")
+            return 0
+        if args.command == "logs":
+            task, paths = task_log_paths(args.id, args.task, args.root, args.stream)
+            if not paths:
+                print(f"La tarea {args.task} no guardó registros en esta ejecución (estado: {task['status']}).")
+                return 0
+            for stream, path in paths:
+                if args.stream == "both":
+                    print(f"--- {args.task} · {stream} ---")
+                with path.open("r", encoding="utf-8", errors="replace") as source:
+                    last_character = ""
+                    while chunk := source.read(64 * 1024):
+                        sys.stdout.write(chunk)
+                        last_character = chunk[-1]
+                    if args.stream == "both" and last_character not in ("", "\n", "\r"):
+                        sys.stdout.write("\n")
             return 0
         if args.command == "diff":
             result = compare_runs(args.before, args.after, args.root)

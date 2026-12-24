@@ -26,7 +26,7 @@ El proyecto encaja en procesos de datos, compilaciones, generación de informes 
 
 - **Termina antes.** Si las entradas, el comando, el entorno y las salidas coinciden, Runledger reutiliza el resultado verificado en caché.
 - **Encuentra el paso exacto.** El panel muestra el grafo, el estado, la duración y los archivos de salida de cada tarea.
-- **Recupérate con contexto.** Inspecciona registros, reanuda tareas válidas después de un fallo y restaura artefactos guardados.
+- **Recupérate con contexto.** Consulta la salida de una tarea con `logs`, reanuda resultados válidos después de un fallo y restaura artefactos guardados.
 - **Sigue avanzando.** Con `--keep-going`, las ramas independientes pueden terminar aunque otra tarea falle; las tareas bloqueadas quedan identificadas.
 - **Comprueba antes de compartir.** Compara ejecuciones, verifica archivos actuales, audita el historial y exporta un informe Markdown.
 

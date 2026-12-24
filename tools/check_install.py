@@ -42,13 +42,16 @@ def main() -> None:
         if not isinstance(schema, dict) or "tasks" not in schema.get("properties", {}):
             raise AssertionError("Esquema instalado inválido")
         workflow = {"tasks": {"write": {
-            "argv": [sys.executable, "-c", "from pathlib import Path; Path('out.txt').write_text('ok')"],
+            "argv": [sys.executable, "-c",
+                     "from pathlib import Path; Path('out.txt').write_text('ok'); print('generated')"],
             "outputs": ["out.txt"], "cache": True,
         }}}
         (root / "workflow.json").write_text(json.dumps(workflow), encoding="utf-8")
         validation = invoke("validate", "workflow.json", "--json")
         first = invoke("run", "workflow.json", "--json")
         second = invoke("run", "workflow.json", "--json")
+        logs = subprocess.run([str(executable), "logs", first["id"], "write"], cwd=root, env=env,
+                              capture_output=True, text=True, encoding="utf-8")
         if validation["valid"] is not True or first["tasks"][0]["status"] != "succeeded":
             raise AssertionError("La ejecución instalada falló")
         if second["tasks"][0]["status"] != "cached" or (root / "out.txt").read_text() != "ok":
@@ -62,6 +65,7 @@ def main() -> None:
         preview = invoke("preview", "workflow.json", "--restore", "--json")
         if (verified["status"] != "verified" or len(difference["tasks"]) != 1
                 or audit["status"] != "ok" or audit["counts"]["runs"] != 2
+                or logs.returncode or "generated" not in logs.stdout
                 or report.returncode or second["id"] not in report.stdout
                 or preview[0]["status"] != "restorable" or (root / "out.txt").exists()):
             raise AssertionError("La verificación instalada falló")

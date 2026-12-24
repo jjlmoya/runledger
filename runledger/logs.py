@@ -1,0 +1,68 @@
+"""Read output streams saved for an individual task run."""
+
+from __future__ import annotations
+
+from pathlib import Path
+import re
+from typing import Any
+
+from .model import WorkflowError
+from .storage import show_run, storage_path
+
+
+_STREAMS = ("stdout", "stderr")
+
+
+def task_log_paths(
+    identifier: str,
+    task_name: str,
+    root: str | Path = ".",
+    stream: str = "both",
+) -> tuple[dict[str, Any], list[tuple[str, Path]]]:
+    """Return safe paths for the selected streams of one recorded task."""
+    if stream not in ("both", *_STREAMS):
+        raise WorkflowError("El flujo debe ser stdout, stderr o both")
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", task_name):
+        raise WorkflowError(f"Nombre de tarea no válido: {task_name!r}")
+    record = show_run(identifier, root)
+    matches = [task for task in record["tasks"] if task["name"] == task_name]
+    if not matches:
+        raise WorkflowError(f"Tarea desconocida en la ejecución: {task_name}")
+    if len(matches) > 1:
+        raise WorkflowError(f"Nombre de tarea ambiguo en el registro: {task_name}")
+    task = matches[0]
+    recorded_streams = set(_STREAMS).intersection(task)
+    if recorded_streams and recorded_streams != set(_STREAMS):
+        raise WorkflowError(f"Los registros de salida de {task_name} están incompletos")
+
+    storage = storage_path(Path(root))
+    runs = storage / "runs"
+    run_dir = runs / record["id"]
+    try:
+        runs_root = runs.resolve(strict=True)
+        resolved_run = run_dir.resolve(strict=True)
+    except (OSError, RuntimeError) as exc:
+        raise WorkflowError("No se pudo acceder al directorio de registros") from exc
+    if run_dir.is_symlink() or not resolved_run.is_relative_to(runs_root):
+        raise WorkflowError("El directorio de registros de la ejecución no es válido")
+    selected = _STREAMS if stream == "both" else (stream,)
+    paths = []
+    for name in selected:
+        if name not in task:
+            continue
+        expected = f"{task_name}.{name}"
+        if task[name] != expected:
+            raise WorkflowError(f"La ruta del registro {name} no es válida")
+        path = run_dir / expected
+        if path.is_symlink():
+            raise WorkflowError(f"El registro {name} no puede ser un enlace simbólico")
+        try:
+            resolved_path = path.resolve(strict=True)
+        except (OSError, RuntimeError) as exc:
+            raise WorkflowError(f"Falta el registro {name}; ejecuta audit para revisar el estado") from exc
+        if not resolved_path.is_relative_to(resolved_run):
+            raise WorkflowError(f"El registro {name} sale del directorio de la ejecución")
+        if not resolved_path.is_file():
+            raise WorkflowError(f"Falta el registro {name}; ejecuta audit para revisar el estado")
+        paths.append((name, resolved_path))
+    return task, paths

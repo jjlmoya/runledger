@@ -145,6 +145,15 @@ Después de un fallo, usa `python -m runledger run FLUJO --resume ID`. Runledger
 
 Los registros quedan en `.runledger/runs/` dentro del directorio del flujo. Cada registro incluye el estado, las huellas y las rutas de los archivos de salida estándar y error. Cada ejecución registra la huella del archivo del flujo y las opciones usadas. Cada tarea incluye sus argumentos, huellas y permisos de entrada, dependencias, plataforma y huella del entorno. Las variables de entorno se registran por nombre y huella conjunta, sin guardar sus valores.
 
+Para leer `stdout` y `stderr` de una tarea concreta usa el identificador de ejecución y su nombre:
+
+```sh
+python -m runledger logs ID TAREA --root DIRECTORIO
+python -m runledger logs ID TAREA --stream stderr --root DIRECTORIO
+```
+
+Por defecto se muestran ambos canales. Las tareas reutilizadas desde caché no tienen registros nuevos en esa ejecución. Los registros pueden contener datos sensibles; revísalos antes de compartirlos.
+
 Para comparar dos ejecuciones usa `python -m runledger diff ID_ANTERIOR ID_NUEVO --root DIRECTORIO`. Añade `--json` para consultar los campos y las rutas que cambiaron. Los registros antiguos pueden carecer de procedencia y se señalan como desconocidos.
 
 Para exportar un resumen de una ejecución en Markdown

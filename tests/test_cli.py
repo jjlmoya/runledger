@@ -5,6 +5,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from link_support import symlink
+
 
 class CliTests(unittest.TestCase):
     def setUp(self):
@@ -32,6 +34,56 @@ class CliTests(unittest.TestCase):
         self.assertEqual(json.loads(history.stdout), [record])
         show = self.cli("show", record["id"][:8], "--root", self.root)
         self.assertEqual(json.loads(show.stdout), record)
+
+    def test_logs_show_both_streams_or_one_selected_stream(self):
+        self.manifest.write_text(json.dumps({"tasks": {
+            "hello": {"argv": [sys.executable, "-c",
+                                "import sys; print('salida'); print('problema', file=sys.stderr)"]},
+        }}), encoding="utf-8")
+        run = json.loads(self.cli("run", self.manifest, "--json").stdout)
+        both = self.cli("logs", run["id"][:8], "hello", "--root", self.root)
+        self.assertEqual(both.returncode, 0, both.stderr)
+        self.assertEqual(both.stdout, "--- hello · stdout ---\nsalida\n--- hello · stderr ---\nproblema\n")
+        stderr = self.cli("logs", run["id"], "hello", "--stream", "stderr", "--root", self.root)
+        self.assertEqual(stderr.returncode, 0, stderr.stderr)
+        self.assertEqual(stderr.stdout, "problema\n")
+
+    def test_logs_explain_cached_tasks_have_no_saved_streams(self):
+        self.manifest.write_text(json.dumps({"tasks": {
+            "build": {"argv": [sys.executable, "-c",
+                                "from pathlib import Path; Path('out').write_text('ok'); print('build')"],
+                      "outputs": ["out"], "cache": True},
+        }}), encoding="utf-8")
+        self.cli("run", self.manifest)
+        cached = json.loads(self.cli("run", self.manifest, "--json").stdout)
+        logs = self.cli("logs", cached["id"], "build", "--root", self.root)
+        self.assertEqual(logs.returncode, 0, logs.stderr)
+        self.assertIn("no guardó registros", logs.stdout)
+        self.assertIn("cached", logs.stdout)
+
+    def test_logs_reject_unknown_tasks_and_missing_streams(self):
+        run = json.loads(self.cli("run", self.manifest, "--json").stdout)
+        unknown = self.cli("logs", run["id"], "missing", "--root", self.root)
+        self.assertEqual(unknown.returncode, 2)
+        self.assertIn("Tarea desconocida", unknown.stderr)
+        log = self.root / ".runledger" / "runs" / run["id"] / "hello.stdout"
+        log.unlink()
+        missing = self.cli("logs", run["id"], "hello", "--root", self.root)
+        self.assertEqual(missing.returncode, 2)
+        self.assertIn("Falta el registro stdout", missing.stderr)
+
+    def test_logs_reject_symlinked_streams(self):
+        run = json.loads(self.cli("run", self.manifest, "--json").stdout)
+        run_dir = self.root / ".runledger" / "runs" / run["id"]
+        log = run_dir / "hello.stdout"
+        log.unlink()
+        secret = self.root / "private.txt"
+        secret.write_text("privado", encoding="utf-8")
+        symlink(log, secret)
+        result = self.cli("logs", run["id"], "hello", "--root", self.root)
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(result.stdout, "")
+        self.assertIn("enlace simbólico", result.stderr)
 
     def test_jobs_option_is_validated(self):
         result = self.cli("run", self.manifest, "--jobs", "2", "--json")
