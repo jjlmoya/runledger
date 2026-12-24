@@ -1,5 +1,6 @@
 from link_support import symlink
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -44,6 +45,13 @@ class StorageTests(unittest.TestCase):
         for record in ({}, [], {"id": "a" * 32, "started_at": 123}):
             write_json(directory / "record.json", record)
             self.assertEqual(history(self.root), [])
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "Requiere tuberías POSIX")
+    def test_history_does_not_read_special_files(self):
+        directory = storage_path(self.root) / "runs" / ("a" * 32)
+        directory.mkdir(parents=True)
+        os.mkfifo(directory / "record.json")
+        self.assertEqual(history(self.root), [])
 
     def test_rejects_storage_symlink(self):
         with tempfile.TemporaryDirectory() as external:

@@ -87,6 +87,18 @@ def valid_record(record: Any, directory: str) -> bool:
     return True
 
 
+def declared_outputs_match(task: dict[str, Any]) -> bool:
+    """Check declared outputs when a completed task has provenance."""
+    provenance = task.get("provenance")
+    if task["status"] not in ("succeeded", "cached", "restored", "resumed") or provenance is None:
+        return True
+    if not isinstance(provenance, dict) or "outputs" not in provenance:
+        return False
+    declared = provenance["outputs"]
+    return (isinstance(declared, list) and all(isinstance(name, str) for name in declared)
+            and len(declared) == len(set(declared)) and set(declared) == set(task["outputs"]))
+
+
 def history(root: str | Path = ".") -> list[dict[str, Any]]:
     storage = storage_path(Path(root))
     runs = storage / "runs"
@@ -94,7 +106,7 @@ def history(root: str | Path = ".") -> list[dict[str, Any]]:
         return []
     records = []
     for path in runs.glob("*/record.json"):
-        if path.parent.is_symlink() or path.is_symlink():
+        if path.parent.is_symlink() or path.is_symlink() or not path.is_file():
             continue
         try:
             record = json.loads(path.read_text(encoding="utf-8"))

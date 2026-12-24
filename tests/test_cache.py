@@ -1,4 +1,5 @@
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -36,6 +37,11 @@ class CacheTests(unittest.TestCase):
         self.assertEqual(changed.summary(), {"reason": "changed_outputs", "paths": ["out"]})
         self.output.unlink()
         self.assertEqual(inspect_entry(self.entry, self.workflow, self.task).reason, "missing_outputs")
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "Requiere tuberías POSIX")
+    def test_special_files_are_invalid_without_reading(self):
+        os.mkfifo(self.entry)
+        self.assertEqual(inspect_entry(self.entry, self.workflow, self.task).reason, "invalid_entry")
 
 
 if __name__ == "__main__":

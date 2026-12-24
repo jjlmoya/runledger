@@ -27,6 +27,10 @@ def inspect_entry(path: Path, workflow: Workflow, task: Task) -> CacheDecision:
     if path.is_symlink():
         return CacheDecision("invalid_entry")
     try:
+        if not path.exists():
+            return CacheDecision("missing_entry")
+        if not path.is_file():
+            return CacheDecision("invalid_entry")
         record = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return CacheDecision("missing_entry")

@@ -8,14 +8,14 @@ from pathlib import Path
 from typing import Any
 
 from .model import WorkflowError
-from .storage import run_lock, storage_path
+from .storage import declared_outputs_match, run_lock, storage_path, valid_record
 
 _DIGEST = re.compile(r"[0-9a-f]{64}")
 
 
 def _read_record(path: Path) -> dict[str, Any]:
-    if path.is_symlink():
-        raise WorkflowError(f"No se siguen enlaces en el estado: {path}")
+    if path.is_symlink() or not path.is_file():
+        raise WorkflowError(f"Se esperaba un archivo regular sin enlaces: {path}")
     try:
         record = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
@@ -27,6 +27,7 @@ def _read_record(path: Path) -> dict[str, Any]:
 
 def _references(storage: Path) -> set[str]:
     referenced: set[str] = set()
+    origins: dict[tuple[str, str], list[dict[str, str]]] = {}
 
     def add(outputs: Any, source: Path) -> None:
         if not isinstance(outputs, dict) or any(
@@ -36,12 +37,6 @@ def _references(storage: Path) -> set[str]:
             raise WorkflowError(f"Referencias de artefactos no válidas: {source}")
         referenced.update(outputs.values())
 
-    cache = storage / "cache"
-    if cache.exists():
-        for path in cache.iterdir():
-            if path.suffix == ".json":
-                add(_read_record(path).get("outputs"), path)
-
     runs = storage / "runs"
     if runs.exists():
         for directory in runs.iterdir():
@@ -49,11 +44,38 @@ def _references(storage: Path) -> set[str]:
                 raise WorkflowError(f"Directorio de ejecución no válido: {directory}")
             path = directory / "record.json"
             record = _read_record(path)
-            tasks = record.get("tasks")
-            if not isinstance(tasks, list) or any(not isinstance(task, dict) for task in tasks):
-                raise WorkflowError(f"Lista de tareas no válida: {path}")
-            for task in tasks:
-                add(task.get("outputs"), path)
+            if (not valid_record(record, directory.name) or record["status"] == "running"
+                    or (record["status"] == "succeeded" and (not record["tasks"] or any(
+                        task["status"] in ("failed", "skipped", "interrupted", "running")
+                        for task in record["tasks"])))):
+                raise WorkflowError(f"Registro inválido o incompleto; limpieza cancelada: {path}")
+            names = set()
+            for task in record["tasks"]:
+                if task["name"] in names or task["status"] == "running":
+                    raise WorkflowError(f"Tarea duplicada o incompleta; limpieza cancelada: {path}")
+                names.add(task["name"])
+                outputs = task["outputs"]
+                if not declared_outputs_match(task):
+                    raise WorkflowError(f"Salidas inconsistentes; limpieza cancelada: {path}")
+                add(outputs, path)
+                fingerprint = task.get("fingerprint")
+                if task["status"] == "succeeded" and isinstance(fingerprint, str) and _DIGEST.fullmatch(fingerprint):
+                    origins.setdefault((directory.name, fingerprint), []).append(outputs)
+
+    cache = storage / "cache"
+    if cache.exists():
+        for path in cache.iterdir():
+            if path.suffix != ".json" or not _DIGEST.fullmatch(path.stem):
+                raise WorkflowError(f"Entrada de caché desconocida; limpieza cancelada: {path}")
+            entry = _read_record(path)
+            outputs, modes, run_id = entry.get("outputs"), entry.get("modes"), entry.get("run_id")
+            add(outputs, path)
+            if (not isinstance(run_id, str) or outputs not in origins.get((run_id, path.stem), [])
+                    or (modes is not None and (
+                        not isinstance(modes, dict) or set(modes) != set(outputs)
+                        or any(type(mode) is not int or not 0 <= mode <= 0o777 for mode in modes.values())
+                    ))):
+                raise WorkflowError(f"Origen o permisos de caché inconsistentes; limpieza cancelada: {path}")
     return referenced
 
 

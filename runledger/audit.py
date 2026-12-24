@@ -9,7 +9,7 @@ from typing import Any
 
 from .fingerprint import digest_file
 from .model import WorkflowError
-from .storage import run_lock, storage_path, valid_record
+from .storage import declared_outputs_match, run_lock, storage_path, valid_record
 
 _DIGEST = re.compile(r"[0-9a-f]{64}")
 _RUN_ID = re.compile(r"[0-9a-f]{32}")
@@ -72,15 +72,23 @@ def _audit(storage: Path) -> dict[str, Any]:
                 continue
             if record["status"] == "running":
                 issue("unfinished_run", path / "record.json", "La ejecución quedó abierta sin un proceso activo.")
+            if record["status"] == "succeeded" and (not record["tasks"] or any(
+                task["status"] in ("failed", "skipped", "interrupted", "running") for task in record["tasks"]
+            )):
+                issue("inconsistent_run", path / "record.json", "El estado de la ejecución contradice sus tareas.")
             names = set()
             for task in record["tasks"]:
                 name = task["name"]
+                if task["status"] == "running":
+                    issue("unfinished_task", path / "record.json", "Una tarea quedó abierta sin un proceso activo.")
                 if not _TASK_NAME.fullmatch(name) or name in names:
                     issue("invalid_task", path / "record.json", "Nombre de tarea no válido o duplicado.")
                     continue
                 names.add(name)
                 if not _outputs_valid(task["outputs"]):
                     issue("invalid_outputs", path / "record.json", "Las rutas de salida no son válidas.")
+                if not declared_outputs_match(task):
+                    issue("inconsistent_outputs", path / "record.json", "Las salidas no coinciden con la procedencia.")
                 fingerprint = task.get("fingerprint")
                 if ((fingerprint is not None and (
                         not isinstance(fingerprint, str) or not _DIGEST.fullmatch(fingerprint)))
