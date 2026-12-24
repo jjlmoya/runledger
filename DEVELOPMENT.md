@@ -65,3 +65,5 @@ El 24 de diciembre de 2026, el commit `051f288` pasó de nuevo las 200 semillas 
 ```sh
 python3.11 -m tools.soak --cases 200 --seed 5000 --jobs 6 --max-tasks 20
 ```
+
+Después de añadir casos de fallo, el commit `c06c95f` volvió a superar esas 200 semillas en Python 3.11.10. Cada caso también comprueba tareas omitidas, reanudación, previsión de restauración y auditoría del historial.
