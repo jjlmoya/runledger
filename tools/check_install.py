@@ -85,6 +85,10 @@ def main() -> None:
         events = [json.loads(line) for line in event_run.stdout.splitlines()]
         if events[0]["event"] != "run_started" or events[-1]["status"] != "succeeded":
             raise AssertionError("Los eventos de la instalación fallaron")
+        replay = subprocess.run([str(executable), "events", events[-1]["run_id"], "--root", "starter"],
+                                cwd=root, env=env, capture_output=True, text=True, encoding="utf-8", check=True)
+        if [json.loads(line) for line in replay.stdout.splitlines()] != events:
+            raise AssertionError("El historial de eventos instalado no coincide")
     print("Instalación verificada")
 
 

@@ -78,6 +78,7 @@ python -m runledger run my-project/workflow.json report --explain
 The starter includes a sample CSV, two dependent tasks, and a Git ignore file. Edit `my-project/sales.csv` and run again to see the cache respond to changes. Existing starter files are never overwritten, and an existing `.gitignore` is preserved.
 
 For scripts and integrations, add `--events` to receive live, versioned JSON Lines as tasks start and finish.
+Use `runledger events ID` to retrieve the saved event history after a run.
 
 With the virtual environment active, run the same workflow twice:
 

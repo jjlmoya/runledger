@@ -39,6 +39,7 @@ Las prioridades pueden cambiar cuando las pruebas o el uso del ejemplo revelen u
 - [x] Crear proyectos de ejemplo con `init` y proteger los archivos existentes.
 - [x] Emitir eventos JSON por línea durante la ejecución de tareas.
 - [x] Distribuir el esquema JSON de eventos para validar integraciones.
+- [x] Guardar y consultar los eventos de cada ejecución, con comprobación de integridad en `audit`.
 
 ## Criterios
 

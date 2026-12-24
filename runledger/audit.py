@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from .events import read_journal
 from .fingerprint import digest_file
 from .model import WorkflowError
 from .storage import declared_outputs_match, run_lock, storage_path, valid_record
@@ -72,6 +73,13 @@ def _audit(storage: Path) -> dict[str, Any]:
                 continue
             if record["status"] == "running":
                 issue("unfinished_run", path / "record.json", "La ejecución quedó abierta sin un proceso activo.")
+            if "events_file" in record and record["status"] != "running":
+                try:
+                    if record["events_file"] != "events.jsonl":
+                        raise WorkflowError("La ruta del historial de eventos no es válida")
+                    read_journal(path / "events.jsonl", record)
+                except WorkflowError as exc:
+                    issue("invalid_event_log", path / "events.jsonl", str(exc))
             if record["status"] == "succeeded" and (not record["tasks"] or any(
                 task["status"] in ("failed", "skipped", "interrupted", "running") for task in record["tasks"]
             )):

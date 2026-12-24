@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from .events import read_journal
 from .model import WorkflowError
 from .storage import declared_outputs_match, run_lock, storage_path, valid_record
 
@@ -49,6 +50,13 @@ def _references(storage: Path) -> set[str]:
                         task["status"] in ("failed", "skipped", "interrupted", "running")
                         for task in record["tasks"])))):
                 raise WorkflowError(f"Registro inválido o incompleto; limpieza cancelada: {path}")
+            if "events_file" in record:
+                try:
+                    if record["events_file"] != "events.jsonl":
+                        raise WorkflowError("Ruta de eventos no válida")
+                    read_journal(directory / "events.jsonl", record)
+                except WorkflowError as exc:
+                    raise WorkflowError(f"Historial de eventos inconsistente; limpieza cancelada: {path}") from exc
             names = set()
             for task in record["tasks"]:
                 if task["name"] in names or task["status"] == "running":

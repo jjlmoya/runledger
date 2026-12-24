@@ -8,7 +8,7 @@ from typing import Any
 from .artifacts import ArtifactStore
 from .cache import OriginRecords
 from .control import Cancellation
-from .events import EventSink, make_event
+from .events import EventSink, append_event, make_event
 from .execution import execute_task
 from .model import Workflow, WorkflowError
 from .resume import load_candidates
@@ -46,6 +46,7 @@ def run_workflow(
         record: dict[str, Any] = {
             "id": run_id, "status": "running", "started_at": now(),
             "finished_at": None, "targets": targets or [], "tasks": [], "jobs": jobs,
+            "planned_tasks": order, "events_file": "events.jsonl",
             "workflow": {"file": workflow.source_name, "sha256": workflow.source_sha256},
             "options": {"use_cache": use_cache, "restore": restore, "resume": resume, "keep_going": keep_going},
         }
@@ -54,18 +55,25 @@ def run_workflow(
         write_json(record_path, record)
         previous: dict[str, dict[str, Any]] = {}
         sink_failed = False
+        journal_failed = False
 
         def emit(kind: str, **fields: Any) -> None:
-            nonlocal sink_failed
-            if on_event is not None:
+            nonlocal sink_failed, journal_failed
+            event = make_event(kind, run_id, **fields)
+            try:
+                append_event(run_dir / "events.jsonl", event)
+            except BaseException:
+                journal_failed = True
+                raise
+            if on_event is not None and not sink_failed:
                 try:
-                    on_event(make_event(kind, run_id, **fields))
+                    on_event(event)
                 except BaseException:
                     sink_failed = True
                     raise
 
         try:
-            emit("run_started", jobs=jobs, tasks=order)
+            emit("run_started", jobs=jobs, tasks=list(order))
             if jobs > 1 or keep_going:
                 success = run_parallel(
                     workflow, order, jobs, record, record_path, run_dir, cache, artifacts,
@@ -114,7 +122,7 @@ def run_workflow(
         finally:
             record["finished_at"] = now()
             write_json(record_path, record)
-            if not sink_failed:
+            if not journal_failed:
                 emit("run_finished", status=record["status"])
         return record
 

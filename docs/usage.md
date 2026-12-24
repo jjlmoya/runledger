@@ -192,6 +192,14 @@ python -m runledger schema --events
 
 El esquema usa JSON Schema Draft 2020-12. Valida cada línea por separado. El esquema del flujo sigue disponible con `python -m runledger schema`.
 
+Para recuperar los eventos de una ejecución terminada
+
+```sh
+python -m runledger events ID --root DIRECTORIO
+```
+
+Los eventos se guardan en `.runledger/runs/ID/events.jsonl` aunque la ejecución no use `--events`. El comando comprueba la secuencia frente al registro antes de emitirla. `audit` también detecta archivos ausentes, dañados o incoherentes. La limpieza de artefactos se detiene si el historial de eventos es inconsistente. Las ejecuciones antiguas carecen de este historial. La comprobación de integridad detecta incoherencias locales y no ofrece una firma criptográfica.
+
 ## Cancelar una ejecución activa
 
 Desde otra terminal, consulta el identificador con `python -m runledger history --root DIRECTORIO` y solicita la cancelación con

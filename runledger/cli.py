@@ -15,7 +15,7 @@ from .attempts import display_attempts
 from .compare import compare_runs
 from .control import cancel_run
 from .engine import run_workflow
-from .events import make_event
+from .events import make_event, run_journal
 from .impact import analyze_impact, git_changed_paths, select_affected
 from .logs import attempt_log_ranges, follow_task_log, task_log_paths
 from .storage import history, show_run
@@ -93,6 +93,9 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("id", help="Identificador completo o prefijo único")
     sub.add_argument("--root", default=".", help="Directorio del proyecto")
     sub.add_argument("--json", action="store_true")
+    sub = commands.add_parser("events", help="Leer los eventos guardados de una ejecución")
+    sub.add_argument("id", help="Identificador completo o prefijo único")
+    sub.add_argument("--root", default=".", help="Directorio del proyecto")
     sub = commands.add_parser("logs", help="Leer los registros de salida de una tarea")
     sub.add_argument("id", help="Identificador completo o prefijo único")
     sub.add_argument("task", help="Nombre de la tarea")
@@ -183,6 +186,10 @@ def main(argv: list[str] | None = None) -> int:
                 _json(result)
             else:
                 print(f"Cancelación solicitada: {result['id']}")
+            return 0
+        if args.command == "events":
+            for event in run_journal(args.id, args.root):
+                _event(event)
             return 0
         if args.command == "preview":
             workflow = load_workflow(args.workflow)
