@@ -180,6 +180,8 @@ python -m runledger impact examples/basic/workflow.json --git
 
 La consulta sigue las dependencias declaradas e incluye los productores de salidas modificadas. Repite `--target` para limitarla a varias tareas finales. Las rutas sin uso en el flujo seleccionado aparecen por separado. La consulta no ejecuta comandos ni crea estado local. El resultado indica impacto potencial y no comprueba el contenido actual de los archivos.
 
+Si cambia el archivo JSON del flujo, la consulta incluye todas las tareas seleccionadas de forma preventiva. Revisa sus decisiones de caché al ejecutar el flujo para saber cuáles necesitan ejecutarse.
+
 Con `--git` se incluyen los cambios preparados, sin preparar y los archivos nuevos sin ignorar del proyecto. Los renombrados incluyen la ruta anterior y la nueva. Se excluye el estado local de Runledger. Puedes combinar `--git` con rutas explícitas. Requiere Git y un proyecto dentro de un repositorio accesible.
 
 En el panel, **Impacto de cambios** permite consultar rutas manualmente o detectarlas con Git. En la demostración puedes probar rutas como `measurements.csv`.

@@ -42,6 +42,16 @@ class ImpactTests(unittest.TestCase):
         self.assertEqual(result["tasks"][1]["inputs"], ["build/data"])
         self.assertEqual(result["unmatched"], [])
 
+    def test_workflow_changes_include_all_selected_tasks(self):
+        result = analyze_impact(self.workflow, ["workflow.json", "unused"], ["left"])
+        self.assertTrue(result["workflow_changed"])
+        self.assertEqual([task["name"] for task in result["tasks"]], ["source", "left"])
+        self.assertEqual(result["unmatched"], ["unused"])
+        self.assertFalse((self.root / ".runledger").exists())
+        cli = subprocess.run([sys.executable, "-m", "runledger", "impact", str(self.manifest), "workflow.json"],
+                             check=True, capture_output=True, text=True)
+        self.assertIn("flujo modificado", cli.stdout)
+
     def test_resolves_internal_aliases_and_rejects_unsafe_paths(self):
         (self.root / "data.csv").write_text("data", encoding="utf-8")
         symlink(self.root / "alias.csv", self.root / "data.csv")

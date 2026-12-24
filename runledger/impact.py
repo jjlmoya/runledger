@@ -17,6 +17,10 @@ def analyze_impact(workflow: Workflow, paths: list[str],
     for path in paths:
         changed.setdefault(_path_key(workflow.path(path)), path)
     matched: set[str] = set()
+    source_key = _path_key(workflow.path(workflow.source_name)) if workflow.source_name else None
+    workflow_changed = source_key is not None and source_key in changed
+    if workflow_changed:
+        matched.add(source_key)
     affected: set[str] = set()
     results = []
     for name in workflow.plan(targets):
@@ -24,12 +28,12 @@ def analyze_impact(workflow: Workflow, paths: list[str],
         inputs = [path for path in task.inputs if _path_key(workflow.path(path)) in changed]
         outputs = [path for path in task.outputs if _path_key(workflow.path(path)) in changed]
         dependencies = [dep for dep in task.depends_on if dep in affected]
-        if not (inputs or outputs or dependencies):
+        if not (workflow_changed or inputs or outputs or dependencies):
             continue
         affected.add(name)
         matched.update(_path_key(workflow.path(path)) for path in inputs + outputs)
         results.append({"name": name, "inputs": inputs, "outputs": outputs, "dependencies": dependencies})
-    return {"paths": list(changed.values()),
+    return {"paths": list(changed.values()), "workflow_changed": workflow_changed,
             "unmatched": [path for key, path in changed.items() if key not in matched],
             "tasks": results}
 

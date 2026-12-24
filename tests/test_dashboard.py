@@ -205,6 +205,10 @@ class ProjectDashboardTests(unittest.TestCase):
                 status, result = request("/api/impact?path=data.csv")
                 self.assertEqual(status, 200)
                 self.assertEqual([task["name"] for task in result["tasks"]], ["build", "report"])
+                status, result = request("/api/impact?path=workflow.json")
+                self.assertEqual(status, 200)
+                self.assertTrue(result["workflow_changed"])
+                self.assertEqual([task["name"] for task in result["tasks"]], ["build", "report"])
                 for path in ("/api/impact", "/api/impact?path=../outside", "/api/impact?git=0",
                              "/api/impact?path=", "/api/impact?extra=1"):
                     self.assertEqual(request(path)[0], 400)

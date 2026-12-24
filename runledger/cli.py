@@ -143,6 +143,8 @@ def main(argv: list[str] | None = None) -> int:
                     reasons = [f"entrada {path}" for path in task["inputs"]]
                     reasons += [f"salida {path}" for path in task["outputs"]]
                     reasons += [f"depende de {name}" for name in task["dependencies"]]
+                    if result["workflow_changed"]:
+                        reasons.append("flujo modificado")
                     print(f"{task['name']}: {', '.join(reasons)}")
                 if not result["tasks"]:
                     print("Ninguna tarea afectada")

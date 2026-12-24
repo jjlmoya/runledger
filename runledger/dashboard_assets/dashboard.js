@@ -365,6 +365,9 @@ async function requestImpact(git = false) {
     if (!response.ok) throw new Error(result.error || "No se pudo consultar el impacto.");
     if (request !== impactRequest) return;
     target.replaceChildren(element("p", "compare-summary", result.tasks.length + " tareas potencialmente afectadas"));
+    if (result.workflow_changed) {
+      target.append(element("p", "log-note", "El archivo del flujo cambió. Se incluyen todas las tareas seleccionadas."));
+    }
     const list = element("ul", "impact-list");
     for (const task of result.tasks) {
       const reasons = [
@@ -372,6 +375,7 @@ async function requestImpact(git = false) {
         ...task.outputs.map((path) => "salida " + path),
         ...task.dependencies.map((name) => "depende de " + name)
       ];
+      if (result.workflow_changed) reasons.push("flujo modificado");
       list.append(element("li", "", task.name + " · " + reasons.join(", ")));
     }
     if (result.tasks.length) target.append(list);
