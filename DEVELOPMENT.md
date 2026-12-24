@@ -2,10 +2,12 @@
 
 La automatización local de Codex está configurada para revisar Runledger cada 12 horas durante aproximadamente una semana desde el 23 de diciembre de 2026. El dispositivo debe estar disponible para ejecutar las tareas. La programación tiene 14 iteraciones y el límite de trabajo es el 30 de diciembre de 2026.
 
+Activa un entorno virtual con Python 3.11 o posterior antes de desarrollar. Los comandos de esta guía usan `python` del entorno activo; la creación del entorno está explicada en la [guía de uso](docs/usage.md).
+
 En cada iteración se revisan el estado de Git, las pruebas y la hoja de ruta. Se elige una mejora concreta, se implementa y se comprueba con
 
 ```sh
-python3 -m unittest discover -s tests -v
+python -m unittest discover -s tests -v
 ```
 
 Cada avance verificado se publica en un commit pequeño. La publicación utiliza la rama principal del repositorio personal. Si hay cambios ajenos o divergencias, se conservan y se revisan antes de publicar. No se fuerza el historial.
@@ -45,7 +47,7 @@ La integración de GitHub ejecuta esta comprobación en cada sistema de su matri
 El generador crea flujos temporales y compara los resultados con una referencia independiente. También comprueba la caché, la restauración y la invalidación tras cambiar entradas. En cada semilla ejecuta otra rama con un fallo deliberado, confirma qué tareas se omiten, reanuda las ramas recuperables y revisa una restauración prevista sin escritura.
 
 ```sh
-python3 -m tools.soak --cases 100 --seed 1000 --jobs 4 --max-tasks 10
+python -m tools.soak --cases 100 --seed 1000 --jobs 4 --max-tasks 10
 ```
 
 Si falla un caso, el mensaje indica la semilla para repetirlo con `--cases 1`. Usa la misma versión de Python para reproducir la generación. Los archivos temporales se eliminan al terminar cada caso.
@@ -57,13 +59,13 @@ La ejecución de referencia en macOS con Python 3.11.10 superó las semillas 100
 En el commit `c78c2d8` también pasaron 200 semillas, de 5000 a 5199, con seis tareas simultáneas y hasta veinte tareas por flujo en macOS.
 
 ```sh
-python3 -m tools.soak --cases 200 --seed 5000 --jobs 6 --max-tasks 20
+python -m tools.soak --cases 200 --seed 5000 --jobs 6 --max-tasks 20
 ```
 
 El 24 de diciembre de 2026, el commit `051f288` pasó de nuevo las 200 semillas 5000–5199 con Python 3.11.10 en macOS. El ensayo incluye ejecución en paralelo, invalidación de caché, restauración de artefactos y comprobación de sus huellas.
 
 ```sh
-python3.11 -m tools.soak --cases 200 --seed 5000 --jobs 6 --max-tasks 20
+python -m tools.soak --cases 200 --seed 5000 --jobs 6 --max-tasks 20
 ```
 
 Después de añadir casos de fallo, el commit `c06c95f` volvió a superar esas 200 semillas en Python 3.11.10. Cada caso también comprueba tareas omitidas, reanudación, previsión de restauración y auditoría del historial.

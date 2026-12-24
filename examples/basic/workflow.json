@@ -1,13 +1,13 @@
 {
   "tasks": {
     "summarize": {
-      "argv": ["python3", "process.py", "summarize"],
+      "argv": ["python", "process.py", "summarize"],
       "inputs": ["process.py", "measurements.csv"],
       "outputs": ["build/summary.json"],
       "cache": true
     },
     "report": {
-      "argv": ["python3", "process.py", "report"],
+      "argv": ["python", "process.py", "report"],
       "depends_on": ["summarize"],
       "inputs": ["process.py", "build/summary.json"],
       "outputs": ["build/report.md"],
