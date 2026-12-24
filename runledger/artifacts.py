@@ -81,13 +81,13 @@ def capture_outputs(store: ArtifactStore, workflow: Workflow, outputs: dict[str,
     return modes
 
 
-def restore_outputs(store: ArtifactStore, workflow: Workflow, outputs: dict[str, str],
-                    modes: dict[str, int] | None) -> bool:
-    """Restore only when every object is available and destinations are safe."""
+def prepare_restore(store: ArtifactStore, workflow: Workflow, outputs: dict[str, str],
+                    modes: dict[str, int] | None) -> dict[str, Path] | None:
+    """Check restore destinations and objects without writing any files."""
     if modes is None or set(modes) != set(outputs):
-        return False
+        return None
     destinations = {}
-    for name, digest in outputs.items():
+    for name in outputs:
         destination = workflow.path(name)
         logical = workflow.root / name
         current = logical
@@ -99,6 +99,15 @@ def restore_outputs(store: ArtifactStore, workflow: Workflow, outputs: dict[str,
             raise WorkflowError(f"El destino no es un archivo: {name}")
         destinations[name] = destination
     if not all(store.contains(digest) for digest in outputs.values()):
+        return None
+    return destinations
+
+
+def restore_outputs(store: ArtifactStore, workflow: Workflow, outputs: dict[str, str],
+                    modes: dict[str, int] | None) -> bool:
+    """Restore only when every object is available and destinations are safe."""
+    destinations = prepare_restore(store, workflow, outputs, modes)
+    if destinations is None:
         return False
     for name, destination in destinations.items():
         store.restore(outputs[name], destination, modes[name])

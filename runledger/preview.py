@@ -4,15 +4,19 @@ from __future__ import annotations
 
 from typing import Any
 
+from .artifacts import ArtifactStore, prepare_restore
 from .cache import inspect_entry
 from .fingerprint import digest_json, file_modes, task_environment, task_snapshot
 from .model import Workflow, WorkflowError
 from .storage import storage_path
 
 
-def preview_workflow(workflow: Workflow, targets: list[str] | None = None) -> list[dict[str, Any]]:
+def preview_workflow(workflow: Workflow, targets: list[str] | None = None, *,
+                     restore: bool = False) -> list[dict[str, Any]]:
     order = workflow.plan(targets)
-    cache = storage_path(workflow.root) / "cache"
+    storage = storage_path(workflow.root)
+    cache = storage / "cache"
+    store = ArtifactStore(storage)
     known: dict[str, dict[str, Any]] = {}
     results = []
     for name in order:
@@ -21,7 +25,8 @@ def preview_workflow(workflow: Workflow, targets: list[str] | None = None) -> li
         results.append(result)
         unknown = [dep for dep in task.depends_on if dep not in known]
         if unknown:
-            result.update(status="deferred", reason="dependency_will_run", dependencies=unknown)
+            result.update(status="deferred", reason="dependency_pending" if restore else "dependency_will_run",
+                          dependencies=unknown)
             continue
         try:
             snapshot = task_snapshot(workflow, task, known, task_environment(task))
@@ -43,6 +48,18 @@ def preview_workflow(workflow: Workflow, targets: list[str] | None = None) -> li
                 # Older cache entries have no recorded modes, so read the current files.
                 if known[name]["output_modes"] is None:
                     known[name]["output_modes"] = file_modes(workflow, task.outputs)
+            elif (restore and decision.reason in ("missing_outputs", "changed_outputs")
+                  and decision.record is not None):
+                entry = decision.record
+                try:
+                    destinations = prepare_restore(store, workflow, entry["outputs"], entry.get("modes"))
+                except (OSError, WorkflowError) as exc:
+                    result.update(status="blocked", reason="unavailable_restore", error=str(exc))
+                    continue
+                if destinations is None:
+                    result.update(status="execute", reason="artifact_unavailable")
+                else:
+                    result.update(status="restorable", reason="restored")
             else:
                 result["status"] = "execute"
         except (OSError, WorkflowError) as exc:

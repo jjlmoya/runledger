@@ -5,6 +5,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from link_support import symlink
+from runledger.artifacts import ArtifactStore
 from runledger.engine import run_workflow
 from runledger.model import load_workflow
 from runledger.preview import preview_workflow
@@ -57,6 +59,43 @@ class PreviewTests(unittest.TestCase):
         result = preview_workflow(self.workflow, ["read"])
         self.assertEqual([task["status"] for task in result], ["execute", "deferred"])
         self.assertEqual(result[0]["reason"], "changed_outputs")
+
+    def test_restore_preview_checks_objects_without_writing(self):
+        first = run_workflow(self.workflow, ["read"])
+        (self.root / "out").unlink()
+        result = preview_workflow(self.workflow, ["read"], restore=True)
+        self.assertEqual([task["status"] for task in result], ["restorable", "deferred"])
+        self.assertEqual(result[1]["reason"], "dependency_pending")
+        self.assertFalse((self.root / "out").exists())
+        cli = subprocess.run([sys.executable, "-m", "runledger", "preview", str(self.root / "flow.json"),
+                              "read", "--restore", "--json"], capture_output=True, text=True)
+        self.assertEqual(cli.returncode, 0, cli.stderr)
+        self.assertEqual(json.loads(cli.stdout)[0]["status"], "restorable")
+        restored = run_workflow(self.workflow, ["read"], restore=True)
+        self.assertEqual([task["status"] for task in restored["tasks"]], ["restored", "cached"])
+        self.assertEqual(restored["tasks"][0]["cached_from"], first["id"])
+
+    def test_restore_preview_falls_back_when_object_is_corrupt(self):
+        first = run_workflow(self.workflow, ["build"])
+        digest = first["tasks"][0]["outputs"]["out"]
+        store = ArtifactStore(self.root / ".runledger")
+        store._path(digest).write_text("corrupt")
+        (self.root / "out").unlink()
+        result = preview_workflow(self.workflow, ["build"], restore=True)[0]
+        self.assertEqual((result["status"], result["reason"]), ("execute", "artifact_unavailable"))
+        self.assertEqual(store._path(digest).read_text(), "corrupt")
+        self.assertFalse((self.root / "out").exists())
+
+    def test_restore_preview_rejects_symlink_destination(self):
+        run_workflow(self.workflow, ["build"])
+        (self.root / "out").unlink()
+        protected = self.root / "protected"
+        protected.write_text("changed")
+        symlink(self.root / "out", protected)
+        result = preview_workflow(self.workflow, ["build"], restore=True)[0]
+        self.assertEqual((result["status"], result["reason"]), ("blocked", "unavailable_restore"))
+        self.assertEqual(protected.read_text(), "changed")
+        self.assertEqual(run_workflow(self.workflow, ["build"], restore=True)["status"], "failed")
 
 
 if __name__ == "__main__":

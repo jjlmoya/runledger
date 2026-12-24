@@ -58,9 +58,12 @@ def main() -> None:
         audit = invoke("audit", "--json")
         report = subprocess.run([str(executable), "report", second["id"]], cwd=root, env=env,
                                 capture_output=True, text=True, encoding="utf-8")
+        (root / "out.txt").unlink()
+        preview = invoke("preview", "workflow.json", "--restore", "--json")
         if (verified["status"] != "verified" or len(difference["tasks"]) != 1
                 or audit["status"] != "ok" or audit["counts"]["runs"] != 2
-                or report.returncode or second["id"] not in report.stdout):
+                or report.returncode or second["id"] not in report.stdout
+                or preview[0]["status"] != "restorable" or (root / "out.txt").exists()):
             raise AssertionError("La verificación instalada falló")
     print("Instalación verificada")
 

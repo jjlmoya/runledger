@@ -41,6 +41,7 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("workflow", help="Archivo JSON del flujo")
     sub.add_argument("targets", nargs="*", help="Tareas finales, opcionales")
     sub.add_argument("--json", action="store_true")
+    sub.add_argument("--restore", action="store_true", help="Prever la restauración de artefactos")
     commands.add_parser("schema", help="Mostrar el esquema JSON del flujo")
     sub = commands.add_parser("dashboard", help="Abrir el panel local")
     sub.add_argument("--root", help="Proyecto existente para consultar en modo de solo lectura")
@@ -96,7 +97,7 @@ def main(argv: list[str] | None = None) -> int:
             print(files("runledger").joinpath("workflow.schema.json").read_text(encoding="utf-8"), end="")
             return 0
         if args.command == "preview":
-            result = preview_workflow(load_workflow(args.workflow), args.targets)
+            result = preview_workflow(load_workflow(args.workflow), args.targets, restore=args.restore)
             if args.json:
                 _json(result)
             else:
