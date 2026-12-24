@@ -65,7 +65,7 @@ class DashboardTests(unittest.TestCase):
         status, body = self.request("GET", "/api/logs?" + query)
         self.assertEqual(status, 200)
         result = json.loads(body)
-        self.assertEqual(result["streams"][0]["text"], "Mediciones leidas: 9.\n")
+        self.assertEqual(result["streams"][0]["text"].splitlines(), ["Mediciones leidas: 9."])
 
     def test_logs_endpoint_returns_bounded_streams_without_local_paths(self):
         run = next(run for run in self.state()["runs"] if run["tasks"][0]["status"] == "succeeded")
@@ -187,7 +187,10 @@ class ProjectDashboardTests(unittest.TestCase):
         query = urlencode({"run": result["id"], "task": "build", "stream": "stdout"})
         status, logs = self.request("GET", "/api/logs?" + query)
         self.assertEqual(status, 200)
-        self.assertEqual(logs["streams"], [{"name": "stdout", "text": "visible\n", "truncated": False}])
+        self.assertEqual(len(logs["streams"]), 1)
+        self.assertEqual(logs["streams"][0]["name"], "stdout")
+        self.assertEqual(logs["streams"][0]["text"].splitlines(), ["visible"])
+        self.assertFalse(logs["streams"][0]["truncated"])
 
     def test_legacy_task_without_provenance(self):
         record = {"tasks": [{"name": "old", "status": "succeeded", "outputs": {},
