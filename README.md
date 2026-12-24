@@ -1,89 +1,89 @@
 <div align="center">
   <h1>Runledger</h1>
-  <h3>Repite el flujo. Ejecuta solo lo que cambió.</h3>
-  <p>Conecta tus scripts locales en un flujo reproducible. Runledger comprueba qué sigue siendo válido, reutiliza esos resultados y te deja ver exactamente qué pasó.</p>
+  <h3>Run your workflow again. Reuse everything that still works.</h3>
+  <p>Turn local scripts into a reproducible workflow. Runledger checks what is still valid, reuses verified results, and shows you exactly what happened.</p>
   <p>
-    <a href="https://github.com/jjlmoya/runledger/actions/workflows/tests.yml"><img src="https://github.com/jjlmoya/runledger/actions/workflows/tests.yml/badge.svg?branch=main" alt="Estado de las pruebas"></a>
-    &nbsp; <code>Python 3.11+</code> &nbsp; <code>CLI + panel local</code> &nbsp; <a href="LICENSE">Licencia MIT</a>
+    <a href="https://github.com/jjlmoya/runledger/actions/workflows/tests.yml"><img src="https://github.com/jjlmoya/runledger/actions/workflows/tests.yml/badge.svg?branch=main" alt="Test status"></a>
+    &nbsp; <code>Python 3.11+</code> &nbsp; <code>CLI + local dashboard</code> &nbsp; <a href="LICENSE">MIT license</a>
   </p>
-  <p><a href="#pruébalo-en-un-minuto">Abre la demo</a> &nbsp;·&nbsp; <a href="#qué-resuelve-runledger">Qué resuelve</a> &nbsp;·&nbsp; <a href="docs/usage.md">Ver todos los comandos</a></p>
+  <p><a href="#try-it-in-a-minute">Try the demo</a> &nbsp;·&nbsp; <a href="#what-does-runledger-solve">Why Runledger?</a> &nbsp;·&nbsp; <a href="docs/usage.md">Command reference</a></p>
 </div>
 
-![Panel de Runledger con un flujo de cuatro tareas, sus estados, una salida seleccionada y el historial de ejecuciones](docs/screenshots/overview.jpg)
+![Runledger dashboard showing a four-task workflow, task states, a selected task's output, and execution history](docs/screenshots/overview.jpg)
 
-*Una sola vista para saber qué se ejecutó, dónde terminó cada paso y qué archivo produjo.*
+*See what ran, where each step landed, and which files it produced in one view.*
 
-## ¿Qué resuelve Runledger?
+## What does Runledger solve?
 
-Si un informe depende de varios scripts, una pequeña corrección puede obligarte a repetir todo el proceso y buscar a mano qué resultado quedó desactualizado. Runledger convierte esos comandos en un flujo local: declaras las tareas, sus dependencias y los archivos que usan; después ejecutas el flujo con un solo comando.
+When a report depends on several scripts, one small correction can mean rerunning the whole pipeline and manually tracking down stale results. Runledger lets you define tasks, their dependencies, and the files they use, then run the workflow with a single command.
 
-En cada pasada comprueba las entradas y salidas declaradas. Cuando el comando, el entorno y los archivos siguen coincidiendo, reutiliza el resultado verificado. Si algo cambió, vuelve a ejecutar las tareas afectadas y conserva el historial para que puedas revisar la decisión.
+On each run, it checks the declared inputs and outputs. For cache-enabled tasks, it reuses the verified result when the command, environment, and files still match. When something changes, it reruns the affected tasks and keeps a record of the decision.
 
-**En la práctica:** menos esperas, menos pasos manuales y una respuesta clara cuando algo falla.
+**The payoff:** less waiting, fewer manual steps, and a clear trail when something fails.
 
-## Lo que ganas al usarlo
+## Why use it?
 
-- **Deja de recalcular lo que no cambió.** La caché evita repetir tareas con entradas y resultados todavía válidos.
-- **Localiza el problema enseguida.** El panel muestra dependencias, estado, duración, archivos de salida y el historial de cada intento.
-- **Retoma el trabajo con contexto.** Consulta stdout y stderr en el panel o la terminal, reanuda tareas válidas y restaura artefactos guardados.
-- **Entiende cada decisión.** Compara ejecuciones, verifica archivos actuales, audita el historial y exporta informes Markdown.
-- **Anticipa el impacto de un cambio.** Usa `impact --git` para consultar qué tareas dependen de tus cambios locales antes de ejecutar el flujo.
-- **Aprovecha el trabajo independiente.** Con la opción keep-going, las ramas que no dependen de una tarea fallida pueden terminar.
+- **Skip work that is already done.** The cache avoids rerunning tasks whose inputs and outputs are still valid.
+- **Find problems quickly.** The dashboard shows dependencies, status, duration, output files, and retry attempts.
+- **Pick up where you left off.** Inspect stdout and stderr in the dashboard or terminal, resume verified tasks, and restore saved artifacts.
+- **Understand each decision.** Compare runs, verify current files, audit history, and export Markdown reports.
+- **See the impact of a change.** Use `impact --git` to see which tasks depend on local changes, or `run --git` to execute the affected tasks.
+- **Keep independent work moving.** With `--keep-going`, branches that do not depend on a failed task can finish.
 
-## Mira la diferencia en la siguiente pasada
+## See the difference on the next run
 
-En esta demo, el primer recorrido ejecuta cuatro tareas en 559 ms. En el siguiente, Runledger confirma que los cuatro resultados siguen válidos y termina en 8 ms.
+In this demo, the first pass runs four tasks in 559 ms. On the next pass, Runledger verifies and reuses all four results in 8 ms.
 
-![Panel de Runledger después de reutilizar desde caché los resultados de las cuatro tareas](docs/screenshots/cache.jpg)
+![Runledger dashboard after all four task results were reused from cache](docs/screenshots/cache.jpg)
 
-*Ejemplo local: 4 resultados reutilizados, 8 ms en total. El ahorro de cada flujo depende del tiempo que tardan sus propios comandos.*
+*Local demo: 4 results reused in 8 ms. Savings depend on how long your own commands take.*
 
-## Pruébalo en un minuto
+## Try it in a minute
 
-Necesitas Python 3.11 o posterior. El núcleo usa la biblioteca estándar. Clona el proyecto, activa un entorno virtual y abre la demo interactiva:
+You need Python 3.11 or newer. The core uses the standard library. Clone the repository, activate a virtual environment, and open the interactive demo.
 
-En macOS o Linux:
+On macOS or Linux:
 
-```sh
+~~~sh
 git clone https://github.com/jjlmoya/runledger.git
 cd runledger
-python3.11 -m venv .venv
+python3 -m venv .venv
 . .venv/bin/activate
 python -m runledger dashboard
-```
+~~~
 
-En Windows PowerShell:
+On Windows PowerShell:
 
-```powershell
+~~~powershell
 git clone https://github.com/jjlmoya/runledger.git
 cd runledger
-py -3.11 -m venv .venv
-.venv\Scripts\Activate.ps1
+py -3 -m venv .venv
+.\.venv\Scripts\Activate.ps1
 python -m runledger dashboard
-```
+~~~
 
-La demo se abre en el navegador con datos de ejemplo. Pulsa **Ejecutar flujo** para ver el recorrido y activa **Ignorar caché** para comparar una ejecución completa con otra que reutiliza resultados. Al cerrar el panel con Ctrl+C se eliminan los archivos temporales de la demo.
+The demo opens in your browser with sample data. The dashboard currently uses Spanish labels. Select **Ejecutar flujo** to watch the workflow run. Toggle **Ignorar caché** to compare a full run with one that reuses results. Press Ctrl+C to close the dashboard and remove the temporary demo files.
 
-### Comprueba la caché desde la terminal
+### Check the cache from the terminal
 
-Con el entorno virtual activado, ejecuta el mismo flujo dos veces:
+With the virtual environment active, run the same workflow twice:
 
-```sh
-# Primera pasada: genera y guarda los resultados.
+~~~sh
+# First pass: generate and save the results.
 python -m runledger run examples/basic/workflow.json report --explain
 
-# Segunda pasada: reutiliza las tareas que siguen verificadas.
+# Second pass: reuse results that still match.
 python -m runledger run examples/basic/workflow.json report --explain
 
-# Revisa las ejecuciones guardadas.
+# Inspect the saved runs.
 python -m runledger history --root examples/basic
-```
+~~~
 
-## Conecta tus propios comandos
+## Connect your own commands
 
-Define qué ejecuta cada tarea, qué archivos necesita y qué produce. Las dependencias indican el orden del flujo:
+Define what each task runs, which files it needs, and what it produces. Dependencies determine the execution order.
 
-```json
+~~~json
 {
   "tasks": {
     "summary": {
@@ -101,21 +101,21 @@ Define qué ejecuta cada tarea, qué archivos necesita y qué produce. Las depen
     }
   }
 }
-```
+~~~
 
-```sh
+~~~sh
 python -m runledger run workflow.json report
 python -m runledger dashboard --root .
-```
+~~~
 
-Runledger encaja bien en procesos de datos, informes recurrentes, compilaciones y experimentos con varios pasos. Los comandos se ejecutan en tu equipo; el historial y la caché quedan dentro del directorio del proyecto.
+Runledger fits data pipelines, recurring reports, builds, and multi-step experiments. Commands run on your machine, and history and cache stay in the project directory.
 
-## Sigue explorando
+## Explore further
 
-- [Guía de comandos y opciones](docs/usage.md)
-- [Flujo de ejemplo listo para ejecutar](examples/basic/workflow.json)
-- [Esquema JSON](runledger/workflow.schema.json)
-- [Hoja de ruta](ROADMAP.md)
-- [Guía de desarrollo](DEVELOPMENT.md)
+- [Command and options guide](docs/usage.md) — Spanish
+- [Ready-to-run example workflow](examples/basic/workflow.json)
+- [JSON schema](runledger/workflow.schema.json)
+- [Roadmap](ROADMAP.md) — Spanish
+- [Development guide](DEVELOPMENT.md) — Spanish
 
-Runledger es software libre bajo la [licencia MIT](LICENSE).
+Runledger is open source under the [MIT license](LICENSE).
