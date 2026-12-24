@@ -8,6 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 import json
 from pathlib import Path
+import re
 import secrets
 import sys
 import tempfile
@@ -19,7 +20,7 @@ import webbrowser
 from .compare import compare_runs
 from .engine import run_workflow
 from .impact import analyze_impact, git_changed_paths
-from .logs import task_log_paths
+from .logs import attempt_log_ranges, task_log_paths
 from .attempts import display_attempts
 from .model import Workflow, WorkflowError, load_workflow
 from .report import render_comparison
@@ -90,19 +91,22 @@ def public_task_logs(
     task_name: str,
     root: str | Path,
     stream: str = "both",
+    attempt: int | None = None,
 ) -> dict[str, Any]:
     """Return bounded text streams without exposing their local paths."""
     task, paths = task_log_paths(identifier, task_name, root, stream)
+    ranges = attempt_log_ranges(task, attempt) if attempt is not None else None
     streams = []
     for name, path in paths:
         size = path.stat().st_size
-        offset = max(0, size - _MAX_DASHBOARD_LOG_BYTES)
+        start, end = ranges[name] if ranges is not None else (0, size)
+        if end > size:
+            raise WorkflowError("El registro del intento está incompleto")
+        offset = max(start, end - _MAX_DASHBOARD_LOG_BYTES)
         with path.open("rb") as source:
             source.seek(offset)
-            content = source.read(_MAX_DASHBOARD_LOG_BYTES + 1)
-        truncated = offset > 0 or len(content) > _MAX_DASHBOARD_LOG_BYTES
-        if len(content) > _MAX_DASHBOARD_LOG_BYTES:
-            content = content[-_MAX_DASHBOARD_LOG_BYTES:]
+            content = source.read(end - offset)
+        truncated = offset > start
         streams.append({
             "name": name,
             "text": content.decode("utf-8", errors="replace"),
@@ -215,18 +219,19 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return
         if route.path == "/api/logs":
             try:
-                query = parse_qs(route.query, keep_blank_values=True, strict_parsing=True)
+                query = parse_qs(route.query, keep_blank_values=True, strict_parsing=True, max_num_fields=4)
             except ValueError:
                 self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Solicitud inválida"})
                 return
-            if (set(query) - {"run", "task", "stream"} or not {"run", "task"} <= set(query)
-                    or any(len(values) != 1 for values in query.values())):
+            if (set(query) - {"run", "task", "stream", "attempt"} or not {"run", "task"} <= set(query)
+                    or any(len(values) != 1 for values in query.values())
+                    or ("attempt" in query and not re.fullmatch(r"(?:[1-9]|10|11)", query["attempt"][0]))):
                 self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Solicitud inválida"})
                 return
             try:
                 result = public_task_logs(
                     query["run"][0], query["task"][0], self.server.root,
-                    query.get("stream", ["both"])[0],
+                    query.get("stream", ["both"])[0], int(query["attempt"][0]) if "attempt" in query else None,
                 )
             except WorkflowError as exc:
                 self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})

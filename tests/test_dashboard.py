@@ -91,6 +91,45 @@ class DashboardTests(unittest.TestCase):
         result = json.loads(body)
         self.assertEqual(result["streams"][0]["text"].splitlines(), ["Mediciones leidas: 9."])
 
+    def test_log_endpoint_selects_and_bounds_retry_attempts(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            manifest = root / "workflow.json"
+            script = ("from pathlib import Path; import sys; p=Path('first'); first=not p.exists(); p.touch(); "
+                      "sys.stdout.buffer.write(b'x'*70000 if first else b'second'); "
+                      "sys.stderr.buffer.write(b'error' if first else b'ok'); sys.exit(7 if first else 0)")
+            manifest.write_text(json.dumps({"tasks": {"build": {
+                "argv": [sys.executable, "-c", script], "retries": 1,
+            }}}))
+            run = run_workflow(load_workflow(manifest))
+            with DashboardServer(("127.0.0.1", 0), root=root) as server:
+                thread = Thread(target=server.serve_forever)
+                thread.start()
+                def request(query):
+                    connection = http.client.HTTPConnection("127.0.0.1", server.server_address[1], timeout=10)
+                    try:
+                        connection.request("GET", "/api/logs?" + query)
+                        response = connection.getresponse()
+                        return response.status, json.loads(response.read())
+                    finally:
+                        connection.close()
+                try:
+                    query = urlencode({"run": run["id"], "task": "build"})
+                    status, first = request(query + "&attempt=1")
+                    self.assertEqual(status, 200)
+                    self.assertTrue(first["streams"][0]["truncated"])
+                    self.assertEqual(len(first["streams"][0]["text"]), 64 * 1024)
+                    self.assertEqual(first["streams"][1]["text"], "error")
+                    status, second = request(query + "&attempt=2")
+                    self.assertEqual(status, 200)
+                    self.assertEqual([s["text"] for s in second["streams"]], ["second", "ok"])
+                    self.assertFalse(second["streams"][0]["truncated"])
+                    for suffix in ("&attempt=0", "&attempt=3", "&attempt=12", "&attempt=1&attempt=2"):
+                        self.assertEqual(request(query + suffix)[0], 400)
+                finally:
+                    server.shutdown()
+                    thread.join()
+
     def test_verify_checks_selected_run_without_exposing_errors(self):
         state = self.state()
         headers = {"Content-Type": "application/json", "X-Runledger-Token": state["token"]}

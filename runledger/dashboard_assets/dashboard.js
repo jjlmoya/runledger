@@ -197,25 +197,49 @@ function renderDetail(run) {
   showTaskLogs(run, task, detail);
 }
 
-function showTaskLogs(run, task, detail) {
+function showTaskLogs(run, task, detail, attempt = null) {
   const panel = element("section", "task-logs");
   panel.setAttribute("aria-label", "Salida guardada de la tarea");
-  panel.append(element("h3", "task-logs-title", "Salida de tarea"),
-    element("p", "log-empty", "Cargando registros…"));
+  function header() {
+    const heading = element("div", "log-controls");
+    heading.append(element("h3", "task-logs-title", "Salida de tarea"));
+    if (task.attempts?.length) {
+      const label = element("label", "log-select-label", "Intento ");
+      const select = element("select");
+      const all = element("option", "", "Todos");
+      all.value = "";
+      select.append(all);
+      for (const item of task.attempts) {
+        const option = element("option", "", String(item.number));
+        option.value = String(item.number);
+        select.append(option);
+      }
+      select.value = attempt === null ? "" : String(attempt);
+      select.addEventListener("change", () => {
+        panel.remove();
+        showTaskLogs(run, task, detail, select.value ? Number(select.value) : null);
+      });
+      label.append(select);
+      heading.append(label);
+    }
+    return heading;
+  }
+  panel.append(header(), element("p", "log-empty", "Cargando registros…"));
   detail.append(panel);
   const request = ++logRequest;
   const params = new URLSearchParams({run: run.id, task: task.name});
+  if (attempt !== null) params.set("attempt", String(attempt));
   fetch("/api/logs?" + params.toString()).then(async (response) => {
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || "No se pudieron cargar los registros.");
     if (!panel.isConnected || request !== logRequest) return;
-    panel.replaceChildren(element("h3", "task-logs-title", "Salida de tarea"));
+    panel.replaceChildren(header());
     if (result.status === "running") {
       const refresh = element("button", "secondary", "Actualizar salida");
       refresh.type = "button";
       refresh.addEventListener("click", () => {
         panel.remove();
-        showTaskLogs(run, task, detail);
+        showTaskLogs(run, task, detail, attempt);
       });
       panel.append(refresh, element("p", "log-note", "La tarea sigue en curso. Puedes actualizar esta salida."));
     } else if (task.status === "running") {
@@ -237,13 +261,13 @@ function showTaskLogs(run, task, detail) {
       output.textContent = stream.text || "(Sin salida)";
       block.append(output);
       if (stream.truncated) {
-        block.append(element("p", "log-note", "Se muestran los últimos 64 KB."));
+        block.append(element("p", "log-note", "Se muestran los últimos 64 KB de la selección."));
       }
       panel.append(block);
     }
   }).catch((error) => {
     if (!panel.isConnected || request !== logRequest) return;
-    panel.replaceChildren(element("h3", "task-logs-title", "Salida de tarea"),
+    panel.replaceChildren(header(),
       element("p", "log-empty", error.message));
   });
 }

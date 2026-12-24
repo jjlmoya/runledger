@@ -184,6 +184,8 @@ Por defecto se muestran ambos canales. Las tareas reutilizadas desde caché no t
 
 Si la tarea tenía reintentos configurados, añade `--attempt N` para leer solo los bytes de ese intento. Por ejemplo, `python -m runledger logs ID TAREA --attempt 1 --stream stderr --root DIRECTORIO`. Los registros anteriores que carezcan de rangos de intento siguen disponibles mediante `logs` sin `--attempt`. Esta opción es incompatible con `--follow`.
 
+En el panel, el selector **Intento** permite consultar cada salida por separado. La vista muestra hasta los últimos 64 KB de cada canal de la selección.
+
 También puedes consultar una tarea en curso con `logs ID TAREA`. La consulta muestra la salida disponible en ese momento. En el panel, selecciona la tarea y pulsa **Actualizar salida** para obtener otra instantánea.
 
 Para seguir una salida en la terminal hasta que termine la tarea, usa `python -m runledger logs ID TAREA --stream stdout --follow --root DIRECTORIO`. También puedes seguir `stderr`. Pulsa Ctrl+C para dejar de seguirla. Si el registro quedó abierto tras una interrupción, puedes detener la consulta manualmente.
