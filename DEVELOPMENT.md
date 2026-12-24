@@ -15,7 +15,7 @@ GitHub Actions ejecuta las pruebas en cambios a main y en solicitudes de incorpo
 
 ## Publicación en la cuenta personal
 
-El destino es el repositorio privado `jjlmoya/runledger`. Antes de publicar, comprueba la identidad de GitHub y la URL de `origin`. Si hay varias cuentas configuradas en `gh`, puedes limitar la credencial al proceso de publicación.
+El destino es el repositorio público `jjlmoya/runledger`. Antes de publicar, comprueba la identidad de GitHub y la URL de `origin`. Si hay varias cuentas configuradas en `gh`, puedes limitar la credencial al proceso de publicación.
 
 ```sh
 (
