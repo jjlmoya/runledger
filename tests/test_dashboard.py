@@ -52,6 +52,8 @@ class DashboardTests(unittest.TestCase):
         dashboard_js = self.request("GET", "/dashboard.js")[1]
         self.assertIn(b"showTaskLogs", dashboard_js)
         self.assertIn(b"Salida de tarea", dashboard_js)
+        self.assertIn(b"compare-form", self.request("GET", "/")[1])
+        self.assertIn(b"renderComparison", dashboard_js)
         state = self.state()
         self.assertGreaterEqual(len(state["runs"]), 3)
         self.assertTrue(state["token"])
@@ -198,6 +200,33 @@ class ProjectDashboardTests(unittest.TestCase):
         task = public_run(record)["tasks"][0]
         self.assertIsNone(task["dependencies"])
         self.assertIsNone(task["cache_reason"])
+
+    def test_compare_endpoint_reports_changes_without_environment_values(self):
+        source = self.root / "source"
+        manifest = self.root / "workflow.json"
+        task = {
+            "argv": [sys.executable, "-c",
+                     "from pathlib import Path; Path('out').write_text(Path('source').read_text())"],
+            "inputs": ["source"], "outputs": ["out"], "env": {"TOKEN": "secret-before"},
+        }
+        source.write_text("one", encoding="utf-8")
+        manifest.write_text(json.dumps({"tasks": {"build": task}}), encoding="utf-8")
+        first = run_workflow(load_workflow(manifest))
+        source.write_text("two", encoding="utf-8")
+        task["env"]["TOKEN"] = "secret-after"
+        manifest.write_text(json.dumps({"tasks": {"build": task}}), encoding="utf-8")
+        second = run_workflow(load_workflow(manifest))
+        query = urlencode({"before": first["id"], "after": second["id"]})
+        status, result = self.request("GET", "/api/diff?" + query)
+        self.assertEqual(status, 200)
+        self.assertEqual(result["tasks"][0]["change"], "changed")
+        self.assertIn("environment", result["tasks"][0]["fields"])
+        self.assertEqual(result["tasks"][0]["paths"]["inputs"], ["source"])
+        self.assertNotIn("secret-before", json.dumps(result))
+        self.assertNotIn("secret-after", json.dumps(result))
+        for path in ("/api/diff", "/api/diff?before=bad&after=bad",
+                     "/api/diff?before=abcd&after=abcd&after=ef01"):
+            self.assertEqual(self.request("GET", path)[0], 400)
 
     def test_invalid_root_is_rejected(self):
         with self.assertRaises(WorkflowError):

@@ -12,9 +12,9 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; min-width: 320px; }
-button, input { font: inherit; }
+button, input, select { font: inherit; }
 button { cursor: pointer; }
-button:focus-visible, input:focus-visible { outline: 3px solid #6b9fdf; outline-offset: 3px; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #6b9fdf; outline-offset: 3px; }
 .topbar { background: #192b23; color: #fff; }
 .topbar-inner { max-width: 1440px; height: 66px; padding: 0 42px; margin: auto; display: flex; align-items: center; gap: 18px; }
 .brand { display: flex; align-items: center; gap: 11px; font-size: 21px; font-weight: 720; letter-spacing: -.8px; }
@@ -104,6 +104,19 @@ tr:last-child td { border-bottom: 0; }
 tr.selected { background: #f2f8f0; }
 .run-link { color: #236449; background: none; border: 0; padding: 3px 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 650; }
 .run-link:hover { text-decoration: underline; }
+.comparison-panel { margin-top: 18px; }
+.compare-form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.compare-form label { display: grid; gap: 5px; color: var(--muted); font-size: 12px; font-weight: 650; }
+.compare-form select { min-width: 180px; max-width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: white; }
+.compare-form button { padding: 9px 14px; }
+.compare-form button:disabled { opacity: .55; cursor: default; }
+.compare-result:not(:empty) { margin-top: 18px; }
+.compare-summary { font-size: 15px; font-weight: 650; margin-bottom: 10px; }
+.compare-result .table-wrap { margin-top: 12px; }
+.compare-table { white-space: normal; }
+.compare-table td { vertical-align: top; }
+.compare-task { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+.compare-paths { color: var(--muted); font-size: 11px; margin-top: 4px; overflow-wrap: anywhere; }
 footer { color: #738175; font-size: 12px; padding: 19px 2px 0; }
 @media (max-width: 800px) {
   .workspace-grid { grid-template-columns: 1fr; }

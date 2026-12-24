@@ -36,6 +36,8 @@ El panel muestra las 30 ejecuciones más recientes. Usa «Actualizar» para inco
 
 Al seleccionar una tarea puedes consultar su salida estándar y de error desde el panel. Para mantener la respuesta ligera, si un registro supera 64 KB se muestran sus últimos 64 KB. Las tareas reutilizadas desde caché no generan registros nuevos. La salida puede contener datos sensibles; revísala antes de compartirla.
 
+En Comparar ejecuciones, elige una ejecución anterior y otra posterior. El panel muestra las tareas que cambiaron, sus estados y las rutas afectadas. Los valores del entorno y los comandos quedan fuera de la comparación.
+
 ## Primer flujo
 
 Desde el directorio del repositorio ejecuta

@@ -78,6 +78,18 @@
         </table>
       </div>
     </section>
+    <section class="panel comparison-panel" aria-labelledby="comparison-title">
+      <div class="panel-heading">
+        <div><p class="eyebrow">CAMBIOS</p><h2 id="comparison-title">Comparar ejecuciones</h2></div>
+      </div>
+      <p class="panel-description">Elige dos ejecuciones para ver qué tareas, archivos o datos de ejecución cambiaron.</p>
+      <form id="compare-form" class="compare-form">
+        <label>Anterior <select id="compare-before" required></select></label>
+        <label>Posterior <select id="compare-after" required></select></label>
+        <button id="compare-button" class="secondary" type="submit" disabled>Comparar</button>
+      </form>
+      <div id="compare-result" class="compare-result" role="status" aria-live="polite"></div>
+    </section>
     <footer id="footer">Runledger · Datos de demostración locales</footer>
   </main>
 </body>

@@ -16,6 +16,7 @@ from typing import Any, Iterator
 from urllib.parse import parse_qs, urlsplit
 import webbrowser
 
+from .compare import compare_runs
 from .engine import run_workflow
 from .logs import task_log_paths
 from .model import Workflow, WorkflowError, load_workflow
@@ -195,6 +196,25 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 return
             except OSError:
                 self.send_json(HTTPStatus.BAD_REQUEST, {"error": "No se pudieron leer los registros"})
+                return
+            self.send_json(HTTPStatus.OK, result)
+            return
+        if route.path == "/api/diff":
+            try:
+                query = parse_qs(route.query, keep_blank_values=True, strict_parsing=True)
+            except ValueError:
+                self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Solicitud inválida"})
+                return
+            if set(query) != {"before", "after"} or any(len(values) != 1 for values in query.values()):
+                self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Solicitud inválida"})
+                return
+            try:
+                result = compare_runs(query["before"][0], query["after"][0], self.server.root)
+            except WorkflowError as exc:
+                self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                return
+            except OSError:
+                self.send_json(HTTPStatus.BAD_REQUEST, {"error": "No se pudieron comparar las ejecuciones"})
                 return
             self.send_json(HTTPStatus.OK, result)
             return

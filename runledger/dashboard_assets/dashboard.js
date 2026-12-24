@@ -18,6 +18,20 @@ let isDemo = true;
 let selectedRun = null;
 let selectedTask = null;
 let logRequest = 0;
+let comparisonRequest = 0;
+
+const changeLabels = {
+  added: "Añadida", removed: "Eliminada", changed: "Cambió",
+  unchanged: "Sin cambios", unknown: "Sin datos suficientes"
+};
+const fieldLabels = {
+  status: "estado", fingerprint: "huella", outputs: "salidas", output_modes: "permisos de salida",
+  blocked_by: "bloqueos", inputs: "entradas", input_modes: "permisos de entrada",
+  dependencies: "dependencias", environment: "entorno", argv: "comando",
+  executable: "ejecutable", platform: "plataforma", timeout: "tiempo límite",
+  fingerprint_format: "formato de huella", targets: "tareas solicitadas", jobs: "paralelismo",
+  options: "opciones"
+};
 
 function element(tag, className, value) {
   const item = document.createElement(tag);
@@ -238,6 +252,88 @@ function renderHistory(run) {
   }
 }
 
+function updateCompareButton() {
+  const before = byId("compare-before").value;
+  const after = byId("compare-after").value;
+  byId("compare-button").disabled = runs.length < 2 || !before || !after || before === after;
+}
+
+function resetComparison() {
+  comparisonRequest++;
+  byId("compare-result").replaceChildren();
+  updateCompareButton();
+}
+
+function renderCompareChoices() {
+  const before = byId("compare-before"), after = byId("compare-after");
+  const previousBefore = before.value, previousAfter = after.value;
+  for (const select of [before, after]) {
+    select.replaceChildren();
+    select.disabled = runs.length < 2;
+    for (const run of runs) {
+      const option = element("option", "", run.id.slice(0, 8) + " · " + dateLabel(run.started_at));
+      option.value = run.id;
+      select.append(option);
+    }
+  }
+  if (runs.length >= 2) {
+    before.value = runs.some((run) => run.id === previousBefore) ? previousBefore : runs[1].id;
+    after.value = runs.some((run) => run.id === previousAfter) ? previousAfter : runs[0].id;
+  }
+  resetComparison();
+  if (runs.length < 2) {
+    byId("compare-result").append(element("p", "log-empty", "Se necesitan al menos dos ejecuciones."));
+  }
+}
+
+function renderComparison(result) {
+  const target = byId("compare-result");
+  target.replaceChildren();
+  const changed = result.tasks.filter((task) => task.change === "changed").length;
+  const added = result.tasks.filter((task) => task.change === "added").length;
+  const removed = result.tasks.filter((task) => task.change === "removed").length;
+  target.append(element("p", "compare-summary",
+    changed + " tareas cambiaron · " + added + " añadidas · " + removed + " eliminadas"));
+  if (!result.workflow.available) {
+    target.append(element("p", "log-note", "No hay datos suficientes para comparar el archivo del flujo."));
+  } else if (result.workflow.changed) {
+    target.append(element("p", "log-note", "El archivo del flujo cambió."));
+  }
+  if (result.run_fields.length) {
+    target.append(element("p", "log-note", "Datos de ejecución que cambiaron " +
+      result.run_fields.map((field) => fieldLabels[field] || field).join(", ")));
+  }
+  const wrap = element("div", "table-wrap");
+  const table = element("table", "compare-table");
+  const head = element("thead"), headings = element("tr");
+  for (const title of ["Tarea", "Cambio", "Anterior", "Posterior", "Detalle"]) {
+    headings.append(element("th", "", title));
+  }
+  head.append(headings);
+  const body = element("tbody");
+  for (const task of result.tasks) {
+    const row = element("tr");
+    const before = element("td"), after = element("td"), detail = element("td");
+    before.append(task.before_status ? badge(task.before_status) : document.createTextNode("—"));
+    after.append(task.after_status ? badge(task.after_status) : document.createTextNode("—"));
+    if (task.fields.length) {
+      detail.append(element("div", "", task.fields.map((field) => fieldLabels[field] || field).join(", ")));
+    }
+    for (const [field, paths] of Object.entries(task.paths)) {
+      detail.append(element("div", "compare-paths", (fieldLabels[field] || field) + " · " + paths.join(", ")));
+    }
+    if (task.provenance_unavailable) {
+      detail.append(element("div", "compare-paths", "Procedencia incompleta"));
+    }
+    row.append(element("td", "compare-task", task.name),
+      element("td", "", changeLabels[task.change] || task.change), before, after, detail);
+    body.append(row);
+  }
+  table.append(head, body);
+  wrap.append(table);
+  target.append(wrap);
+}
+
 function render() {
   const run = currentRun();
   renderMetrics(run);
@@ -265,8 +361,31 @@ async function load(preferred = null) {
   byId("footer").textContent = isDemo ? "Runledger · Datos de demostración locales" : "Runledger · Proyecto local de solo lectura";
   const wanted = preferred || selectedRun;
   selectedRun = runs.some((run) => run.id === wanted) ? wanted : runs[0]?.id;
+  renderCompareChoices();
   render();
 }
+
+byId("compare-before").addEventListener("change", resetComparison);
+byId("compare-after").addEventListener("change", resetComparison);
+byId("compare-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const before = byId("compare-before").value, after = byId("compare-after").value;
+  if (!before || !after || before === after) return;
+  const request = ++comparisonRequest;
+  const target = byId("compare-result");
+  target.replaceChildren(element("p", "log-empty", "Comparando ejecuciones…"));
+  byId("compare-button").disabled = true;
+  try {
+    const response = await fetch("/api/diff?" + new URLSearchParams({before, after}).toString());
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "No se pudieron comparar las ejecuciones.");
+    if (request === comparisonRequest) renderComparison(result);
+  } catch (error) {
+    if (request === comparisonRequest) target.replaceChildren(element("p", "log-empty", error.message));
+  } finally {
+    if (request === comparisonRequest) updateCompareButton();
+  }
+});
 
 byId("run-button").addEventListener("click", async () => {
   const button = byId("run-button");
