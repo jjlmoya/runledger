@@ -11,7 +11,8 @@ Las prioridades pueden cambiar cuando las pruebas o el uso del ejemplo revelen u
 - [x] Añadir una limpieza explícita de artefactos sin referencias con vista previa.
 - [x] Ejecutar tareas independientes en paralelo con un límite configurable.
 - [x] Reanudar una ejecución fallida después de comprobar los resultados previos.
-- [ ] Comprobar la instalación y las rutas en distintas plataformas.
+- [x] Auditar la integridad del historial, las referencias de caché y los artefactos locales.
+- [x] Comprobar la instalación y las rutas en distintas plataformas. La [matriz de pruebas](https://github.com/jjlmoya/runledger/actions/runs/51513637129) pasó en Linux, macOS y Windows con Python 3.11 y 3.13.
 
 ## Criterios
 

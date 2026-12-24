@@ -8,6 +8,7 @@ import sys
 from importlib.resources import files
 
 from . import __version__
+from .audit import audit_state
 from .compare import compare_runs
 from .engine import run_workflow
 from .storage import history, show_run
@@ -49,6 +50,9 @@ def _parser() -> argparse.ArgumentParser:
     sub = commands.add_parser("prune")
     sub.add_argument("--root", default=".", help="Directorio del proyecto")
     sub.add_argument("--apply", action="store_true", help="Eliminar los artefactos sin referencias")
+    sub.add_argument("--json", action="store_true")
+    sub = commands.add_parser("audit", help="Comprobar la integridad del historial y los artefactos")
+    sub.add_argument("--root", default=".", help="Directorio del proyecto")
     sub.add_argument("--json", action="store_true")
     sub = commands.add_parser("history")
     sub.add_argument("--root", default=".", help="Directorio del proyecto")
@@ -142,6 +146,18 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"  {digest}")
                 print(f"{len(result['files'])} artefactos, {result['bytes']} bytes")
             return 0
+        if args.command == "audit":
+            result = audit_state(args.root)
+            if args.json:
+                _json(result)
+            else:
+                print("Integridad correcta" if result["status"] == "ok" else "Se encontraron incidencias")
+                for issue in result["issues"]:
+                    print(f"  {issue['code']}  {issue['path']}: {issue['message']}")
+                print(f"{result['counts']['runs']} ejecuciones, "
+                      f"{result['counts']['cache_entries']} entradas de caché, "
+                      f"{result['counts']['objects']} artefactos")
+            return 0 if result["status"] == "ok" else 1
         if args.command == "history":
             records = history(args.root)
             if args.json:

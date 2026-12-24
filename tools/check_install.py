@@ -55,7 +55,9 @@ def main() -> None:
             raise AssertionError("La caché instalada falló")
         verified = invoke("verify", second["id"], "--json")
         difference = invoke("diff", first["id"], second["id"], "--json")
-        if verified["status"] != "verified" or len(difference["tasks"]) != 1:
+        audit = invoke("audit", "--json")
+        if (verified["status"] != "verified" or len(difference["tasks"]) != 1
+                or audit["status"] != "ok" or audit["counts"]["runs"] != 2):
             raise AssertionError("La verificación instalada falló")
     print("Instalación verificada")
 

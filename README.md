@@ -26,6 +26,7 @@ Imagina que cada mañana lees un CSV, calculas métricas, compruebas la calidad 
 | Continuar después de un error | Reanudar las tareas cuyos resultados se pueden verificar. |
 | Recuperar un resultado | Restaurar archivos desde el almacén local de artefactos. |
 | Comparar dos resultados | Ver qué cambió entre ejecuciones y verificar las salidas actuales. |
+| Detectar daños en el historial | Auditar registros, referencias de caché y huellas de artefactos con `audit`. |
 
 ## Mira la caché en acción
 

@@ -58,7 +58,7 @@ def run_lock(storage: Path) -> Iterator[None]:
         lock.unlink(missing_ok=True)
 
 
-def _valid_record(record: Any, directory: str) -> bool:
+def valid_record(record: Any, directory: str) -> bool:
     if not isinstance(record, dict):
         return False
     if (not re.fullmatch(r"[0-9a-f]{32}", directory)
@@ -98,7 +98,7 @@ def history(root: str | Path = ".") -> list[dict[str, Any]]:
             continue
         try:
             record = json.loads(path.read_text(encoding="utf-8"))
-            if _valid_record(record, path.parent.name):
+            if valid_record(record, path.parent.name):
                 records.append(record)
         except (OSError, ValueError):
             continue

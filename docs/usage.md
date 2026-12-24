@@ -80,6 +80,8 @@ La opción puede sobrescribir archivos de salida modificados. Antes de restaurar
 
 Para consultar artefactos sin referencias usa `python3 -m runledger prune --root DIRECTORIO`. Añade `--apply` para eliminarlos. La limpieza conserva las huellas citadas por la caché y el historial, y se detiene si no puede comprobar los registros. `--json` ofrece una salida estructurada.
 
+Para comprobar la integridad del estado local usa `python3 -m runledger audit --root DIRECTORIO`. Revisa la estructura del historial, los archivos de salida estándar y error, las referencias de caché y las huellas de los artefactos almacenados. Añade `--json` para obtener los recuentos y las incidencias de forma estructurada. El comando devuelve 1 si encuentra incidencias y 2 si no puede acceder al estado o hay otra ejecución activa. Durante la comprobación reserva el bloqueo del proyecto y no modifica los registros. Para contrastar los archivos actuales del proyecto con una ejecución concreta, usa `verify ID`.
+
 Para prever la reutilización de caché sin ejecutar comandos usa
 
 ```sh
