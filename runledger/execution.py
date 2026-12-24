@@ -99,7 +99,10 @@ def execute_task(
             if task.cache:
                 modes = capture_outputs(artifacts, workflow, result["outputs"])
                 write_json(entry, {"run_id": run_id, "outputs": result["outputs"], "modes": modes})
-    except (OSError, WorkflowError, subprocess.TimeoutExpired) as exc:
+    except subprocess.TimeoutExpired:
+        detail = f" ({task.timeout:g} s)" if task.timeout is not None else ""
+        result.update(status="failed", error="Tiempo límite agotado" + detail)
+    except (OSError, WorkflowError) as exc:
         result.update(status="failed", error=str(exc))
     finally:
         result["elapsed_seconds"] = round(time.monotonic() - started, 6)

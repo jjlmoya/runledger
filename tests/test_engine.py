@@ -1,4 +1,5 @@
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -100,11 +101,17 @@ class EngineTests(unittest.TestCase):
 
     def test_timeout_is_recorded(self):
         workflow = self.workflow({
-            "slow": {"argv": [sys.executable, "-c", "import time; time.sleep(2)"], "timeout": 0.1},
+            "slow": {"argv": [sys.executable, "-c", "import time; time.sleep(2)", "secret-argument"], "timeout": 0.1},
         })
         result = run_workflow(workflow)
         self.assertEqual(result["status"], "failed")
-        self.assertIn("timed out", result["tasks"][0]["error"])
+        self.assertIn("Tiempo límite agotado", result["tasks"][0]["error"])
+        self.assertIn("0.1 s", result["tasks"][0]["error"])
+        self.assertNotIn("secret-argument", result["tasks"][0]["error"])
+        cli = subprocess.run([sys.executable, "-m", "runledger", "run", str(self.manifest)],
+                             capture_output=True, text=True)
+        self.assertEqual(cli.returncode, 1)
+        self.assertNotIn("secret-argument", cli.stdout + cli.stderr)
 
     def test_arguments_are_passed_without_a_shell(self):
         workflow = self.workflow({

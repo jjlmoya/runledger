@@ -161,6 +161,8 @@ Para revisar qué tareas se reanudarían sin ejecutar comandos, usa `python -m r
 
 Los registros quedan en `.runledger/runs/` dentro del directorio del flujo. Cada registro incluye el estado, las huellas y las rutas de los archivos de salida estándar y error. Cada ejecución registra la huella del archivo del flujo y las opciones usadas. Cada tarea incluye sus argumentos, huellas y permisos de entrada, dependencias, plataforma y huella del entorno. Las variables de entorno se registran por nombre y huella conjunta, sin guardar sus valores.
 
+Los argumentos se guardan en la procedencia local. Evita incluir secretos en ellos y revisa los registros antes de compartirlos. Los mensajes de tiempo límite omiten los argumentos del comando.
+
 Para leer `stdout` y `stderr` de una tarea concreta usa el identificador de ejecución y su nombre:
 
 ```sh
