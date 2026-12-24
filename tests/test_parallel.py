@@ -43,6 +43,40 @@ class ParallelTests(unittest.TestCase):
         self.assertEqual(result["status"], "succeeded", result)
         self.assertEqual([task["name"] for task in result["tasks"]], ["a", "b", "finish"])
 
+    def test_resources_serialize_shared_tasks_without_blocking_independent_work(self):
+        first = ("from pathlib import Path; import time; Path('a_started').touch(); "
+                 "deadline=time.monotonic()+8; p=Path('c_started'); "
+                 "exec('while not p.exists() and time.monotonic()<deadline:\\n time.sleep(.01)'); "
+                 "assert p.exists(); Path('a_done').touch()")
+        independent = ("from pathlib import Path; import time; deadline=time.monotonic()+8; "
+                       "p=Path('a_started'); exec('while not p.exists() and time.monotonic()<deadline:\\n time.sleep(.01)'); "
+                       "assert p.exists(); Path('c_started').touch()")
+        second = "from pathlib import Path; assert Path('a_done').exists()"
+        workflow = self.workflow({
+            "a": {"argv": [sys.executable, "-c", first], "resources": ["db", "network"]},
+            "b": {"argv": [sys.executable, "-c", second], "resources": ["network", "db"]},
+            "c": {"argv": [sys.executable, "-c", independent], "resources": ["other"]},
+        })
+        events = []
+        result = run_workflow(workflow, jobs=2, on_event=events.append)
+        self.assertEqual(result["status"], "succeeded", result)
+        lifecycle = [(event["event"], event.get("task")) for event in events]
+        self.assertLess(lifecycle.index(("task_started", "c")), lifecycle.index(("task_finished", "a")))
+        self.assertLess(lifecycle.index(("task_finished", "a")), lifecycle.index(("task_started", "b")))
+        self.assertEqual(result["tasks"][0]["provenance"]["resources"], ["db", "network"])
+        self.assertEqual(audit_state(self.root)["status"], "ok")
+
+    def test_resources_are_released_after_failure_with_keep_going(self):
+        workflow = self.workflow({
+            "fail": {"argv": [sys.executable, "-c", "raise SystemExit(2)"], "resources": ["db"]},
+            "next": {"argv": [sys.executable, "-c", "pass"], "resources": ["db"]},
+            "blocked": {"argv": [sys.executable, "-c", "pass"], "depends_on": ["fail"], "resources": ["db"]},
+        })
+        result = run_workflow(workflow, jobs=2, keep_going=True)
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual({task["name"]: task["status"] for task in result["tasks"]},
+                         {"fail": "failed", "next": "succeeded", "blocked": "skipped"})
+
     def test_failure_does_not_start_dependents(self):
         workflow = self.workflow({
             "fail": {"argv": [sys.executable, "-c", "raise SystemExit(3)"]},

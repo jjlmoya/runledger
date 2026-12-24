@@ -64,6 +64,7 @@ class Task:
     retry_delay: float = 0
     retry_codes: tuple[int, ...] | None = None
     total_timeout: float | None = None
+    resources: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -178,7 +179,7 @@ def load_workflow(filename: str | Path) -> Workflow:
         raise WorkflowError("'tasks' debe ser un objeto no vacío", code="invalid_structure", location="/tasks")
 
     tasks: dict[str, Task] = {}
-    allowed = {"argv", "depends_on", "inputs", "outputs", "env", "cache", "timeout", "retries", "retry_delay", "retry_codes", "total_timeout"}
+    allowed = {"argv", "depends_on", "inputs", "outputs", "env", "cache", "timeout", "retries", "retry_delay", "retry_codes", "total_timeout", "resources"}
     task_names: set[str] = set()
     for name, raw in raw_tasks.items():
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", name):
@@ -197,6 +198,10 @@ def load_workflow(filename: str | Path) -> Workflow:
         depends = _strings(raw.get("depends_on", []), f"{name}.depends_on", location=_pointer("tasks", name, "depends_on"))
         inputs = _strings(raw.get("inputs", []), f"{name}.inputs", location=_pointer("tasks", name, "inputs"))
         outputs = _strings(raw.get("outputs", []), f"{name}.outputs", location=_pointer("tasks", name, "outputs"))
+        resources = _strings(raw.get("resources", []), f"{name}.resources", location=_pointer("tasks", name, "resources"))
+        if any(not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", resource) for resource in resources) or len(set(resources)) != len(resources):
+            raise WorkflowError(f"{name}.resources debe contener nombres únicos válidos", code="invalid_resources",
+                                location=_pointer("tasks", name, "resources"))
         if any(len(set(items)) != len(items) for items in (depends, inputs, outputs)):
             raise WorkflowError(f"Hay elementos duplicados en la tarea {name}", code="duplicate_item", location=_pointer("tasks", name))
         if set(inputs) & set(outputs):
@@ -241,7 +246,7 @@ def load_workflow(filename: str | Path) -> Workflow:
             ) or len(set(codes)) != len(codes)):
                 raise WorkflowError(f"{name}.retry_codes debe contener códigos enteros distintos y no nulos", code="invalid_retry_codes", location=_pointer("tasks", name, "retry_codes"))
             codes = tuple(sorted(int(code) for code in codes))
-        tasks[name] = Task(name, argv, depends, inputs, outputs, env, cache, timeout, int(retries), retry_delay, codes, total_timeout)
+        tasks[name] = Task(name, argv, depends, inputs, outputs, env, cache, timeout, int(retries), retry_delay, codes, total_timeout, tuple(sorted(resources)))
 
     workflow = Workflow(path.parent, tasks, path.name, hashlib.sha256(raw_bytes).hexdigest())
     owners: dict[str, str] = {}

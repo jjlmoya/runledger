@@ -74,6 +74,7 @@ def task_snapshot(
         "input_modes": file_modes(workflow, task.inputs),
         "outputs": task.outputs,
         "timeout": task.timeout,
+        **({"resources": task.resources} if task.resources else {}),
         **({"total_timeout": task.total_timeout} if task.total_timeout is not None else {}),
         **({"retries": task.retries} if task.retries else {}),
         **({"retry_delay": task.retry_delay} if task.retry_delay else {}),

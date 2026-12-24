@@ -51,6 +51,7 @@ def execute_task(
             "platform": snapshot["platform"],
             "outputs": list(task.outputs),
             "timeout": task.timeout,
+            **({"resources": list(task.resources)} if task.resources else {}),
             **({"total_timeout": task.total_timeout} if task.total_timeout is not None else {}),
             "retries": task.retries,
             "retry_delay": task.retry_delay,

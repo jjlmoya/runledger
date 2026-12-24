@@ -30,6 +30,7 @@ def run_parallel(
     pending = set(order)
     completed: dict[str, dict[str, Any]] = {}
     running = {}
+    held_resources: set[str] = set()
     failed = False
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         try:
@@ -41,10 +42,10 @@ def run_parallel(
                         task = workflow.tasks[name]
                         if name not in pending or not all(dep in completed for dep in task.depends_on):
                             continue
-                        pending.remove(name)
                         blocked = [dep for dep in task.depends_on
                                    if completed[dep]["status"] in ("failed", "skipped")]
                         if blocked:
+                            pending.remove(name)
                             result = new_result(name)
                             result.update(status="skipped", blocked_by=blocked, depends_on=list(task.depends_on))
                             record["tasks"].append(result)
@@ -52,6 +53,11 @@ def run_parallel(
                             write_json(record_path, record)
                             emit("task_finished", task=name, status="skipped", elapsed_seconds=None, returncode=None)
                             continue
+                        # Acquire all resources together, before occupying a worker.
+                        if held_resources.intersection(task.resources):
+                            continue
+                        pending.remove(name)
+                        held_resources.update(task.resources)
                         result = new_result(name)
                         placeholder = new_result(name)
                         record["tasks"].append(placeholder)
@@ -70,6 +76,7 @@ def run_parallel(
                 finished = []
                 for future in done:
                     placeholder = running.pop(future)
+                    held_resources.difference_update(workflow.tasks[placeholder["name"]].resources)
                     result = future.result()
                     placeholder.update(result)
                     completed[result["name"]] = result

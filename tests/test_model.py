@@ -142,6 +142,13 @@ class WorkflowTests(unittest.TestCase):
             with self.subTest(value=value):
                 self.assertEqual(self.load({"a": {"argv": ["a"], "retries": value}}).tasks["a"].retries, value)
 
+    def test_validates_resources(self):
+        for value in (None, "db", ["db", "db"], ["bad name"], ["../db"], [1]):
+            with self.subTest(value=value), self.assertRaises(WorkflowError):
+                self.load({"a": {"argv": ["a"], "resources": value}})
+        task = self.load({"a": {"argv": ["a"], "resources": ["network", "db"]}}).tasks["a"]
+        self.assertEqual(task.resources, ("db", "network"))
+
     def test_validates_total_timeout(self):
         for value in (True, 0, -1, "1", float("nan"), float("inf")):
             with self.subTest(value=value), self.assertRaises(WorkflowError) as raised:

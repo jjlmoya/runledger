@@ -44,6 +44,7 @@ Las prioridades pueden cambiar cuando las pruebas o el uso del ejemplo revelen u
 - [x] Consultar el resumen de un paquete verificado sin abrir sus registros de consola.
 - [x] Comparar dos paquetes verificados sin acceso al historial local.
 - [x] Limitar el tiempo combinado de ejecución y reintentos de una tarea con `total_timeout`.
+- [x] Coordinar tareas paralelas que requieren recursos exclusivos compartidos.
 
 ## Criterios
 
