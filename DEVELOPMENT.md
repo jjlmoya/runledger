@@ -16,6 +16,8 @@ GitHub Actions ejecuta las pruebas en cambios a main y en solicitudes de incorpo
 
 En macOS, ambas versiones de Python se prueban consecutivamente en el mismo ejecutor para reducir la demanda de capacidad. Linux y Windows mantienen un trabajo por versión.
 
+La matriz de cada cambio usa `macos-15-intel`. Hemos observado cancelaciones antes de iniciar las pruebas en la cola de `macos-latest` ARM64 por falta de capacidad. Para comprobar ARM64, ejecuta manualmente **Tests** desde GitHub Actions y selecciona `macos-latest` en `macos_runner`. El ejecutor Intel también depende de la capacidad de GitHub. Consulta las [etiquetas oficiales](https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
+
 
 ## Publicación en la cuenta personal
 

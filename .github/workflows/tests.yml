@@ -5,6 +5,14 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      macos_runner:
+        description: Ejecutor de macOS para la prueba manual
+        type: choice
+        default: macos-15-intel
+        options:
+          - macos-15-intel
+          - macos-latest
 
 permissions:
   contents: read
@@ -15,15 +23,15 @@ concurrency:
 
 jobs:
   test:
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.os == 'macos' && (inputs.macos_runner || 'macos-15-intel') || matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         python: ['3.11', '3.13']
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, macos, windows-latest]
         # Test both Python versions on one macOS runner to reduce queue pressure.
         exclude:
-          - os: macos-latest
+          - os: macos
             python: '3.11'
     steps:
       - uses: actions/checkout@v7
