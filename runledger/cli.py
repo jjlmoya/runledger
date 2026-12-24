@@ -193,16 +193,24 @@ def main(argv: list[str] | None = None) -> int:
             if not paths:
                 print(f"La tarea {args.task} no guardó registros en esta ejecución (estado: {task['status']}).")
                 return 0
+            binary_output = getattr(sys.stdout, "buffer", None)
+
+            def write_bytes(content: bytes) -> None:
+                if binary_output is not None:
+                    binary_output.write(content)
+                else:
+                    sys.stdout.write(content.decode("utf-8", errors="replace"))
+
             for stream, path in paths:
                 if args.stream == "both":
-                    print(f"--- {args.task} · {stream} ---")
-                with path.open("r", encoding="utf-8", errors="replace") as source:
-                    last_character = ""
+                    write_bytes(f"--- {args.task}: {stream} ---\n".encode("ascii"))
+                with path.open("rb") as source:
+                    last_byte = b""
                     while chunk := source.read(64 * 1024):
-                        sys.stdout.write(chunk)
-                        last_character = chunk[-1]
-                    if args.stream == "both" and last_character not in ("", "\n", "\r"):
-                        sys.stdout.write("\n")
+                        write_bytes(chunk)
+                        last_byte = chunk[-1:]
+                    if args.stream == "both" and last_byte not in (b"", b"\n", b"\r"):
+                        write_bytes(b"\n")
             return 0
         if args.command == "diff":
             result = compare_runs(args.before, args.after, args.root)

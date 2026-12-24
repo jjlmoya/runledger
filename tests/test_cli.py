@@ -43,10 +43,23 @@ class CliTests(unittest.TestCase):
         run = json.loads(self.cli("run", self.manifest, "--json").stdout)
         both = self.cli("logs", run["id"][:8], "hello", "--root", self.root)
         self.assertEqual(both.returncode, 0, both.stderr)
-        self.assertEqual(both.stdout, "--- hello · stdout ---\nsalida\n--- hello · stderr ---\nproblema\n")
+        self.assertEqual(both.stdout, "--- hello: stdout ---\nsalida\n--- hello: stderr ---\nproblema\n")
         stderr = self.cli("logs", run["id"], "hello", "--stream", "stderr", "--root", self.root)
         self.assertEqual(stderr.returncode, 0, stderr.stderr)
         self.assertEqual(stderr.stdout, "problema\n")
+
+    def test_logs_preserve_non_utf8_stream_bytes(self):
+        self.manifest.write_text(json.dumps({"tasks": {
+            "binary": {"argv": [sys.executable, "-c", "import sys; sys.stdout.buffer.write(b'\\xff')"]},
+        }}), encoding="utf-8")
+        run = json.loads(self.cli("run", self.manifest, "--json").stdout)
+        result = subprocess.run(
+            [sys.executable, "-m", "runledger", "logs", run["id"], "binary",
+             "--stream", "stdout", "--root", str(self.root)],
+            capture_output=True, text=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, b"\xff")
 
     def test_logs_explain_cached_tasks_have_no_saved_streams(self):
         self.manifest.write_text(json.dumps({"tasks": {
