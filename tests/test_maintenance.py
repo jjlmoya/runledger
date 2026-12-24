@@ -11,6 +11,7 @@ from runledger.engine import run_workflow
 from runledger.fingerprint import digest_file
 from runledger.maintenance import prune_artifacts
 from runledger.model import WorkflowError, load_workflow
+from runledger.preview import preview_workflow
 from runledger.storage import run_lock, storage_path, write_json
 
 
@@ -115,6 +116,30 @@ class MaintenanceTests(unittest.TestCase):
         self.assertEqual(audit_state(self.root)["status"], "ok")
         self.assertEqual(prune_artifacts(self.root, apply=True)["files"], [orphan])
         self.assertTrue(self.store.contains(digest))
+
+    def test_valid_but_altered_cache_modes_block_audit_and_pruning(self):
+        manifest = self.root / "flow.json"
+        manifest.write_text(json.dumps({"tasks": {
+            "build": {"argv": [sys.executable, "-c", "open('out', 'w').write('ok')"],
+                      "outputs": ["out"], "cache": True}
+        }}))
+        workflow = load_workflow(manifest)
+        run_workflow(workflow)
+        orphan = self.put("orphan")
+        cache = next((self.storage / "cache").glob("*.json"))
+        entry = json.loads(cache.read_text())
+        entry["modes"]["out"] ^= 0o100
+        cache.write_text(json.dumps(entry))
+        self.assertIn("inconsistent_cache_modes", {issue["code"] for issue in audit_state(self.root)["issues"]})
+        with self.assertRaises(WorkflowError):
+            prune_artifacts(self.root, apply=True)
+        self.assertTrue(self.store.contains(orphan))
+        (self.root / "out").unlink()
+        preview = preview_workflow(workflow, restore=True)[0]
+        self.assertEqual((preview["status"], preview["reason"]), ("execute", "invalid_entry"))
+        result = run_workflow(workflow, restore=True)["tasks"][0]
+        self.assertEqual(result["status"], "succeeded")
+        self.assertEqual(result["cache"]["reason"], "invalid_entry")
 
     def test_audit_identifies_inconsistent_declared_outputs(self):
         digest = self.put("referenced")

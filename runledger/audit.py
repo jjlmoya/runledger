@@ -29,7 +29,7 @@ def _outputs_valid(outputs: Any) -> bool:
 def _audit(storage: Path) -> dict[str, Any]:
     issues: list[dict[str, str]] = []
     counts = {"runs": 0, "cache_entries": 0, "objects": 0}
-    origins: dict[tuple[str, str], list[dict[str, str]]] = {}
+    origins: dict[tuple[str, str], list[dict[str, Any]]] = {}
     objects: set[str] = set()
     required: set[str] = set()
 
@@ -96,7 +96,7 @@ def _audit(storage: Path) -> dict[str, Any]:
                             "succeeded", "cached", "restored", "resumed"))):
                     issue("invalid_fingerprint", path / "record.json", "La huella de la tarea no es válida.")
                 if task["status"] == "succeeded" and isinstance(fingerprint, str) and _DIGEST.fullmatch(fingerprint):
-                    origins.setdefault((path.name, fingerprint), []).append(task["outputs"])
+                    origins.setdefault((path.name, fingerprint), []).append(task)
                 for stream in ("stdout", "stderr"):
                     if stream not in task:
                         continue
@@ -127,8 +127,11 @@ def _audit(storage: Path) -> dict[str, Any]:
                     ))):
                 issue("invalid_cache", path, "La estructura de la entrada de caché no es válida.")
                 continue
-            if outputs not in origins.get((run_id, path.stem), []):
+            matches = [task for task in origins.get((run_id, path.stem), []) if task["outputs"] == outputs]
+            if not matches:
                 issue("orphan_cache", path, "La entrada no coincide con su ejecución de origen.")
+            elif modes is not None and not any(task.get("output_modes") == modes for task in matches):
+                issue("inconsistent_cache_modes", path, "Los permisos no coinciden con la ejecución de origen.")
             # Older cache entries have no modes and may predate the object store.
             if modes is not None:
                 required.update(outputs.values())

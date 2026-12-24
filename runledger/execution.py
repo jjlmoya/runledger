@@ -55,7 +55,7 @@ def execute_task(
         elif not use_cache:
             decision = CacheDecision("forced")
         else:
-            decision = inspect_entry(entry, workflow, task)
+            decision = inspect_entry(entry, workflow, task, fingerprint=fingerprint)
         if (restore and decision.reason in ("missing_outputs", "changed_outputs")
                 and decision.record is not None):
             entry_record = decision.record

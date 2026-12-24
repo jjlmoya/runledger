@@ -113,6 +113,8 @@ Para consultar artefactos sin referencias usa `python -m runledger prune --root 
 
 La limpieza también se detiene ante ejecuciones incompletas, salidas que contradicen su procedencia o entradas de caché sin una ejecución de origen coincidente. Usa `audit` para localizar incidencias antes de revisar el estado manualmente.
 
+La reutilización comprueba que la huella, las salidas y los permisos guardados en la caché coincidan con su tarea de origen. Si la referencia es inválida, la tarea se ejecuta de nuevo. La auditoría y la limpieza también detectan permisos alterados.
+
 Para comprobar la integridad del estado local usa `python -m runledger audit --root DIRECTORIO`. Revisa la estructura del historial, los archivos de salida estándar y error, las referencias de caché y las huellas de los artefactos almacenados. Añade `--json` para obtener los recuentos y las incidencias de forma estructurada. El comando devuelve 1 si encuentra incidencias y 2 si no puede acceder al estado o hay otra ejecución activa. Durante la comprobación reserva el bloqueo del proyecto y no modifica los registros. Para contrastar los archivos actuales del proyecto con una ejecución concreta, usa `verify ID`.
 
 Para prever la reutilización de caché sin ejecutar comandos usa

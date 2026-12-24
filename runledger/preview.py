@@ -39,7 +39,7 @@ def preview_workflow(workflow: Workflow, targets: list[str] | None = None, *,
             if not task.cache:
                 result.update(status="execute", reason="disabled")
                 continue
-            decision = inspect_entry(cache / (fingerprint + ".json"), workflow, task)
+            decision = inspect_entry(cache / (fingerprint + ".json"), workflow, task, fingerprint=fingerprint)
             result.update(reason=decision.reason, paths=list(decision.paths))
             if decision.reason == "hit" and decision.record is not None:
                 result["status"] = "cached"

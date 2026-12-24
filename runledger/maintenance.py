@@ -27,7 +27,7 @@ def _read_record(path: Path) -> dict[str, Any]:
 
 def _references(storage: Path) -> set[str]:
     referenced: set[str] = set()
-    origins: dict[tuple[str, str], list[dict[str, str]]] = {}
+    origins: dict[tuple[str, str], list[dict[str, Any]]] = {}
 
     def add(outputs: Any, source: Path) -> None:
         if not isinstance(outputs, dict) or any(
@@ -60,7 +60,7 @@ def _references(storage: Path) -> set[str]:
                 add(outputs, path)
                 fingerprint = task.get("fingerprint")
                 if task["status"] == "succeeded" and isinstance(fingerprint, str) and _DIGEST.fullmatch(fingerprint):
-                    origins.setdefault((directory.name, fingerprint), []).append(outputs)
+                    origins.setdefault((directory.name, fingerprint), []).append(task)
 
     cache = storage / "cache"
     if cache.exists():
@@ -70,10 +70,13 @@ def _references(storage: Path) -> set[str]:
             entry = _read_record(path)
             outputs, modes, run_id = entry.get("outputs"), entry.get("modes"), entry.get("run_id")
             add(outputs, path)
-            if (not isinstance(run_id, str) or outputs not in origins.get((run_id, path.stem), [])
+            matches = ([task for task in origins.get((run_id, path.stem), []) if task["outputs"] == outputs]
+                       if isinstance(run_id, str) else [])
+            if (not matches
                     or (modes is not None and (
                         not isinstance(modes, dict) or set(modes) != set(outputs)
                         or any(type(mode) is not int or not 0 <= mode <= 0o777 for mode in modes.values())
+                        or not any(task.get("output_modes") == modes for task in matches)
                     ))):
                 raise WorkflowError(f"Origen o permisos de caché inconsistentes; limpieza cancelada: {path}")
     return referenced
