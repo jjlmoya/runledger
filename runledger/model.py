@@ -61,6 +61,7 @@ class Task:
     cache: bool
     timeout: float | None
     retries: int = 0
+    retry_delay: float = 0
 
 
 @dataclass(frozen=True)
@@ -175,7 +176,7 @@ def load_workflow(filename: str | Path) -> Workflow:
         raise WorkflowError("'tasks' debe ser un objeto no vacío", code="invalid_structure", location="/tasks")
 
     tasks: dict[str, Task] = {}
-    allowed = {"argv", "depends_on", "inputs", "outputs", "env", "cache", "timeout", "retries"}
+    allowed = {"argv", "depends_on", "inputs", "outputs", "env", "cache", "timeout", "retries", "retry_delay"}
     task_names: set[str] = set()
     for name, raw in raw_tasks.items():
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", name):
@@ -218,7 +219,11 @@ def load_workflow(filename: str | Path) -> Workflow:
         if (isinstance(retries, bool) or not isinstance(retries, (int, float))
                 or not 0 <= retries <= 10 or int(retries) != retries):
             raise WorkflowError(f"{name}.retries debe ser un entero entre 0 y 10", code="invalid_retries", location=_pointer("tasks", name, "retries"))
-        tasks[name] = Task(name, argv, depends, inputs, outputs, env, cache, timeout, int(retries))
+        retry_delay = raw.get("retry_delay", 0)
+        if (isinstance(retry_delay, bool) or not isinstance(retry_delay, (int, float))
+                or not 0 <= retry_delay <= 3600):
+            raise WorkflowError(f"{name}.retry_delay debe estar entre 0 y 3600 segundos", code="invalid_retry_delay", location=_pointer("tasks", name, "retry_delay"))
+        tasks[name] = Task(name, argv, depends, inputs, outputs, env, cache, timeout, int(retries), retry_delay)
 
     workflow = Workflow(path.parent, tasks, path.name, hashlib.sha256(raw_bytes).hexdigest())
     owners: dict[str, str] = {}

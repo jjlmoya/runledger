@@ -4,6 +4,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from runledger.engine import run_workflow
 from runledger.model import load_workflow
@@ -170,6 +171,41 @@ class EngineTests(unittest.TestCase):
         task = run_workflow(workflow)["tasks"][0]
         self.assertEqual(task["status"], "succeeded")
         self.assertEqual([a["status"] for a in task["attempts"]], ["timeout", "succeeded"])
+
+    def test_retry_delay_and_snapshot_check_after_wait(self):
+        source = self.root / "source"
+        source.write_text("before")
+        workflow = self.workflow({"build": {"argv": [sys.executable, "-c", "raise SystemExit(1)"],
+                                             "inputs": ["source"], "retries": 1, "retry_delay": 0.25}})
+        with patch("runledger.execution.run_process", return_value=1) as process, \
+             patch("runledger.execution.time.sleep", side_effect=lambda _: source.write_text("after")) as sleep:
+            task = run_workflow(workflow)["tasks"][0]
+        sleep.assert_called_once_with(0.25)
+        self.assertEqual(process.call_count, 1)
+        self.assertIn("inputs", task["snapshot_changes"])
+        self.assertEqual(task["provenance"]["retry_delay"], 0.25)
+
+    def test_parallel_retry_delay_can_be_cancelled(self):
+        workflow = self.workflow({"build": {"argv": [sys.executable, "-c", "raise SystemExit(1)"],
+                                             "retries": 2, "retry_delay": 3600}})
+        with patch("runledger.scheduler.Event") as event, \
+             patch("runledger.execution.run_process", return_value=1) as process:
+            event.return_value.wait.return_value = True
+            task = run_workflow(workflow, jobs=2)["tasks"][0]
+        event.return_value.wait.assert_called_once_with(3600)
+        self.assertEqual(process.call_count, 1)
+        self.assertEqual(task["status"], "failed")
+        self.assertIn("cancelada", task["error"])
+
+    def test_retry_delay_is_outside_process_timeout(self):
+        script = ("from pathlib import Path; import sys; p=Path('first'); "
+                  "first=not p.exists(); p.touch(); sys.exit(1 if first else 0)")
+        workflow = self.workflow({"build": {"argv": [sys.executable, "-c", script],
+                                           "timeout": 1, "retries": 1, "retry_delay": 0.12}})
+        task = run_workflow(workflow)["tasks"][0]
+        self.assertEqual(task["status"], "succeeded")
+        self.assertEqual(len(task["attempts"]), 2)
+        self.assertGreaterEqual(task["elapsed_seconds"], 0.12)
 
 
 if __name__ == "__main__":

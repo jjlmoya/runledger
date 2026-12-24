@@ -142,6 +142,16 @@ class WorkflowTests(unittest.TestCase):
             with self.subTest(value=value):
                 self.assertEqual(self.load({"a": {"argv": ["a"], "retries": value}}).tasks["a"].retries, value)
 
+    def test_validates_retry_delay(self):
+        for value in (True, -1, 3601, "1", None, float("nan"), float("inf")):
+            with self.subTest(value=value), self.assertRaises(WorkflowError) as raised:
+                self.load({"a": {"argv": ["a"], "retry_delay": value}})
+            self.assertEqual(raised.exception.code, "invalid_retry_delay")
+            self.assertEqual(raised.exception.location, "/tasks/a/retry_delay")
+        for value in (0, 0.25, 3600):
+            with self.subTest(value=value):
+                self.assertEqual(self.load({"a": {"argv": ["a"], "retry_delay": value}}).tasks["a"].retry_delay, value)
+
 
 if __name__ == "__main__":
     unittest.main()

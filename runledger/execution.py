@@ -44,6 +44,7 @@ def execute_task(
             "outputs": list(task.outputs),
             "timeout": task.timeout,
             "retries": task.retries,
+            "retry_delay": task.retry_delay,
         }
 
         def check_snapshot() -> None:
@@ -95,6 +96,12 @@ def execute_task(
                 for attempt in range(1, task.retries + 2):
                     if attempt > 1:
                         check_snapshot()
+                        if task.retry_delay:
+                            if cancelled is None:
+                                time.sleep(task.retry_delay)
+                            elif cancelled.wait(task.retry_delay):
+                                raise WorkflowError("Ejecución cancelada")
+                            check_snapshot()
                     attempt_started = time.monotonic()
                     try:
                         returncode = run_process(

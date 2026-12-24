@@ -26,12 +26,16 @@ class SchemaTests(unittest.TestCase):
         Draft202012Validator.check_schema(document)
         validator = Draft202012Validator(document)
         self.assertTrue(validator.is_valid({"tasks": {"a": {"argv": ["echo", "x", "x"]}}}))
+        self.assertTrue(validator.is_valid({"tasks": {"a": {"argv": ["x"], "retries": 2, "retry_delay": 0.5}}}))
         for invalid in (
             {}, {"tasks": {}}, {"tasks": {"a": {"argv": []}}},
             {"tasks": {"a": {"argv": ["x"], "cache": True}}},
             {"tasks": {"a": {"argv": ["x"], "outputs": ["x", "x"]}}},
             {"tasks": {"a": {"argv": ["x"], "env": {"A=B": "x"}}}},
             {"tasks": {"a": {"argv": ["x"], "timeout": 0}}},
+            {"tasks": {"a": {"argv": ["x"], "retries": 11}}},
+            {"tasks": {"a": {"argv": ["x"], "retry_delay": -1}}},
+            {"tasks": {"a": {"argv": ["x"], "retry_delay": 3601}}},
             {"tasks": {"a": {"argv": ["x"], "unexpected": True}}},
         ):
             with self.subTest(invalid=invalid):

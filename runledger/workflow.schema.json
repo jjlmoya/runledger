@@ -35,7 +35,8 @@
         },
         "cache": {"type": "boolean"},
         "timeout": {"type": ["number", "null"], "exclusiveMinimum": 0},
-        "retries": {"type": "integer", "minimum": 0, "maximum": 10}
+        "retries": {"type": "integer", "minimum": 0, "maximum": 10},
+        "retry_delay": {"type": "number", "minimum": 0, "maximum": 3600}
       },
       "if": {"properties": {"cache": {"const": true}}, "required": ["cache"]},
       "then": {"required": ["outputs"], "properties": {"outputs": {"minItems": 1}}}

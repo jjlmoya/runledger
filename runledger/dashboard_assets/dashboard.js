@@ -30,6 +30,7 @@ const fieldLabels = {
   blocked_by: "bloqueos", inputs: "entradas", input_modes: "permisos de entrada",
   dependencies: "dependencias", environment: "entorno", argv: "comando",
   executable: "ejecutable", platform: "plataforma", timeout: "tiempo límite",
+  retries: "reintentos", retry_delay: "pausa entre reintentos",
   fingerprint_format: "formato de huella", targets: "tareas solicitadas", jobs: "paralelismo",
   options: "opciones"
 };
