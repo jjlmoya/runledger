@@ -65,7 +65,17 @@ python -m runledger dashboard
 
 The demo opens in your browser with sample data. The dashboard currently uses Spanish labels. Select **Ejecutar flujo** to watch the workflow run. Toggle **Ignorar caché** to compare a full run with one that reuses results. Press Ctrl+C to close the dashboard and remove the temporary demo files.
 
-### Check the cache from the terminal
+### Create a project and check the cache
+
+To create a portable starter project, run this from the cloned repository with the virtual environment active.
+
+~~~sh
+python -m runledger init my-project
+python -m runledger run my-project/workflow.json report --explain
+python -m runledger run my-project/workflow.json report --explain
+~~~
+
+The starter includes a sample CSV, two dependent tasks, and a Git ignore file. Edit `my-project/sales.csv` and run again to see the cache respond to changes. Existing starter files are never overwritten, and an existing `.gitignore` is preserved.
 
 With the virtual environment active, run the same workflow twice:
 

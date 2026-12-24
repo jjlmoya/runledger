@@ -19,6 +19,7 @@ def main() -> None:
     env = os.environ.copy()
     env.pop("PYTHONPATH", None)
     env.pop("PYTHONHOME", None)
+    env["PATH"] = str(executable.parent) + os.pathsep + env.get("PATH", os.defpath)
     with tempfile.TemporaryDirectory(prefix="runledger-install-") as temporary:
         root = Path(temporary)
 
@@ -69,6 +70,13 @@ def main() -> None:
                 or report.returncode or second["id"] not in report.stdout
                 or preview[0]["status"] != "restorable" or (root / "out.txt").exists()):
             raise AssertionError("La verificación instalada falló")
+        starter = invoke("init", "starter", "--json")
+        starter_run = invoke("run", "starter/workflow.json", "report", "--json")
+        starter_cached = invoke("run", "starter/workflow.json", "report", "--json")
+        if ("workflow.json" not in starter["files"] or starter_run["status"] != "succeeded"
+                or any(task["status"] != "cached" for task in starter_cached["tasks"])
+                or not (root / "starter/build/report.md").is_file()):
+            raise AssertionError("El proyecto inicial instalado falló")
     print("Instalación verificada")
 
 

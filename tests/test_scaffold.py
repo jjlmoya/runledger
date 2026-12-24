@@ -1,0 +1,78 @@
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+import venv
+from pathlib import Path
+from unittest.mock import patch
+
+from link_support import symlink
+from runledger.engine import run_workflow
+from runledger.model import WorkflowError, load_workflow
+from runledger.scaffold import initialize_project
+
+
+class ScaffoldTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name).resolve()
+
+    def test_cli_creates_portable_project_and_cache_tracks_changes(self):
+        project = self.root / "my project"
+        cli = subprocess.run([sys.executable, "-m", "runledger", "init", str(project), "--json"],
+                             capture_output=True, check=True, timeout=10)
+        result = json.loads(cli.stdout)
+        self.assertEqual(set(result["files"]), {"workflow.json", "tasks.py", "sales.csv", ".gitignore"})
+        self.assertEqual(result["preserved"], [])
+        self.assertIn(".runledger/", (project / ".gitignore").read_text())
+        environment = self.root / "venv"
+        venv.EnvBuilder(with_pip=False).create(environment)
+        binary = environment / ("Scripts" if os.name == "nt" else "bin")
+        with patch.dict(os.environ, {"PATH": str(binary) + os.pathsep + os.environ.get("PATH", "")}):
+            workflow = load_workflow(project / "workflow.json")
+            first = run_workflow(workflow, ["report"])
+            self.assertEqual(first["status"], "succeeded", first)
+            self.assertEqual([task["status"] for task in first["tasks"]], ["succeeded", "succeeded"])
+            second = run_workflow(workflow, ["report"])
+            self.assertEqual([task["status"] for task in second["tasks"]], ["cached", "cached"])
+            self.assertIn("**35**", (project / "build/report.md").read_text(encoding="utf-8"))
+            (project / "sales.csv").write_text("product,units\nNotebook,2\n", encoding="utf-8")
+            third = run_workflow(workflow, ["report"])
+            self.assertEqual([task["status"] for task in third["tasks"]], ["succeeded", "succeeded"])
+            self.assertIn("**2**", (project / "build/report.md").read_text(encoding="utf-8"))
+
+    def test_preserves_existing_ignore_and_rejects_existing_starter(self):
+        ignore = self.root / ".gitignore"
+        ignore.write_text("existing\n")
+        result = initialize_project(self.root)
+        self.assertEqual(result["preserved"], [".gitignore"])
+        self.assertEqual(ignore.read_text(), "existing\n")
+        before = (self.root / "workflow.json").read_bytes()
+        with self.assertRaisesRegex(WorkflowError, "Ya existen"):
+            initialize_project(self.root)
+        self.assertEqual((self.root / "workflow.json").read_bytes(), before)
+
+    def test_dangling_symlink_is_a_conflict(self):
+        symlink(self.root / "tasks.py", self.root / "missing")
+        with self.assertRaisesRegex(WorkflowError, "tasks.py"):
+            initialize_project(self.root)
+        self.assertFalse((self.root / "workflow.json").exists())
+        self.assertTrue((self.root / "tasks.py").is_symlink())
+
+    def test_rolls_back_own_files_if_a_conflict_appears_during_creation(self):
+        original_open = Path.open
+
+        def racing_open(path, *args, **kwargs):
+            if path.name == "tasks.py" and args[0] == "x":
+                with original_open(path, "w", encoding="utf-8") as stream:
+                    stream.write("another process")
+                raise FileExistsError(path)
+            return original_open(path, *args, **kwargs)
+
+        with patch.object(Path, "open", racing_open), self.assertRaises(FileExistsError):
+            initialize_project(self.root)
+        self.assertFalse((self.root / "workflow.json").exists())
+        self.assertEqual((self.root / "tasks.py").read_text(), "another process")

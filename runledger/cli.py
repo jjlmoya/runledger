@@ -21,6 +21,7 @@ from .maintenance import prune_artifacts
 from .preview import preview_workflow
 from .report import render_comparison, render_report
 from .resume import load_candidates
+from .scaffold import initialize_project
 from .verify import verify_run
 from .validation import validate_workflow
 
@@ -29,6 +30,9 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="runledger", description="Ejecuta y registra flujos locales.")
     parser.add_argument("--version", action="version", version=__version__)
     commands = parser.add_subparsers(dest="command", required=True)
+    sub = commands.add_parser("init", help="Crear un flujo de ejemplo sin sobrescribir archivos")
+    sub.add_argument("directory", nargs="?", default=".", help="Directorio del proyecto")
+    sub.add_argument("--json", action="store_true")
     for command in ("plan", "run"):
         sub = commands.add_parser(command)
         sub.add_argument("workflow", help="Archivo JSON del flujo")
@@ -131,6 +135,18 @@ def write_bytes(content: bytes) -> None:
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
+        if args.command == "init":
+            result = initialize_project(args.directory)
+            if args.json:
+                _json(result)
+            else:
+                print(f"Proyecto creado en {result['directory']}")
+                for name in result["files"]:
+                    print(f"  {name}")
+                for name in result["preserved"]:
+                    print(f"  {name} (conservado)")
+                print("Con Runledger instalado, ejecuta desde el proyecto: runledger run workflow.json report")
+            return 0
         if args.command == "dashboard":
             from pathlib import Path
             from .dashboard import serve_dashboard
