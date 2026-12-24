@@ -78,6 +78,18 @@ class ReportTests(unittest.TestCase):
         self.assertIn("desconocida", result.stderr)
         self.assertEqual(result.stdout, "")
 
+    def test_report_includes_attempts_without_extra_fields(self):
+        self.record["tasks"][0]["attempts"] = [
+            {"number": 1, "status": "failed", "returncode": 7, "elapsed_seconds": 0.2, "secret": "hidden"},
+            {"number": 2, "status": "succeeded", "returncode": 0, "elapsed_seconds": 0.1},
+        ]
+        self.path.write_text(json.dumps(self.record), encoding="utf-8")
+        report = render_report(self.record["id"], self.root)
+        self.assertIn("#### Intentos", report)
+        self.assertIn("| 1 | failed | 7 | 0.2 |", report)
+        self.assertIn("| 2 | succeeded | 0 | 0.1 |", report)
+        self.assertNotIn("hidden", report)
+
 
 if __name__ == "__main__":
     unittest.main()

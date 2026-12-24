@@ -85,6 +85,9 @@ h2 { font-size: 23px; letter-spacing: -.9px; line-height: 1.15; margin-bottom: 0
 .detail-list dt { color: var(--muted); font-size: 11px; margin-bottom: 4px; }
 .detail-list dd { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
 .detail-list code { font-size: 12px; }
+.task-attempts { margin-top: 16px; border-top: 1px solid #e8ede7; padding-top: 14px; }
+.attempt-list { list-style: none; padding: 0; margin: 8px 0 0; color: var(--muted); font-size: 12px; }
+.attempt-list li { padding: 4px 0; }
 .task-logs { margin-top: 16px; border-top: 1px solid #e8ede7; padding-top: 14px; }
 .task-logs-title { margin: 0; font-size: 13px; }
 .log-stream { margin-top: 12px; }

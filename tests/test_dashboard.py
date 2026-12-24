@@ -62,12 +62,24 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(json.loads(body)["tasks"][0]["name"], "read_data")
         self.assertIn(b"renderComparison", dashboard_js)
+        self.assertIn(b"task-attempts", dashboard_js)
         state = self.state()
         self.assertGreaterEqual(len(state["runs"]), 3)
         self.assertTrue(state["token"])
         self.assertNotIn("argv", json.dumps(state))
         self.assertNotIn(str(self.workflow.root), json.dumps(state))
         self.assertEqual(state["runs"][0]["tasks"][-1]["dependencies"], ["aggregate", "check_quality"])
+
+    def test_attempt_metadata_is_redacted(self):
+        record = {"id": "example", "tasks": [{"name": "build", "status": "succeeded", "attempts": [
+            {"number": 1, "status": "failed", "returncode": 7, "elapsed_seconds": 0.1, "secret": "hidden"},
+            {"number": 2, "status": "secret", "returncode": 0},
+            {"number": 3, "status": "succeeded", "returncode": 0, "elapsed_seconds": float("inf")},
+        ]}]}
+        task = public_run(record)["tasks"][0]
+        self.assertEqual([a["number"] for a in task["attempts"]], [1, 3])
+        self.assertIsNone(task["attempts"][1]["elapsed_seconds"])
+        self.assertNotIn("hidden", json.dumps(task))
 
     def test_demo_task_logs_are_visible_in_the_dashboard(self):
         run = next(run for run in self.state()["runs"] if run["tasks"][0]["status"] == "succeeded")

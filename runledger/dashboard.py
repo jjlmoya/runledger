@@ -20,6 +20,7 @@ from .compare import compare_runs
 from .engine import run_workflow
 from .impact import analyze_impact, git_changed_paths
 from .logs import task_log_paths
+from .attempts import display_attempts
 from .model import Workflow, WorkflowError, load_workflow
 from .report import render_comparison
 from .storage import history, storage_path
@@ -78,6 +79,7 @@ def public_run(record: dict[str, Any]) -> dict[str, Any]:
             "outputs": list(task.get("outputs") or {}),
             "cache_reason": cache.get("reason") if isinstance(cache, dict) else None,
             "blocked_by": _names(task.get("blocked_by")),
+            "attempts": display_attempts(task.get("attempts")),
         })
     return {key: record.get(key) for key in ("id", "status", "started_at", "finished_at", "jobs")} | {"tasks": tasks}
 

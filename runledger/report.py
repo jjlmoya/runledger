@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from .storage import show_run
+from .attempts import display_attempts
 
 _DIGEST = re.compile(r"[0-9a-f]{64}")
 
@@ -86,6 +87,13 @@ def render_report(identifier: str, root: str | Path = ".") -> str:
         blocked = task.get("blocked_by")
         if isinstance(blocked, list) and blocked:
             lines.append("- Bloqueada por: " + ", ".join(_cell(name) for name in blocked))
+        attempts = display_attempts(task.get("attempts"))
+        if attempts:
+            lines.extend(["", "#### Intentos", "", "| Número | Estado | Código | Segundos |",
+                          "| --- | --- | --- | --- |"])
+            for attempt in attempts:
+                lines.append(f"| {attempt['number']} | {attempt['status']} | {_cell(attempt['returncode'])} | "
+                             f"{_cell(attempt['elapsed_seconds'])} |")
         dependencies = _mapping(provenance.get("dependencies"))
         if dependencies:
             lines.extend(["", "#### Dependencias", "", "| Tarea | Huella |", "| --- | --- |"])

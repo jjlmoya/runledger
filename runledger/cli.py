@@ -9,6 +9,7 @@ from importlib.resources import files
 
 from . import __version__
 from .audit import audit_state
+from .attempts import display_attempts
 from .compare import compare_runs
 from .engine import run_workflow
 from .impact import analyze_impact, git_changed_paths
@@ -183,6 +184,9 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"{result['id']}  {result['status']}")
                 for task in result["tasks"]:
                     print(f"  {task['name']}: {task['status']}")
+                    for attempt in display_attempts(task.get("attempts")):
+                        code = f" (código {attempt['returncode']})" if attempt["returncode"] is not None else ""
+                        print(f"    Intento {attempt['number']}: {attempt['status']}{code}")
                     if args.explain:
                         decision = task["cache"]
                         detail = ", ".join(decision["paths"])

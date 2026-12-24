@@ -179,6 +179,18 @@ function renderDetail(run) {
     list.append(row);
   }
   detail.append(list);
+  if (task.attempts?.length) {
+    const section = element("section", "task-attempts");
+    section.append(element("h3", "task-logs-title", "Intentos"));
+    const attemptLabels = {succeeded: "Correcto", failed: "Fallido", timeout: "Tiempo agotado"};
+    const items = element("ol", "attempt-list");
+    for (const attempt of task.attempts) {
+      const code = attempt.returncode === null ? "" : ` · código ${attempt.returncode}`;
+      items.append(element("li", "", `${attempt.number}. ${attemptLabels[attempt.status] || attempt.status}${code} · ${duration(attempt.elapsed_seconds)}`));
+    }
+    section.append(items);
+    detail.append(section);
+  }
   showTaskLogs(run, task, detail);
 }
 
