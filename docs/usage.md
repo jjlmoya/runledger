@@ -124,6 +124,14 @@ Los registros quedan en `.runledger/runs/` dentro del directorio del flujo. Cada
 
 Para comparar dos ejecuciones usa `python3 -m runledger diff ID_ANTERIOR ID_NUEVO --root DIRECTORIO`. Añade `--json` para consultar los campos y las rutas que cambiaron. Los registros antiguos pueden carecer de procedencia y se señalan como desconocidos.
 
+Para exportar un resumen de una ejecución en Markdown
+
+```sh
+python3 -m runledger report ID --root DIRECTORIO > informe.md
+```
+
+El informe incluye estados, decisiones de caché, dependencias, rutas declaradas y huellas guardadas. Omite los argumentos de los comandos, las variables de entorno y las salidas de consola. Revisa las rutas antes de compartir el archivo. El informe refleja el registro histórico. Usa `verify ID` para contrastarlo con los archivos actuales.
+
 Los registros pueden contener información sensible en las rutas locales, los argumentos o la salida de los comandos. Evita pasar secretos como argumentos.
 
 Los comandos `plan`, `run`, `history` y `verify` aceptan `--json`. La verificación devuelve 1 si la ejecución está incompleta, carece de salidas o sus archivos ya no coinciden. El proceso devuelve 0 si termina correctamente, 1 si falla una tarea y 2 si el flujo o la invocación son inválidos.

@@ -27,6 +27,7 @@ Imagina que cada mañana lees un CSV, calculas métricas, compruebas la calidad 
 | Recuperar un resultado | Restaurar archivos desde el almacén local de artefactos. |
 | Comparar dos resultados | Ver qué cambió entre ejecuciones y verificar las salidas actuales. |
 | Detectar daños en el historial | Auditar registros, referencias de caché y huellas de artefactos con `audit`. |
+| Compartir una ejecución | Exportar un informe Markdown con `report`, sin argumentos ni salidas de consola. |
 
 ## Mira la caché en acción
 

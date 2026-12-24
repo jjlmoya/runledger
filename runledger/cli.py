@@ -15,6 +15,7 @@ from .storage import history, show_run
 from .model import WorkflowError, load_workflow
 from .maintenance import prune_artifacts
 from .preview import preview_workflow
+from .report import render_report
 from .verify import verify_run
 from .validation import validate_workflow
 
@@ -58,6 +59,9 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--root", default=".", help="Directorio del proyecto")
     sub.add_argument("--json", action="store_true")
     sub = commands.add_parser("show")
+    sub.add_argument("id", help="Identificador completo o prefijo único")
+    sub.add_argument("--root", default=".", help="Directorio del proyecto")
+    sub = commands.add_parser("report", help="Exportar un informe Markdown de una ejecución")
     sub.add_argument("id", help="Identificador completo o prefijo único")
     sub.add_argument("--root", default=".", help="Directorio del proyecto")
     sub = commands.add_parser("diff", help="Comparar dos ejecuciones")
@@ -158,6 +162,9 @@ def main(argv: list[str] | None = None) -> int:
                       f"{result['counts']['cache_entries']} entradas de caché, "
                       f"{result['counts']['objects']} artefactos")
             return 0 if result["status"] == "ok" else 1
+        if args.command == "report":
+            print(render_report(args.id, args.root), end="")
+            return 0
         if args.command == "history":
             records = history(args.root)
             if args.json:

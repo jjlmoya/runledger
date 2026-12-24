@@ -1,0 +1,93 @@
+"""Render a shareable Markdown summary from a recorded execution."""
+
+from __future__ import annotations
+
+import html
+import re
+import unicodedata
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+from .storage import show_run
+
+_DIGEST = re.compile(r"[0-9a-f]{64}")
+
+
+def _cell(value: Any) -> str:
+    if not isinstance(value, (str, int, float)) or isinstance(value, bool):
+        return "—"
+    text = "".join(" " if unicodedata.category(char).startswith("C") or char.isspace() else char
+                   for char in str(value))
+    text = html.escape(text, quote=False)
+    return re.sub(r"([\\`*_{}\[\]|#])", r"\\\1", text)
+
+
+def _digest(value: Any) -> str:
+    return value if isinstance(value, str) and _DIGEST.fullmatch(value) else "—"
+
+
+def _timestamp(value: Any) -> str:
+    if isinstance(value, str):
+        try:
+            datetime.fromisoformat(value)
+            return _cell(value)
+        except ValueError:
+            pass
+    return "—"
+
+
+def _mapping(value: Any) -> dict:
+    return value if isinstance(value, dict) else {}
+
+
+def _files(lines: list[str], title: str, hashes: Any, modes: Any) -> None:
+    hashes, modes = _mapping(hashes), _mapping(modes)
+    if not hashes:
+        return
+    lines.extend(["", f"#### {title}", "", "| Ruta | SHA-256 | Permisos |", "| --- | --- | --- |"])
+    for path, digest in sorted(hashes.items()):
+        mode = modes.get(path)
+        permissions = f"{mode:03o}" if type(mode) is int and 0 <= mode <= 0o777 else "—"
+        lines.append(f"| {_cell(path)} | {_digest(digest)} | {permissions} |")
+
+
+def render_report(identifier: str, root: str | Path = ".") -> str:
+    """Render recorded metadata, excluding commands, environment values and logs."""
+    record = show_run(identifier, root)
+    workflow = _mapping(record.get("workflow"))
+    jobs = record.get("jobs")
+    lines = [
+        "# Informe de ejecución de Runledger", "",
+        f"- Ejecución: {_cell(record['id'])}",
+        f"- Estado: {_cell(record['status'])}",
+        f"- Inicio: {_timestamp(record.get('started_at'))}",
+        f"- Fin: {_timestamp(record.get('finished_at'))}",
+        f"- Tareas simultáneas máximas: {_cell(jobs if type(jobs) is int else None)}",
+        f"- SHA-256 del flujo: {_digest(workflow.get('sha256'))}",
+        "", "## Tareas", "",
+        "| Tarea | Estado | Caché | Segundos | Código de salida |",
+        "| --- | --- | --- | --- | --- |",
+    ]
+    for task in record["tasks"]:
+        cache = _mapping(task.get("cache"))
+        reason = cache.get("reason")
+        reason = reason if isinstance(reason, str) and re.fullmatch(r"[a-z_]+", reason) else "—"
+        elapsed = task.get("elapsed_seconds")
+        elapsed = elapsed if type(elapsed) in (int, float) else None
+        code = task.get("returncode")
+        code = code if type(code) is int else None
+        lines.append(f"| {_cell(task['name'])} | {_cell(task['status'])} | {reason} | {_cell(elapsed)} | {_cell(code)} |")
+
+    for task in record["tasks"]:
+        provenance = _mapping(task.get("provenance"))
+        lines.extend(["", f"### {_cell(task['name'])}", "",
+                      f"- Huella de tarea: {_digest(task.get('fingerprint'))}"])
+        dependencies = _mapping(provenance.get("dependencies"))
+        if dependencies:
+            lines.extend(["", "#### Dependencias", "", "| Tarea | Huella |", "| --- | --- |"])
+            for name, dependency in sorted(dependencies.items()):
+                lines.append(f"| {_cell(name)} | {_digest(_mapping(dependency).get('fingerprint'))} |")
+        _files(lines, "Entradas", provenance.get("inputs"), provenance.get("input_modes"))
+        _files(lines, "Salidas", task.get("outputs"), task.get("output_modes"))
+    return "\n".join(lines) + "\n"
