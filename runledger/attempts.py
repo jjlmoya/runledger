@@ -13,7 +13,7 @@ def display_attempts(value: Any) -> list[dict[str, Any]]:
             continue
         number, status = item.get("number"), item.get("status")
         code, elapsed = item.get("returncode"), item.get("elapsed_seconds")
-        if type(number) is not int or not 1 <= number <= 11 or status not in ("succeeded", "failed", "timeout"):
+        if type(number) is not int or not 1 <= number <= 11 or status not in ("succeeded", "failed", "timeout", "interrupted"):
             continue
         if type(code) is not int or not -(2 ** 31) <= code < 2 ** 32:
             code = None

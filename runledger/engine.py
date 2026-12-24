@@ -7,6 +7,7 @@ from typing import Any
 
 from .artifacts import ArtifactStore
 from .cache import OriginRecords
+from .control import Cancellation
 from .execution import execute_task
 from .model import Workflow, WorkflowError
 from .resume import load_candidates
@@ -28,16 +29,17 @@ def run_workflow(
     order = workflow.plan(targets)
     candidates = load_candidates(resume, workflow.root)
     storage = storage_path(workflow.root)
-    with run_lock(storage):
+    run_id = uuid.uuid4().hex
+    with run_lock(storage, run_id=run_id):
         runs = storage / "runs"
         cache = storage / "cache"
         artifacts = ArtifactStore(storage)
         origins = OriginRecords(workflow.root)
         runs.mkdir(exist_ok=True)
         cache.mkdir(exist_ok=True)
-        run_id = uuid.uuid4().hex
         run_dir = runs / run_id
         run_dir.mkdir()
+        cancelled = Cancellation(run_dir / "cancel.request")
         record_path = run_dir / "record.json"
         record: dict[str, Any] = {
             "id": run_id, "status": "running", "started_at": now(),
@@ -53,11 +55,18 @@ def run_workflow(
             if jobs > 1 or keep_going:
                 success = run_parallel(
                     workflow, order, jobs, record, record_path, run_dir, cache, artifacts,
-                    use_cache=use_cache, restore=restore, candidates=candidates, keep_going=keep_going, origins=origins,
+                    use_cache=use_cache, restore=restore, candidates=candidates, keep_going=keep_going,
+                    origins=origins, cancelled=cancelled,
                 )
-                record["status"] = "succeeded" if success else "failed"
+                requested = cancelled.is_set()
+                record["status"] = "interrupted" if requested else "succeeded" if success else "failed"
+                if requested:
+                    record["interruption"] = "cancel_requested"
                 return record
             for name in order:
+                if cancelled.is_set():
+                    record.update(status="interrupted", interruption="cancel_requested")
+                    break
                 task = workflow.tasks[name]
                 result = new_result(name)
                 record["tasks"].append(result)
@@ -65,12 +74,15 @@ def run_workflow(
                 try:
                     execute_task(
                         workflow, task, previous, run_dir, cache, artifacts, run_id,
-                        result, use_cache=use_cache, restore=restore,
+                        result, use_cache=use_cache, restore=restore, cancelled=cancelled,
                         resume_candidate=candidates.get(name), origins=origins,
                     )
                 finally:
                     write_json(record_path, record)
                 previous[name] = result
+                if cancelled.is_set() or result["status"] == "interrupted":
+                    record.update(status="interrupted", interruption="cancel_requested")
+                    break
                 if result["status"] == "failed":
                     record["status"] = "failed"
                     break

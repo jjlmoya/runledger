@@ -11,6 +11,7 @@ from . import __version__
 from .audit import audit_state
 from .attempts import display_attempts
 from .compare import compare_runs
+from .control import cancel_run
 from .engine import run_workflow
 from .impact import analyze_impact, git_changed_paths, select_affected
 from .logs import attempt_log_ranges, follow_task_log, task_log_paths
@@ -78,6 +79,10 @@ def _parser() -> argparse.ArgumentParser:
     sub = commands.add_parser("show")
     sub.add_argument("id", help="Identificador completo o prefijo único")
     sub.add_argument("--root", default=".", help="Directorio del proyecto")
+    sub = commands.add_parser("cancel", help="Solicitar la cancelación de una ejecución activa")
+    sub.add_argument("id", help="Identificador completo o prefijo único")
+    sub.add_argument("--root", default=".", help="Directorio del proyecto")
+    sub.add_argument("--json", action="store_true")
     sub = commands.add_parser("logs", help="Leer los registros de salida de una tarea")
     sub.add_argument("id", help="Identificador completo o prefijo único")
     sub.add_argument("task", help="Nombre de la tarea")
@@ -137,6 +142,13 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.command == "schema":
             print(files("runledger").joinpath("workflow.schema.json").read_text(encoding="utf-8"), end="")
+            return 0
+        if args.command == "cancel":
+            result = cancel_run(args.id, args.root)
+            if args.json:
+                _json(result)
+            else:
+                print(f"Cancelación solicitada: {result['id']}")
             return 0
         if args.command == "preview":
             workflow = load_workflow(args.workflow)
@@ -244,7 +256,7 @@ def main(argv: list[str] | None = None) -> int:
                         print("    Bloqueada por: " + ", ".join(task["blocked_by"]))
                     if "snapshot_changes" in task:
                         print("    Cambios: " + ", ".join(task["snapshot_changes"]))
-            return 0 if result["status"] == "succeeded" else 1
+            return 130 if result["status"] == "interrupted" else 0 if result["status"] == "succeeded" else 1
         if args.command == "prune":
             result = prune_artifacts(args.root, apply=args.apply)
             if args.json:

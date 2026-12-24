@@ -178,7 +178,7 @@ class EngineTests(unittest.TestCase):
         workflow = self.workflow({"build": {"argv": [sys.executable, "-c", "raise SystemExit(1)"],
                                              "inputs": ["source"], "retries": 1, "retry_delay": 0.25}})
         with patch("runledger.execution.run_process", return_value=1) as process, \
-             patch("runledger.execution.time.sleep", side_effect=lambda _: source.write_text("after")) as sleep:
+             patch("runledger.control.Cancellation.wait", side_effect=lambda _: source.write_text("after") and False) as sleep:
             task = run_workflow(workflow)["tasks"][0]
         sleep.assert_called_once_with(0.25)
         self.assertEqual(process.call_count, 1)
@@ -188,13 +188,12 @@ class EngineTests(unittest.TestCase):
     def test_parallel_retry_delay_can_be_cancelled(self):
         workflow = self.workflow({"build": {"argv": [sys.executable, "-c", "raise SystemExit(1)"],
                                              "retries": 2, "retry_delay": 3600}})
-        with patch("runledger.scheduler.Event") as event, \
+        with patch("runledger.control.Cancellation.wait", return_value=True) as wait, \
              patch("runledger.execution.run_process", return_value=1) as process:
-            event.return_value.wait.return_value = True
             task = run_workflow(workflow, jobs=2)["tasks"][0]
-        event.return_value.wait.assert_called_once_with(3600)
+        wait.assert_called_once_with(3600)
         self.assertEqual(process.call_count, 1)
-        self.assertEqual(task["status"], "failed")
+        self.assertEqual(task["status"], "interrupted")
         self.assertIn("cancelada", task["error"])
 
     def test_retry_delay_is_outside_process_timeout(self):

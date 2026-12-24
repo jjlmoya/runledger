@@ -40,7 +40,7 @@ def storage_path(root: Path) -> Path:
 
 
 @contextmanager
-def run_lock(storage: Path) -> Iterator[None]:
+def run_lock(storage: Path, *, run_id: str | None = None) -> Iterator[None]:
     storage.mkdir(parents=True, exist_ok=True)
     lock = storage / "lock"
     try:
@@ -53,6 +53,8 @@ def run_lock(storage: Path) -> Iterator[None]:
     try:
         with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
             stream.write(str(os.getpid()) + "\n")
+            if run_id is not None:
+                stream.write(run_id + "\n")
         yield
     finally:
         lock.unlink(missing_ok=True)

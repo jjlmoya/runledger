@@ -185,7 +185,7 @@ function renderDetail(run) {
   if (task.attempts?.length) {
     const section = element("section", "task-attempts");
     section.append(element("h3", "task-logs-title", "Intentos"));
-    const attemptLabels = {succeeded: "Correcto", failed: "Fallido", timeout: "Tiempo agotado"};
+    const attemptLabels = {succeeded: "Correcto", failed: "Fallido", timeout: "Tiempo agotado", interrupted: "Interrumpido"};
     const items = element("ol", "attempt-list");
     for (const attempt of task.attempts) {
       const code = attempt.returncode === null ? "" : ` · código ${attempt.returncode}`;

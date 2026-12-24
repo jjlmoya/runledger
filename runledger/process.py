@@ -11,6 +11,7 @@ from threading import Event
 from typing import IO
 
 from .model import WorkflowError
+from .control import Cancellation, RunCancelled
 from .executable import resolve_executable
 
 
@@ -52,9 +53,9 @@ def _stop_process(process: subprocess.Popen, *, group: bool) -> None:
 
 def run_process(argv: tuple[str, ...], *, cwd: Path, env: dict[str, str],
                 stdout: IO[bytes], stderr: IO[bytes], timeout: float | None,
-                cancelled: Event | None = None) -> int:
+                cancelled: Event | Cancellation | None = None) -> int:
     if cancelled is not None and cancelled.is_set():
-        raise WorkflowError("Ejecución cancelada")
+        raise RunCancelled()
     executable = resolve_executable(cwd, argv[0], env)
     if executable is None:
         raise WorkflowError(f"Ejecutable no encontrado o no ejecutable: {argv[0]}")
@@ -67,7 +68,7 @@ def run_process(argv: tuple[str, ...], *, cwd: Path, env: dict[str, str],
         try:
             while True:
                 if cancelled is not None and cancelled.is_set():
-                    raise WorkflowError("Ejecución cancelada")
+                    raise RunCancelled()
                 remaining = None if deadline is None else deadline - time.monotonic()
                 if remaining is not None and remaining <= 0:
                     raise subprocess.TimeoutExpired(argv, timeout)

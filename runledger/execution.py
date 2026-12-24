@@ -11,6 +11,7 @@ from typing import Any
 
 from .artifacts import ArtifactStore, capture_outputs, restore_outputs
 from .cache import CacheDecision, OriginRecords, inspect_entry
+from .control import Cancellation, RunCancelled
 from .fingerprint import digest_json, file_modes, hash_files, task_environment, task_snapshot
 from .model import Task, Workflow, WorkflowError
 from .process import run_process
@@ -22,12 +23,14 @@ def execute_task(
     workflow: Workflow, task: Task, previous: dict[str, dict[str, Any]],
     run_dir: Path, cache: Path, artifacts: ArtifactStore, run_id: str,
     result: dict[str, Any], *, use_cache: bool, restore: bool,
-    resume_candidate: dict[str, Any] | None = None, cancelled: Event | None = None,
+    resume_candidate: dict[str, Any] | None = None, cancelled: Event | Cancellation | None = None,
     origins: OriginRecords | None = None,
 ) -> dict[str, Any]:
     name = task.name
     started = time.monotonic()
     try:
+        if cancelled is not None and cancelled.is_set():
+            raise RunCancelled()
         env = task_environment(task)
         snapshot = task_snapshot(workflow, task, previous, env)
         fingerprint = digest_json(snapshot)
@@ -102,7 +105,7 @@ def execute_task(
                             if cancelled is None:
                                 time.sleep(task.retry_delay)
                             elif cancelled.wait(task.retry_delay):
-                                raise WorkflowError("Ejecución cancelada")
+                                raise RunCancelled()
                             check_snapshot()
                     log_start = {"stdout": os.fstat(stdout.fileno()).st_size,
                                  "stderr": os.fstat(stderr.fileno()).st_size} if task.retries else {}
@@ -127,6 +130,9 @@ def execute_task(
                         if attempt > task.retries:
                             raise
                         continue
+                    except RunCancelled:
+                        record_attempt("interrupted", None)
+                        raise
                     record_attempt("succeeded" if returncode == 0 else "failed", returncode)
                     if returncode == 0 or (task.retry_codes is not None and returncode not in task.retry_codes):
                         break
@@ -140,6 +146,8 @@ def execute_task(
             if task.cache:
                 modes = capture_outputs(artifacts, workflow, result["outputs"])
                 write_json(entry, {"run_id": run_id, "outputs": result["outputs"], "modes": modes})
+    except RunCancelled as exc:
+        result.update(status="interrupted", error=str(exc))
     except subprocess.TimeoutExpired:
         detail = f" ({task.timeout:g} s)" if task.timeout is not None else ""
         result.update(status="failed", error="Tiempo límite agotado" + detail)

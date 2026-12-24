@@ -1,0 +1,94 @@
+"""Cooperative cancellation of a specific active workspace run."""
+
+from __future__ import annotations
+
+import os
+import time
+from pathlib import Path
+from threading import Event
+from typing import Any
+
+from .model import WorkflowError
+from .storage import show_run, storage_path
+
+
+class RunCancelled(WorkflowError):
+    def __init__(self) -> None:
+        super().__init__("Ejecución cancelada")
+
+
+class Cancellation:
+    def __init__(self, request: Path) -> None:
+        self.request = request
+        self.event = Event()
+
+    def set(self) -> None:
+        self.event.set()
+
+    def is_set(self) -> bool:
+        return self.event.is_set() or (not self.request.is_symlink() and self.request.is_file())
+
+    def wait(self, timeout: float) -> bool:
+        deadline = time.monotonic() + timeout
+        while not self.is_set():
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return False
+            self.event.wait(min(0.1, remaining))
+        return True
+
+
+def _process_alive(pid: int) -> bool:
+    if not 0 < pid < 2 ** 32:
+        return False
+    if os.name == "nt":
+        import ctypes
+        from ctypes import wintypes
+
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+        kernel.OpenProcess.restype = wintypes.HANDLE
+        kernel.WaitForSingleObject.argtypes = (wintypes.HANDLE, wintypes.DWORD)
+        kernel.WaitForSingleObject.restype = wintypes.DWORD
+        kernel.CloseHandle.argtypes = (wintypes.HANDLE,)
+        handle = kernel.OpenProcess(0x00100000, False, pid)  # SYNCHRONIZE
+        if not handle:
+            return False
+        try:
+            return kernel.WaitForSingleObject(handle, 0) == 0x00000102  # WAIT_TIMEOUT
+        finally:
+            kernel.CloseHandle(handle)
+    try:
+        os.kill(pid, 0)
+    except (ProcessLookupError, PermissionError, OverflowError):
+        return False
+    return True
+
+
+def cancel_run(identifier: str, root: str | Path = ".") -> dict[str, Any]:
+    """Request cancellation only for the run that owns the workspace lock."""
+    record = show_run(identifier, root)
+    run_id = record["id"]
+    if record["status"] != "running":
+        raise WorkflowError("La ejecución ya terminó")
+    storage = storage_path(Path(root))
+    lock = storage / "lock"
+    try:
+        if lock.is_symlink():
+            raise WorkflowError("El bloqueo activo no es válido")
+        owner = lock.read_text(encoding="utf-8").splitlines()
+        if len(owner) != 2 or owner[1] != run_id or not owner[0].isascii() or not owner[0].isdigit():
+            raise WorkflowError("La ejecución no posee el bloqueo activo")
+        if not _process_alive(int(owner[0])):
+            raise WorkflowError("El proceso que posee el bloqueo ya no está disponible")
+    except (OSError, UnicodeError) as exc:
+        raise WorkflowError("No se pudo comprobar el bloqueo activo") from exc
+    request = storage / "runs" / run_id / "cancel.request"
+    try:
+        descriptor = os.open(request, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    except FileExistsError:
+        if request.is_symlink() or not request.is_file():
+            raise WorkflowError("La solicitud de cancelación no es válida")
+    else:
+        os.close(descriptor)
+    return {"id": run_id, "status": "requested"}

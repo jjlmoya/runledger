@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from pathlib import Path
-from threading import Event
 from typing import Any
 
 from .artifacts import ArtifactStore
 from .cache import OriginRecords
+from .control import Cancellation
 from .execution import execute_task
 from .model import Workflow
 from .storage import write_json
@@ -25,17 +25,16 @@ def run_parallel(
     workflow: Workflow, order: list[str], jobs: int, record: dict[str, Any],
     record_path: Path, run_dir: Path, cache: Path, artifacts: ArtifactStore,
     *, use_cache: bool, restore: bool, candidates: dict[str, dict[str, Any]], origins: OriginRecords,
-    keep_going: bool = False,
+    cancelled: Cancellation, keep_going: bool = False,
 ) -> bool:
     pending = set(order)
     completed: dict[str, dict[str, Any]] = {}
     running = {}
     failed = False
-    cancelled = Event()
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         try:
             while pending or running:
-                if not failed or keep_going:
+                if not cancelled.is_set() and (not failed or keep_going):
                     for name in order:
                         if len(running) >= jobs:
                             break
@@ -71,7 +70,7 @@ def run_parallel(
                     result = future.result()
                     placeholder.update(result)
                     completed[result["name"]] = result
-                    if result["status"] == "failed":
+                    if result["status"] in ("failed", "interrupted"):
                         failed = True
                 write_json(record_path, record)
         except BaseException:
