@@ -17,6 +17,7 @@ let token = "";
 let isDemo = true;
 let selectedRun = null;
 let selectedTask = null;
+let logRequest = 0;
 
 function element(tag, className, value) {
   const item = document.createElement(tag);
@@ -163,6 +164,46 @@ function renderDetail(run) {
     list.append(row);
   }
   detail.append(list);
+  showTaskLogs(run, task, detail);
+}
+
+function showTaskLogs(run, task, detail) {
+  const panel = element("section", "task-logs");
+  panel.setAttribute("aria-label", "Salida guardada de la tarea");
+  panel.append(element("h3", "task-logs-title", "Salida de tarea"),
+    element("p", "log-empty", "Cargando registros…"));
+  detail.append(panel);
+  const request = ++logRequest;
+  const params = new URLSearchParams({run: run.id, task: task.name});
+  fetch("/api/logs?" + params.toString()).then(async (response) => {
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "No se pudieron cargar los registros.");
+    if (!panel.isConnected || request !== logRequest) return;
+    panel.replaceChildren(element("h3", "task-logs-title", "Salida de tarea"));
+    if (!result.streams.length) {
+      const message = task.status === "cached"
+        ? "Resultado reutilizado de caché; no hay salida nueva."
+        : "No hay salida guardada para esta tarea en esta ejecución.";
+      panel.append(element("p", "log-empty", message));
+      return;
+    }
+    for (const stream of result.streams) {
+      const block = element("section", "log-stream");
+      block.append(element("h4", "", stream.name === "stderr" ? "Errores" : "Salida estándar"));
+      const output = element("pre");
+      output.setAttribute("aria-label", stream.name === "stderr" ? "stderr" : "stdout");
+      output.textContent = stream.text || "(Sin salida)";
+      block.append(output);
+      if (stream.truncated) {
+        block.append(element("p", "log-note", "Se muestran los últimos 64 KB."));
+      }
+      panel.append(block);
+    }
+  }).catch((error) => {
+    if (!panel.isConnected || request !== logRequest) return;
+    panel.replaceChildren(element("h3", "task-logs-title", "Salida de tarea"),
+      element("p", "log-empty", error.message));
+  });
 }
 
 function renderHistory(run) {

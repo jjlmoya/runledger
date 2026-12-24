@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 from threading import Thread
+from urllib.parse import urlencode
 import unittest
 
 from runledger.dashboard import DashboardServer, demo_workflow, public_run
@@ -48,12 +49,64 @@ class DashboardTests(unittest.TestCase):
             status, body = self.request("GET", path)
             self.assertEqual(status, 200)
             self.assertIn(expected, body)
+        dashboard_js = self.request("GET", "/dashboard.js")[1]
+        self.assertIn(b"showTaskLogs", dashboard_js)
+        self.assertIn(b"Salida de tarea", dashboard_js)
         state = self.state()
         self.assertGreaterEqual(len(state["runs"]), 3)
         self.assertTrue(state["token"])
         self.assertNotIn("argv", json.dumps(state))
         self.assertNotIn(str(self.workflow.root), json.dumps(state))
         self.assertEqual(state["runs"][0]["tasks"][-1]["dependencies"], ["aggregate", "check_quality"])
+
+    def test_demo_task_logs_are_visible_in_the_dashboard(self):
+        run = next(run for run in self.state()["runs"] if run["tasks"][0]["status"] == "succeeded")
+        query = urlencode({"run": run["id"], "task": "read_data", "stream": "stdout"})
+        status, body = self.request("GET", "/api/logs?" + query)
+        self.assertEqual(status, 200)
+        result = json.loads(body)
+        self.assertEqual(result["streams"][0]["text"], "Mediciones leidas: 9.\n")
+
+    def test_logs_endpoint_returns_bounded_streams_without_local_paths(self):
+        run = next(run for run in self.state()["runs"] if run["tasks"][0]["status"] == "succeeded")
+        log_path = self.workflow.root / ".runledger" / "runs" / run["id"] / "read_data.stdout"
+        log_path.write_bytes(b"head\n" + b"x" * (70 * 1024) + b"tail")
+        query = urlencode({"run": run["id"], "task": "read_data"})
+        status, body = self.request("GET", "/api/logs?" + query)
+        self.assertEqual(status, 200)
+        result = json.loads(body)
+        self.assertEqual(result["status"], "succeeded")
+        stdout = next(stream for stream in result["streams"] if stream["name"] == "stdout")
+        self.assertTrue(stdout["truncated"])
+        self.assertEqual(len(stdout["text"].encode("utf-8")), 64 * 1024)
+        self.assertTrue(stdout["text"].endswith("tail"))
+        self.assertNotIn("head", stdout["text"])
+        self.assertNotIn(str(self.workflow.root), json.dumps(result))
+
+        log_path.write_bytes(b"raw: \xff")
+        status, body = self.request("GET", "/api/logs?" + query)
+        self.assertEqual(status, 200)
+        result = json.loads(body)
+        stdout = next(stream for stream in result["streams"] if stream["name"] == "stdout")
+        self.assertEqual(stdout["text"], "raw: \ufffd")
+
+    def test_logs_endpoint_explains_cached_tasks_and_rejects_invalid_queries(self):
+        state = self.state()
+        headers = {"Content-Type": "application/json", "X-Runledger-Token": state["token"]}
+        status, body = self.request("POST", "/api/run", json.dumps({"fresh": False}), headers)
+        self.assertEqual(status, 200, body)
+        cached = json.loads(body)
+        self.assertEqual({task["status"] for task in cached["tasks"]}, {"cached"})
+        query = urlencode({"run": cached["id"], "task": "read_data"})
+        status, body = self.request("GET", "/api/logs?" + query)
+        self.assertEqual(status, 200)
+        result = json.loads(body)
+        self.assertEqual(result["streams"], [])
+        self.assertEqual(result["status"], "cached")
+        for path in ("/api/logs", "/api/logs?run=bad&task=../secret",
+                     "/api/logs?run=bad&task=valid&extra=value",
+                     "/api/logs?run=bad&task=one&task=two"):
+            self.assertEqual(self.request("GET", path)[0], 400)
 
     def test_run_reuses_cache_or_forces_execution(self):
         token = self.state()["token"]
@@ -121,7 +174,7 @@ class ProjectDashboardTests(unittest.TestCase):
     def test_refresh_reads_runs_created_after_server_start(self):
         manifest = self.root / "workflow.json"
         manifest.write_text(json.dumps({"tasks": {
-            "build": {"argv": [sys.executable, "-c", "open('out', 'w').write('ok')"],
+            "build": {"argv": [sys.executable, "-c", "print('visible'); open('out', 'w').write('ok')"],
                       "outputs": ["out"], "env": {"SECRET": "private-value"}}
         }}), encoding="utf-8")
         result = run_workflow(load_workflow(manifest))
@@ -131,6 +184,10 @@ class ProjectDashboardTests(unittest.TestCase):
         self.assertEqual(state["runs"][0]["tasks"][0]["outputs"], ["out"])
         self.assertNotIn("private-value", json.dumps(state))
         self.assertNotIn("argv", json.dumps(state))
+        query = urlencode({"run": result["id"], "task": "build", "stream": "stdout"})
+        status, logs = self.request("GET", "/api/logs?" + query)
+        self.assertEqual(status, 200)
+        self.assertEqual(logs["streams"], [{"name": "stdout", "text": "visible\n", "truncated": False}])
 
     def test_legacy_task_without_provenance(self):
         record = {"tasks": [{"name": "old", "status": "succeeded", "outputs": {},

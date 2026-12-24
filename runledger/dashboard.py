@@ -13,11 +13,15 @@ import sys
 import tempfile
 from threading import Lock, Timer
 from typing import Any, Iterator
+from urllib.parse import parse_qs, urlsplit
 import webbrowser
 
 from .engine import run_workflow
+from .logs import task_log_paths
 from .model import Workflow, WorkflowError, load_workflow
 from .storage import history, storage_path
+
+_MAX_DASHBOARD_LOG_BYTES = 64 * 1024
 
 
 @contextmanager
@@ -75,6 +79,32 @@ def public_run(record: dict[str, Any]) -> dict[str, Any]:
     return {key: record.get(key) for key in ("id", "status", "started_at", "finished_at", "jobs")} | {"tasks": tasks}
 
 
+def public_task_logs(
+    identifier: str,
+    task_name: str,
+    root: str | Path,
+    stream: str = "both",
+) -> dict[str, Any]:
+    """Return bounded text streams without exposing their local paths."""
+    task, paths = task_log_paths(identifier, task_name, root, stream)
+    streams = []
+    for name, path in paths:
+        size = path.stat().st_size
+        offset = max(0, size - _MAX_DASHBOARD_LOG_BYTES)
+        with path.open("rb") as source:
+            source.seek(offset)
+            content = source.read(_MAX_DASHBOARD_LOG_BYTES + 1)
+        truncated = offset > 0 or len(content) > _MAX_DASHBOARD_LOG_BYTES
+        if len(content) > _MAX_DASHBOARD_LOG_BYTES:
+            content = content[-_MAX_DASHBOARD_LOG_BYTES:]
+        streams.append({
+            "name": name,
+            "text": content.decode("utf-8", errors="replace"),
+            "truncated": truncated,
+        })
+    return {"task": task_name, "status": task["status"], "streams": streams}
+
+
 class DashboardServer(ThreadingHTTPServer):
     daemon_threads = False
 
@@ -130,7 +160,11 @@ class DashboardHandler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         if not self.allowed():
             return
-        if self.path == "/api/state":
+        route = urlsplit(self.path)
+        if route.path == "/api/state":
+            if route.query:
+                self.send_json(HTTPStatus.NOT_FOUND, {"error": "Recurso desconocido"})
+                return
             with self.server.run_lock:
                 try:
                     records = history(self.server.root)[:30]
@@ -141,13 +175,36 @@ class DashboardHandler(BaseHTTPRequestHandler):
                                          "token": self.server.token, "can_run": self.server.is_demo,
                                          "project": self.server.root.name or "Proyecto"})
             return
+        if route.path == "/api/logs":
+            try:
+                query = parse_qs(route.query, keep_blank_values=True, strict_parsing=True)
+            except ValueError:
+                self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Solicitud inválida"})
+                return
+            if (set(query) - {"run", "task", "stream"} or not {"run", "task"} <= set(query)
+                    or any(len(values) != 1 for values in query.values())):
+                self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Solicitud inválida"})
+                return
+            try:
+                result = public_task_logs(
+                    query["run"][0], query["task"][0], self.server.root,
+                    query.get("stream", ["both"])[0],
+                )
+            except WorkflowError as exc:
+                self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                return
+            except OSError:
+                self.send_json(HTTPStatus.BAD_REQUEST, {"error": "No se pudieron leer los registros"})
+                return
+            self.send_json(HTTPStatus.OK, result)
+            return
         assets = {"/": ("index.html", "text/html; charset=utf-8"),
                   "/dashboard.css": ("dashboard.css", "text/css; charset=utf-8"),
                   "/dashboard.js": ("dashboard.js", "text/javascript; charset=utf-8")}
-        if self.path not in assets:
+        if route.path not in assets:
             self.send_json(HTTPStatus.NOT_FOUND, {"error": "Recurso desconocido"})
             return
-        name, content_type = assets[self.path]
+        name, content_type = assets[route.path]
         body = files("runledger").joinpath("dashboard_assets", name).read_bytes()
         self.send_body(HTTPStatus.OK, body, content_type)
 

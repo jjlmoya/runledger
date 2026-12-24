@@ -15,6 +15,7 @@ def read_data():
         rows = [{"service": row["service"], "latency": float(row["latency_ms"])}
                 for row in csv.DictReader(source)]
     (BUILD / "data.json").write_text(json.dumps(rows, indent=2), encoding="utf-8")
+    print(f"Mediciones leidas: {len(rows)}.")
 
 
 def aggregate():
@@ -25,6 +26,7 @@ def aggregate():
     summary = {name: {"count": len(values), "mean_ms": round(statistics.mean(values), 2)}
                for name, values in sorted(groups.items())}
     (BUILD / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    print(f"Resumen calculado para {len(summary)} servicios.")
 
 
 def check_quality():
@@ -33,6 +35,7 @@ def check_quality():
     if not quality["valid"]:
         raise ValueError("Hay mediciones negativas")
     (BUILD / "quality.json").write_text(json.dumps(quality, indent=2), encoding="utf-8")
+    print(f"Calidad validada: {quality['samples']} mediciones.")
 
 
 def publish_report():
@@ -42,6 +45,7 @@ def publish_report():
              "| Servicio | Media (ms) |", "| --- | --- |"]
     lines.extend(f"| {name} | {values['mean_ms']} |" for name, values in summary.items())
     (BUILD / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print("Informe escrito: build/report.md.")
 
 
 if __name__ == "__main__":

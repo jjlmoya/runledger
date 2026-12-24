@@ -16,7 +16,7 @@ Las prioridades pueden cambiar cuando las pruebas o el uso del ejemplo revelen u
 - [x] Reanudar una ejecución fallida después de comprobar los resultados previos.
 - [x] Auditar la integridad del historial, las referencias de caché y los artefactos locales.
 - [x] Exportar informes Markdown de ejecuciones con huellas y dependencias.
-- [x] Consultar desde la terminal los registros `stdout` y `stderr` de una tarea, con protección frente a enlaces simbólicos.
+- [x] Consultar desde la terminal y el panel local la salida estándar y de error de una tarea, con protección frente a enlaces simbólicos.
 - [x] Comprobar la instalación y las rutas en distintas plataformas. La [matriz de pruebas](https://github.com/jjlmoya/runledger/actions/runs/51513637129) pasó en Linux, macOS y Windows con Python 3.11 y 3.13.
 
 ## Criterios
