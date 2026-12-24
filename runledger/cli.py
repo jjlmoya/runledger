@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import errno
 import json
 import os
 import sys
@@ -129,8 +130,14 @@ def _json(value: object) -> None:
 
 
 def _event(value: dict) -> None:
-    write_bytes((json.dumps(value, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8"))
-    sys.stdout.flush()
+    try:
+        write_bytes((json.dumps(value, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8"))
+        sys.stdout.flush()
+    except OSError as exc:
+        # The Windows CRT can report a closed pipe as EINVAL.
+        if os.name == "nt" and (exc.errno == errno.EINVAL or getattr(exc, "winerror", None) in (109, 232)):
+            raise BrokenPipeError(errno.EPIPE, "Event pipe closed") from exc
+        raise
 
 
 def write_bytes(content: bytes) -> None:
@@ -397,6 +404,7 @@ def main(argv: list[str] | None = None) -> int:
         try:
             with open(os.devnull, "w") as sink:
                 os.dup2(sink.fileno(), sys.stdout.fileno())
+                sys.stdout.flush()
         except (OSError, ValueError, AttributeError):
             pass
         return 1

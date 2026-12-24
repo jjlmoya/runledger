@@ -1,3 +1,4 @@
+import errno
 import json
 import subprocess
 import sys
@@ -5,8 +6,10 @@ import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from unittest.mock import patch
 
 from runledger.audit import audit_state
+from runledger.cli import _event
 from runledger.control import cancel_run
 from runledger.engine import run_workflow
 from runledger.model import load_workflow
@@ -140,8 +143,10 @@ class EventTests(unittest.TestCase):
                 finally:
                     process.stdout.close()
                     (self.root / "release").touch()
-            self.assertEqual(process.wait(timeout=6), 1)
-            self.assertEqual(process.stderr.read(), b"")
+            code = process.wait(timeout=6)
+            errors = process.stderr.read()
+            self.assertEqual(code, 1, errors)
+            self.assertEqual(errors, b"")
             self.assertFalse((self.root / ".runledger/lock").exists())
             self.assertEqual(audit_state(self.root)["status"], "ok")
         finally:
@@ -150,3 +155,9 @@ class EventTests(unittest.TestCase):
                 process.kill()
                 process.wait()
             process.stderr.close()
+
+    def test_windows_invalid_argument_on_closed_event_pipe_is_normalized(self):
+        with patch("runledger.cli.os.name", "nt"), \
+             patch("runledger.cli.write_bytes", side_effect=OSError(errno.EINVAL, "invalid argument")):
+            with self.assertRaises(BrokenPipeError):
+                _event({"event": "test"})
