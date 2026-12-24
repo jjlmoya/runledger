@@ -31,6 +31,7 @@ Las prioridades pueden cambiar cuando las pruebas o el uso del ejemplo revelen u
 - [x] Ejecutar tareas afectadas por rutas o cambios de Git y registrar la selección.
 - [x] Prever la misma selección de tareas sin ejecutar comandos ni crear estado local.
 - [x] Limitar los reintentos a códigos de salida configurables.
+- [x] Emitir JSON en UTF-8 de forma independiente de la codificación de la terminal.
 
 ## Criterios
 

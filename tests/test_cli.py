@@ -1,4 +1,5 @@
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -20,10 +21,24 @@ class CliTests(unittest.TestCase):
         }}))
 
     def cli(self, *args):
+        env = os.environ.copy()
+        env["PYTHONIOENCODING"] = "utf-8"
         return subprocess.run(
             [sys.executable, "-m", "runledger", *map(str, args)],
-            capture_output=True, text=True, check=False,
+            capture_output=True, text=True, encoding="utf-8", env=env, check=False,
         )
+
+    def test_json_is_utf8_even_with_ascii_stdout_encoding(self):
+        self.manifest.write_text(json.dumps({"tasks": {"hello": {
+            "argv": [sys.executable, "-c", "pass", "café 😀"],
+        }}}), encoding="utf-8")
+        env = os.environ.copy()
+        env["PYTHONIOENCODING"] = "ascii"
+        result = subprocess.run([sys.executable, "-m", "runledger", "run", str(self.manifest), "--json"],
+                                capture_output=True, env=env, check=True)
+        record = json.loads(result.stdout.decode("utf-8"))
+        self.assertEqual(record["tasks"][0]["provenance"]["argv"][-1], "café 😀")
+        self.assertIn("café 😀".encode("utf-8"), result.stdout)
 
     def test_plan_run_history_and_show(self):
         plan = self.cli("plan", self.manifest, "--json")

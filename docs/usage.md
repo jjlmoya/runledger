@@ -246,6 +246,8 @@ Los registros pueden contener información sensible en las rutas locales, los ar
 
 Los comandos `plan`, `run`, `history` y `verify` aceptan `--json`. La verificación devuelve 1 si la ejecución está incompleta, carece de salidas, sus archivos ya no coinciden o faltan datos necesarios para la comprobación solicitada. El proceso devuelve 0 si termina correctamente, 1 si falla una tarea y 2 si el flujo o la invocación son inválidos.
 
+La salida de `--json` se codifica en UTF-8, incluso cuando la terminal usa otra codificación. Configura tus herramientas de integración para leerla como UTF-8.
+
 Solo se permite una ejecución activa por directorio. Tras una terminación abrupta puede quedar `.runledger/lock`. Comprueba que el proceso anterior haya terminado antes de retirar ese archivo.
 
 ## Desarrollo

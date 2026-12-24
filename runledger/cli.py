@@ -110,7 +110,7 @@ def _selection_arguments(parser: argparse.ArgumentParser) -> None:
 
 
 def _json(value: object) -> None:
-    print(json.dumps(value, ensure_ascii=False, indent=2))
+    write_bytes((json.dumps(value, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
 
 
 def write_bytes(content: bytes) -> None:
