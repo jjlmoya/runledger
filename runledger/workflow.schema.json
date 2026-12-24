@@ -34,7 +34,8 @@
           "additionalProperties": {"type": "string", "pattern": "^[^\\u0000]*$"}
         },
         "cache": {"type": "boolean"},
-        "timeout": {"type": ["number", "null"], "exclusiveMinimum": 0}
+        "timeout": {"type": ["number", "null"], "exclusiveMinimum": 0},
+        "retries": {"type": "integer", "minimum": 0, "maximum": 10}
       },
       "if": {"properties": {"cache": {"const": true}}, "required": ["cache"]},
       "then": {"required": ["outputs"], "properties": {"outputs": {"minItems": 1}}}

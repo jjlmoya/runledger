@@ -60,6 +60,7 @@ class Task:
     env: dict[str, str]
     cache: bool
     timeout: float | None
+    retries: int = 0
 
 
 @dataclass(frozen=True)
@@ -174,7 +175,7 @@ def load_workflow(filename: str | Path) -> Workflow:
         raise WorkflowError("'tasks' debe ser un objeto no vacío", code="invalid_structure", location="/tasks")
 
     tasks: dict[str, Task] = {}
-    allowed = {"argv", "depends_on", "inputs", "outputs", "env", "cache", "timeout"}
+    allowed = {"argv", "depends_on", "inputs", "outputs", "env", "cache", "timeout", "retries"}
     task_names: set[str] = set()
     for name, raw in raw_tasks.items():
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", name):
@@ -213,7 +214,11 @@ def load_workflow(filename: str | Path) -> Workflow:
             or not 0 < timeout < float("inf")
         ):
             raise WorkflowError(f"{name}.timeout debe ser un número positivo finito", code="invalid_timeout", location=_pointer("tasks", name, "timeout"))
-        tasks[name] = Task(name, argv, depends, inputs, outputs, env, cache, timeout)
+        retries = raw.get("retries", 0)
+        if (isinstance(retries, bool) or not isinstance(retries, (int, float))
+                or not 0 <= retries <= 10 or int(retries) != retries):
+            raise WorkflowError(f"{name}.retries debe ser un entero entre 0 y 10", code="invalid_retries", location=_pointer("tasks", name, "retries"))
+        tasks[name] = Task(name, argv, depends, inputs, outputs, env, cache, timeout, int(retries))
 
     workflow = Workflow(path.parent, tasks, path.name, hashlib.sha256(raw_bytes).hexdigest())
     owners: dict[str, str] = {}

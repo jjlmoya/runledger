@@ -43,7 +43,17 @@ def execute_task(
             "platform": snapshot["platform"],
             "outputs": list(task.outputs),
             "timeout": task.timeout,
+            "retries": task.retries,
         }
+
+        def check_snapshot() -> None:
+            current = task_snapshot(workflow, task, previous, env)
+            if current != snapshot:
+                result["snapshot_changes"] = sorted(
+                    key for key in snapshot if snapshot[key] != current.get(key)
+                )
+                raise WorkflowError("Las entradas o el ejecutable cambiaron durante la tarea")
+
         if matches(resume_candidate, workflow, task, fingerprint):
             result.update(status="resumed", outputs=resume_candidate["task"]["outputs"],
                           output_modes=resume_candidate["task"]["output_modes"],
@@ -79,20 +89,39 @@ def execute_task(
             stderr_path = run_dir / (name + ".stderr")
             result["stdout"] = stdout_path.name
             result["stderr"] = stderr_path.name
+            if task.retries:
+                result["attempts"] = []
             with stdout_path.open("wb") as stdout, stderr_path.open("wb") as stderr:
-                returncode = run_process(
-                    task.argv, cwd=workflow.root, env=env, stdout=stdout, stderr=stderr,
-                    timeout=task.timeout, cancelled=cancelled,
-                )
+                for attempt in range(1, task.retries + 2):
+                    if attempt > 1:
+                        check_snapshot()
+                    attempt_started = time.monotonic()
+                    try:
+                        returncode = run_process(
+                            task.argv, cwd=workflow.root, env=env, stdout=stdout, stderr=stderr,
+                            timeout=task.timeout, cancelled=cancelled,
+                        )
+                    except subprocess.TimeoutExpired:
+                        if task.retries:
+                            result["attempts"].append({
+                                "number": attempt, "status": "timeout", "returncode": None,
+                                "elapsed_seconds": round(time.monotonic() - attempt_started, 6),
+                            })
+                        if attempt > task.retries:
+                            raise
+                        continue
+                    if task.retries:
+                        result["attempts"].append({
+                            "number": attempt, "status": "succeeded" if returncode == 0 else "failed",
+                            "returncode": returncode,
+                            "elapsed_seconds": round(time.monotonic() - attempt_started, 6),
+                        })
+                    if returncode == 0:
+                        break
             result["returncode"] = returncode
             if returncode != 0:
                 raise WorkflowError(f"El comando terminó con código {returncode}")
-            current = task_snapshot(workflow, task, previous, env)
-            if current != snapshot:
-                result["snapshot_changes"] = sorted(
-                    key for key in snapshot if snapshot[key] != current.get(key)
-                )
-                raise WorkflowError("Las entradas o el ejecutable cambiaron durante la tarea")
+            check_snapshot()
             result["outputs"] = hash_files(workflow, task.outputs)
             result["output_modes"] = file_modes(workflow, task.outputs)
             result["status"] = "succeeded"

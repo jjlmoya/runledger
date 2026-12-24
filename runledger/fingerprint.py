@@ -74,6 +74,7 @@ def task_snapshot(
         "input_modes": file_modes(workflow, task.inputs),
         "outputs": task.outputs,
         "timeout": task.timeout,
+        **({"retries": task.retries} if task.retries else {}),
         "dependencies": {
             name: {
                 "fingerprint": previous[name]["fingerprint"],

@@ -80,7 +80,8 @@ El archivo JSON contiene un objeto `tasks`. Cada tarea requiere una lista `argv`
       "inputs": ["build.py", "source.csv"],
       "outputs": ["result.json"],
       "cache": true,
-      "timeout": 60
+      "timeout": 60,
+      "retries": 2
     }
   }
 }
@@ -91,7 +92,8 @@ El archivo JSON contiene un objeto `tasks`. Cada tarea requiere una lista `argv`
 - `cache` está desactivado por defecto y requiere al menos una salida. Se comprueban los hashes de las salidas existentes antes de reutilizarlas. Si faltan o han cambiado, la tarea vuelve a ejecutarse.
 - En macOS y Windows se rechazan nombres de tareas o salidas que solo difieren en mayúsculas. En Windows se rechazan también los [nombres reservados y caracteres no válidos](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file).
 - `env` añade variables de entorno explícitas. Solo se hereda `PATH` y, en Windows, `SYSTEMROOT`. La huella incluye el entorno utilizado, el ejecutable, las entradas y los resultados de las dependencias.
-- `timeout` indica el tiempo máximo del proceso en segundos.
+- `timeout` indica el tiempo máximo de cada intento en segundos.
+- `retries` permite entre 0 y 10 reintentos inmediatos tras un código de salida distinto de cero o un tiempo límite agotado. El valor predeterminado es 0. Los errores al iniciar el proceso y las cancelaciones detienen la tarea. Cada intento queda registrado en `attempts` cuando se habilitan reintentos, y sus salidas se concatenan en los registros de la tarea. Las entradas se comprueban antes de cada reintento. Activa esta opción solo si repetir el comando es seguro, ya que un intento fallido puede haber producido efectos parciales.
 
 La opción `run --jobs 2` permite ejecutar hasta dos tareas independientes a la vez. El valor predeterminado es 1. Si una tarea falla, no se inician más tareas y se espera a las que ya estaban en ejecución. Declara las dependencias de cualquier archivo compartido y evita efectos externos simultáneos. Al interrumpir o agotar el tiempo, Runledger termina el grupo de procesos de la tarea en POSIX. En Windows termina el proceso directo. Los procesos que se separen del grupo o los secundarios de Windows pueden seguir ejecutándose.
 

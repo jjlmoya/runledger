@@ -121,6 +121,56 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(result["status"], "succeeded")
         self.assertFalse((self.root / "injected").exists())
 
+    def test_retries_record_attempts_and_cache_success(self):
+        script = ("from pathlib import Path; import sys; p=Path('count'); "
+                  "n=int(p.read_text())+1 if p.exists() else 1; p.write_text(str(n)); "
+                  "print(n, flush=True); sys.exit(7) if n == 1 else Path('out').write_text('ok')")
+        workflow = self.workflow({"build": {"argv": [sys.executable, "-c", script],
+                                            "outputs": ["out"], "cache": True, "retries": 2}})
+        run = run_workflow(workflow)
+        task = run["tasks"][0]
+        self.assertEqual(task["status"], "succeeded")
+        self.assertEqual([(a["status"], a["returncode"]) for a in task["attempts"]],
+                         [("failed", 7), ("succeeded", 0)])
+        self.assertEqual(task["provenance"]["retries"], 2)
+        log = self.root / ".runledger" / "runs" / run["id"] / task["stdout"]
+        self.assertEqual(log.read_text().splitlines(), ["1", "2"])
+        self.assertEqual(run_workflow(workflow)["tasks"][0]["status"], "cached")
+        changed = self.workflow({"build": {"argv": [sys.executable, "-c", script],
+                                           "outputs": ["out"], "cache": True, "retries": 1}})
+        rerun = run_workflow(changed)["tasks"][0]
+        self.assertNotEqual(task["fingerprint"], rerun["fingerprint"])
+        self.assertEqual(rerun["status"], "succeeded")
+
+    def test_retries_exhausted_and_timeout(self):
+        workflow = self.workflow({"fail": {"argv": [sys.executable, "-c", "raise SystemExit(4)"], "retries": 1}})
+        task = run_workflow(workflow)["tasks"][0]
+        self.assertEqual(task["status"], "failed")
+        self.assertEqual([a["returncode"] for a in task["attempts"]], [4, 4])
+        workflow = self.workflow({"slow": {"argv": [sys.executable, "-c", "import time; time.sleep(2)"],
+                                           "timeout": 0.1, "retries": 1}})
+        task = run_workflow(workflow)["tasks"][0]
+        self.assertEqual([a["status"] for a in task["attempts"]], ["timeout", "timeout"])
+        self.assertIn("Tiempo límite agotado", task["error"])
+
+    def test_retries_stop_when_inputs_change(self):
+        (self.root / "source").write_text("before")
+        script = "from pathlib import Path; Path('source').write_text('after'); raise SystemExit(3)"
+        workflow = self.workflow({"fail": {"argv": [sys.executable, "-c", script],
+                                           "inputs": ["source"], "retries": 2}})
+        task = run_workflow(workflow)["tasks"][0]
+        self.assertEqual(len(task["attempts"]), 1)
+        self.assertIn("inputs", task["snapshot_changes"])
+
+    def test_retry_can_recover_from_timeout(self):
+        script = ("from pathlib import Path; import time; p=Path('started'); "
+                  "first=not p.exists(); p.touch(); time.sleep(5) if first else None")
+        workflow = self.workflow({"slow": {"argv": [sys.executable, "-c", script],
+                                           "timeout": 1, "retries": 1}})
+        task = run_workflow(workflow)["tasks"][0]
+        self.assertEqual(task["status"], "succeeded")
+        self.assertEqual([a["status"] for a in task["attempts"]], ["timeout", "succeeded"])
+
 
 if __name__ == "__main__":
     unittest.main()

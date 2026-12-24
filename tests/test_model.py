@@ -132,6 +132,16 @@ class WorkflowTests(unittest.TestCase):
             with self.subTest(fields=fields), self.assertRaises(WorkflowError):
                 self.load({"a": fields})
 
+    def test_validates_retry_count(self):
+        for value in (True, False, -1, 11, 1.5, "2", None):
+            with self.subTest(value=value), self.assertRaises(WorkflowError) as raised:
+                self.load({"a": {"argv": ["a"], "retries": value}})
+            self.assertEqual(raised.exception.code, "invalid_retries")
+            self.assertEqual(raised.exception.location, "/tasks/a/retries")
+        for value in (0, 1, 10, 2.0):
+            with self.subTest(value=value):
+                self.assertEqual(self.load({"a": {"argv": ["a"], "retries": value}}).tasks["a"].retries, value)
+
 
 if __name__ == "__main__":
     unittest.main()
