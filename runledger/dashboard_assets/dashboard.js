@@ -347,15 +347,21 @@ function render() {
   renderHistory(run);
 }
 
-async function requestImpact(git = false) {
+async function requestImpact(mode = "paths") {
   const target = byId("impact-result");
   const paths = byId("impact-paths").value.split(/\r?\n/).filter((path) => path.length > 0);
-  if (!git && !paths.length) {
+  const base = byId("impact-base").value.trim();
+  if (mode === "base" && !base) {
+    target.replaceChildren(element("p", "log-empty", "Indica una referencia Git."));
+    return;
+  }
+  if (mode === "paths" && !paths.length) {
     target.replaceChildren(element("p", "log-empty", "Indica al menos una ruta."));
     return;
   }
   const query = new URLSearchParams();
-  if (git) query.set("git", "1");
+  if (mode === "git") query.set("git", "1");
+  else if (mode === "base") query.set("base", base);
   else for (const path of paths) query.append("path", path);
   const request = ++impactRequest;
   target.replaceChildren(element("p", "log-empty", "Consultando impacto…"));
@@ -400,6 +406,7 @@ async function load(preferred = null) {
   isDemo = state.can_run !== false;
   byId("impact-panel").hidden = !state.can_analyze;
   byId("impact-git").hidden = isDemo;
+  byId("impact-base-group").hidden = isDemo;
   if (isDemo && !byId("impact-paths").value) byId("impact-paths").value = "measurements.csv";
   byId("run-actions").hidden = !isDemo;
   byId("project-context").textContent = isDemo ? "PROYECTO DE DEMOSTRACIÓN" : "PROYECTO LOCAL · " + state.project;
@@ -417,11 +424,14 @@ byId("impact-form").addEventListener("submit", (event) => {
   event.preventDefault();
   requestImpact();
 });
-byId("impact-git").addEventListener("click", () => requestImpact(true));
-byId("impact-paths").addEventListener("input", () => {
+byId("impact-git").addEventListener("click", () => requestImpact("git"));
+byId("impact-compare-base").addEventListener("click", () => requestImpact("base"));
+function resetImpact() {
   impactRequest++;
   byId("impact-result").replaceChildren();
-});
+}
+byId("impact-paths").addEventListener("input", resetImpact);
+byId("impact-base").addEventListener("input", resetImpact);
 byId("compare-before").addEventListener("change", resetComparison);
 byId("compare-after").addEventListener("change", resetComparison);
 byId("compare-form").addEventListener("submit", async (event) => {

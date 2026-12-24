@@ -7,6 +7,7 @@ import tempfile
 from threading import Thread
 from urllib.parse import urlencode
 import unittest
+from unittest.mock import patch
 
 from runledger.dashboard import DashboardServer, demo_workflow, public_run
 from runledger.engine import run_workflow
@@ -210,8 +211,14 @@ class ProjectDashboardTests(unittest.TestCase):
                 self.assertTrue(result["workflow_changed"])
                 self.assertEqual([task["name"] for task in result["tasks"]], ["build", "report"])
                 for path in ("/api/impact", "/api/impact?path=../outside", "/api/impact?git=0",
-                             "/api/impact?path=", "/api/impact?extra=1"):
+                             "/api/impact?path=", "/api/impact?extra=1", "/api/impact?base=",
+                             "/api/impact?base=main&git=1", "/api/impact?base=main&base=other"):
                     self.assertEqual(request(path)[0], 400)
+                with patch("runledger.dashboard.git_changed_paths", return_value=["data.csv"]) as changes:
+                    status, result = request("/api/impact?base=main")
+                    self.assertEqual(status, 200)
+                    self.assertEqual(result["tasks"][0]["name"], "build")
+                    changes.assert_called_once_with(self.root, "main")
                 tasks["build"]["inputs"] = ["new.csv"]
                 manifest.write_text(json.dumps({"tasks": tasks}), encoding="utf-8")
                 self.assertEqual(request("/api/impact?path=data.csv")[1]["unmatched"], ["data.csv"])

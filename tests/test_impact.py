@@ -108,6 +108,41 @@ class ImpactTests(unittest.TestCase):
         with self.assertRaises(WorkflowError):
             git_changed_paths(self.root)
 
+    @unittest.skipUnless(shutil.which("git"), "Git no está instalado")
+    def test_git_base_includes_commits_and_working_tree(self):
+        def git(*args):
+            return subprocess.run(["git", "-C", str(self.root), *args], check=True,
+                                  capture_output=True, text=True).stdout.strip()
+
+        git("init", "-q")
+        def commit():
+            git("-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false",
+                "-c", "core.hooksPath=" + str(self.root / "no-hooks"), "commit", "-qm", "change")
+
+        (self.root / "data.csv").write_text("one", encoding="utf-8")
+        (self.root / "old").write_text("old", encoding="utf-8")
+        nested = self.root / "nested"
+        nested.mkdir()
+        (nested / "file").write_text("one", encoding="utf-8")
+        git("add", "data.csv", "old", "nested/file")
+        commit()
+        base = git("rev-parse", "HEAD")
+        (self.root / "data.csv").write_text("two", encoding="utf-8")
+        (nested / "file").write_text("two", encoding="utf-8")
+        git("mv", "old", "new")
+        git("add", "data.csv", "nested/file")
+        commit()
+        (self.root / "other.txt").write_text("local", encoding="utf-8")
+        self.assertEqual(set(git_changed_paths(self.root, base)),
+                         {"data.csv", "old", "new", "other.txt", "workflow.json", "nested/file"})
+        self.assertEqual(git_changed_paths(nested, base), ["file"])
+        result = subprocess.run([sys.executable, "-m", "runledger", "impact", str(self.manifest),
+                                 "--base", base, "--json"], check=True, capture_output=True, text=True)
+        self.assertTrue(json.loads(result.stdout)["workflow_changed"])
+        for invalid in ("", "--help", "missing-ref", "a\0b"):
+            with self.subTest(base=invalid), self.assertRaises(WorkflowError):
+                git_changed_paths(self.root, invalid)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path, PurePosixPath
+import re
 import subprocess
 from typing import Any
 
@@ -38,8 +39,8 @@ def analyze_impact(workflow: Workflow, paths: list[str],
             "tasks": results}
 
 
-def git_changed_paths(root: Path) -> list[str]:
-    """Read staged, unstaged and untracked paths inside the project directory."""
+def git_changed_paths(root: Path, base: str | None = None) -> list[str]:
+    """Read changed paths, optionally comparing the working tree with a Git revision."""
     def git(*args: str) -> bytes:
         try:
             result = subprocess.run(
@@ -55,21 +56,40 @@ def git_changed_paths(root: Path) -> list[str]:
     try:
         top = Path(os.fsdecode(git("rev-parse", "--show-toplevel").removesuffix(b"\n"))).resolve()
         prefix = PurePosixPath(root.resolve().relative_to(top).as_posix())
-        status = git("status", "--porcelain=v1", "-z", "--untracked-files=all", "--", ".", ":(exclude).runledger")
-        entries = iter(status.split(b"\0"))
+        if base is not None:
+            if not base or len(base) > 1024 or "\0" in base:
+                raise WorkflowError("Referencia Git no válida")
+            try:
+                revision = git("rev-parse", "--verify", "--end-of-options", base + "^{commit}").strip()
+            except WorkflowError as exc:
+                raise WorkflowError("Referencia Git no válida o inaccesible") from exc
+            if not re.fullmatch(rb"[0-9a-f]{40}|[0-9a-f]{64}", revision):
+                raise WorkflowError("Referencia Git no válida")
+            tracked = git("diff", "--no-ext-diff", "--no-textconv", "--no-relative", "--no-renames",
+                          "--name-only", "-z", revision.decode("ascii"), "--", ".", ":(exclude).runledger")
+            untracked = git("ls-files", "--others", "--exclude-standard", "--full-name", "-z", "--", ".", ":(exclude).runledger")
+            entries = iter(entry for entry in (tracked + untracked).split(b"\0") if entry)
+        else:
+            status = git("status", "--porcelain=v1", "-z", "--untracked-files=all", "--", ".", ":(exclude).runledger")
+            entries = iter(status.split(b"\0"))
         paths = []
         for entry in entries:
             if not entry:
                 continue
-            if len(entry) < 4 or entry[2:3] != b" ":
-                raise ValueError("Estado de Git inválido")
-            names = [entry[3:]]
-            if b"R" in entry[:2] or b"C" in entry[:2]:
-                names.append(next(entries))
+            if base is None:
+                if len(entry) < 4 or entry[2:3] != b" ":
+                    raise ValueError("Estado de Git inválido")
+                names = [entry[3:]]
+                if b"R" in entry[:2] or b"C" in entry[:2]:
+                    names.append(next(entries))
+            else:
+                names = [entry]
             for name in names:
                 path = PurePosixPath(name.decode("utf-8"))
                 if path.is_relative_to(prefix):
                     paths.append(path.relative_to(prefix).as_posix())
         return list(dict.fromkeys(paths))
+    except WorkflowError:
+        raise
     except (ValueError, UnicodeError, StopIteration) as exc:
         raise WorkflowError("Git devolvió rutas que no se pudieron interpretar") from exc

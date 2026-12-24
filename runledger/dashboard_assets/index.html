@@ -102,6 +102,13 @@
           <button class="secondary" type="submit">Consultar impacto</button>
           <button id="impact-git" class="secondary" type="button">Detectar con Git</button>
         </div>
+        <div id="impact-base-group" class="impact-base" hidden>
+          <label for="impact-base">Referencia Git</label>
+          <div class="impact-actions">
+            <input id="impact-base" type="text" placeholder="main o un identificador de commit" maxlength="1024">
+            <button id="impact-compare-base" class="secondary" type="button">Comparar con referencia</button>
+          </div>
+        </div>
       </form>
       <div id="impact-result" class="impact-result" role="status" aria-live="polite"></div>
     </section>

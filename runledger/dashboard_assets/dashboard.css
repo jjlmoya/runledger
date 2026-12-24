@@ -124,6 +124,9 @@ tr.selected { background: #f2f8f0; }
 .impact-form textarea { width: 100%; resize: vertical; padding: 10px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); font: inherit; }
 .impact-form textarea:focus-visible { outline: 3px solid #6b9fdf; outline-offset: 3px; }
 .impact-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.impact-base { display: grid; gap: 6px; margin-top: 6px; }
+.impact-base input { flex: 1 1 200px; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); font: inherit; }
+.impact-base input:focus-visible { outline: 3px solid #6b9fdf; outline-offset: 2px; }
 .impact-result:not(:empty) { margin-top: 16px; }
 .impact-list { padding-left: 20px; font-size: 13px; line-height: 1.65; overflow-wrap: anywhere; }
 footer { color: #738175; font-size: 12px; padding: 19px 2px 0; }

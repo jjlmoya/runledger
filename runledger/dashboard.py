@@ -190,14 +190,17 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 return
             try:
                 query = parse_qs(route.query, keep_blank_values=True, strict_parsing=True, max_num_fields=101)
-                if (set(query) - {"path", "git"} or not query
+                if (set(query) - {"path", "git", "base"} or not query
                         or ("git" in query and query["git"] != ["1"])
+                        or ("base" in query and ("git" in query or len(query["base"]) != 1
+                                                or not query["base"][0] or len(query["base"][0]) > 1024))
                         or any(not path or len(path) > 4096 for path in query.get("path", []))):
                     raise ValueError
                 workflow = load_workflow(self.server.workflow_path)
                 if workflow.root != self.server.root:
                     raise WorkflowError("El flujo debe estar en el directorio del proyecto")
-                paths = query.get("path", []) + (git_changed_paths(self.server.root) if "git" in query else [])
+                paths = query.get("path", []) + (git_changed_paths(self.server.root, query.get("base", [None])[0])
+                                                  if "git" in query or "base" in query else [])
                 result = analyze_impact(workflow, paths)
             except ValueError as exc:
                 self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc) if isinstance(exc, WorkflowError) else "Solicitud inválida"})
