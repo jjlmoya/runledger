@@ -2,6 +2,7 @@
   <h1>Runledger</h1>
   <h3>Repite tus flujos. Recupera resultados. Entiende cada ejecución.</h3>
   <p>Un ejecutor local para procesos de datos, compilaciones y experimentos con varios pasos.</p>
+  <p><a href="https://github.com/jjlmoya/runledger/actions/workflows/tests.yml"><img src="https://github.com/jjlmoya/runledger/actions/workflows/tests.yml/badge.svg?branch=main" alt="Pruebas automatizadas"></a></p>
   <p><code>Python 3.11+</code> &nbsp;·&nbsp; <code>CLI + panel local</code> &nbsp;·&nbsp; <a href="LICENSE">MIT</a></p>
   <p><a href="#pruébalo-en-local">Pruébalo en local</a> &nbsp;·&nbsp; <a href="#por-qué-runledger">Por qué usarlo</a> &nbsp;·&nbsp; <a href="docs/usage.md">Referencia</a></p>
   <img src="docs/screenshots/overview.jpg" alt="Panel de Runledger con el grafo de cuatro tareas, sus detalles y el historial de ejecuciones" width="100%">
