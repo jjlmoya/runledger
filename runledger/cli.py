@@ -163,7 +163,11 @@ def main(argv: list[str] | None = None) -> int:
                       f"{result['counts']['objects']} artefactos")
             return 0 if result["status"] == "ok" else 1
         if args.command == "report":
-            print(render_report(args.id, args.root), end="")
+            report = render_report(args.id, args.root)
+            if hasattr(sys.stdout, "buffer"):
+                sys.stdout.buffer.write(report.encode("utf-8"))
+            else:
+                print(report, end="")
             return 0
         if args.command == "history":
             records = history(args.root)

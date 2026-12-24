@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -46,9 +47,17 @@ class ReportTests(unittest.TestCase):
         for secret in ("argument-secret", "env-secret", "stdout-secret", "TOKEN", str(self.root)):
             self.assertNotIn(secret, report)
         result = subprocess.run([sys.executable, "-m", "runledger", "report", self.record["id"],
-                                 "--root", str(self.root)], capture_output=True, text=True)
+                                 "--root", str(self.root)], capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout, report)
+
+    def test_report_is_utf8_even_with_a_legacy_stdout_encoding(self):
+        env = os.environ.copy()
+        env["PYTHONIOENCODING"] = "cp1252"
+        result = subprocess.run([sys.executable, "-m", "runledger", "report", self.record["id"],
+                                 "--root", str(self.root)], capture_output=True, env=env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.decode("utf-8"), render_report(self.record["id"], self.root))
 
     def test_escapes_markdown_and_handles_legacy_provenance(self):
         first = self.record["tasks"][0]
