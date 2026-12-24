@@ -80,6 +80,12 @@ class BundleTests(unittest.TestCase):
                              capture_output=True, timeout=10)
         self.assertEqual(cli.returncode, 1)
         self.assertEqual(json.loads(cli.stdout)["status"], "invalid")
+        self.assertEqual(cli.stderr, b"")
+        human = subprocess.run([sys.executable, "-m", "runledger", "bundle", "verify", str(changed)],
+                               capture_output=True, timeout=10)
+        self.assertEqual(human.returncode, 1)
+        self.assertEqual(human.stdout, b"")
+        self.assertIn("Paquete no válido", human.stderr.decode("utf-8"))
 
     def test_rejects_unsafe_duplicate_and_symlink_members(self):
         original, changed = self.root / "original.zip", self.root / "changed.zip"
