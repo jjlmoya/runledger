@@ -13,7 +13,7 @@ from . import __version__
 from .audit import audit_state
 from .attempts import display_attempts
 from .bundle import export_bundle, inspect_bundle, verify_bundle
-from .compare import compare_runs
+from .compare import compare_bundles, compare_runs
 from .control import cancel_run
 from .engine import run_workflow
 from .events import make_event, run_journal
@@ -51,6 +51,12 @@ def _parser() -> argparse.ArgumentParser:
     inspect = bundles.add_parser("inspect", help="Consultar el resumen de un paquete verificado")
     inspect.add_argument("source", help="Archivo ZIP")
     inspect.add_argument("--json", action="store_true")
+    compare = bundles.add_parser("diff", help="Comparar dos paquetes verificados")
+    compare.add_argument("before", help="Paquete anterior")
+    compare.add_argument("after", help="Paquete posterior")
+    formats = compare.add_mutually_exclusive_group()
+    formats.add_argument("--json", action="store_true")
+    formats.add_argument("--markdown", action="store_true")
     for command in ("plan", "run"):
         sub = commands.add_parser(command)
         sub.add_argument("workflow", help="Archivo JSON del flujo")
@@ -177,6 +183,24 @@ def main(argv: list[str] | None = None) -> int:
                     _json(result)
                 else:
                     print(f"Paquete exportado: {result['path']}")
+                return 0
+            if args.bundle_command == "diff":
+                try:
+                    result = compare_bundles(args.before, args.after)
+                except WorkflowError as exc:
+                    if args.json:
+                        _json({"status": "invalid", "error": str(exc)})
+                    else:
+                        print(f"Paquete no válido: {exc}", file=sys.stderr)
+                    return 1
+                if args.json:
+                    _json(result)
+                elif args.markdown:
+                    write_bytes(render_comparison(result).encode("utf-8"))
+                else:
+                    print(f"{result['before']} -> {result['after']}")
+                    for task in result["tasks"]:
+                        print(f"  {task['name']}: {task['change']} ({', '.join(task['fields'])})")
                 return 0
             try:
                 result = (inspect_bundle if args.bundle_command == "inspect" else verify_bundle)(args.source)

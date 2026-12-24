@@ -42,6 +42,7 @@ Las prioridades pueden cambiar cuando las pruebas o el uso del ejemplo revelen u
 - [x] Guardar y consultar los eventos de cada ejecución, con comprobación de integridad en `audit`.
 - [x] Exportar paquetes portátiles de ejecución y verificar sus huellas sin extraerlos.
 - [x] Consultar el resumen de un paquete verificado sin abrir sus registros de consola.
+- [x] Comparar dos paquetes verificados sin acceso al historial local.
 
 ## Criterios
 

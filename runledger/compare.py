@@ -81,3 +81,36 @@ def compare_runs(before_id: str, after_id: str, root: str | Path = ".") -> dict[
                        if before.get(field, _MISSING) != after.get(field, _MISSING)],
         "tasks": tasks,
     }
+
+
+def compare_bundles(before_path: str | Path, after_path: str | Path) -> dict[str, Any]:
+    """Compare verified portable summaries without a local run ledger."""
+    from .bundle import inspect_bundle
+
+    before = inspect_bundle(before_path)["summary"]
+    after = inspect_bundle(after_path)["summary"]
+    left, right = _tasks(before), _tasks(after)
+    tasks = []
+    for name in sorted(left.keys() | right.keys()):
+        old, new = left.get(name), right.get(name)
+        item: dict[str, Any] = {
+            "name": name, "before_status": old.get("status") if old else None,
+            "after_status": new.get("status") if new else None, "fields": [], "paths": {},
+        }
+        if old is None or new is None:
+            item["change"] = "added" if old is None else "removed"
+        else:
+            item["fields"] = [field for field in ("status", "fingerprint", "outputs", "output_modes")
+                              if old[field] != new[field]]
+            for field in ("outputs", "output_modes"):
+                paths = _changed_keys(old[field], new[field])
+                if paths:
+                    item["paths"][field] = paths
+            item["provenance_unavailable"] = ["before", "after"]
+            item["change"] = "changed" if item["fields"] else "unknown"
+        tasks.append(item)
+    return {
+        "before": before["id"], "after": after["id"], "workflow": {"available": False},
+        "run_fields": [field for field in ("status", "jobs", "planned_tasks") if before[field] != after[field]],
+        "tasks": tasks,
+    }

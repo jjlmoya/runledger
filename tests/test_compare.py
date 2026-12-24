@@ -5,9 +5,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from runledger.compare import compare_runs
+from runledger.bundle import export_bundle
+from runledger.compare import compare_bundles, compare_runs
 from runledger.engine import run_workflow
-from runledger.model import load_workflow
+from runledger.model import WorkflowError, load_workflow
 from runledger.report import render_comparison
 from runledger.storage import write_json
 
@@ -70,6 +71,41 @@ class CompareTests(unittest.TestCase):
             capture_output=True,
         )
         self.assertNotEqual(invalid.returncode, 0)
+
+    def test_compare_verified_bundles_without_local_history(self):
+        first = self.run_flow()
+        (self.root / "source").write_text("two")
+        self.tasks["other"] = {"argv": [sys.executable, "-c", "pass"]}
+        self.save()
+        second = self.run_flow()
+        before, after = self.root / "before.zip", self.root / "after.zip"
+        export_bundle(first["id"], before, self.root)
+        export_bundle(second["id"], after, self.root)
+        (self.root / ".runledger").rename(self.root / "hidden")
+        result = compare_bundles(before, after)
+        self.assertEqual(result["tasks"][0]["change"], "changed")
+        self.assertIn("fingerprint", result["tasks"][0]["fields"])
+        self.assertEqual(result["tasks"][0]["paths"]["outputs"], ["out"])
+        self.assertEqual(result["tasks"][1]["change"], "added")
+        self.assertEqual(compare_bundles(after, before)["tasks"][1]["change"], "removed")
+        self.assertEqual(compare_bundles(before, before)["tasks"][0]["change"], "unknown")
+        self.assertFalse(result["workflow"]["available"])
+        self.assertNotIn("secret-one", json.dumps(result))
+        for format_flag in ("--json", "--markdown"):
+            cli = subprocess.run([sys.executable, "-m", "runledger", "bundle", "diff", str(before), str(after), format_flag],
+                                 capture_output=True, check=True, timeout=10)
+            if format_flag == "--json":
+                self.assertEqual(json.loads(cli.stdout), result)
+            else:
+                self.assertEqual(cli.stdout.decode("utf-8"), render_comparison(result))
+        after.write_bytes(b"invalid")
+        with self.assertRaises(WorkflowError):
+            compare_bundles(before, after)
+        invalid = subprocess.run([sys.executable, "-m", "runledger", "bundle", "diff", str(before), str(after), "--json"],
+                                 capture_output=True, timeout=10)
+        self.assertEqual(invalid.returncode, 1)
+        self.assertEqual(json.loads(invalid.stdout)["status"], "invalid")
+        self.assertEqual(invalid.stderr, b"")
 
     def test_markdown_escapes_untrusted_names_and_paths(self):
         result = {
