@@ -77,6 +77,11 @@ def main() -> None:
                 or any(task["status"] != "cached" for task in starter_cached["tasks"])
                 or not (root / "starter/build/report.md").is_file()):
             raise AssertionError("El proyecto inicial instalado falló")
+        event_run = subprocess.run([str(executable), "run", "starter/workflow.json", "--events"],
+                                   cwd=root, env=env, capture_output=True, text=True, encoding="utf-8", check=True)
+        events = [json.loads(line) for line in event_run.stdout.splitlines()]
+        if events[0]["event"] != "run_started" or events[-1]["status"] != "succeeded":
+            raise AssertionError("Los eventos de la instalación fallaron")
     print("Instalación verificada")
 
 

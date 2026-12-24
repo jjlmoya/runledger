@@ -37,6 +37,7 @@ Las prioridades pueden cambiar cuando las pruebas o el uso del ejemplo revelen u
 - [x] Solicitar la cancelación de una ejecución activa desde otra terminal y reanudar sus resultados verificados.
 - [x] Actualizar automáticamente el historial del panel durante ejecuciones largas y conservar la selección.
 - [x] Crear proyectos de ejemplo con `init` y proteger los archivos existentes.
+- [x] Emitir eventos JSON por línea durante la ejecución de tareas.
 
 ## Criterios
 

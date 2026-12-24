@@ -172,6 +172,18 @@ El esquema describe la estructura del documento. La validación de Runledger com
 
 La validación comprueba el documento, las rutas y las dependencias sin ejecutar comandos ni crear registros. Devuelve `valid`, `diagnostics` y, si el flujo es válido, `order`. Un diagnóstico incluye `code`, `message` y `location` como puntero JSON cuando se conoce. Los errores de sintaxis incluyen también `line` y `column`. Se informa del primer error y el proceso devuelve 2 si el documento no es válido.
 
+## Recibir eventos de una ejecución
+
+Usa `--events` para leer el progreso desde otro programa. Cada línea de la salida estándar contiene un objeto JSON UTF-8 y se envía al producirse el evento.
+
+```sh
+python -m runledger run examples/basic/workflow.json report --events
+```
+
+Todos los eventos incluyen `schema_version` con valor `1`, `event`, `run_id` y `timestamp` en UTC. `run_started` incluye `jobs` y la lista ordenada `tasks`. `task_started` incluye `task`. `task_finished` incluye `task`, `status`, `elapsed_seconds` y `returncode`. Una tarea omitida puede emitir solo `task_finished`. `run_finished` incluye `status` y se emite después de guardar el registro final. Las tareas paralelas pueden terminar en cualquier orden.
+
+Si la selección por cambios no encuentra tareas, se emite `run_skipped` con `status: "no_tasks"` y `run_id: null`. Un fallo del proceso o una interrupción puede dejar la secuencia incompleta. La salida de los comandos se guarda en los registros de tareas. Consulta el código de salida del proceso para detectar errores de invocación o cancelación. `--events` y `--json` son incompatibles.
+
 ## Cancelar una ejecución activa
 
 Desde otra terminal, consulta el identificador con `python -m runledger history --root DIRECTORIO` y solicita la cancelación con

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from importlib.resources import files
 
@@ -13,6 +14,7 @@ from .attempts import display_attempts
 from .compare import compare_runs
 from .control import cancel_run
 from .engine import run_workflow
+from .events import make_event
 from .impact import analyze_impact, git_changed_paths, select_affected
 from .logs import attempt_log_ranges, follow_task_log, task_log_paths
 from .storage import history, show_run
@@ -37,8 +39,10 @@ def _parser() -> argparse.ArgumentParser:
         sub = commands.add_parser(command)
         sub.add_argument("workflow", help="Archivo JSON del flujo")
         sub.add_argument("targets", nargs="*", help="Tareas finales, opcionales")
-        sub.add_argument("--json", action="store_true", help="Mostrar JSON")
+        output = sub.add_mutually_exclusive_group() if command == "run" else sub
+        output.add_argument("--json", action="store_true", help="Mostrar JSON")
         if command == "run":
+            output.add_argument("--events", action="store_true", help="Emitir eventos JSON por línea en tiempo real")
             cache_mode = sub.add_mutually_exclusive_group()
             cache_mode.add_argument("--no-cache", action="store_true", help="Ejecutar también las tareas en caché")
             cache_mode.add_argument("--restore", action="store_true", help="Restaurar salidas desde el almacén local")
@@ -122,6 +126,11 @@ def _selection_arguments(parser: argparse.ArgumentParser) -> None:
 
 def _json(value: object) -> None:
     write_bytes((json.dumps(value, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
+
+
+def _event(value: dict) -> None:
+    write_bytes((json.dumps(value, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8"))
+    sys.stdout.flush()
 
 
 def write_bytes(content: bytes) -> None:
@@ -239,7 +248,9 @@ def main(argv: list[str] | None = None) -> int:
                     if args.resume:
                         load_candidates(args.resume, workflow.root)
                     result = {"id": None, "status": "no_tasks", "tasks": [], "selection": selection}
-                    if args.json:
+                    if args.events:
+                        _event(make_event("run_skipped", None, status="no_tasks"))
+                    elif args.json:
                         _json(result)
                     else:
                         print("Ninguna tarea afectada")
@@ -248,8 +259,11 @@ def main(argv: list[str] | None = None) -> int:
                     return 0
             result = run_workflow(workflow, targets, use_cache=not args.no_cache,
                                   restore=args.restore, jobs=args.jobs, resume=args.resume,
-                                  keep_going=args.keep_going, selection=selection)
-            if args.json:
+                                  keep_going=args.keep_going, selection=selection,
+                                  on_event=_event if args.events else None)
+            if args.events:
+                pass
+            elif args.json:
                 _json(result)
             else:
                 print(f"{result['id']}  {result['status']}")
@@ -379,6 +393,13 @@ def main(argv: list[str] | None = None) -> int:
             return 0 if result["status"] == "verified" else 1
         _json(show_run(args.id, args.root))
         return 0
+    except BrokenPipeError:
+        try:
+            with open(os.devnull, "w") as sink:
+                os.dup2(sink.fileno(), sys.stdout.fileno())
+        except (OSError, ValueError, AttributeError):
+            pass
+        return 1
     except (WorkflowError, OSError) as exc:
         print(f"runledger: {exc}", file=sys.stderr)
         return 2

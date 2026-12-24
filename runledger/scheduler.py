@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from .artifacts import ArtifactStore
 from .cache import OriginRecords
@@ -25,7 +25,7 @@ def run_parallel(
     workflow: Workflow, order: list[str], jobs: int, record: dict[str, Any],
     record_path: Path, run_dir: Path, cache: Path, artifacts: ArtifactStore,
     *, use_cache: bool, restore: bool, candidates: dict[str, dict[str, Any]], origins: OriginRecords,
-    cancelled: Cancellation, keep_going: bool = False,
+    cancelled: Cancellation, emit: Callable[..., None], keep_going: bool = False,
 ) -> bool:
     pending = set(order)
     completed: dict[str, dict[str, Any]] = {}
@@ -36,7 +36,7 @@ def run_parallel(
             while pending or running:
                 if not cancelled.is_set() and (not failed or keep_going):
                     for name in order:
-                        if len(running) >= jobs:
+                        if len(running) >= jobs or cancelled.is_set():
                             break
                         task = workflow.tasks[name]
                         if name not in pending or not all(dep in completed for dep in task.depends_on):
@@ -50,11 +50,13 @@ def run_parallel(
                             record["tasks"].append(result)
                             completed[name] = result
                             write_json(record_path, record)
+                            emit("task_finished", task=name, status="skipped", elapsed_seconds=None, returncode=None)
                             continue
                         result = new_result(name)
                         placeholder = new_result(name)
                         record["tasks"].append(placeholder)
                         write_json(record_path, record)
+                        emit("task_started", task=name)
                         dependencies = {dep: completed[dep] for dep in task.depends_on}
                         future = pool.submit(
                             execute_task, workflow, task, dependencies, run_dir, cache,
@@ -65,14 +67,19 @@ def run_parallel(
                 if not running:
                     break
                 done, _ = wait(running, return_when=FIRST_COMPLETED)
+                finished = []
                 for future in done:
                     placeholder = running.pop(future)
                     result = future.result()
                     placeholder.update(result)
                     completed[result["name"]] = result
+                    finished.append(result)
                     if result["status"] in ("failed", "interrupted"):
                         failed = True
                 write_json(record_path, record)
+                for result in finished:
+                    emit("task_finished", task=result["name"], status=result["status"],
+                         elapsed_seconds=result.get("elapsed_seconds"), returncode=result.get("returncode"))
         except BaseException:
             cancelled.set()
             raise

@@ -8,6 +8,7 @@ from typing import Any
 from .artifacts import ArtifactStore
 from .cache import OriginRecords
 from .control import Cancellation
+from .events import EventSink, make_event
 from .execution import execute_task
 from .model import Workflow, WorkflowError
 from .resume import load_candidates
@@ -19,6 +20,7 @@ def run_workflow(
     workflow: Workflow, targets: list[str] | None = None, *, use_cache: bool = True,
     restore: bool = False, jobs: int = 1, resume: str | None = None, keep_going: bool = False,
     selection: dict[str, Any] | None = None,
+    on_event: EventSink | None = None,
 ) -> dict[str, Any]:
     if type(jobs) is not int or jobs < 1:
         raise WorkflowError("jobs debe ser un entero positivo")
@@ -51,12 +53,24 @@ def run_workflow(
             record["selection"] = selection
         write_json(record_path, record)
         previous: dict[str, dict[str, Any]] = {}
+        sink_failed = False
+
+        def emit(kind: str, **fields: Any) -> None:
+            nonlocal sink_failed
+            if on_event is not None:
+                try:
+                    on_event(make_event(kind, run_id, **fields))
+                except BaseException:
+                    sink_failed = True
+                    raise
+
         try:
+            emit("run_started", jobs=jobs, tasks=order)
             if jobs > 1 or keep_going:
                 success = run_parallel(
                     workflow, order, jobs, record, record_path, run_dir, cache, artifacts,
                     use_cache=use_cache, restore=restore, candidates=candidates, keep_going=keep_going,
-                    origins=origins, cancelled=cancelled,
+                    origins=origins, cancelled=cancelled, emit=emit,
                 )
                 requested = cancelled.is_set()
                 record["status"] = "interrupted" if requested else "succeeded" if success else "failed"
@@ -71,6 +85,7 @@ def run_workflow(
                 result = new_result(name)
                 record["tasks"].append(result)
                 write_json(record_path, record)
+                emit("task_started", task=name)
                 try:
                     execute_task(
                         workflow, task, previous, run_dir, cache, artifacts, run_id,
@@ -79,6 +94,8 @@ def run_workflow(
                     )
                 finally:
                     write_json(record_path, record)
+                emit("task_finished", task=name, status=result["status"],
+                     elapsed_seconds=result.get("elapsed_seconds"), returncode=result.get("returncode"))
                 previous[name] = result
                 if cancelled.is_set() or result["status"] == "interrupted":
                     record.update(status="interrupted", interruption="cancel_requested")
@@ -88,7 +105,7 @@ def run_workflow(
                     break
             else:
                 record["status"] = "succeeded"
-        except KeyboardInterrupt:
+        except BaseException:
             record["status"] = "interrupted"
             for task in record["tasks"]:
                 if task["status"] == "running":
@@ -97,6 +114,8 @@ def run_workflow(
         finally:
             record["finished_at"] = now()
             write_json(record_path, record)
+            if not sink_failed:
+                emit("run_finished", status=record["status"])
         return record
 
 
