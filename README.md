@@ -24,6 +24,7 @@ Imagina que cada mañana lees un CSV, calculas métricas, compruebas la calidad 
 | Evitar repetir trabajo | Reutilizar tareas cuando sus entradas, comando, entorno y salidas siguen coincidiendo. |
 | Entender un fallo | Consultar tareas, estados y registros de cada ejecución. |
 | Continuar después de un error | Reanudar las tareas cuyos resultados se pueden verificar. |
+| Seguir con las tareas útiles | Usar `run --keep-going` para completar ramas independientes y dejar constancia de las que bloqueó el fallo. |
 | Recuperar un resultado | Restaurar archivos desde el almacén local de artefactos. |
 | Comparar dos resultados | Ver qué cambió entre ejecuciones y verificar las salidas actuales. |
 | Detectar daños en el historial | Auditar registros, referencias de caché y huellas de artefactos con `audit`. |
