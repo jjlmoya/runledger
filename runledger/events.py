@@ -69,6 +69,11 @@ def read_journal(path: Path, record: dict[str, Any]) -> list[dict[str, Any]]:
             events = [json.loads(line) for line in source]
     except (OSError, UnicodeError, ValueError, OverflowError) as exc:
         raise WorkflowError("No se pudo leer el historial de eventos") from exc
+    return validate_journal(events, record)
+
+
+def validate_journal(events: list[dict[str, Any]], record: dict[str, Any]) -> list[dict[str, Any]]:
+    """Validate a decoded journal against a run record, including offline copies."""
     try:
         valid = bool(events) and all(_valid_event(event, record["id"]) for event in events)
     except OverflowError:

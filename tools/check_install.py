@@ -89,6 +89,10 @@ def main() -> None:
                                 cwd=root, env=env, capture_output=True, text=True, encoding="utf-8", check=True)
         if [json.loads(line) for line in replay.stdout.splitlines()] != events:
             raise AssertionError("El historial de eventos instalado no coincide")
+        exported = invoke("bundle", "export", events[-1]["run_id"], "run.zip", "--root", "starter", "--json")
+        verified_bundle = invoke("bundle", "verify", "run.zip", "--json")
+        if exported["run_id"] != verified_bundle["run_id"] or verified_bundle["status"] != "verified":
+            raise AssertionError("El paquete instalado no se pudo verificar")
     print("Instalación verificada")
 
 

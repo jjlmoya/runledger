@@ -1,0 +1,122 @@
+import hashlib
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+import warnings
+import zipfile
+from pathlib import Path
+from unittest.mock import patch
+
+from runledger.bundle import export_bundle, verify_bundle
+from runledger.engine import run_workflow
+from runledger.model import WorkflowError, load_workflow
+
+
+class BundleTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name).resolve()
+        manifest = self.root / "workflow.json"
+        manifest.write_text(json.dumps({"tasks": {"build": {
+            "argv": [sys.executable, "-c", "import os; print('secret-console'); open('out','w').write('ok')", "secret-argument"],
+            "env": {"SECRET_TOKEN": "secret-environment"}, "outputs": ["out"], "cache": True,
+        }}}), encoding="utf-8")
+        self.record = run_workflow(load_workflow(manifest))
+
+    def rewrite(self, source, target, changes=None, extra=(), update_manifest=False):
+        with zipfile.ZipFile(source) as archive:
+            data = {entry.filename: archive.read(entry) for entry in archive.infolist()}
+        data.update(changes or {})
+        if update_manifest:
+            manifest = json.loads(data["manifest.json"])
+            manifest["files"] = {name: {"sha256": hashlib.sha256(value).hexdigest(), "size": len(value)}
+                                 for name, value in data.items() if name != "manifest.json"}
+            data["manifest.json"] = json.dumps(manifest).encode()
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", UserWarning)
+            with zipfile.ZipFile(target, "w") as archive:
+                for name, value in data.items():
+                    archive.writestr(name, value)
+                for name, value in extra:
+                    archive.writestr(name, value)
+
+    def test_export_is_deterministic_private_and_verifiable_offline(self):
+        first, second, verbose = (self.root / name for name in ("one.zip", "two.zip", "logs.zip"))
+        export_bundle(self.record["id"], first, self.root)
+        export_bundle(self.record["id"], second, self.root)
+        self.assertEqual(first.read_bytes(), second.read_bytes())
+        with zipfile.ZipFile(first) as archive:
+            self.assertEqual(set(archive.namelist()), {"manifest.json", "summary.json", "report.md", "events.jsonl"})
+            content = b"".join(archive.read(name) for name in archive.namelist())
+            for secret in (b"secret-console", b"secret-argument", b"secret-environment"):
+                self.assertNotIn(secret, content)
+        export_bundle(self.record["id"], verbose, self.root, include_logs=True)
+        with zipfile.ZipFile(verbose) as archive:
+            self.assertIn(b"secret-console", archive.read("logs/build.stdout"))
+        (self.root / ".runledger").rename(self.root / "hidden")
+        self.assertEqual(verify_bundle(first)["status"], "verified")
+        self.assertTrue(verify_bundle(verbose)["includes_logs"])
+        cli = subprocess.run([sys.executable, "-m", "runledger", "bundle", "verify", str(first), "--json"],
+                             capture_output=True, check=True, timeout=10)
+        self.assertEqual(json.loads(cli.stdout)["run_id"], self.record["id"])
+
+    def test_refuses_overwrite_and_detects_tampering(self):
+        original, changed = self.root / "original.zip", self.root / "changed.zip"
+        export_bundle(self.record["id"], original, self.root)
+        before = original.read_bytes()
+        with self.assertRaises(FileExistsError):
+            export_bundle(self.record["id"], original, self.root)
+        self.assertEqual(original.read_bytes(), before)
+        self.rewrite(original, changed, {"report.md": b"changed"})
+        with self.assertRaisesRegex(WorkflowError, "huella"):
+            verify_bundle(changed)
+        self.rewrite(original, changed, {"events.jsonl": b"{}\n"}, update_manifest=True)
+        with self.assertRaises(WorkflowError):
+            verify_bundle(changed)
+        cli = subprocess.run([sys.executable, "-m", "runledger", "bundle", "verify", str(changed), "--json"],
+                             capture_output=True, timeout=10)
+        self.assertEqual(cli.returncode, 1)
+        self.assertEqual(json.loads(cli.stdout)["status"], "invalid")
+
+    def test_rejects_unsafe_duplicate_and_symlink_members(self):
+        original, changed = self.root / "original.zip", self.root / "changed.zip"
+        export_bundle(self.record["id"], original, self.root)
+        symlink = zipfile.ZipInfo("logs/build.stdout")
+        symlink.create_system = 3
+        symlink.external_attr = 0o120777 << 16
+        for extra in ((("../outside", b"bad"),), (("report.md", b"duplicate"),), ((symlink, b"target"),)):
+            with self.subTest(extra=extra):
+                self.rewrite(original, changed, extra=extra)
+                with self.assertRaises(WorkflowError):
+                    verify_bundle(changed)
+
+    def test_rejects_inconsistent_summary_even_with_recomputed_hashes(self):
+        original, changed = self.root / "original.zip", self.root / "changed.zip"
+        export_bundle(self.record["id"], original, self.root, include_logs=True)
+        with zipfile.ZipFile(original) as archive:
+            summary = json.loads(archive.read("summary.json"))
+        summary["tasks"][0]["outputs"] = {"../outside": "a" * 64}
+        self.rewrite(original, changed, {"summary.json": json.dumps(summary).encode()}, update_manifest=True)
+        with self.assertRaises(WorkflowError):
+            verify_bundle(changed)
+
+    def test_failed_and_legacy_runs_and_size_limits(self):
+        manifest = self.root / "failed.json"
+        manifest.write_text(json.dumps({"tasks": {"fail": {"argv": [sys.executable, "-c", "raise SystemExit(2)"]}}}))
+        failed = run_workflow(load_workflow(manifest))
+        archive = self.root / "failed.zip"
+        export_bundle(failed["id"], archive, self.root, include_logs=True)
+        self.assertEqual(verify_bundle(archive)["status"], "verified")
+        record_path = self.root / ".runledger" / "runs" / failed["id"] / "record.json"
+        failed.pop("events_file")
+        failed.pop("planned_tasks")
+        record_path.write_text(json.dumps(failed))
+        legacy = self.root / "legacy.zip"
+        export_bundle(failed["id"], legacy, self.root)
+        self.assertFalse(verify_bundle(legacy)["includes_events"])
+        with patch("runledger.bundle._MAX_MEMBER", 10), self.assertRaises(WorkflowError):
+            export_bundle(self.record["id"], self.root / "too-large.zip", self.root)
+        self.assertFalse((self.root / "too-large.zip").exists())

@@ -1,0 +1,195 @@
+"""Export and verify portable run evidence without extracting archives."""
+
+from __future__ import annotations
+
+import hashlib
+import io
+import json
+import math
+import os
+import re
+import zipfile
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+from .events import run_journal, validate_journal
+from .logs import task_log_paths
+from .model import WorkflowError
+from .report import render_report
+from .storage import show_run, valid_record
+
+_MAX_MEMBER = 16 * 1024 * 1024
+_MAX_TOTAL = 64 * 1024 * 1024
+_MAX_FILES = 2048
+_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
+_LOG = re.compile(r"logs/([A-Za-z0-9][A-Za-z0-9_-]*)\.(stdout|stderr)")
+_DIGEST = re.compile(r"[0-9a-f]{64}")
+
+
+def _json(value: Any) -> bytes:
+    return (json.dumps(value, ensure_ascii=False, sort_keys=True, indent=2) + "\n").encode("utf-8")
+
+
+def _hash(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _member_name(name: str) -> bool:
+    return name in ("manifest.json", "summary.json", "report.md", "events.jsonl") or bool(_LOG.fullmatch(name))
+
+
+def _output_path(name: str) -> bool:
+    parts = name.split("/")
+    return (bool(name) and "\\" not in name and "\0" not in name and not re.match(r"^[A-Za-z]:", name)
+            and all(part not in ("", ".", "..") for part in parts) and parts[0].casefold() != ".runledger")
+
+
+def _check_summary(summary: Any, run_id: str) -> None:
+    if (not isinstance(summary, dict) or set(summary) != {
+            "schema_version", "id", "status", "started_at", "finished_at", "jobs", "planned_tasks", "tasks"}
+            or type(summary["schema_version"]) is not int or summary["schema_version"] != 1
+            or not valid_record(summary, run_id) or summary["status"] == "running"
+            or type(summary["jobs"]) is not int or summary["jobs"] < 1):
+        raise WorkflowError("Resumen del paquete no válido")
+    for field in ("started_at", "finished_at"):
+        try:
+            if datetime.fromisoformat(summary[field]).utcoffset() is None:
+                raise ValueError()
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise WorkflowError("Fecha del paquete no válida") from exc
+    planned = summary["planned_tasks"]
+    if (not isinstance(planned, list) or not planned or any(not isinstance(n, str) or not _NAME.fullmatch(n) for n in planned)
+            or len(set(planned)) != len(planned)):
+        raise WorkflowError("Plan del paquete no válido")
+    names = set()
+    for task in summary["tasks"]:
+        if (set(task) != {"name", "status", "fingerprint", "outputs", "output_modes", "elapsed_seconds", "returncode", "log_streams"}
+                or not _NAME.fullmatch(task["name"]) or task["name"] not in planned or task["name"] in names
+                or task["status"] == "running" or any(not _output_path(p) for p in task["outputs"])
+                or task["log_streams"] not in ([], ["stdout", "stderr"])
+                or (task["fingerprint"] is not None and (
+                    not isinstance(task["fingerprint"], str) or not _DIGEST.fullmatch(task["fingerprint"])))
+                or (task["returncode"] is not None and type(task["returncode"]) is not int)
+                or (task["elapsed_seconds"] is not None and (
+                    type(task["elapsed_seconds"]) not in (int, float)
+                    or (type(task["elapsed_seconds"]) is float and not math.isfinite(task["elapsed_seconds"]))
+                    or task["elapsed_seconds"] < 0))):
+            raise WorkflowError("Tarea del paquete no válida")
+        names.add(task["name"])
+    if summary["status"] == "succeeded" and (names != set(planned) or any(
+        t["status"] not in ("succeeded", "cached", "restored", "resumed") for t in summary["tasks"]
+    )):
+        raise WorkflowError("El estado del paquete contradice sus tareas")
+
+
+def export_bundle(identifier: str, destination: str | Path, root: str | Path = ".", *,
+                  include_logs: bool = False) -> dict[str, Any]:
+    record = show_run(identifier, root)
+    if record["status"] == "running":
+        raise WorkflowError("Espera a que termine la ejecución")
+    summary = {"schema_version": 1, **{k: record[k] for k in ("id", "status", "started_at", "finished_at")},
+               "jobs": record.get("jobs", 1), "planned_tasks": record.get("planned_tasks", [t["name"] for t in record["tasks"]]),
+               "tasks": [{**{k: task.get(k) for k in ("name", "status", "fingerprint", "outputs", "output_modes",
+                                                      "elapsed_seconds", "returncode")},
+                          "log_streams": [stream for stream in ("stdout", "stderr") if stream in task]}
+                         for task in record["tasks"]]}
+    _check_summary(summary, record["id"])
+    members: dict[str, bytes] = {}
+    total = 0
+
+    def add(name: str, data: bytes) -> None:
+        nonlocal total
+        if not _member_name(name) or name in members or len(data) > _MAX_MEMBER or total + len(data) > _MAX_TOTAL:
+            raise WorkflowError("El paquete supera los límites o contiene una ruta no válida")
+        members[name] = data
+        total += len(data)
+
+    add("summary.json", _json(summary))
+    add("report.md", render_report(record["id"], root).encode("utf-8"))
+    if "events_file" in record:
+        events = run_journal(record["id"], root)
+        add("events.jsonl", b"".join((json.dumps(e, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8") for e in events))
+    if include_logs:
+        for task in record["tasks"]:
+            _, paths = task_log_paths(record["id"], task["name"], root)
+            for stream, path in paths:
+                with path.open("rb") as source:
+                    add(f"logs/{task['name']}.{stream}", source.read(_MAX_MEMBER + 1))
+    manifest = {"schema_version": 1, "run_id": record["id"], "includes_logs": include_logs,
+                "includes_events": "events.jsonl" in members,
+                "files": {name: {"sha256": _hash(data), "size": len(data)} for name, data in members.items()}}
+    add("manifest.json", _json(manifest))
+    if len(members) > _MAX_FILES:
+        raise WorkflowError("Demasiados archivos en el paquete")
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_STORED) as archive:
+        for name, data in sorted(members.items()):
+            info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+            info.create_system = 3
+            info.external_attr = 0o100644 << 16
+            archive.writestr(info, data)
+    path = Path(destination)
+    identity = None
+    try:
+        with path.open("xb") as output:
+            identity = os.fstat(output.fileno())
+            output.write(buffer.getvalue())
+    except OSError:
+        if identity is not None:
+            try:
+                if os.path.samestat(identity, path.lstat()):
+                    path.unlink()
+            except OSError:
+                pass
+        raise
+    return {"status": "exported", "run_id": record["id"], "path": str(path), "files": len(members)}
+
+
+def verify_bundle(source: str | Path) -> dict[str, Any]:
+    """Check archive limits, member hashes and journal consistency without extraction."""
+    path = Path(source)
+    try:
+        if path.stat().st_size > _MAX_TOTAL + 4 * 1024 * 1024:
+            raise WorkflowError("El paquete supera el tamaño permitido")
+        with zipfile.ZipFile(path) as archive:
+            entries = archive.infolist()
+            names = [entry.filename for entry in entries]
+            if (not 3 <= len(entries) <= _MAX_FILES or len(set(names)) != len(names)
+                    or not {"manifest.json", "summary.json", "report.md"}.issubset(names)
+                    or any(not _member_name(e.filename) or e.orig_filename != e.filename or e.is_dir()
+                           or e.flag_bits & 1 or e.compress_type != zipfile.ZIP_STORED
+                           or (e.external_attr >> 16) & 0o170000 not in (0, 0o100000)
+                           or e.file_size > _MAX_MEMBER or e.compress_size != e.file_size for e in entries)
+                    or sum(e.file_size for e in entries) > _MAX_TOTAL):
+                raise WorkflowError("El paquete contiene archivos no válidos")
+            contents = {entry.filename: archive.read(entry) for entry in entries}
+        manifest = json.loads(contents["manifest.json"].decode("utf-8"))
+        if (not isinstance(manifest, dict) or set(manifest) != {"schema_version", "run_id", "includes_logs", "includes_events", "files"}
+                or type(manifest["schema_version"]) is not int or manifest["schema_version"] != 1
+                or not isinstance(manifest["run_id"], str) or not re.fullmatch(r"[0-9a-f]{32}", manifest["run_id"])
+                or type(manifest["includes_logs"]) is not bool or type(manifest["includes_events"]) is not bool
+                or not isinstance(manifest["files"], dict) or set(manifest["files"]) != set(contents) - {"manifest.json"}
+                or manifest["includes_events"] != ("events.jsonl" in contents)
+                or (not manifest["includes_logs"] and any(_LOG.fullmatch(n) for n in contents))):
+            raise WorkflowError("Manifiesto del paquete no válido")
+        for name, info in manifest["files"].items():
+            if (not isinstance(info, dict) or type(info.get("size")) is not int
+                    or info != {"sha256": _hash(contents[name]), "size": len(contents[name])}):
+                raise WorkflowError("La huella de un archivo del paquete no coincide")
+        summary = json.loads(contents["summary.json"].decode("utf-8"))
+        _check_summary(summary, manifest["run_id"])
+        expected_logs = {f"logs/{task['name']}.{stream}" for task in summary["tasks"] for stream in task["log_streams"]}
+        actual_logs = {name for name in contents if _LOG.fullmatch(name)}
+        if actual_logs != (expected_logs if manifest["includes_logs"] else set()):
+            raise WorkflowError("Los registros de consola no coinciden con el resumen")
+        contents["report.md"].decode("utf-8")
+        if manifest["includes_events"]:
+            events = [json.loads(line) for line in contents["events.jsonl"].decode("utf-8").splitlines()]
+            validate_journal(events, summary)
+        return {"status": "verified", "run_id": manifest["run_id"], "files": len(contents),
+                "includes_logs": manifest["includes_logs"], "includes_events": manifest["includes_events"]}
+    except WorkflowError:
+        raise
+    except (OSError, ValueError, TypeError, KeyError, OverflowError, UnicodeError, zipfile.BadZipFile, RuntimeError) as exc:
+        raise WorkflowError("No se pudo verificar el paquete") from exc

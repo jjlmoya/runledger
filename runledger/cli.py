@@ -12,6 +12,7 @@ from importlib.resources import files
 from . import __version__
 from .audit import audit_state
 from .attempts import display_attempts
+from .bundle import export_bundle, verify_bundle
 from .compare import compare_runs
 from .control import cancel_run
 from .engine import run_workflow
@@ -36,6 +37,17 @@ def _parser() -> argparse.ArgumentParser:
     sub = commands.add_parser("init", help="Crear un flujo de ejemplo sin sobrescribir archivos")
     sub.add_argument("directory", nargs="?", default=".", help="Directorio del proyecto")
     sub.add_argument("--json", action="store_true")
+    sub = commands.add_parser("bundle", help="Exportar y verificar paquetes de ejecución")
+    bundles = sub.add_subparsers(dest="bundle_command", required=True)
+    export = bundles.add_parser("export", help="Crear un paquete sin sobrescribir archivos")
+    export.add_argument("id", help="Identificador completo o prefijo único")
+    export.add_argument("destination", help="Archivo ZIP nuevo")
+    export.add_argument("--root", default=".")
+    export.add_argument("--include-logs", action="store_true", help="Incluir salida de consola, que puede contener secretos")
+    export.add_argument("--json", action="store_true")
+    verify = bundles.add_parser("verify", help="Verificar un paquete sin extraerlo")
+    verify.add_argument("source", help="Archivo ZIP")
+    verify.add_argument("--json", action="store_true")
     for command in ("plan", "run"):
         sub = commands.add_parser(command)
         sub.add_argument("workflow", help="Archivo JSON del flujo")
@@ -155,6 +167,27 @@ def write_bytes(content: bytes) -> None:
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
+        if args.command == "bundle":
+            if args.bundle_command == "export":
+                result = export_bundle(args.id, args.destination, args.root, include_logs=args.include_logs)
+                if args.json:
+                    _json(result)
+                else:
+                    print(f"Paquete exportado: {result['path']}")
+                return 0
+            try:
+                result = verify_bundle(args.source)
+            except WorkflowError as exc:
+                if args.json:
+                    _json({"status": "invalid", "error": str(exc)})
+                else:
+                    print(f"Paquete no válido: {exc}", file=sys.stderr)
+                return 1
+            if args.json:
+                _json(result)
+            else:
+                print(f"Paquete verificado: {result['run_id']}")
+            return 0
         if args.command == "init":
             result = initialize_project(args.directory)
             if args.json:
