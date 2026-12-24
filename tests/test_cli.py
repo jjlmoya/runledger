@@ -60,6 +60,13 @@ class CliTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout, b"\xff")
+        followed = subprocess.run(
+            [sys.executable, "-m", "runledger", "logs", run["id"], "binary", "--stream", "stdout",
+             "--follow", "--root", str(self.root)], capture_output=True, timeout=5,
+        )
+        self.assertEqual(followed.returncode, 0, followed.stderr)
+        self.assertEqual(followed.stdout, b"\xff")
+        self.assertEqual(self.cli("logs", run["id"], "binary", "--follow", "--root", self.root).returncode, 2)
 
     def test_logs_explain_cached_tasks_have_no_saved_streams(self):
         self.manifest.write_text(json.dumps({"tasks": {

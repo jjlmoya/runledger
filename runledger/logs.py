@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 import re
-from typing import Any
+import time
+from typing import Any, Iterator
 
 from .model import WorkflowError
 from .storage import show_run, storage_path
@@ -68,3 +69,30 @@ def task_log_paths(
             raise WorkflowError(f"Falta el registro {name}; ejecuta audit para revisar el estado")
         paths.append((name, resolved_path))
     return task, paths
+
+
+def follow_task_log(identifier: str, task_name: str, root: str | Path, stream: str) -> Iterator[bytes]:
+    """Yield newly written bytes until the task finishes or the caller stops reading."""
+    if stream not in _STREAMS:
+        raise WorkflowError("Para seguir la salida elige stdout o stderr")
+    run_id = show_run(identifier, root)["id"]
+    offset = 0
+    while True:
+        task, paths = task_log_paths(run_id, task_name, root, stream)
+        if paths:
+            with paths[0][1].open("rb") as source:
+                size = source.seek(0, 2)
+                if size < offset:
+                    offset = 0
+                source.seek(offset)
+                remaining = size - offset
+                while remaining:
+                    chunk = source.read(min(64 * 1024, remaining))
+                    if not chunk:
+                        break
+                    offset += len(chunk)
+                    remaining -= len(chunk)
+                    yield chunk
+        if task["status"] != "running":
+            return
+        time.sleep(0.25)

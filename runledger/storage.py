@@ -120,6 +120,17 @@ def history(root: str | Path = ".") -> list[dict[str, Any]]:
 def show_run(identifier: str, root: str | Path = ".") -> dict[str, Any]:
     if not re.fullmatch(r"[0-9a-f]{4,32}", identifier):
         raise WorkflowError("El identificador debe contener entre 4 y 32 caracteres hexadecimales")
+    if len(identifier) == 32:
+        directory = storage_path(Path(root)) / "runs" / identifier
+        path = directory / "record.json"
+        if not directory.is_symlink() and not path.is_symlink() and path.is_file():
+            try:
+                record = json.loads(path.read_text(encoding="utf-8"))
+                if valid_record(record, identifier):
+                    return record
+            except (OSError, ValueError):
+                pass
+        raise WorkflowError(f"Ejecución desconocida: {identifier}")
     matches = [record for record in history(root) if record["id"].startswith(identifier)]
     if not matches:
         raise WorkflowError(f"Ejecución desconocida: {identifier}")

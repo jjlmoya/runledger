@@ -35,12 +35,14 @@ class ProcessTests(unittest.TestCase):
             "import sys,time; from pathlib import Path; "
             "print('working', flush=True); print('detail', file=sys.stderr, flush=True); "
             "Path('ready').touch(); deadline=time.monotonic()+10; "
-            "exec(\"while not Path('release').exists() and time.monotonic()<deadline:\\n time.sleep(.02)\")"
+            "exec(\"while not Path('release').exists() and time.monotonic()<deadline:\\n time.sleep(.02)\"); "
+            "print('done', flush=True)"
         )
         manifest = self.root / "workflow.json"
         manifest.write_text(json.dumps({"tasks": {"slow": {"argv": [sys.executable, "-c", script]}}}))
         process = subprocess.Popen([sys.executable, "-m", "runledger", "run", str(manifest), "--jobs", "2"],
                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        follower = None
         try:
             self.wait_for(self.root / "ready")
             run = history(self.root)[0]
@@ -54,8 +56,25 @@ class ProcessTests(unittest.TestCase):
                                   "--root", str(self.root)], capture_output=True, text=True, timeout=5, check=True)
             self.assertIn("working", cli.stdout)
             self.assertIn("detail", cli.stdout)
+            follower = subprocess.Popen([sys.executable, "-m", "runledger", "logs", run["id"], "slow",
+                                         "--root", str(self.root), "--stream", "stdout", "--follow"],
+                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                try:
+                    first = pool.submit(follower.stdout.readline).result(timeout=5)
+                except BaseException:
+                    follower.kill()
+                    raise
+            self.assertEqual(first.strip(), b"working")
+            (self.root / "release").touch()
+            output, errors = follower.communicate(timeout=5)
+            self.assertEqual(follower.returncode, 0, errors)
+            self.assertEqual(output.strip(), b"done")
         finally:
             (self.root / "release").touch()
+            if follower is not None and follower.poll() is None:
+                follower.kill()
+                follower.wait()
             try:
                 process.communicate(timeout=5)
             finally:

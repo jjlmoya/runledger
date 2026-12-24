@@ -174,6 +174,8 @@ Por defecto se muestran ambos canales. Las tareas reutilizadas desde caché no t
 
 También puedes consultar una tarea en curso con `logs ID TAREA`. La consulta muestra la salida disponible en ese momento. En el panel, selecciona la tarea y pulsa **Actualizar salida** para obtener otra instantánea.
 
+Para seguir una salida en la terminal hasta que termine la tarea, usa `python -m runledger logs ID TAREA --stream stdout --follow --root DIRECTORIO`. También puedes seguir `stderr`. Pulsa Ctrl+C para dejar de seguirla. Si el registro quedó abierto tras una interrupción, puedes detener la consulta manualmente.
+
 Para comparar dos ejecuciones usa `python -m runledger diff ID_ANTERIOR ID_NUEVO --root DIRECTORIO`. Añade `--json` para consultar los campos y las rutas que cambiaron. Los registros antiguos pueden carecer de procedencia y se señalan como desconocidos.
 
 ## Consultar el impacto de cambios

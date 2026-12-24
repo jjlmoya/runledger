@@ -12,7 +12,7 @@ from .audit import audit_state
 from .compare import compare_runs
 from .engine import run_workflow
 from .impact import analyze_impact, git_changed_paths
-from .logs import task_log_paths
+from .logs import follow_task_log, task_log_paths
 from .storage import history, show_run
 from .model import WorkflowError, load_workflow
 from .maintenance import prune_artifacts
@@ -80,6 +80,7 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--root", default=".", help="Directorio del proyecto")
     sub.add_argument("--stream", choices=("both", "stdout", "stderr"), default="both",
                      help="Salida que quieres consultar")
+    sub.add_argument("--follow", action="store_true", help="Seguir una salida en curso; requiere --stream stdout o stderr")
     sub = commands.add_parser("report", help="Exportar un informe Markdown de una ejecución")
     sub.add_argument("id", help="Identificador completo o prefijo único")
     sub.add_argument("--root", default=".", help="Directorio del proyecto")
@@ -231,6 +232,11 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"{record['id']}  {record['status']:11}  {record['started_at']}")
             return 0
         if args.command == "logs":
+            if args.follow:
+                for chunk in follow_task_log(args.id, args.task, args.root, args.stream):
+                    write_bytes(chunk)
+                    sys.stdout.flush()
+                return 0
             task, paths = task_log_paths(args.id, args.task, args.root, args.stream)
             if not paths:
                 if task["status"] == "running":
