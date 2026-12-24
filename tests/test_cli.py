@@ -133,7 +133,9 @@ class CliTests(unittest.TestCase):
         self.assertEqual([task["name"] for task in record["tasks"]], ["setup", "build", "report"])
         self.assertEqual([task["name"] for task in record["selection"]["impact"]["tasks"]], ["build", "report"])
         self.assertFalse((self.root / "other.out").exists())
-        report = self.cli("report", record["id"], "--root", self.root)
+        report = subprocess.run([sys.executable, "-m", "runledger", "report", record["id"],
+                                 "--root", str(self.root)], capture_output=True, text=True,
+                                encoding="utf-8", check=True)
         self.assertIn("## Selección por cambios", report.stdout)
         self.assertIn("- source", report.stdout)
         limited = self.cli("run", self.manifest, "build", "--affected", "source", "--json")
