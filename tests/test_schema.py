@@ -1,8 +1,15 @@
 import json
 import subprocess
 import sys
+import tempfile
 import unittest
 from importlib.resources import files
+from pathlib import Path
+
+from runledger.control import cancel_run
+from runledger.engine import run_workflow
+from runledger.events import make_event
+from runledger.model import load_workflow
 
 try:
     from jsonschema import Draft202012Validator
@@ -14,7 +21,61 @@ def schema():
     return json.loads(files("runledger").joinpath("workflow.schema.json").read_text(encoding="utf-8"))
 
 
+def event_schema():
+    return json.loads(files("runledger").joinpath("events.schema.json").read_text(encoding="utf-8"))
+
+
 class SchemaTests(unittest.TestCase):
+    def test_event_schema_cli_returns_packaged_schema(self):
+        result = subprocess.run([sys.executable, "-m", "runledger", "schema", "--events"],
+                                capture_output=True, check=True)
+        self.assertEqual(json.loads(result.stdout), event_schema())
+
+    @unittest.skipIf(Draft202012Validator is None, "Instala el extra test para validar el esquema")
+    def test_event_schema_validates_real_lifecycle_and_rejects_invalid_events(self):
+        document = event_schema()
+        Draft202012Validator.check_schema(document)
+        validator = Draft202012Validator(document)
+        events = []
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "workflow.json"
+            path.write_text(json.dumps({"tasks": {
+                "ok": {"argv": [sys.executable, "-c", "open('out','w').write('ok')"],
+                       "outputs": ["out"], "cache": True},
+                "fail": {"argv": [sys.executable, "-c", "raise SystemExit(4)"]},
+                "blocked": {"argv": [sys.executable, "-c", "pass"], "depends_on": ["fail"]},
+            }}), encoding="utf-8")
+            workflow = load_workflow(path)
+            run_workflow(workflow, ["ok"], on_event=events.append)
+            run_workflow(workflow, ["ok"], on_event=events.append)
+            run_workflow(workflow, jobs=2, keep_going=True, on_event=events.append)
+
+            def cancel(event):
+                events.append(event)
+                if event["event"] == "task_started":
+                    cancel_run(event["run_id"], root)
+
+            run_workflow(workflow, ["ok"], on_event=cancel)
+        events.append(make_event("run_skipped", None, status="no_tasks"))
+        self.assertEqual({e["event"] for e in events},
+                         {"run_started", "task_started", "task_finished", "run_finished", "run_skipped"})
+        for event in events:
+            with self.subTest(event=event):
+                self.assertEqual(list(validator.iter_errors(event)), [])
+        started = events[0]
+        for invalid in (
+            {**started, "schema_version": 2}, {**started, "run_id": None},
+            {**started, "event": "unknown"}, {**started, "jobs": 0},
+            {**started, "tasks": ["invalid name"]}, {**started, "secret": "unexpected"},
+            {**started, "timestamp": "2026-01-01T00:00:00+02:00"},
+            {key: value for key, value in started.items() if key != "timestamp"},
+            make_event("task_finished", "a" * 32, task="ok", status="running", elapsed_seconds=0, returncode=0),
+            make_event("run_skipped", "a" * 32, status="no_tasks"),
+        ):
+            with self.subTest(invalid=invalid):
+                self.assertFalse(validator.is_valid(invalid))
+
     def test_cli_returns_packaged_schema(self):
         result = subprocess.run([sys.executable, "-m", "runledger", "schema"],
                                 capture_output=True, text=True, check=True)

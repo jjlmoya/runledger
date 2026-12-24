@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Runledger lifecycle event v1",
+  "type": "object",
+  "required": ["schema_version", "event", "run_id", "timestamp"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "event": {"type": "string"},
+    "run_id": {"type": ["string", "null"], "pattern": "^[0-9a-f]{32}$"},
+    "timestamp": {"type": "string", "format": "date-time", "pattern": "(Z|\\+00:00)$"}
+  },
+  "oneOf": [
+    {
+      "required": ["jobs", "tasks"],
+      "properties": {
+        "event": {"const": "run_started"},
+        "run_id": {"type": "string"},
+        "jobs": {"type": "integer", "minimum": 1},
+        "tasks": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/taskName"}}
+      }
+    },
+    {
+      "required": ["task"],
+      "properties": {
+        "event": {"const": "task_started"},
+        "run_id": {"type": "string"},
+        "task": {"$ref": "#/$defs/taskName"}
+      }
+    },
+    {
+      "required": ["task", "status", "elapsed_seconds", "returncode"],
+      "properties": {
+        "event": {"const": "task_finished"},
+        "run_id": {"type": "string"},
+        "task": {"$ref": "#/$defs/taskName"},
+        "status": {"enum": ["succeeded", "cached", "restored", "resumed", "failed", "interrupted", "skipped"]},
+        "elapsed_seconds": {"type": ["number", "null"], "minimum": 0},
+        "returncode": {"type": ["integer", "null"]}
+      }
+    },
+    {
+      "required": ["status"],
+      "properties": {
+        "event": {"const": "run_finished"},
+        "run_id": {"type": "string"},
+        "status": {"enum": ["succeeded", "failed", "interrupted"]}
+      }
+    },
+    {
+      "required": ["status"],
+      "properties": {
+        "event": {"const": "run_skipped"},
+        "run_id": {"type": "null"},
+        "status": {"const": "no_tasks"}
+      }
+    }
+  ],
+  "unevaluatedProperties": false,
+  "$defs": {
+    "taskName": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"}
+  }
+}

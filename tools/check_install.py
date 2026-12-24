@@ -42,6 +42,9 @@ def main() -> None:
         schema = invoke("schema")
         if not isinstance(schema, dict) or "tasks" not in schema.get("properties", {}):
             raise AssertionError("Esquema instalado inválido")
+        event_schema = invoke("schema", "--events")
+        if event_schema.get("title") != "Runledger lifecycle event v1":
+            raise AssertionError("Esquema de eventos instalado inválido")
         workflow = {"tasks": {"write": {
             "argv": [sys.executable, "-c",
                      "from pathlib import Path; Path('out.txt').write_text('ok'); print('generated')"],

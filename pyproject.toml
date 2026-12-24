@@ -20,7 +20,7 @@ runledger = "runledger.cli:main"
 packages = ["runledger"]
 
 [tool.setuptools.package-data]
-runledger = ["workflow.schema.json", "dashboard_assets/*.html", "dashboard_assets/*.css", "dashboard_assets/*.js"]
+runledger = ["workflow.schema.json", "events.schema.json", "dashboard_assets/*.html", "dashboard_assets/*.css", "dashboard_assets/*.js"]
 
 [project.optional-dependencies]
 test = ["jsonschema>=4.18"]

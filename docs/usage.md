@@ -184,6 +184,14 @@ Todos los eventos incluyen `schema_version` con valor `1`, `event`, `run_id` y `
 
 Si la selección por cambios no encuentra tareas, se emite `run_skipped` con `status: "no_tasks"` y `run_id: null`. Un fallo del proceso o una interrupción puede dejar la secuencia incompleta. La salida de los comandos se guarda en los registros de tareas. Consulta el código de salida del proceso para detectar errores de invocación o cancelación. `--events` y `--json` son incompatibles.
 
+Para obtener el esquema JSON del evento y validarlo en otra herramienta
+
+```sh
+python -m runledger schema --events
+```
+
+El esquema usa JSON Schema Draft 2020-12. Valida cada línea por separado. El esquema del flujo sigue disponible con `python -m runledger schema`.
+
 ## Cancelar una ejecución activa
 
 Desde otra terminal, consulta el identificador con `python -m runledger history --root DIRECTORIO` y solicita la cancelación con

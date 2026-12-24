@@ -66,7 +66,8 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--base", help="Comparar el árbol actual con una referencia Git")
     sub.add_argument("--target", action="append", help="Limitar a una tarea final; se puede repetir")
     sub.add_argument("--json", action="store_true")
-    commands.add_parser("schema", help="Mostrar el esquema JSON del flujo")
+    sub = commands.add_parser("schema", help="Mostrar un esquema JSON")
+    sub.add_argument("--events", action="store_true", help="Mostrar el esquema de eventos")
     sub = commands.add_parser("dashboard", help="Abrir el panel local")
     sub.add_argument("--root", help="Proyecto existente para consultar en modo de solo lectura")
     sub.add_argument("--workflow", help="Flujo del proyecto para consultar el impacto de cambios")
@@ -173,7 +174,8 @@ def main(argv: list[str] | None = None) -> int:
                             workflow_path=Path(args.workflow) if args.workflow is not None else None)
             return 0
         if args.command == "schema":
-            print(files("runledger").joinpath("workflow.schema.json").read_text(encoding="utf-8"), end="")
+            name = "events.schema.json" if args.events else "workflow.schema.json"
+            write_bytes(files("runledger").joinpath(name).read_bytes())
             return 0
         if args.command == "cancel":
             result = cancel_run(args.id, args.root)

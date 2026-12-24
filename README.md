@@ -128,6 +128,7 @@ Runledger fits data pipelines, recurring reports, builds, and multi-step experim
 - [Command and options guide](docs/usage.md) — Spanish
 - [Ready-to-run example workflow](examples/basic/workflow.json)
 - [JSON schema](runledger/workflow.schema.json)
+- [Lifecycle event schema](runledger/events.schema.json)
 - [Roadmap](ROADMAP.md) — Spanish
 - [Development guide](DEVELOPMENT.md) — Spanish
 
