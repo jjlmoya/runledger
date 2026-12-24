@@ -59,3 +59,9 @@ En el commit `c78c2d8` también pasaron 200 semillas, de 5000 a 5199, con seis t
 ```sh
 python3 -m tools.soak --cases 200 --seed 5000 --jobs 6 --max-tasks 20
 ```
+
+El 24 de diciembre de 2026, el commit `051f288` pasó de nuevo las 200 semillas 5000–5199 con Python 3.11.10 en macOS. El ensayo incluye ejecución en paralelo, invalidación de caché, restauración de artefactos y comprobación de sus huellas.
+
+```sh
+python3.11 -m tools.soak --cases 200 --seed 5000 --jobs 6 --max-tasks 20
+```
