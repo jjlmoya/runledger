@@ -20,6 +20,7 @@ let selectedTask = null;
 let logRequest = 0;
 let comparisonRequest = 0;
 let impactRequest = 0;
+let verifyRequest = 0;
 
 const changeLabels = {
   added: "Añadida", removed: "Eliminada", changed: "Cambió",
@@ -78,6 +79,7 @@ function currentRun() {
 function selectRun(id) {
   selectedRun = id;
   selectedTask = null;
+  resetVerification();
   render();
 }
 
@@ -247,6 +249,7 @@ function showTaskLogs(run, task, detail) {
 }
 
 function renderHistory(run) {
+  byId("verify-button").disabled = !run || run.status === "running";
   const body = byId("history");
   body.replaceChildren();
   byId("run-count").textContent = runs.length + (runs.length === 1 ? " registro" : " registros");
@@ -275,6 +278,48 @@ function renderHistory(run) {
     row.append(id, element("td", "", dateLabel(item.started_at)), state,
       element("td", "", item.tasks.length), element("td", "", duration(runDuration(item))));
     body.append(row);
+  }
+}
+
+function resetVerification() {
+  verifyRequest++;
+  byId("verify-result").replaceChildren();
+}
+
+async function requestVerification() {
+  const run = currentRun();
+  if (!run || run.status === "running") return;
+  const request = ++verifyRequest;
+  const target = byId("verify-result");
+  target.replaceChildren(element("p", "log-note", "Comprobando entradas y salidas…"));
+  byId("verify-button").disabled = true;
+  try {
+    const response = await fetch("/api/verify?" + new URLSearchParams({run: run.id}).toString());
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "No se pudo verificar la ejecución.");
+    if (request !== verifyRequest) return;
+    const statuses = {verified: "Archivos verificados", changed: "Hay archivos que ya no coinciden",
+      incomplete: "La ejecución está incompleta", no_outputs: "Sin salidas registradas",
+      unverifiable: "Faltan datos para verificar"};
+    target.replaceChildren(element("p", "compare-summary", statuses[result.status] || result.status),
+      element("p", "log-note", "Ejecución " + run.id.slice(0, 8)));
+    const fileStatuses = {match: "Coincide", changed: "Cambió", missing: "Ausente", unreadable: "No se pudo leer"};
+    for (const [label, files] of [["Entradas", result.inputs], ["Salidas", result.files]]) {
+      if (!files.length) continue;
+      target.append(element("h3", "", label));
+      const list = element("ul", "impact-list");
+      for (const file of files) {
+        list.append(element("li", "", `${file.task} · ${file.path} · ${fileStatuses[file.status] || file.status}`));
+      }
+      target.append(list);
+    }
+    if (result.unavailable_inputs.length) {
+      target.append(element("p", "log-note", "Sin datos de entradas · " + result.unavailable_inputs.join(", ")));
+    }
+  } catch (error) {
+    if (request === verifyRequest) target.replaceChildren(element("p", "log-note", error.message));
+  } finally {
+    if (request === verifyRequest) byId("verify-button").disabled = false;
   }
 }
 
@@ -441,10 +486,12 @@ async function load(preferred = null) {
   byId("footer").textContent = isDemo ? "Runledger · Datos de demostración locales" : "Runledger · Proyecto local de solo lectura";
   const wanted = preferred || selectedRun;
   selectedRun = runs.some((run) => run.id === wanted) ? wanted : runs[0]?.id;
+  resetVerification();
   renderCompareChoices();
   render();
 }
 
+byId("verify-button").addEventListener("click", requestVerification);
 byId("impact-form").addEventListener("submit", (event) => {
   event.preventDefault();
   requestImpact();

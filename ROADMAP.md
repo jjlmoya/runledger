@@ -27,6 +27,7 @@ Las prioridades pueden cambiar cuando las pruebas o el uso del ejemplo revelen u
 - [x] Permitir reintentos configurables y consultar cada intento en la terminal, el panel y los informes.
 - [x] Configurar una pausa cancelable entre reintentos y comprobar las entradas antes de continuar.
 - [x] Verificar opcionalmente las entradas actuales de una ejecución con `verify --inputs`.
+- [x] Verificar entradas y salidas desde el panel local sin ejecutar tareas.
 
 ## Criterios
 

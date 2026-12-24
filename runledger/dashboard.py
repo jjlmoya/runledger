@@ -24,6 +24,7 @@ from .attempts import display_attempts
 from .model import Workflow, WorkflowError, load_workflow
 from .report import render_comparison
 from .storage import history, storage_path
+from .verify import verify_run
 
 _MAX_DASHBOARD_LOG_BYTES = 64 * 1024
 
@@ -233,6 +234,23 @@ class DashboardHandler(BaseHTTPRequestHandler):
             except OSError:
                 self.send_json(HTTPStatus.BAD_REQUEST, {"error": "No se pudieron leer los registros"})
                 return
+            self.send_json(HTTPStatus.OK, result)
+            return
+        if route.path == "/api/verify":
+            try:
+                query = parse_qs(route.query, keep_blank_values=True, strict_parsing=True, max_num_fields=1)
+                if set(query) != {"run"} or len(query["run"]) != 1 or len(query["run"][0]) != 32:
+                    raise ValueError
+                result = verify_run(query["run"][0], self.server.root, inputs=True)
+            except (ValueError, WorkflowError):
+                self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Ejecución o solicitud no válida"})
+                return
+            except OSError:
+                self.send_json(HTTPStatus.BAD_REQUEST, {"error": "No se pudieron comprobar los archivos"})
+                return
+            fields = ("task", "path", "status", "expected", "actual", "expected_mode", "actual_mode")
+            for group in ("files", "inputs"):
+                result[group] = [{key: item[key] for key in fields if key in item} for item in result[group]]
             self.send_json(HTTPStatus.OK, result)
             return
         if route.path in ("/api/diff", "/api/diff.md"):

@@ -62,6 +62,8 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(json.loads(body)["tasks"][0]["name"], "read_data")
         self.assertIn(b"renderComparison", dashboard_js)
+        self.assertIn(b"requestVerification", dashboard_js)
+        self.assertIn(b"verify-button", self.request("GET", "/")[1])
         self.assertIn(b"task-attempts", dashboard_js)
         state = self.state()
         self.assertGreaterEqual(len(state["runs"]), 3)
@@ -88,6 +90,35 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(status, 200)
         result = json.loads(body)
         self.assertEqual(result["streams"][0]["text"].splitlines(), ["Mediciones leidas: 9."])
+
+    def test_verify_checks_selected_run_without_exposing_errors(self):
+        state = self.state()
+        headers = {"Content-Type": "application/json", "X-Runledger-Token": state["token"]}
+        status, body = self.request("POST", "/api/run", json.dumps({"fresh": True}), headers)
+        self.assertEqual(status, 200, body)
+        run = json.loads(body)
+        route = "/api/verify?" + urlencode({"run": run["id"]})
+        status, body = self.request("GET", route)
+        self.assertEqual(status, 200, body)
+        report = json.loads(body)
+        self.assertEqual(report["status"], "verified")
+        self.assertTrue(report["inputs"])
+        source = self.workflow.root / "measurements.csv"
+        original = source.read_bytes()
+        try:
+            source.write_bytes(original + b"\n")
+            status, body = self.request("GET", route)
+            self.assertEqual(status, 200)
+            report = json.loads(body)
+            self.assertEqual(report["status"], "changed")
+            self.assertIn("changed", [item["status"] for item in report["inputs"]])
+            self.assertNotIn(str(self.workflow.root), json.dumps(report))
+        finally:
+            source.write_bytes(original)
+        for invalid in ("/api/verify", "/api/verify?run=abcd", "/api/verify?run=" + "z" * 32,
+                        route + "&extra=1", route + "&run=" + run["id"]):
+            with self.subTest(path=invalid):
+                self.assertEqual(self.request("GET", invalid)[0], 400)
 
     def test_logs_endpoint_returns_bounded_streams_without_local_paths(self):
         run = next(run for run in self.state()["runs"] if run["tasks"][0]["status"] == "succeeded")

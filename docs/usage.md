@@ -42,6 +42,8 @@ Si usas `--root` junto con `--workflow`, ambos deben señalar el mismo directori
 
 El panel muestra las 30 ejecuciones más recientes. Usa «Actualizar» para incorporar ejecuciones realizadas desde la terminal. El servidor escucha únicamente en la interfaz local y no ejecuta comandos en este modo.
 
+Selecciona una ejecución en el historial y pulsa **Verificar archivos** para comparar sus entradas y salidas con los archivos actuales. El panel indica cuáles cambiaron, faltan o no pudieron leerse. La comprobación es de solo lectura y puede tardar según el tamaño de los archivos.
+
 Al seleccionar una tarea puedes consultar su salida estándar y de error desde el panel. Para mantener la respuesta ligera, si un registro supera 64 KB se muestran sus últimos 64 KB. Las tareas reutilizadas desde caché no generan registros nuevos. La salida puede contener datos sensibles; revísala antes de compartirla.
 
 En Comparar ejecuciones, elige una ejecución anterior y otra posterior. El panel muestra las tareas que cambiaron, sus estados y las rutas afectadas. Los valores del entorno y los comandos quedan fuera de la comparación.
