@@ -26,6 +26,7 @@ from .preview import preview_workflow
 from .report import render_comparison, render_report
 from .resume import load_candidates
 from .scaffold import initialize_project
+from .schedule import plan_schedule
 from .verify import verify_run
 from .validation import validate_workflow
 
@@ -63,6 +64,9 @@ def _parser() -> argparse.ArgumentParser:
         sub.add_argument("targets", nargs="*", help="Tareas finales, opcionales")
         output = sub.add_mutually_exclusive_group() if command == "run" else sub
         output.add_argument("--json", action="store_true", help="Mostrar JSON")
+        if command == "plan":
+            sub.add_argument("--schedule", action="store_true", help="Agrupar tareas en rondas paralelas compatibles")
+            sub.add_argument("--jobs", type=int, help="Máximo de tareas por ronda")
         if command == "run":
             output.add_argument("--events", action="store_true", help="Emitir eventos JSON por línea en tiempo real")
             cache_mode = sub.add_mutually_exclusive_group()
@@ -310,6 +314,17 @@ def main(argv: list[str] | None = None) -> int:
         if args.command in ("plan", "run"):
             workflow = load_workflow(args.workflow)
             if args.command == "plan":
+                if args.schedule:
+                    schedule = plan_schedule(workflow, args.targets, jobs=1 if args.jobs is None else args.jobs)
+                    if args.json:
+                        _json(schedule)
+                    else:
+                        for index, wave in enumerate(schedule["waves"], 1):
+                            resources = ", ".join(wave["resources"]) or "—"
+                            print(f"Ronda {index}: {', '.join(wave['tasks'])} | Recursos: {resources}")
+                    return 0
+                if args.jobs is not None:
+                    raise WorkflowError("Usa --jobs junto con --schedule para planificar rondas")
                 order = workflow.plan(args.targets)
                 if args.json:
                     _json(order)

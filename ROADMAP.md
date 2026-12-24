@@ -45,6 +45,7 @@ Las prioridades pueden cambiar cuando las pruebas o el uso del ejemplo revelen u
 - [x] Comparar dos paquetes verificados sin acceso al historial local.
 - [x] Limitar el tiempo combinado de ejecución y reintentos de una tarea con `total_timeout`.
 - [x] Coordinar tareas paralelas que requieren recursos exclusivos compartidos.
+- [x] Mostrar una planificación por rondas que respeta dependencias, recursos y límite de tareas.
 
 ## Criterios
 

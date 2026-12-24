@@ -70,6 +70,14 @@ python -m runledger run examples/basic/workflow.json report
 python -m runledger history --root examples/basic
 ```
 
+Para ver una planificación por rondas sin ejecutar comandos ni crear estado local, usa
+
+```sh
+python -m runledger plan examples/basic/workflow.json report --schedule --jobs 2 --json
+```
+
+Cada ronda respeta las dependencias, el límite de tareas simultáneas y los recursos exclusivos. La planificación agrupa tareas suponiendo que cada ronda termina antes de la siguiente. La ejecución real puede iniciar una tarea antes si sus dependencias y recursos ya están disponibles. El plan no estima duraciones ni decisiones de caché.
+
 La primera ejecución genera `examples/basic/build/summary.json` y `report.md`. La segunda reutiliza ambos resultados si las entradas y salidas siguen coincidiendo. Consulta una ejecución con `python -m runledger show ID --root examples/basic`. El identificador admite un prefijo único. Usa `python -m runledger verify ID --root examples/basic` para comprobar los archivos actuales frente a las huellas y los permisos guardados. Los registros antiguos pueden contener solo huellas.
 
 Añade `--inputs` para comprobar también las entradas de cada tarea frente a sus huellas y permisos registrados. Por ejemplo, `python -m runledger verify ID --root examples/basic --inputs --json` devuelve las comprobaciones separadas en `files` y `inputs`. Si faltan datos de entradas en un registro antiguo, el estado será `unverifiable` y `unavailable_inputs` indicará las tareas afectadas.
