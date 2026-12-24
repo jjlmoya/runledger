@@ -195,9 +195,21 @@ function showTaskLogs(run, task, detail) {
     if (!response.ok) throw new Error(result.error || "No se pudieron cargar los registros.");
     if (!panel.isConnected || request !== logRequest) return;
     panel.replaceChildren(element("h3", "task-logs-title", "Salida de tarea"));
+    if (result.status === "running") {
+      const refresh = element("button", "secondary", "Actualizar salida");
+      refresh.type = "button";
+      refresh.addEventListener("click", () => {
+        panel.remove();
+        showTaskLogs(run, task, detail);
+      });
+      panel.append(refresh, element("p", "log-note", "La tarea sigue en curso. Puedes actualizar esta salida."));
+    } else if (task.status === "running") {
+      panel.append(element("p", "log-note", "La tarea terminó. Actualiza el historial para ver su estado final."));
+    }
     if (!result.streams.length) {
       const message = task.status === "cached"
         ? "Resultado reutilizado de caché; no hay salida nueva."
+        : result.status === "running" ? "Los registros todavía no están disponibles."
         : "No hay salida guardada para esta tarea en esta ejecución.";
       panel.append(element("p", "log-empty", message));
       return;

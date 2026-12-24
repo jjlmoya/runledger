@@ -233,6 +233,9 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "logs":
             task, paths = task_log_paths(args.id, args.task, args.root, args.stream)
             if not paths:
+                if task["status"] == "running":
+                    print(f"La tarea {args.task} sigue en curso y sus registros aún no están disponibles.")
+                    return 0
                 print(f"La tarea {args.task} no guardó registros en esta ejecución (estado: {task['status']}).")
                 return 0
             for stream, path in paths:
@@ -240,9 +243,15 @@ def main(argv: list[str] | None = None) -> int:
                     write_bytes(f"--- {args.task}: {stream} ---\n".encode("ascii"))
                 with path.open("rb") as source:
                     last_byte = b""
-                    while chunk := source.read(64 * 1024):
+                    remaining = path.stat().st_size if task["status"] == "running" else None
+                    while remaining is None or remaining > 0:
+                        chunk = source.read(64 * 1024 if remaining is None else min(64 * 1024, remaining))
+                        if not chunk:
+                            break
                         write_bytes(chunk)
                         last_byte = chunk[-1:]
+                        if remaining is not None:
+                            remaining -= len(chunk)
                     if args.stream == "both" and last_byte not in (b"", b"\n", b"\r"):
                         write_bytes(b"\n")
             return 0

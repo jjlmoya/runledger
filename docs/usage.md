@@ -172,6 +172,8 @@ python -m runledger logs ID TAREA --stream stderr --root DIRECTORIO
 
 Por defecto se muestran ambos canales. Las tareas reutilizadas desde caché no tienen registros nuevos en esa ejecución. Los registros pueden contener datos sensibles; revísalos antes de compartirlos.
 
+También puedes consultar una tarea en curso con `logs ID TAREA`. La consulta muestra la salida disponible en ese momento. En el panel, selecciona la tarea y pulsa **Actualizar salida** para obtener otra instantánea.
+
 Para comparar dos ejecuciones usa `python -m runledger diff ID_ANTERIOR ID_NUEVO --root DIRECTORIO`. Añade `--json` para consultar los campos y las rutas que cambiaron. Los registros antiguos pueden carecer de procedencia y se señalan como desconocidos.
 
 ## Consultar el impacto de cambios

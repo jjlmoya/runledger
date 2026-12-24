@@ -48,12 +48,14 @@ def task_log_paths(
     selected = _STREAMS if stream == "both" else (stream,)
     paths = []
     for name in selected:
-        if name not in task:
-            continue
         expected = f"{task_name}.{name}"
-        if task[name] != expected:
-            raise WorkflowError(f"La ruta del registro {name} no es válida")
         path = run_dir / expected
+        if name not in task:
+            # Running records are persisted before the process opens its streams.
+            if task["status"] != "running" or not (path.exists() or path.is_symlink()):
+                continue
+        elif task[name] != expected:
+            raise WorkflowError(f"La ruta del registro {name} no es válida")
         if path.is_symlink():
             raise WorkflowError(f"El registro {name} no puede ser un enlace simbólico")
         try:

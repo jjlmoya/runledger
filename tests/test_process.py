@@ -12,6 +12,8 @@ from threading import Event
 from unittest.mock import Mock, call, patch
 
 from runledger.model import WorkflowError
+from runledger.dashboard import public_task_logs
+from runledger.logs import task_log_paths
 from runledger.process import _stop_process, run_process
 from runledger.storage import history
 
@@ -27,6 +29,41 @@ class ProcessTests(unittest.TestCase):
         while not marker.exists() and time.monotonic() < deadline:
             time.sleep(0.01)
         self.assertTrue(marker.exists())
+
+    def test_running_task_logs_are_available_as_snapshots(self):
+        script = (
+            "import sys,time; from pathlib import Path; "
+            "print('working', flush=True); print('detail', file=sys.stderr, flush=True); "
+            "Path('ready').touch(); deadline=time.monotonic()+10; "
+            "exec(\"while not Path('release').exists() and time.monotonic()<deadline:\\n time.sleep(.02)\")"
+        )
+        manifest = self.root / "workflow.json"
+        manifest.write_text(json.dumps({"tasks": {"slow": {"argv": [sys.executable, "-c", script]}}}))
+        process = subprocess.Popen([sys.executable, "-m", "runledger", "run", str(manifest), "--jobs", "2"],
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        try:
+            self.wait_for(self.root / "ready")
+            run = history(self.root)[0]
+            self.assertEqual(run["status"], "running")
+            task, paths = task_log_paths(run["id"], "slow", self.root)
+            self.assertEqual(task["status"], "running")
+            self.assertEqual([name for name, _ in paths], ["stdout", "stderr"])
+            snapshot = public_task_logs(run["id"], "slow", self.root)
+            self.assertEqual([stream["text"].strip() for stream in snapshot["streams"]], ["working", "detail"])
+            cli = subprocess.run([sys.executable, "-m", "runledger", "logs", run["id"], "slow",
+                                  "--root", str(self.root)], capture_output=True, text=True, timeout=5, check=True)
+            self.assertIn("working", cli.stdout)
+            self.assertIn("detail", cli.stdout)
+        finally:
+            (self.root / "release").touch()
+            try:
+                process.communicate(timeout=5)
+            finally:
+                if process.poll() is None:
+                    process.kill()
+                    process.wait()
+        self.assertEqual(process.returncode, 0)
+        self.assertEqual(public_task_logs(run["id"], "slow", self.root)["status"], "succeeded")
 
     @unittest.skipUnless(os.name == "posix", "Grupos de procesos POSIX")
     def test_inaccessible_group_probe_does_not_mask_timeout(self):
