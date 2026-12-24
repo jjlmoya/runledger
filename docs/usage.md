@@ -59,6 +59,8 @@ python -m runledger history --root examples/basic
 
 La primera ejecución genera `examples/basic/build/summary.json` y `report.md`. La segunda reutiliza ambos resultados si las entradas y salidas siguen coincidiendo. Consulta una ejecución con `python -m runledger show ID --root examples/basic`. El identificador admite un prefijo único. Usa `python -m runledger verify ID --root examples/basic` para comprobar los archivos actuales frente a las huellas y los permisos guardados. Los registros antiguos pueden contener solo huellas.
 
+Añade `--inputs` para comprobar también las entradas de cada tarea frente a sus huellas y permisos registrados. Por ejemplo, `python -m runledger verify ID --root examples/basic --inputs --json` devuelve las comprobaciones separadas en `files` y `inputs`. Si faltan datos de entradas en un registro antiguo, el estado será `unverifiable` y `unavailable_inputs` indicará las tareas afectadas.
+
 Para instalar el comando en un entorno virtual
 
 ```sh
@@ -220,7 +222,7 @@ El informe incluye estados, decisiones de caché, dependencias, rutas declaradas
 
 Los registros pueden contener información sensible en las rutas locales, los argumentos o la salida de los comandos. Evita pasar secretos como argumentos.
 
-Los comandos `plan`, `run`, `history` y `verify` aceptan `--json`. La verificación devuelve 1 si la ejecución está incompleta, carece de salidas o sus archivos ya no coinciden. El proceso devuelve 0 si termina correctamente, 1 si falla una tarea y 2 si el flujo o la invocación son inválidos.
+Los comandos `plan`, `run`, `history` y `verify` aceptan `--json`. La verificación devuelve 1 si la ejecución está incompleta, carece de salidas, sus archivos ya no coinciden o faltan datos necesarios para la comprobación solicitada. El proceso devuelve 0 si termina correctamente, 1 si falla una tarea y 2 si el flujo o la invocación son inválidos.
 
 Solo se permite una ejecución activa por directorio. Tras una terminación abrupta puede quedar `.runledger/lock`. Comprueba que el proceso anterior haya terminado antes de retirar ese archivo.
 

@@ -96,6 +96,7 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("id", help="Identificador completo o prefijo único")
     sub.add_argument("--root", default=".", help="Directorio del proyecto")
     sub.add_argument("--json", action="store_true")
+    sub.add_argument("--inputs", action="store_true", help="Comprobar también las entradas registradas")
     return parser
 
 
@@ -282,13 +283,17 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"  {task['name']}: {task['change']}" + (f" ({fields})" if fields else ""))
             return 0
         if args.command == "verify":
-            result = verify_run(args.id, args.root)
+            result = verify_run(args.id, args.root, inputs=args.inputs)
             if args.json:
                 _json(result)
             else:
                 print(result["run_id"], result["status"])
                 for item in result["files"]:
                     print(f"  {item['path']}: {item['status']}")
+                for item in result.get("inputs", []):
+                    print(f"  Entrada {item['task']}: {item['path']}: {item['status']}")
+                for name in result.get("unavailable_inputs", []):
+                    print(f"  Entradas de {name}: sin datos suficientes")
             return 0 if result["status"] == "verified" else 1
         _json(show_run(args.id, args.root))
         return 0

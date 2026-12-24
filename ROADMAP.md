@@ -26,6 +26,7 @@ Las prioridades pueden cambiar cuando las pruebas o el uso del ejemplo revelen u
 - [x] Comprobar la instalación y las rutas en distintas plataformas. La [matriz de pruebas](https://github.com/jjlmoya/runledger/actions/runs/51513637129) pasó en Linux, macOS y Windows con Python 3.11 y 3.13.
 - [x] Permitir reintentos configurables y consultar cada intento en la terminal, el panel y los informes.
 - [x] Configurar una pausa cancelable entre reintentos y comprobar las entradas antes de continuar.
+- [x] Verificar opcionalmente las entradas actuales de una ejecución con `verify --inputs`.
 
 ## Criterios
 

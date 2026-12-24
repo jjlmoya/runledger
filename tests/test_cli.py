@@ -161,6 +161,20 @@ class CliTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertEqual(json.loads(result.stdout)["status"], "no_outputs")
 
+    def test_verify_inputs_reports_changed_source(self):
+        (self.root / "source").write_text("first")
+        self.manifest.write_text(json.dumps({"tasks": {"build": {
+            "argv": [sys.executable, "-c", "open('out', 'w').write('ok')"],
+            "inputs": ["source"], "outputs": ["out"],
+        }}}))
+        record = json.loads(self.cli("run", self.manifest, "--json").stdout)
+        (self.root / "source").write_text("second")
+        result = self.cli("verify", record["id"], "--root", self.root, "--inputs", "--json")
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(json.loads(result.stdout)["inputs"][0]["status"], "changed")
+        text = self.cli("verify", record["id"], "--root", self.root, "--inputs")
+        self.assertIn("Entrada build: source: changed", text.stdout)
+
     def test_invalid_target_has_usage_error(self):
         result = self.cli("plan", self.manifest, "missing")
         self.assertEqual(result.returncode, 2)
