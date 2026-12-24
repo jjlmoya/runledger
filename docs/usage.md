@@ -167,9 +167,12 @@ Para ver qué tareas podrían verse afectadas por archivos modificados, indica s
 ```sh
 python -m runledger impact examples/basic/workflow.json measurements.csv
 python -m runledger impact examples/basic/workflow.json process.py build/summary.json --target report --json
+python -m runledger impact examples/basic/workflow.json --git
 ```
 
 La consulta sigue las dependencias declaradas e incluye los productores de salidas modificadas. Repite `--target` para limitarla a varias tareas finales. Las rutas sin uso en el flujo seleccionado aparecen por separado. La consulta no ejecuta comandos ni crea estado local. El resultado indica impacto potencial y no comprueba el contenido actual de los archivos.
+
+Con `--git` se incluyen los cambios preparados, sin preparar y los archivos nuevos sin ignorar del proyecto. Los renombrados incluyen la ruta anterior y la nueva. Se excluye el estado local de Runledger. Puedes combinar `--git` con rutas explícitas. Requiere Git y un proyecto dentro de un repositorio accesible.
 
 Para compartir la comparación, añade `--markdown` o pulsa **Descargar comparación en Markdown** en el panel después de comparar. El informe incluye rutas y campos modificados, y omite los valores de comandos y variables de entorno.
 

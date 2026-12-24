@@ -1,12 +1,13 @@
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 
 from link_support import symlink
-from runledger.impact import analyze_impact
+from runledger.impact import analyze_impact, git_changed_paths
 from runledger.model import WorkflowError, load_workflow
 
 
@@ -62,6 +63,40 @@ class ImpactTests(unittest.TestCase):
         invalid = subprocess.run(command[:5] + ["../outside"], capture_output=True, text=True)
         self.assertNotEqual(invalid.returncode, 0)
         self.assertFalse((self.root / ".runledger").exists())
+
+    @unittest.skipUnless(shutil.which("git"), "Git no está instalado")
+    def test_git_changes_include_renames_and_scope_to_project(self):
+        def git(*args):
+            return subprocess.run(["git", "-C", str(self.root), *args], check=True,
+                                  capture_output=True, text=True).stdout
+
+        git("init", "-q")
+        project = self.root / "project"
+        project.mkdir()
+        for name in ("old name", "deleted", "modified"):
+            (project / name).write_text(name, encoding="utf-8")
+        git("add", "project")
+        git("-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false",
+            "-c", "core.hooksPath=" + str(self.root / "no-hooks"), "commit", "-qm", "initial")
+        git("mv", "project/old name", "project/new name")
+        (project / "deleted").unlink()
+        (project / "modified").write_text("changed", encoding="utf-8")
+        (project / "new file").write_text("new", encoding="utf-8")
+        (project / ".runledger").mkdir()
+        (project / ".runledger" / "state").write_text("local", encoding="utf-8")
+        (self.root / "outside").write_text("outside", encoding="utf-8")
+        self.assertEqual(set(git_changed_paths(project)), {"old name", "new name", "deleted", "modified", "new file"})
+        manifest = project / "workflow.json"
+        manifest.write_text(json.dumps({"tasks": {"build": {"argv": ["never-run"], "inputs": ["modified"]}}}),
+                            encoding="utf-8")
+        result = subprocess.run([sys.executable, "-m", "runledger", "impact", str(manifest), "--git", "--json"],
+                                check=True, capture_output=True, text=True)
+        self.assertEqual(json.loads(result.stdout)["tasks"][0]["inputs"], ["modified"])
+
+    @unittest.skipUnless(shutil.which("git"), "Git no está instalado")
+    def test_git_outside_repository_reports_error(self):
+        with self.assertRaises(WorkflowError):
+            git_changed_paths(self.root)
 
 
 if __name__ == "__main__":

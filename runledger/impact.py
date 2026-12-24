@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import os
+from pathlib import Path, PurePosixPath
+import subprocess
 from typing import Any
 
-from .model import Workflow, _path_key
+from .model import Workflow, WorkflowError, _path_key
 
 
 def analyze_impact(workflow: Workflow, paths: list[str],
@@ -29,3 +32,40 @@ def analyze_impact(workflow: Workflow, paths: list[str],
     return {"paths": list(changed.values()),
             "unmatched": [path for key, path in changed.items() if key not in matched],
             "tasks": results}
+
+
+def git_changed_paths(root: Path) -> list[str]:
+    """Read staged, unstaged and untracked paths inside the project directory."""
+    def git(*args: str) -> bytes:
+        try:
+            result = subprocess.run(
+                ["git", "--no-optional-locks", "-c", "core.fsmonitor=false", "-C", str(root), *args],
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30, check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise WorkflowError("No se pudo consultar Git") from exc
+        if result.returncode:
+            raise WorkflowError("El proyecto no está en un repositorio Git accesible")
+        return result.stdout
+
+    try:
+        top = Path(os.fsdecode(git("rev-parse", "--show-toplevel").removesuffix(b"\n"))).resolve()
+        prefix = PurePosixPath(root.resolve().relative_to(top).as_posix())
+        status = git("status", "--porcelain=v1", "-z", "--untracked-files=all", "--", ".", ":(exclude).runledger")
+        entries = iter(status.split(b"\0"))
+        paths = []
+        for entry in entries:
+            if not entry:
+                continue
+            if len(entry) < 4 or entry[2:3] != b" ":
+                raise ValueError("Estado de Git inválido")
+            names = [entry[3:]]
+            if b"R" in entry[:2] or b"C" in entry[:2]:
+                names.append(next(entries))
+            for name in names:
+                path = PurePosixPath(name.decode("utf-8"))
+                if path.is_relative_to(prefix):
+                    paths.append(path.relative_to(prefix).as_posix())
+        return list(dict.fromkeys(paths))
+    except (ValueError, UnicodeError, StopIteration) as exc:
+        raise WorkflowError("Git devolvió rutas que no se pudieron interpretar") from exc

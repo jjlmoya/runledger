@@ -11,7 +11,7 @@ from . import __version__
 from .audit import audit_state
 from .compare import compare_runs
 from .engine import run_workflow
-from .impact import analyze_impact
+from .impact import analyze_impact, git_changed_paths
 from .logs import task_log_paths
 from .storage import history, show_run
 from .model import WorkflowError, load_workflow
@@ -46,7 +46,8 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--restore", action="store_true", help="Prever la restauración de artefactos")
     sub = commands.add_parser("impact", help="Consultar tareas afectadas por cambios de archivos")
     sub.add_argument("workflow", help="Archivo JSON del flujo")
-    sub.add_argument("paths", nargs="+", help="Rutas relativas al proyecto que cambiaron")
+    sub.add_argument("paths", nargs="*", help="Rutas relativas al proyecto que cambiaron")
+    sub.add_argument("--git", action="store_true", help="Incluir cambios detectados por Git")
     sub.add_argument("--target", action="append", help="Limitar a una tarea final; se puede repetir")
     sub.add_argument("--json", action="store_true")
     commands.add_parser("schema", help="Mostrar el esquema JSON del flujo")
@@ -128,7 +129,11 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"{task['name']}: {task['status']} ({task['reason']})")
             return 1 if any(task["status"] == "blocked" for task in result) else 0
         if args.command == "impact":
-            result = analyze_impact(load_workflow(args.workflow), args.paths, args.target)
+            if not args.paths and not args.git:
+                raise WorkflowError("Indica rutas o usa --git")
+            workflow = load_workflow(args.workflow)
+            paths = args.paths + (git_changed_paths(workflow.root) if args.git else [])
+            result = analyze_impact(workflow, paths, args.target)
             if args.json:
                 _json(result)
             else:

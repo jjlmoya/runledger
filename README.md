@@ -27,7 +27,7 @@ En cada pasada comprueba las entradas y salidas declaradas. Cuando el comando, e
 - **Localiza el problema enseguida.** El panel muestra dependencias, estado, duración, archivos de salida y el historial de cada intento.
 - **Retoma el trabajo con contexto.** Consulta stdout y stderr en el panel o la terminal, reanuda tareas válidas y restaura artefactos guardados.
 - **Entiende cada decisión.** Compara ejecuciones, verifica archivos actuales, audita el historial y exporta informes Markdown.
-- **Anticipa el impacto de un cambio.** Consulta qué tareas dependen de un archivo antes de ejecutar el flujo.
+- **Anticipa el impacto de un cambio.** Usa `impact --git` para consultar qué tareas dependen de tus cambios locales antes de ejecutar el flujo.
 - **Aprovecha el trabajo independiente.** Con la opción keep-going, las ramas que no dependen de una tarea fallida pueden terminar.
 
 ## Mira la diferencia en la siguiente pasada
