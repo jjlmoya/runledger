@@ -332,6 +332,10 @@ function renderComparison(result) {
   table.append(head, body);
   wrap.append(table);
   target.append(wrap);
+  const download = element("a", "comparison-download", "Descargar comparación en Markdown");
+  download.href = "/api/diff.md?" + new URLSearchParams({before: result.before, after: result.after}).toString();
+  download.download = "runledger-comparison.md";
+  target.append(download);
 }
 
 function render() {

@@ -94,3 +94,32 @@ def render_report(identifier: str, root: str | Path = ".") -> str:
         _files(lines, "Entradas", provenance.get("inputs"), provenance.get("input_modes"))
         _files(lines, "Salidas", task.get("outputs"), task.get("output_modes"))
     return "\n".join(lines) + "\n"
+
+
+def render_comparison(result: dict[str, Any]) -> str:
+    """Render comparison metadata without including command or environment values."""
+    workflow = result["workflow"]
+    workflow_state = ("Sin datos suficientes" if not workflow["available"] else
+                      "Modificado" if workflow["changed"] else "Sin cambios")
+    lines = ["# Comparación de ejecuciones de Runledger", "",
+             f"- Anterior: {_cell(result['before'])}",
+             f"- Posterior: {_cell(result['after'])}",
+             f"- Flujo: {workflow_state}",
+             "- Campos de ejecución modificados: " +
+             (", ".join(_cell(field) for field in result["run_fields"]) or "Ninguno"),
+             "", "## Tareas", "",
+             "| Tarea | Cambio | Anterior | Posterior | Campos modificados |",
+             "| --- | --- | --- | --- | --- |"]
+    for task in result["tasks"]:
+        fields = ", ".join(_cell(field) for field in task["fields"]) or "—"
+        lines.append(f"| {_cell(task['name'])} | {_cell(task['change'])} | "
+                     f"{_cell(task['before_status'])} | {_cell(task['after_status'])} | {fields} |")
+    for task in result["tasks"]:
+        if not task["paths"] and not task.get("provenance_unavailable"):
+            continue
+        lines.extend(["", f"### {_cell(task['name'])}", ""])
+        for field, paths in sorted(task["paths"].items()):
+            lines.append(f"- {_cell(field)} · " + ", ".join(_cell(path) for path in paths))
+        if task.get("provenance_unavailable"):
+            lines.append("- Procedencia incompleta")
+    return "\n".join(lines) + "\n"

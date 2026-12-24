@@ -20,6 +20,7 @@ from .compare import compare_runs
 from .engine import run_workflow
 from .logs import task_log_paths
 from .model import Workflow, WorkflowError, load_workflow
+from .report import render_comparison
 from .storage import history, storage_path
 
 _MAX_DASHBOARD_LOG_BYTES = 64 * 1024
@@ -199,7 +200,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 return
             self.send_json(HTTPStatus.OK, result)
             return
-        if route.path == "/api/diff":
+        if route.path in ("/api/diff", "/api/diff.md"):
             try:
                 query = parse_qs(route.query, keep_blank_values=True, strict_parsing=True)
             except ValueError:
@@ -216,7 +217,10 @@ class DashboardHandler(BaseHTTPRequestHandler):
             except OSError:
                 self.send_json(HTTPStatus.BAD_REQUEST, {"error": "No se pudieron comparar las ejecuciones"})
                 return
-            self.send_json(HTTPStatus.OK, result)
+            if route.path == "/api/diff.md":
+                self.send_body(HTTPStatus.OK, render_comparison(result).encode("utf-8"), "text/markdown; charset=utf-8")
+            else:
+                self.send_json(HTTPStatus.OK, result)
             return
         assets = {"/": ("index.html", "text/html; charset=utf-8"),
                   "/dashboard.css": ("dashboard.css", "text/css; charset=utf-8"),

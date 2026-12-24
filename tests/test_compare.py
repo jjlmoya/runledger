@@ -8,6 +8,7 @@ from pathlib import Path
 from runledger.compare import compare_runs
 from runledger.engine import run_workflow
 from runledger.model import load_workflow
+from runledger.report import render_comparison
 from runledger.storage import write_json
 
 
@@ -45,6 +46,11 @@ class CompareTests(unittest.TestCase):
         self.assertTrue(report["workflow"]["changed"])
         self.assertNotIn("secret-one", json.dumps(report))
         self.assertNotIn("secret-two", json.dumps(report))
+        markdown = render_comparison(report)
+        self.assertIn("source", markdown)
+        self.assertIn("environment", markdown)
+        self.assertNotIn("secret-one", markdown)
+        self.assertNotIn("secret-two", markdown)
 
     def test_cli_json_diff(self):
         first = self.run_flow()
@@ -54,6 +60,29 @@ class CompareTests(unittest.TestCase):
              "--root", str(self.root), "--json"], capture_output=True, text=True, check=True,
         )
         self.assertEqual(json.loads(result.stdout)["tasks"][0]["change"], "unchanged")
+        markdown = subprocess.run(
+            [sys.executable, "-m", "runledger", "diff", first["id"], second["id"],
+             "--root", str(self.root), "--markdown"], capture_output=True, check=True,
+        ).stdout.decode("utf-8")
+        self.assertEqual(markdown, render_comparison(compare_runs(first["id"], second["id"], self.root)))
+        invalid = subprocess.run(
+            [sys.executable, "-m", "runledger", "diff", first["id"], second["id"], "--json", "--markdown"],
+            capture_output=True,
+        )
+        self.assertNotEqual(invalid.returncode, 0)
+
+    def test_markdown_escapes_untrusted_names_and_paths(self):
+        result = {
+            "before": "a", "after": "b", "workflow": {"available": False}, "run_fields": [],
+            "tasks": [{"name": "x|<script>\n# title", "change": "unknown", "before_status": None,
+                       "after_status": "ok", "fields": [], "paths": {"inputs": ["[link](x)|file"]},
+                       "provenance_unavailable": ["before"]}],
+        }
+        markdown = render_comparison(result)
+        self.assertIn(r"x\|&lt;script&gt; \# title", markdown)
+        self.assertIn(r"\[link\](x)\|file", markdown)
+        self.assertIn("Procedencia incompleta", markdown)
+        self.assertIn("Sin datos suficientes", markdown)
 
     def test_added_removed_and_legacy_provenance(self):
         first = self.run_flow()

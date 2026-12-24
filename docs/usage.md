@@ -160,6 +160,12 @@ Por defecto se muestran ambos canales. Las tareas reutilizadas desde caché no t
 
 Para comparar dos ejecuciones usa `python -m runledger diff ID_ANTERIOR ID_NUEVO --root DIRECTORIO`. Añade `--json` para consultar los campos y las rutas que cambiaron. Los registros antiguos pueden carecer de procedencia y se señalan como desconocidos.
 
+Para compartir la comparación, añade `--markdown` o pulsa **Descargar comparación en Markdown** en el panel después de comparar. El informe incluye rutas y campos modificados, y omite los valores de comandos y variables de entorno.
+
+```sh
+python -m runledger diff ID_ANTERIOR ID_NUEVO --root DIRECTORIO --markdown > comparacion.md
+```
+
 Para exportar un resumen de una ejecución en Markdown
 
 ```sh

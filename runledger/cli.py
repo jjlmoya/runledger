@@ -16,7 +16,7 @@ from .storage import history, show_run
 from .model import WorkflowError, load_workflow
 from .maintenance import prune_artifacts
 from .preview import preview_workflow
-from .report import render_report
+from .report import render_comparison, render_report
 from .verify import verify_run
 from .validation import validate_workflow
 
@@ -77,7 +77,9 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("before", help="Identificador de la primera ejecución")
     sub.add_argument("after", help="Identificador de la segunda ejecución")
     sub.add_argument("--root", default=".", help="Directorio del proyecto")
-    sub.add_argument("--json", action="store_true")
+    formats = sub.add_mutually_exclusive_group()
+    formats.add_argument("--json", action="store_true")
+    formats.add_argument("--markdown", action="store_true", help="Exportar la comparación en Markdown")
     sub = commands.add_parser("verify")
     sub.add_argument("id", help="Identificador completo o prefijo único")
     sub.add_argument("--root", default=".", help="Directorio del proyecto")
@@ -87,6 +89,14 @@ def _parser() -> argparse.ArgumentParser:
 
 def _json(value: object) -> None:
     print(json.dumps(value, ensure_ascii=False, indent=2))
+
+
+def write_bytes(content: bytes) -> None:
+    binary_output = getattr(sys.stdout, "buffer", None)
+    if binary_output is not None:
+        binary_output.write(content)
+    else:
+        sys.stdout.write(content.decode("utf-8", errors="replace"))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -193,14 +203,6 @@ def main(argv: list[str] | None = None) -> int:
             if not paths:
                 print(f"La tarea {args.task} no guardó registros en esta ejecución (estado: {task['status']}).")
                 return 0
-            binary_output = getattr(sys.stdout, "buffer", None)
-
-            def write_bytes(content: bytes) -> None:
-                if binary_output is not None:
-                    binary_output.write(content)
-                else:
-                    sys.stdout.write(content.decode("utf-8", errors="replace"))
-
             for stream, path in paths:
                 if args.stream == "both":
                     write_bytes(f"--- {args.task}: {stream} ---\n".encode("ascii"))
@@ -216,6 +218,8 @@ def main(argv: list[str] | None = None) -> int:
             result = compare_runs(args.before, args.after, args.root)
             if args.json:
                 _json(result)
+            elif args.markdown:
+                write_bytes(render_comparison(result).encode("utf-8"))
             else:
                 print(f"{result['before']} -> {result['after']}")
                 if not result["workflow"]["available"]:

@@ -11,6 +11,8 @@ import unittest
 from runledger.dashboard import DashboardServer, demo_workflow, public_run
 from runledger.engine import run_workflow
 from runledger.model import WorkflowError, load_workflow
+from runledger.compare import compare_runs
+from runledger.report import render_comparison
 
 
 class DashboardTests(unittest.TestCase):
@@ -224,8 +226,20 @@ class ProjectDashboardTests(unittest.TestCase):
         self.assertEqual(result["tasks"][0]["paths"]["inputs"], ["source"])
         self.assertNotIn("secret-before", json.dumps(result))
         self.assertNotIn("secret-after", json.dumps(result))
+        connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=10)
+        try:
+            connection.request("GET", "/api/diff.md?" + query)
+            response = connection.getresponse()
+            self.assertEqual(response.status, 200)
+            self.assertEqual(response.getheader("Content-Type"), "text/markdown; charset=utf-8")
+            markdown = response.read()
+            self.assertEqual(markdown.decode("utf-8"), render_comparison(compare_runs(first["id"], second["id"], self.root)))
+            self.assertNotIn(b"secret-before", markdown)
+            self.assertNotIn(b"secret-after", markdown)
+        finally:
+            connection.close()
         for path in ("/api/diff", "/api/diff?before=bad&after=bad",
-                     "/api/diff?before=abcd&after=abcd&after=ef01"):
+                     "/api/diff?before=abcd&after=abcd&after=ef01", "/api/diff.md?before=bad"):
             self.assertEqual(self.request("GET", path)[0], 400)
 
     def test_invalid_root_is_rejected(self):

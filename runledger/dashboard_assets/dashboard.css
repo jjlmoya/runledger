@@ -117,6 +117,7 @@ tr.selected { background: #f2f8f0; }
 .compare-table td { vertical-align: top; }
 .compare-task { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
 .compare-paths { color: var(--muted); font-size: 11px; margin-top: 4px; overflow-wrap: anywhere; }
+.comparison-download { display: inline-block; margin-top: 12px; color: var(--green); font-size: 13px; font-weight: 650; }
 footer { color: #738175; font-size: 12px; padding: 19px 2px 0; }
 @media (max-width: 800px) {
   .workspace-grid { grid-template-columns: 1fr; }
