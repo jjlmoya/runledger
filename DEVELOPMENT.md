@@ -14,6 +14,8 @@ Cada avance verificado se publica en un commit pequeño. La publicación utiliza
 
 GitHub Actions ejecuta las pruebas en cambios a main y en solicitudes de incorporación. También admite ejecución manual. La matriz incluye Linux, macOS y Windows y requiere ejecutores disponibles. Un cambio nuevo cancela las pruebas pendientes de la misma rama o solicitud para concentrar los recursos en la versión más reciente.
 
+En macOS, ambas versiones de Python se prueban consecutivamente en el mismo ejecutor para reducir la demanda de capacidad. Linux y Windows mantienen un trabajo por versión.
+
 
 ## Publicación en la cuenta personal
 
@@ -69,3 +71,5 @@ python -m tools.soak --cases 200 --seed 5000 --jobs 6 --max-tasks 20
 ```
 
 Después de añadir casos de fallo, el commit `c06c95f` volvió a superar esas 200 semillas en Python 3.11.10. Cada caso también comprueba tareas omitidas, reanudación, previsión de restauración y auditoría del historial.
+
+El commit `e7683a0` superó las 200 semillas 10000–10199 en macOS con Python 3.11.10, seis tareas simultáneas y hasta veinte tareas por flujo.
