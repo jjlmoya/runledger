@@ -84,6 +84,29 @@ class CliTests(unittest.TestCase):
         self.assertEqual(followed.stdout, b"\xff")
         self.assertEqual(self.cli("logs", run["id"], "binary", "--follow", "--root", self.root).returncode, 2)
 
+    def test_logs_select_one_retry_attempt_as_bytes(self):
+        script = ("from pathlib import Path; import sys; p=Path('count'); first=not p.exists(); p.touch(); "
+                  "sys.stdout.buffer.write(b'first\\xff' if first else b'second'); "
+                  "sys.stderr.buffer.write(b'error' if first else b'ok'); sys.exit(7 if first else 0)")
+        self.manifest.write_text(json.dumps({"tasks": {"build": {
+            "argv": [sys.executable, "-c", script], "retries": 1,
+        }}}))
+        run = json.loads(self.cli("run", self.manifest, "--json").stdout)
+        def logs(attempt, stream):
+            return subprocess.run([sys.executable, "-m", "runledger", "logs", run["id"], "build",
+                                   "--root", str(self.root), "--attempt", str(attempt), "--stream", stream],
+                                  capture_output=True)
+        self.assertEqual(logs(1, "stdout").stdout, b"first\xff")
+        self.assertEqual(logs(2, "stdout").stdout, b"second")
+        self.assertEqual(logs(1, "stderr").stdout, b"error")
+        self.assertEqual(logs(2, "stderr").stdout, b"ok")
+        self.assertEqual(logs(3, "stdout").returncode, 2)
+        self.assertEqual(self.cli("logs", run["id"], "build", "--attempt", "1", "--follow",
+                                  "--root", self.root).returncode, 2)
+        output = self.root / ".runledger" / "runs" / run["id"] / "build.stdout"
+        output.write_bytes(b"")
+        self.assertEqual(logs(1, "stdout").returncode, 2)
+
     def test_logs_explain_cached_tasks_have_no_saved_streams(self):
         self.manifest.write_text(json.dumps({"tasks": {
             "build": {"argv": [sys.executable, "-c",

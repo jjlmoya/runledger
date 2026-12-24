@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import subprocess
+import os
 from threading import Event
 import time
 from pathlib import Path
@@ -103,27 +104,30 @@ def execute_task(
                             elif cancelled.wait(task.retry_delay):
                                 raise WorkflowError("Ejecución cancelada")
                             check_snapshot()
+                    log_start = {"stdout": os.fstat(stdout.fileno()).st_size,
+                                 "stderr": os.fstat(stderr.fileno()).st_size} if task.retries else {}
                     attempt_started = time.monotonic()
+
+                    def record_attempt(status: str, code: int | None) -> None:
+                        if task.retries:
+                            result["attempts"].append({
+                                "number": attempt, "status": status, "returncode": code,
+                                "elapsed_seconds": round(time.monotonic() - attempt_started, 6),
+                                "log_ranges": {"stdout": [log_start["stdout"], os.fstat(stdout.fileno()).st_size],
+                                               "stderr": [log_start["stderr"], os.fstat(stderr.fileno()).st_size]},
+                            })
+
                     try:
                         returncode = run_process(
                             task.argv, cwd=workflow.root, env=env, stdout=stdout, stderr=stderr,
                             timeout=task.timeout, cancelled=cancelled,
                         )
                     except subprocess.TimeoutExpired:
-                        if task.retries:
-                            result["attempts"].append({
-                                "number": attempt, "status": "timeout", "returncode": None,
-                                "elapsed_seconds": round(time.monotonic() - attempt_started, 6),
-                            })
+                        record_attempt("timeout", None)
                         if attempt > task.retries:
                             raise
                         continue
-                    if task.retries:
-                        result["attempts"].append({
-                            "number": attempt, "status": "succeeded" if returncode == 0 else "failed",
-                            "returncode": returncode,
-                            "elapsed_seconds": round(time.monotonic() - attempt_started, 6),
-                        })
+                    record_attempt("succeeded" if returncode == 0 else "failed", returncode)
                     if returncode == 0 or (task.retry_codes is not None and returncode not in task.retry_codes):
                         break
             result["returncode"] = returncode

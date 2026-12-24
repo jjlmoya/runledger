@@ -14,6 +14,24 @@ from .storage import show_run, storage_path
 _STREAMS = ("stdout", "stderr")
 
 
+def attempt_log_ranges(task: dict[str, Any], number: int) -> dict[str, tuple[int, int]]:
+    """Return recorded byte ranges for one attempt, rejecting incomplete metadata."""
+    attempts = task.get("attempts")
+    if type(number) is not int or not 1 <= number <= 11 or not isinstance(attempts, list):
+        raise WorkflowError("No hay registros para ese intento")
+    matches = [item for item in attempts if isinstance(item, dict) and type(item.get("number")) is int
+               and item["number"] == number]
+    if len(matches) != 1 or not isinstance(matches[0].get("log_ranges"), dict):
+        raise WorkflowError("No hay registros para ese intento")
+    ranges = matches[0]["log_ranges"]
+    if set(ranges) != set(_STREAMS) or any(
+        not isinstance(value, list) or len(value) != 2 or any(type(n) is not int for n in value)
+        or not 0 <= value[0] <= value[1] for value in ranges.values()
+    ):
+        raise WorkflowError("Los rangos del intento no son válidos")
+    return {name: (ranges[name][0], ranges[name][1]) for name in _STREAMS}
+
+
 def task_log_paths(
     identifier: str,
     task_name: str,

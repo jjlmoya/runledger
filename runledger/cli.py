@@ -13,7 +13,7 @@ from .attempts import display_attempts
 from .compare import compare_runs
 from .engine import run_workflow
 from .impact import analyze_impact, git_changed_paths, select_affected
-from .logs import follow_task_log, task_log_paths
+from .logs import attempt_log_ranges, follow_task_log, task_log_paths
 from .storage import history, show_run
 from .model import WorkflowError, load_workflow
 from .maintenance import prune_artifacts
@@ -84,7 +84,9 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--root", default=".", help="Directorio del proyecto")
     sub.add_argument("--stream", choices=("both", "stdout", "stderr"), default="both",
                      help="Salida que quieres consultar")
-    sub.add_argument("--follow", action="store_true", help="Seguir una salida en curso; requiere --stream stdout o stderr")
+    log_mode = sub.add_mutually_exclusive_group()
+    log_mode.add_argument("--follow", action="store_true", help="Seguir una salida en curso; requiere --stream stdout o stderr")
+    log_mode.add_argument("--attempt", type=int, help="Leer la salida guardada de un intento concreto")
     sub = commands.add_parser("report", help="Exportar un informe Markdown de una ejecución")
     sub.add_argument("id", help="Identificador completo o prefijo único")
     sub.add_argument("--root", default=".", help="Directorio del proyecto")
@@ -287,6 +289,7 @@ def main(argv: list[str] | None = None) -> int:
                     sys.stdout.flush()
                 return 0
             task, paths = task_log_paths(args.id, args.task, args.root, args.stream)
+            ranges = attempt_log_ranges(task, args.attempt) if args.attempt is not None else None
             if not paths:
                 if task["status"] == "running":
                     print(f"La tarea {args.task} sigue en curso y sus registros aún no están disponibles.")
@@ -298,7 +301,14 @@ def main(argv: list[str] | None = None) -> int:
                     write_bytes(f"--- {args.task}: {stream} ---\n".encode("ascii"))
                 with path.open("rb") as source:
                     last_byte = b""
-                    remaining = path.stat().st_size if task["status"] == "running" else None
+                    if ranges is not None:
+                        start, end = ranges[stream]
+                        if end > path.stat().st_size:
+                            raise WorkflowError("El registro del intento está incompleto")
+                        source.seek(start)
+                        remaining = end - start
+                    else:
+                        remaining = path.stat().st_size if task["status"] == "running" else None
                     while remaining is None or remaining > 0:
                         chunk = source.read(64 * 1024 if remaining is None else min(64 * 1024, remaining))
                         if not chunk:
