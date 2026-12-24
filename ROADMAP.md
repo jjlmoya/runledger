@@ -28,6 +28,7 @@ Las prioridades pueden cambiar cuando las pruebas o el uso del ejemplo revelen u
 - [x] Configurar una pausa cancelable entre reintentos y comprobar las entradas antes de continuar.
 - [x] Verificar opcionalmente las entradas actuales de una ejecución con `verify --inputs`.
 - [x] Verificar entradas y salidas desde el panel local sin ejecutar tareas.
+- [x] Ejecutar tareas afectadas por rutas o cambios de Git y registrar la selección.
 
 ## Criterios
 

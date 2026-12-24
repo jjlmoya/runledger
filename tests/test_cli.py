@@ -1,4 +1,5 @@
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -110,6 +111,63 @@ class CliTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0)
         self.assertEqual(json.loads(result.stdout)["jobs"], 2)
         self.assertEqual(self.cli("run", self.manifest, "--jobs", "0").returncode, 2)
+
+    def test_run_affected_selects_downstream_and_required_dependencies(self):
+        (self.root / "source").write_text("data")
+        def command(name):
+            return [sys.executable, "-c", f"from pathlib import Path; Path('{name}').touch()"]
+        self.manifest.write_text(json.dumps({"tasks": {
+            "setup": {"argv": command("setup.out"), "outputs": ["setup.out"]},
+            "build": {"argv": command("build.out"), "depends_on": ["setup"],
+                      "inputs": ["source"], "outputs": ["build.out"]},
+            "report": {"argv": command("report.out"), "depends_on": ["build"], "outputs": ["report.out"]},
+            "other": {"argv": command("other.out"), "outputs": ["other.out"]},
+        }}))
+        empty = self.cli("run", self.manifest, "--affected", "unrelated", "--json")
+        self.assertEqual(empty.returncode, 0, empty.stderr)
+        self.assertEqual(json.loads(empty.stdout)["status"], "no_tasks")
+        self.assertFalse((self.root / ".runledger").exists())
+        result = self.cli("run", self.manifest, "--affected", "source", "--json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        record = json.loads(result.stdout)
+        self.assertEqual([task["name"] for task in record["tasks"]], ["setup", "build", "report"])
+        self.assertEqual([task["name"] for task in record["selection"]["impact"]["tasks"]], ["build", "report"])
+        self.assertFalse((self.root / "other.out").exists())
+        report = self.cli("report", record["id"], "--root", self.root)
+        self.assertIn("## Selección por cambios", report.stdout)
+        self.assertIn("- source", report.stdout)
+        limited = self.cli("run", self.manifest, "build", "--affected", "source", "--json")
+        self.assertEqual([task["name"] for task in json.loads(limited.stdout)["tasks"]], ["setup", "build"])
+        normal = self.cli("run", self.manifest, "build", "--json")
+        normal_id = json.loads(normal.stdout)["id"]
+        diff = self.cli("diff", record["id"], normal_id, "--root", self.root, "--json")
+        self.assertIn("selection", json.loads(diff.stdout)["run_fields"])
+        self.assertEqual(self.cli("run", self.manifest, "--affected", "../outside").returncode, 2)
+        self.assertEqual(self.cli("run", self.manifest, "--affected", "unrelated", "--jobs", "0").returncode, 2)
+
+    @unittest.skipUnless(shutil.which("git"), "Git no está instalado")
+    def test_run_affected_from_git_and_reference(self):
+        def git(*args):
+            return subprocess.run(["git", "-C", str(self.root), *args], check=True,
+                                  capture_output=True, text=True).stdout.strip()
+        git("init", "-q")
+        (self.root / "source").write_text("first")
+        self.manifest.write_text(json.dumps({"tasks": {"build": {
+            "argv": [sys.executable, "-c", "open('out', 'w').write('ok')"],
+            "inputs": ["source"], "outputs": ["out"],
+        }}}))
+        git("add", "source", "workflow.json")
+        git("-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false",
+            "-c", "core.hooksPath=" + str(self.root / "no-hooks"), "commit", "-qm", "initial")
+        base = git("rev-parse", "HEAD")
+        empty = self.cli("run", self.manifest, "--git", "--json")
+        self.assertEqual(json.loads(empty.stdout)["status"], "no_tasks")
+        (self.root / "source").write_text("second")
+        result = self.cli("run", self.manifest, "--base", base, "--json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        record = json.loads(result.stdout)
+        self.assertEqual(record["selection"]["base"], base)
+        self.assertEqual(record["tasks"][0]["name"], "build")
 
     def test_keep_going_reports_skipped_tasks(self):
         self.manifest.write_text(json.dumps({"tasks": {

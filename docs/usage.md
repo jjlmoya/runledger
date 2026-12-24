@@ -205,6 +205,15 @@ Con `--git` se incluyen los cambios preparados, sin preparar y los archivos nuev
 
 Con `--base REFERENCIA` se compara el árbol de trabajo con un commit, rama o etiqueta de Git. Se incluyen los cambios ya confirmados desde esa referencia y los archivos nuevos sin ignorar. Puedes usar una referencia local como `main` si no existe `origin/main`.
 
+Para ejecutar las tareas afectadas, usa las mismas rutas con `run --affected`, o selecciona los cambios de Git con `run --git` o `run --base REFERENCIA`.
+
+```sh
+python -m runledger run examples/basic/workflow.json report --affected process.py --explain
+python -m runledger run examples/basic/workflow.json --git --explain
+```
+
+Puedes repetir `--affected` y combinarlo con Git. Los nombres de tareas anteriores a las opciones limitan el análisis a esos objetivos y sus dependencias. La ejecución incluye los requisitos previos de las tareas seleccionadas, que pueden ejecutarse si no tienen un resultado válido en caché. Si no hay tareas afectadas, el comando termina sin crear una ejecución. La selección y sus motivos quedan guardados en el historial cuando se ejecuta el flujo.
+
 En el panel, **Impacto de cambios** permite consultar rutas manualmente o detectarlas con Git. En la demostración puedes probar rutas como `measurements.csv`.
 En un proyecto configurado también puedes comparar con una referencia Git desde el panel.
 

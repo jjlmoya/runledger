@@ -77,7 +77,7 @@ def compare_runs(before_id: str, after_id: str, root: str | Path = ".") -> dict[
         workflow["changed"] = before["workflow"] != after["workflow"]
     return {
         "before": before["id"], "after": after["id"], "workflow": workflow,
-        "run_fields": [field for field in ("status", "targets", "jobs", "options")
+        "run_fields": [field for field in ("status", "targets", "jobs", "options", "selection")
                        if before.get(field, _MISSING) != after.get(field, _MISSING)],
         "tasks": tasks,
     }

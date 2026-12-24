@@ -66,10 +66,13 @@ def render_report(identifier: str, root: str | Path = ".") -> str:
         f"- Fin: {_timestamp(record.get('finished_at'))}",
         f"- Tareas simultáneas máximas: {_cell(jobs if type(jobs) is int else None)}",
         f"- SHA-256 del flujo: {_digest(workflow.get('sha256'))}",
-        "", "## Tareas", "",
-        "| Tarea | Estado | Caché | Segundos | Código de salida |",
-        "| --- | --- | --- | --- | --- |",
     ]
+    selection = _mapping(record.get("selection"))
+    paths = _mapping(selection.get("impact")).get("paths")
+    if isinstance(paths, list):
+        lines.extend(["", "## Selección por cambios", "", *[f"- {_cell(path)}" for path in paths]])
+    lines.extend(["", "## Tareas", "", "| Tarea | Estado | Caché | Segundos | Código de salida |",
+                  "| --- | --- | --- | --- | --- |"])
     for task in record["tasks"]:
         cache = _mapping(task.get("cache"))
         reason = cache.get("reason")

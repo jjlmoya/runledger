@@ -33,7 +33,7 @@ const fieldLabels = {
   executable: "ejecutable", platform: "plataforma", timeout: "tiempo límite",
   retries: "reintentos", retry_delay: "pausa entre reintentos",
   fingerprint_format: "formato de huella", targets: "tareas solicitadas", jobs: "paralelismo",
-  options: "opciones"
+  options: "opciones", selection: "selección por cambios"
 };
 
 function element(tag, className, value) {

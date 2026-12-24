@@ -17,6 +17,7 @@ from .storage import now, run_lock, storage_path, write_json
 def run_workflow(
     workflow: Workflow, targets: list[str] | None = None, *, use_cache: bool = True,
     restore: bool = False, jobs: int = 1, resume: str | None = None, keep_going: bool = False,
+    selection: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     if type(jobs) is not int or jobs < 1:
         raise WorkflowError("jobs debe ser un entero positivo")
@@ -44,6 +45,8 @@ def run_workflow(
             "workflow": {"file": workflow.source_name, "sha256": workflow.source_sha256},
             "options": {"use_cache": use_cache, "restore": restore, "resume": resume, "keep_going": keep_going},
         }
+        if selection is not None:
+            record["selection"] = selection
         write_json(record_path, record)
         previous: dict[str, dict[str, Any]] = {}
         try:

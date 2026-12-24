@@ -19,6 +19,7 @@ from .model import WorkflowError, load_workflow
 from .maintenance import prune_artifacts
 from .preview import preview_workflow
 from .report import render_comparison, render_report
+from .resume import load_candidates
 from .verify import verify_run
 from .validation import validate_workflow
 
@@ -40,6 +41,9 @@ def _parser() -> argparse.ArgumentParser:
             sub.add_argument("--jobs", type=int, default=1, help="Máximo de tareas simultáneas")
             sub.add_argument("--keep-going", action="store_true", help="Continuar las tareas independientes tras un fallo")
             sub.add_argument("--explain", action="store_true", help="Explicar las decisiones de caché")
+            sub.add_argument("--affected", action="append", metavar="RUTA", help="Ejecutar tareas afectadas por esta ruta; se puede repetir")
+            sub.add_argument("--git", action="store_true", help="Seleccionar tareas según cambios locales de Git")
+            sub.add_argument("--base", help="Seleccionar tareas según cambios respecto a una referencia Git")
     sub = commands.add_parser("preview", help="Prever la reutilización sin ejecutar tareas")
     sub.add_argument("workflow", help="Archivo JSON del flujo")
     sub.add_argument("targets", nargs="*", help="Tareas finales, opcionales")
@@ -177,12 +181,42 @@ def main(argv: list[str] | None = None) -> int:
                 else:
                     print("\n".join(order))
                 return 0
-            result = run_workflow(workflow, args.targets, use_cache=not args.no_cache,
-                                  restore=args.restore, jobs=args.jobs, resume=args.resume, keep_going=args.keep_going)
+            targets = args.targets
+            selection = None
+            if args.affected or args.git or args.base is not None:
+                if args.jobs < 1:
+                    raise WorkflowError("jobs debe ser un entero positivo")
+                if args.no_cache and (args.restore or args.resume):
+                    raise WorkflowError("No se puede restaurar ni reanudar con la caché desactivada")
+                paths = list(args.affected or [])
+                if args.git or args.base is not None:
+                    paths.extend(git_changed_paths(workflow.root, args.base))
+                impact = analyze_impact(workflow, paths, args.targets)
+                selection = {"impact": impact, "scope": args.targets or [],
+                             "git": args.git or args.base is not None, "base": args.base}
+                targets = [task["name"] for task in impact["tasks"]]
+                if not targets:
+                    if args.resume:
+                        load_candidates(args.resume, workflow.root)
+                    result = {"id": None, "status": "no_tasks", "tasks": [], "selection": selection}
+                    if args.json:
+                        _json(result)
+                    else:
+                        print("Ninguna tarea afectada")
+                        if args.explain and impact["unmatched"]:
+                            print("  Sin declaración: " + ", ".join(impact["unmatched"]))
+                    return 0
+            result = run_workflow(workflow, targets, use_cache=not args.no_cache,
+                                  restore=args.restore, jobs=args.jobs, resume=args.resume,
+                                  keep_going=args.keep_going, selection=selection)
             if args.json:
                 _json(result)
             else:
                 print(f"{result['id']}  {result['status']}")
+                if selection is not None and args.explain:
+                    print("  Selección por cambios: " + ", ".join(selection["impact"]["paths"]))
+                    if selection["impact"]["unmatched"]:
+                        print("  Sin declaración: " + ", ".join(selection["impact"]["unmatched"]))
                 for task in result["tasks"]:
                     print(f"  {task['name']}: {task['status']}")
                     for attempt in display_attempts(task.get("attempts")):
