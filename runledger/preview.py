@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from .artifacts import ArtifactStore, prepare_restore
-from .cache import inspect_entry
+from .cache import OriginRecords, inspect_entry
 from .fingerprint import digest_json, file_modes, task_environment, task_snapshot
 from .model import Workflow, WorkflowError
 from .storage import storage_path
@@ -17,6 +17,7 @@ def preview_workflow(workflow: Workflow, targets: list[str] | None = None, *,
     storage = storage_path(workflow.root)
     cache = storage / "cache"
     store = ArtifactStore(storage)
+    origins = OriginRecords(workflow.root)
     known: dict[str, dict[str, Any]] = {}
     results = []
     for name in order:
@@ -39,7 +40,8 @@ def preview_workflow(workflow: Workflow, targets: list[str] | None = None, *,
             if not task.cache:
                 result.update(status="execute", reason="disabled")
                 continue
-            decision = inspect_entry(cache / (fingerprint + ".json"), workflow, task, fingerprint=fingerprint)
+            decision = inspect_entry(cache / (fingerprint + ".json"), workflow, task,
+                                     fingerprint=fingerprint, origins=origins)
             result.update(reason=decision.reason, paths=list(decision.paths))
             if decision.reason == "hit" and decision.record is not None:
                 result["status"] = "cached"

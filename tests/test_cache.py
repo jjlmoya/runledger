@@ -1,10 +1,12 @@
 import json
 import os
+from concurrent.futures import ThreadPoolExecutor
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
-from runledger.cache import inspect_entry
+from runledger.cache import OriginRecords, inspect_entry
 from runledger.fingerprint import digest_file
 from runledger.model import Task, Workflow
 
@@ -37,6 +39,28 @@ class CacheTests(unittest.TestCase):
         self.assertEqual(changed.summary(), {"reason": "changed_outputs", "paths": ["out"]})
         self.output.unlink()
         self.assertEqual(inspect_entry(self.entry, self.workflow, self.task).reason, "missing_outputs")
+
+    def test_origin_records_are_loaded_once_per_operation_and_refreshed_next_time(self):
+        run_id = "a" * 32
+        directory = self.root / ".runledger" / "runs" / run_id
+        directory.mkdir(parents=True)
+        fingerprint = "b" * 64
+        task = {"name": "build", "status": "succeeded", "fingerprint": fingerprint,
+                "outputs": {"out": "c" * 64}, "output_modes": {"out": 0o644}}
+        record = {"id": run_id, "status": "succeeded", "started_at": "2026", "tasks": [task]}
+        path = directory / "record.json"
+        path.write_text(json.dumps(record))
+        entry = {"run_id": run_id, "outputs": task["outputs"], "modes": task["output_modes"]}
+        origins = OriginRecords(self.root)
+        with patch.object(origins, "_read", wraps=origins._read) as read:
+            with ThreadPoolExecutor(max_workers=4) as pool:
+                results = list(pool.map(lambda _: origins.matches(self.task, fingerprint, entry), range(20)))
+            self.assertTrue(all(results))
+            read.assert_called_once_with(run_id)
+        task["output_modes"]["out"] = 0o600
+        path.write_text(json.dumps(record))
+        entry["modes"] = {"out": 0o644}
+        self.assertFalse(OriginRecords(self.root).matches(self.task, fingerprint, entry))
 
     @unittest.skipUnless(hasattr(os, "mkfifo"), "Requiere tuberías POSIX")
     def test_special_files_are_invalid_without_reading(self):

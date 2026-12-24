@@ -7,6 +7,7 @@ import re
 import stat
 from dataclasses import dataclass
 from pathlib import Path
+from threading import Lock
 from typing import Any
 
 from .fingerprint import digest_file
@@ -24,28 +25,45 @@ class CacheDecision:
         return {"reason": self.reason, "paths": list(self.paths)}
 
 
-def _origin_matches(workflow: Workflow, task: Task, fingerprint: str, entry: dict[str, Any]) -> bool:
-    run_id = entry.get("run_id")
-    if not isinstance(run_id, str) or not re.fullmatch(r"[0-9a-f]{32}", run_id):
-        return False
-    try:
-        directory = storage_path(workflow.root) / "runs" / run_id
-        record_path = directory / "record.json"
-        if directory.is_symlink() or record_path.is_symlink() or not record_path.is_file():
+class OriginRecords:
+    """Read each origin once per workflow operation, including parallel tasks."""
+
+    def __init__(self, root: Path):
+        self.root = root
+        self._records: dict[str, dict[str, dict[str, Any]] | None] = {}
+        self._lock = Lock()
+
+    def _read(self, run_id: str) -> dict[str, dict[str, Any]] | None:
+        try:
+            directory = storage_path(self.root) / "runs" / run_id
+            path = directory / "record.json"
+            if directory.is_symlink() or path.is_symlink() or not path.is_file():
+                return None
+            record = json.loads(path.read_text(encoding="utf-8"))
+            if not valid_record(record, run_id) or record["status"] == "running":
+                return None
+            tasks = {item["name"]: {key: item.get(key) for key in
+                     ("status", "fingerprint", "outputs", "output_modes")} for item in record["tasks"]}
+            return tasks if len(tasks) == len(record["tasks"]) else None
+        except (OSError, ValueError, UnicodeError):
+            return None
+
+    def matches(self, task: Task, fingerprint: str, entry: dict[str, Any]) -> bool:
+        run_id = entry.get("run_id")
+        if not isinstance(run_id, str) or not re.fullmatch(r"[0-9a-f]{32}", run_id):
             return False
-        record = json.loads(record_path.read_text(encoding="utf-8"))
-        if not valid_record(record, run_id) or record["status"] == "running":
-            return False
-        matches = [item for item in record["tasks"] if item["name"] == task.name]
-        return (len(matches) == 1 and matches[0]["status"] == "succeeded"
-                and matches[0].get("fingerprint") == fingerprint
-                and matches[0]["outputs"] == entry["outputs"]
-                and (entry.get("modes") is None or matches[0].get("output_modes") == entry["modes"]))
-    except (OSError, ValueError, UnicodeError):
-        return False
+        with self._lock:
+            if run_id not in self._records:
+                self._records[run_id] = self._read(run_id)
+            record = self._records[run_id]
+        origin = record.get(task.name) if record is not None else None
+        return (origin is not None and origin["status"] == "succeeded"
+                and origin["fingerprint"] == fingerprint and origin["outputs"] == entry["outputs"]
+                and (entry.get("modes") is None or origin["output_modes"] == entry["modes"]))
 
 
-def inspect_entry(path: Path, workflow: Workflow, task: Task, *, fingerprint: str | None = None) -> CacheDecision:
+def inspect_entry(path: Path, workflow: Workflow, task: Task, *, fingerprint: str | None = None,
+                  origins: OriginRecords | None = None) -> CacheDecision:
     if path.is_symlink():
         return CacheDecision("invalid_entry")
     try:
@@ -77,7 +95,7 @@ def inspect_entry(path: Path, workflow: Workflow, task: Task, *, fingerprint: st
         or any(type(mode) is not int or not 0 <= mode <= 0o777 for mode in modes.values())
     ):
         return CacheDecision("invalid_entry")
-    if fingerprint is not None and not _origin_matches(workflow, task, fingerprint, record):
+    if fingerprint is not None and not (origins or OriginRecords(workflow.root)).matches(task, fingerprint, record):
         return CacheDecision("invalid_entry")
 
     missing, changed, unreadable = [], [], []

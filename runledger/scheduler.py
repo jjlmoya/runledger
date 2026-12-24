@@ -8,6 +8,7 @@ from threading import Event
 from typing import Any
 
 from .artifacts import ArtifactStore
+from .cache import OriginRecords
 from .execution import execute_task
 from .model import Workflow
 from .storage import write_json
@@ -23,7 +24,7 @@ def new_result(name: str) -> dict[str, Any]:
 def run_parallel(
     workflow: Workflow, order: list[str], jobs: int, record: dict[str, Any],
     record_path: Path, run_dir: Path, cache: Path, artifacts: ArtifactStore,
-    *, use_cache: bool, restore: bool, candidates: dict[str, dict[str, Any]],
+    *, use_cache: bool, restore: bool, candidates: dict[str, dict[str, Any]], origins: OriginRecords,
     keep_going: bool = False,
 ) -> bool:
     pending = set(order)
@@ -59,7 +60,7 @@ def run_parallel(
                         future = pool.submit(
                             execute_task, workflow, task, dependencies, run_dir, cache,
                             artifacts, record["id"], result, use_cache=use_cache, restore=restore,
-                            resume_candidate=candidates.get(name), cancelled=cancelled,
+                            resume_candidate=candidates.get(name), cancelled=cancelled, origins=origins,
                         )
                         running[future] = placeholder
                 if not running:

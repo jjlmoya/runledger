@@ -6,6 +6,7 @@ import uuid
 from typing import Any
 
 from .artifacts import ArtifactStore
+from .cache import OriginRecords
 from .execution import execute_task
 from .model import Workflow, WorkflowError
 from .resume import load_candidates
@@ -30,6 +31,7 @@ def run_workflow(
         runs = storage / "runs"
         cache = storage / "cache"
         artifacts = ArtifactStore(storage)
+        origins = OriginRecords(workflow.root)
         runs.mkdir(exist_ok=True)
         cache.mkdir(exist_ok=True)
         run_id = uuid.uuid4().hex
@@ -48,7 +50,7 @@ def run_workflow(
             if jobs > 1 or keep_going:
                 success = run_parallel(
                     workflow, order, jobs, record, record_path, run_dir, cache, artifacts,
-                    use_cache=use_cache, restore=restore, candidates=candidates, keep_going=keep_going,
+                    use_cache=use_cache, restore=restore, candidates=candidates, keep_going=keep_going, origins=origins,
                 )
                 record["status"] = "succeeded" if success else "failed"
                 return record
@@ -61,7 +63,7 @@ def run_workflow(
                     execute_task(
                         workflow, task, previous, run_dir, cache, artifacts, run_id,
                         result, use_cache=use_cache, restore=restore,
-                        resume_candidate=candidates.get(name),
+                        resume_candidate=candidates.get(name), origins=origins,
                     )
                 finally:
                     write_json(record_path, record)

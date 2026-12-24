@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from .artifacts import ArtifactStore, capture_outputs, restore_outputs
-from .cache import CacheDecision, inspect_entry
+from .cache import CacheDecision, OriginRecords, inspect_entry
 from .fingerprint import digest_json, file_modes, hash_files, task_environment, task_snapshot
 from .model import Task, Workflow, WorkflowError
 from .process import run_process
@@ -22,6 +22,7 @@ def execute_task(
     run_dir: Path, cache: Path, artifacts: ArtifactStore, run_id: str,
     result: dict[str, Any], *, use_cache: bool, restore: bool,
     resume_candidate: dict[str, Any] | None = None, cancelled: Event | None = None,
+    origins: OriginRecords | None = None,
 ) -> dict[str, Any]:
     name = task.name
     started = time.monotonic()
@@ -55,7 +56,7 @@ def execute_task(
         elif not use_cache:
             decision = CacheDecision("forced")
         else:
-            decision = inspect_entry(entry, workflow, task, fingerprint=fingerprint)
+            decision = inspect_entry(entry, workflow, task, fingerprint=fingerprint, origins=origins)
         if (restore and decision.reason in ("missing_outputs", "changed_outputs")
                 and decision.record is not None):
             entry_record = decision.record
