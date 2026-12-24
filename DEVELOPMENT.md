@@ -48,7 +48,7 @@ La integración de GitHub ejecuta esta comprobación en cada sistema de su matri
 
 ## Pruebas de estrés
 
-El generador crea flujos temporales y compara los resultados con una referencia independiente. También comprueba la caché, la restauración y la invalidación tras cambiar entradas. En cada semilla ejecuta otra rama con un fallo deliberado, confirma qué tareas se omiten, reanuda las ramas recuperables y revisa una restauración prevista sin escritura.
+El generador crea flujos temporales y compara los resultados con una referencia independiente. También comprueba la caché, la restauración y la invalidación tras cambiar entradas. Al modificar la configuración de una sola tarea, contrasta la selección de tareas afectadas con el grafo generado, comprueba la previsión sin escritura y verifica la ejecución parcial. En cada semilla ejecuta otra rama con un fallo deliberado y un reintento, confirma qué tareas se omiten, revisa la salida de cada intento, reanuda las ramas recuperables y audita la restauración.
 
 ```sh
 python -m tools.soak --cases 100 --seed 1000 --jobs 4 --max-tasks 10
@@ -75,3 +75,9 @@ python -m tools.soak --cases 200 --seed 5000 --jobs 6 --max-tasks 20
 Después de añadir casos de fallo, el commit `c06c95f` volvió a superar esas 200 semillas en Python 3.11.10. Cada caso también comprueba tareas omitidas, reanudación, previsión de restauración y auditoría del historial.
 
 El commit `e7683a0` superó las 200 semillas 10000–10199 en macOS con Python 3.11.10, seis tareas simultáneas y hasta veinte tareas por flujo.
+
+El 24 de diciembre de 2026, la versión ampliada superó las semillas 12000–12024 en macOS con Python 3.11.10. Cada caso incluyó selección por cambios, verificación de entradas y registros de reintentos.
+
+```sh
+python -m tools.soak --cases 25 --seed 12000 --jobs 6 --max-tasks 15
+```

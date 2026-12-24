@@ -11,6 +11,8 @@ from pathlib import Path
 
 from runledger.engine import run_workflow
 from runledger.audit import audit_state
+from runledger.impact import select_affected
+from runledger.logs import attempt_log_ranges
 from runledger.maintenance import prune_artifacts
 from runledger.model import load_workflow
 from runledger.preview import preview_workflow
@@ -20,8 +22,9 @@ TASK_SCRIPT = """\
 import sys
 from pathlib import Path
 
-name, offset, *dependencies = sys.argv[1:]
-value = int(Path("value.txt").read_text()) + int(offset)
+name, *dependencies = sys.argv[1:]
+offset = int(Path("config", name + ".txt").read_text())
+value = int(Path("value.txt").read_text()) + offset
 value += sum(int(Path("out", dep + ".txt").read_text()) for dep in dependencies)
 Path("out").mkdir(exist_ok=True)
 Path("out", name + ".txt").write_text(str(value))
@@ -42,13 +45,16 @@ def run_case(seed: int, jobs: int, max_tasks: int) -> None:
         root = Path(directory).resolve()
         (root / "task.py").write_text(TASK_SCRIPT, encoding="utf-8")
         (root / "value.txt").write_text("1", encoding="utf-8")
+        (root / "config").mkdir()
+        for name, offset in offsets.items():
+            (root / "config" / f"{name}.txt").write_text(str(offset), encoding="utf-8")
         names = list(graph)
         rng.shuffle(names)
         tasks = {
             name: {
-                "argv": [sys.executable, "task.py", name, str(offsets[name]), *graph[name]],
+                "argv": [sys.executable, "task.py", name, *graph[name]],
                 "depends_on": graph[name],
-                "inputs": ["task.py", "value.txt", *(f"out/{dep}.txt" for dep in graph[name])],
+                "inputs": ["task.py", "value.txt", f"config/{name}.txt", *(f"out/{dep}.txt" for dep in graph[name])],
                 "outputs": [f"out/{name}.txt"],
                 "cache": True,
                 "timeout": 30,
@@ -97,12 +103,50 @@ def run_case(seed: int, jobs: int, max_tasks: int) -> None:
         if any(task["status"] != "succeeded" for task in updated["tasks"]):
             raise AssertionError(f"Expected invalidated cache: {updated}")
         check_values(2)
+        changed = rng.choice(list(graph))
+        offsets[changed] += rng.randint(1, 9)
+        changed_path = f"config/{changed}.txt"
+        (root / changed_path).write_text(str(offsets[changed]), encoding="utf-8")
+        expected_affected = {changed}
+        for name, dependencies in graph.items():
+            if expected_affected.intersection(dependencies):
+                expected_affected.add(name)
+        selection = select_affected(workflow, None, [changed_path])
+        selected = [task["name"] for task in selection["impact"]["tasks"]]
+        if set(selected) != expected_affected:
+            raise AssertionError(f"Affected tasks differ: {selected} vs {expected_affected}")
+        runs_dir = root / ".runledger" / "runs"
+        prior_runs = set(runs_dir.iterdir())
+        preview = preview_workflow(workflow, targets=selected)
+        if {task["name"] for task in preview} != set(workflow.plan(selected)) or set(runs_dir.iterdir()) != prior_runs:
+            raise AssertionError("Affected preview changed history or selected an incorrect plan")
+        partial = run_workflow(workflow, targets=selected, jobs=jobs)
+        statuses = {task["name"]: task["status"] for task in partial["tasks"]}
+        expected_statuses = {name: "succeeded" if name in expected_affected else "cached" for name in workflow.plan(selected)}
+        if partial["status"] != "succeeded" or statuses != expected_statuses:
+            raise AssertionError(f"Affected execution differs: {statuses} vs {expected_statuses}")
+        if verify_run(partial["id"], root, inputs=True)["status"] != "verified":
+            raise AssertionError("Affected execution failed input verification")
+        check_values(2)
         if prune_artifacts(root)["files"]:
             raise AssertionError("Referenced artifacts were marked for pruning")
 
         failure_root = root / "failure-case"
         failure_root.mkdir()
         failure_tasks = {
+            "transient": {
+                "argv": [sys.executable, "-c",
+                         "from pathlib import Path\n"
+                         "marker = Path('first')\n"
+                         "if not marker.exists():\n"
+                         "    marker.touch()\n"
+                         "    print('attempt 1', flush=True)\n"
+                         "    raise SystemExit(7)\n"
+                         "print('attempt 2', flush=True)\n"
+                         "Path('out').mkdir(exist_ok=True)\n"
+                         "Path('out/transient.txt').write_text('ok')\n"],
+                "outputs": ["out/transient.txt"], "cache": True, "retries": 1, "retry_codes": [7],
+            },
             "fail": {"argv": [sys.executable, "-c", "pass"], "inputs": ["gate.txt"]},
             "blocked": {
                 "argv": [sys.executable, "-c",
@@ -131,8 +175,16 @@ def run_case(seed: int, jobs: int, max_tasks: int) -> None:
         failed = run_workflow(failure_workflow, jobs=jobs, keep_going=True)
         statuses = {task["name"]: task["status"] for task in failed["tasks"]}
         if statuses != {"fail": "failed", "blocked": "skipped",
-                        "independent": "succeeded", "later": "succeeded"}:
+                        "independent": "succeeded", "later": "succeeded", "transient": "succeeded"}:
             raise AssertionError(f"Keep-going states are incorrect: {statuses}")
+        transient = next(task for task in failed["tasks"] if task["name"] == "transient")
+        if [attempt["status"] for attempt in transient["attempts"]] != ["failed", "succeeded"]:
+            raise AssertionError(f"Retry states are incorrect: {transient}")
+        stdout = (failure_root / ".runledger" / "runs" / failed["id"] / "transient.stdout").read_bytes()
+        for number in (1, 2):
+            start, end = attempt_log_ranges(transient, number)["stdout"]
+            if stdout[start:end].splitlines() != [f"attempt {number}".encode()]:
+                raise AssertionError(f"Retry output is incorrect for attempt {number}")
         blocked = next(task for task in failed["tasks"] if task["name"] == "blocked")
         if blocked.get("blocked_by") != ["fail"] or (failure_root / "out" / "blocked.txt").exists():
             raise AssertionError(f"Blocked task was executed: {blocked}")
@@ -142,7 +194,7 @@ def run_case(seed: int, jobs: int, max_tasks: int) -> None:
         (failure_root / "gate.txt").write_text("ready", encoding="utf-8")
         resumed = run_workflow(failure_workflow, jobs=jobs, resume=failed["id"], keep_going=True)
         resumed_statuses = {task["name"]: task["status"] for task in resumed["tasks"]}
-        if resumed["status"] != "succeeded" or resumed_statuses["independent"] != "resumed":
+        if resumed["status"] != "succeeded" or any(resumed_statuses[name] != "resumed" for name in ("independent", "transient")):
             raise AssertionError(f"Keep-going resume failed: {resumed_statuses}")
         if verify_run(resumed["id"], failure_root)["status"] != "verified":
             raise AssertionError("Resumed outputs failed verification")
@@ -151,7 +203,7 @@ def run_case(seed: int, jobs: int, max_tasks: int) -> None:
         preview = preview_workflow(failure_workflow, restore=True)
         preview_statuses = {task["name"]: task["status"] for task in preview}
         if preview_statuses != {"fail": "execute", "blocked": "deferred",
-                                "independent": "restorable", "later": "deferred"}:
+                                "independent": "restorable", "later": "deferred", "transient": "cached"}:
             raise AssertionError(f"Restore preview is incorrect: {preview_statuses}")
         restored = run_workflow(failure_workflow, jobs=jobs, restore=True)
         restored_statuses = {task["name"]: task["status"] for task in restored["tasks"]}
