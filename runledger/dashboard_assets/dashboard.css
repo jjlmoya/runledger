@@ -99,6 +99,9 @@ h2 { font-size: 23px; letter-spacing: -.9px; line-height: 1.15; margin-bottom: 0
 .log-empty, .log-note { margin: 8px 0 0; color: var(--muted); font-size: 11px; line-height: 1.45; }
 .history-panel .panel-heading { margin-bottom: 15px; }
 .history-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.auto-refresh { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 12px; cursor: pointer; }
+.auto-refresh input { accent-color: var(--green); }
+#auto-status:empty { display: none; }
 .verify-result:not(:empty) { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px; }
 .verify-result h3 { margin: 12px 0 4px; font-size: 13px; }
 .verify-result .impact-list { margin-top: 4px; }

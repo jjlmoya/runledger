@@ -35,6 +35,7 @@ Las prioridades pueden cambiar cuando las pruebas o el uso del ejemplo revelen u
 - [x] Consultar los registros de salida de un intento concreto mediante `logs --attempt`.
 - [x] Seleccionar los registros de un intento concreto en el panel local.
 - [x] Solicitar la cancelación de una ejecución activa desde otra terminal y reanudar sus resultados verificados.
+- [x] Actualizar automáticamente el historial del panel durante ejecuciones largas y conservar la selección.
 
 ## Criterios
 

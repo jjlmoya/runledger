@@ -21,6 +21,8 @@ let logRequest = 0;
 let comparisonRequest = 0;
 let impactRequest = 0;
 let verifyRequest = 0;
+let stateRequest = 0;
+let autoTimer = null;
 
 const changeLabels = {
   added: "Añadida", removed: "Eliminada", changed: "Cambió",
@@ -61,8 +63,8 @@ function duration(seconds) {
 }
 
 function runDuration(run) {
-  if (!run.started_at || !run.finished_at) return null;
-  return Math.max(0, (Date.parse(run.finished_at) - Date.parse(run.started_at)) / 1000);
+  if (!run.started_at || (!run.finished_at && run.status !== "running")) return null;
+  return Math.max(0, ((run.finished_at ? Date.parse(run.finished_at) : Date.now()) - Date.parse(run.started_at)) / 1000);
 }
 
 function dateLabel(value) {
@@ -286,6 +288,7 @@ function renderHistory(run) {
   }
   for (const item of runs) {
     const row = element("tr", item.id === run?.id ? "selected" : "");
+    row.dataset.runId = item.id;
     const id = element("td");
     const button = element("button", "run-link", item.id.slice(0, 8));
     button.type = "button";
@@ -359,7 +362,7 @@ function resetComparison() {
   updateCompareButton();
 }
 
-function renderCompareChoices() {
+function renderCompareChoices(preserveResult = false) {
   const before = byId("compare-before"), after = byId("compare-after");
   const previousBefore = before.value, previousAfter = after.value;
   for (const select of [before, after]) {
@@ -375,8 +378,9 @@ function renderCompareChoices() {
     before.value = runs.some((run) => run.id === previousBefore) ? previousBefore : runs[1].id;
     after.value = runs.some((run) => run.id === previousAfter) ? previousAfter : runs[0].id;
   }
-  resetComparison();
+  if (!preserveResult || previousBefore !== before.value || previousAfter !== after.value) resetComparison();
   if (runs.length < 2) {
+    byId("compare-result").replaceChildren();
     byId("compare-result").append(element("p", "log-empty", "Se necesitan al menos dos ejecuciones."));
   }
 }
@@ -491,10 +495,22 @@ function notice(message) {
   byId("notice").textContent = message;
 }
 
-async function load(preferred = null) {
+async function load(preferred = null, automatic = false) {
+  const request = ++stateRequest;
   const response = await fetch("/api/state");
   if (!response.ok) throw new Error("No se pudo cargar el historial.");
   const state = await response.json();
+  if (request !== stateRequest || (automatic && !byId("auto-refresh").checked)) return;
+  const oldRuns = runs;
+  const oldSelected = currentRun();
+  if (automatic && JSON.stringify(oldRuns) === JSON.stringify(state.runs)) {
+    renderMetrics(currentRun());
+    for (const row of byId("history").querySelectorAll("tr[data-run-id]")) {
+      const run = runs.find((item) => item.id === row.dataset.runId);
+      if (run?.status === "running") row.lastElementChild.textContent = duration(runDuration(run));
+    }
+    return;
+  }
   runs = state.runs;
   token = state.token || "";
   isDemo = state.can_run !== false;
@@ -510,10 +526,50 @@ async function load(preferred = null) {
   byId("footer").textContent = isDemo ? "Runledger · Datos de demostración locales" : "Runledger · Proyecto local de solo lectura";
   const wanted = preferred || selectedRun;
   selectedRun = runs.some((run) => run.id === wanted) ? wanted : runs[0]?.id;
-  resetVerification();
-  renderCompareChoices();
-  render();
+  const selectedChanged = JSON.stringify(oldSelected) !== JSON.stringify(currentRun());
+  if (!automatic || selectedChanged) resetVerification();
+  const ids = (items) => items.map((run) => run.id).join(",");
+  if (!automatic || ids(oldRuns) !== ids(runs)) renderCompareChoices(automatic);
+  if (automatic && oldRuns.some((run) =>
+    [byId("compare-before").value, byId("compare-after").value].includes(run.id) &&
+    JSON.stringify(run) !== JSON.stringify(runs.find((item) => item.id === run.id)))) resetComparison();
+  if (!automatic) {
+    render();
+  } else {
+    const active = document.activeElement;
+    const focusedRun = byId("history").contains(active) ? active.textContent : null;
+    const focusedTask = byId("stages").contains(active) ? active.dataset.name : null;
+    if (selectedChanged) {
+      const run = currentRun();
+      renderMetrics(run);
+      renderGraph(run);
+      renderDetail(run);
+    }
+    renderHistory(currentRun());
+    if (focusedRun) Array.from(byId("history").querySelectorAll("button")).find((item) => item.textContent === focusedRun)?.focus({preventScroll: true});
+    if (focusedTask) Array.from(byId("stages").querySelectorAll(".node")).find((item) => item.dataset.name === focusedTask)?.focus({preventScroll: true});
+  }
 }
+
+function scheduleAutoRefresh() {
+  clearTimeout(autoTimer);
+  const enabled = byId("auto-refresh").checked;
+  byId("auto-status").textContent = enabled ? "El historial se actualiza cada 3 segundos mientras esta pestaña está visible." : "";
+  if (!enabled || document.hidden) return;
+  autoTimer = setTimeout(async () => {
+    try {
+      await load(null, true);
+    } catch (error) {
+      if (byId("auto-refresh").checked) byId("auto-status").textContent = "No se pudo actualizar. Se volverá a intentar.";
+      autoTimer = setTimeout(scheduleAutoRefresh, 3000);
+      return;
+    }
+    scheduleAutoRefresh();
+  }, 3000);
+}
+
+byId("auto-refresh").addEventListener("change", scheduleAutoRefresh);
+document.addEventListener("visibilitychange", scheduleAutoRefresh);
 
 byId("verify-button").addEventListener("click", requestVerification);
 byId("impact-form").addEventListener("submit", (event) => {

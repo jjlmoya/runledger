@@ -70,8 +70,10 @@
           <span id="run-count" class="run-tag">—</span>
           <button id="verify-button" class="secondary" type="button" disabled>Verificar archivos</button>
           <button id="refresh" class="secondary" type="button">Actualizar</button>
+          <label class="auto-refresh"><input id="auto-refresh" type="checkbox"> Actualizar automáticamente</label>
         </div>
       </div>
+      <p id="auto-status" class="log-note" role="status" aria-live="polite"></p>
       <div class="table-wrap">
         <table>
           <thead><tr><th>Ejecución</th><th>Inicio</th><th>Estado</th><th>Tareas</th><th>Duración</th></tr></thead>
