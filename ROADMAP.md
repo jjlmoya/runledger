@@ -29,6 +29,7 @@ Las prioridades pueden cambiar cuando las pruebas o el uso del ejemplo revelen u
 - [x] Verificar opcionalmente las entradas actuales de una ejecución con `verify --inputs`.
 - [x] Verificar entradas y salidas desde el panel local sin ejecutar tareas.
 - [x] Ejecutar tareas afectadas por rutas o cambios de Git y registrar la selección.
+- [x] Prever la misma selección de tareas sin ejecutar comandos ni crear estado local.
 
 ## Criterios
 

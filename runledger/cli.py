@@ -12,7 +12,7 @@ from .audit import audit_state
 from .attempts import display_attempts
 from .compare import compare_runs
 from .engine import run_workflow
-from .impact import analyze_impact, git_changed_paths
+from .impact import analyze_impact, git_changed_paths, select_affected
 from .logs import follow_task_log, task_log_paths
 from .storage import history, show_run
 from .model import WorkflowError, load_workflow
@@ -41,15 +41,14 @@ def _parser() -> argparse.ArgumentParser:
             sub.add_argument("--jobs", type=int, default=1, help="Máximo de tareas simultáneas")
             sub.add_argument("--keep-going", action="store_true", help="Continuar las tareas independientes tras un fallo")
             sub.add_argument("--explain", action="store_true", help="Explicar las decisiones de caché")
-            sub.add_argument("--affected", action="append", metavar="RUTA", help="Ejecutar tareas afectadas por esta ruta; se puede repetir")
-            sub.add_argument("--git", action="store_true", help="Seleccionar tareas según cambios locales de Git")
-            sub.add_argument("--base", help="Seleccionar tareas según cambios respecto a una referencia Git")
+            _selection_arguments(sub)
     sub = commands.add_parser("preview", help="Prever la reutilización sin ejecutar tareas")
     sub.add_argument("workflow", help="Archivo JSON del flujo")
     sub.add_argument("targets", nargs="*", help="Tareas finales, opcionales")
     sub.add_argument("--json", action="store_true")
     sub.add_argument("--restore", action="store_true", help="Prever la restauración de artefactos")
     sub.add_argument("--resume", help="Prever la reanudación de una ejecución fallida")
+    _selection_arguments(sub)
     sub = commands.add_parser("impact", help="Consultar tareas afectadas por cambios de archivos")
     sub.add_argument("workflow", help="Archivo JSON del flujo")
     sub.add_argument("paths", nargs="*", help="Rutas relativas al proyecto que cambiaron")
@@ -104,6 +103,12 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _selection_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--affected", action="append", metavar="RUTA", help="Seleccionar tareas afectadas por esta ruta; se puede repetir")
+    parser.add_argument("--git", action="store_true", help="Seleccionar tareas según cambios locales de Git")
+    parser.add_argument("--base", help="Seleccionar tareas según cambios respecto a una referencia Git")
+
+
 def _json(value: object) -> None:
     print(json.dumps(value, ensure_ascii=False, indent=2))
 
@@ -132,10 +137,20 @@ def main(argv: list[str] | None = None) -> int:
             print(files("runledger").joinpath("workflow.schema.json").read_text(encoding="utf-8"), end="")
             return 0
         if args.command == "preview":
-            result = preview_workflow(load_workflow(args.workflow), args.targets, restore=args.restore, resume=args.resume)
+            workflow = load_workflow(args.workflow)
+            selection = select_affected(workflow, args.targets, args.affected, git=args.git, base=args.base)
+            targets = [task["name"] for task in selection["impact"]["tasks"]] if selection is not None else args.targets
+            if selection is not None and not targets:
+                if args.resume:
+                    load_candidates(args.resume, workflow.root)
+                result = []
+            else:
+                result = preview_workflow(workflow, targets, restore=args.restore, resume=args.resume)
             if args.json:
                 _json(result)
             else:
+                if selection is not None and not result:
+                    print("Ninguna tarea afectada")
                 for task in result:
                     print(f"{task['name']}: {task['status']} ({task['reason']})")
             return 1 if any(task["status"] == "blocked" for task in result) else 0
@@ -182,18 +197,13 @@ def main(argv: list[str] | None = None) -> int:
                     print("\n".join(order))
                 return 0
             targets = args.targets
-            selection = None
-            if args.affected or args.git or args.base is not None:
+            selection = select_affected(workflow, args.targets, args.affected, git=args.git, base=args.base)
+            if selection is not None:
                 if args.jobs < 1:
                     raise WorkflowError("jobs debe ser un entero positivo")
                 if args.no_cache and (args.restore or args.resume):
                     raise WorkflowError("No se puede restaurar ni reanudar con la caché desactivada")
-                paths = list(args.affected or [])
-                if args.git or args.base is not None:
-                    paths.extend(git_changed_paths(workflow.root, args.base))
-                impact = analyze_impact(workflow, paths, args.targets)
-                selection = {"impact": impact, "scope": args.targets or [],
-                             "git": args.git or args.base is not None, "base": args.base}
+                impact = selection["impact"]
                 targets = [task["name"] for task in impact["tasks"]]
                 if not targets:
                     if args.resume:

@@ -214,6 +214,15 @@ python -m runledger run examples/basic/workflow.json --git --explain
 
 Puedes repetir `--affected` y combinarlo con Git. Los nombres de tareas anteriores a las opciones limitan el análisis a esos objetivos y sus dependencias. La ejecución incluye los requisitos previos de las tareas seleccionadas, que pueden ejecutarse si no tienen un resultado válido en caché. Si no hay tareas afectadas, el comando termina sin crear una ejecución. La selección y sus motivos quedan guardados en el historial cuando se ejecuta el flujo.
 
+Para revisar esa misma selección sin ejecutar comandos ni crear estado local, usa `preview`.
+
+~~~sh
+python -m runledger preview examples/basic/workflow.json report --affected process.py
+python -m runledger preview examples/basic/workflow.json --base origin/main --json
+~~~
+
+La vista previa incluye los requisitos previos. Una tarea puede aparecer como `deferred` si su resultado depende de una tarea que aún debe ejecutarse.
+
 En el panel, **Impacto de cambios** permite consultar rutas manualmente o detectarlas con Git. En la demostración puedes probar rutas como `measurements.csv`.
 En un proyecto configurado también puedes comparar con una referencia Git desde el panel.
 

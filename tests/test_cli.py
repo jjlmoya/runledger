@@ -147,6 +147,25 @@ class CliTests(unittest.TestCase):
         self.assertEqual(self.cli("run", self.manifest, "--affected", "../outside").returncode, 2)
         self.assertEqual(self.cli("run", self.manifest, "--affected", "unrelated", "--jobs", "0").returncode, 2)
 
+    def test_preview_affected_is_read_only_and_matches_run_selection(self):
+        (self.root / "source").write_text("data")
+        command = [sys.executable, "-c", "raise SystemExit('must not run')"]
+        self.manifest.write_text(json.dumps({"tasks": {
+            "setup": {"argv": command},
+            "build": {"argv": command, "depends_on": ["setup"], "inputs": ["source"]},
+            "report": {"argv": command, "depends_on": ["build"]},
+            "other": {"argv": command},
+        }}))
+        result = self.cli("preview", self.manifest, "--affected", "source", "--json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual([task["name"] for task in json.loads(result.stdout)], ["setup", "build", "report"])
+        limited = self.cli("preview", self.manifest, "build", "--affected", "source", "--json")
+        self.assertEqual([task["name"] for task in json.loads(limited.stdout)], ["setup", "build"])
+        empty = self.cli("preview", self.manifest, "--affected", "other-file", "--json")
+        self.assertEqual(json.loads(empty.stdout), [])
+        self.assertEqual(self.cli("preview", self.manifest, "--affected", "../outside").returncode, 2)
+        self.assertFalse((self.root / ".runledger").exists())
+
     @unittest.skipUnless(shutil.which("git"), "Git no está instalado")
     def test_run_affected_from_git_and_reference(self):
         def git(*args):
@@ -165,6 +184,10 @@ class CliTests(unittest.TestCase):
         empty = self.cli("run", self.manifest, "--git", "--json")
         self.assertEqual(json.loads(empty.stdout)["status"], "no_tasks")
         (self.root / "source").write_text("second")
+        preview = self.cli("preview", self.manifest, "--base", base, "--json")
+        self.assertEqual(preview.returncode, 0, preview.stderr)
+        self.assertEqual([task["name"] for task in json.loads(preview.stdout)], ["build"])
+        self.assertFalse((self.root / ".runledger").exists())
         result = self.cli("run", self.manifest, "--base", base, "--json")
         self.assertEqual(result.returncode, 0, result.stderr)
         record = json.loads(result.stdout)

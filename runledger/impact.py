@@ -39,6 +39,18 @@ def analyze_impact(workflow: Workflow, paths: list[str],
             "tasks": results}
 
 
+def select_affected(workflow: Workflow, targets: list[str] | None, paths: list[str] | None,
+                    *, git: bool = False, base: str | None = None) -> dict[str, Any] | None:
+    """Resolve the same change selection for execution and read-only previews."""
+    if not paths and not git and base is None:
+        return None
+    changed = list(paths or [])
+    if git or base is not None:
+        changed.extend(git_changed_paths(workflow.root, base))
+    return {"impact": analyze_impact(workflow, changed, targets), "scope": targets or [],
+            "git": git or base is not None, "base": base}
+
+
 def git_changed_paths(root: Path, base: str | None = None) -> list[str]:
     """Read changed paths, optionally comparing the working tree with a Git revision."""
     def git(*args: str) -> bytes:
