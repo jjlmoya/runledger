@@ -63,6 +63,7 @@ class Task:
     retries: int = 0
     retry_delay: float = 0
     retry_codes: tuple[int, ...] | None = None
+    total_timeout: float | None = None
 
 
 @dataclass(frozen=True)
@@ -177,7 +178,7 @@ def load_workflow(filename: str | Path) -> Workflow:
         raise WorkflowError("'tasks' debe ser un objeto no vacío", code="invalid_structure", location="/tasks")
 
     tasks: dict[str, Task] = {}
-    allowed = {"argv", "depends_on", "inputs", "outputs", "env", "cache", "timeout", "retries", "retry_delay", "retry_codes"}
+    allowed = {"argv", "depends_on", "inputs", "outputs", "env", "cache", "timeout", "retries", "retry_delay", "retry_codes", "total_timeout"}
     task_names: set[str] = set()
     for name, raw in raw_tasks.items():
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", name):
@@ -216,6 +217,13 @@ def load_workflow(filename: str | Path) -> Workflow:
             or not 0 < timeout < float("inf")
         ):
             raise WorkflowError(f"{name}.timeout debe ser un número positivo finito", code="invalid_timeout", location=_pointer("tasks", name, "timeout"))
+        total_timeout = raw.get("total_timeout")
+        if total_timeout is not None and (
+            isinstance(total_timeout, bool) or not isinstance(total_timeout, (int, float))
+            or not 0 < total_timeout <= sys.float_info.max
+        ):
+            raise WorkflowError(f"{name}.total_timeout debe ser un número positivo finito",
+                                code="invalid_total_timeout", location=_pointer("tasks", name, "total_timeout"))
         retries = raw.get("retries", 0)
         if (isinstance(retries, bool) or not isinstance(retries, (int, float))
                 or not 0 <= retries <= 10 or int(retries) != retries):
@@ -233,7 +241,7 @@ def load_workflow(filename: str | Path) -> Workflow:
             ) or len(set(codes)) != len(codes)):
                 raise WorkflowError(f"{name}.retry_codes debe contener códigos enteros distintos y no nulos", code="invalid_retry_codes", location=_pointer("tasks", name, "retry_codes"))
             codes = tuple(sorted(int(code) for code in codes))
-        tasks[name] = Task(name, argv, depends, inputs, outputs, env, cache, timeout, int(retries), retry_delay, codes)
+        tasks[name] = Task(name, argv, depends, inputs, outputs, env, cache, timeout, int(retries), retry_delay, codes, total_timeout)
 
     workflow = Workflow(path.parent, tasks, path.name, hashlib.sha256(raw_bytes).hexdigest())
     owners: dict[str, str] = {}

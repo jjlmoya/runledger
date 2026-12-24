@@ -142,6 +142,16 @@ class WorkflowTests(unittest.TestCase):
             with self.subTest(value=value):
                 self.assertEqual(self.load({"a": {"argv": ["a"], "retries": value}}).tasks["a"].retries, value)
 
+    def test_validates_total_timeout(self):
+        for value in (True, 0, -1, "1", float("nan"), float("inf")):
+            with self.subTest(value=value), self.assertRaises(WorkflowError) as raised:
+                self.load({"a": {"argv": ["a"], "total_timeout": value}})
+            self.assertEqual(raised.exception.code, "invalid_total_timeout")
+            self.assertEqual(raised.exception.location, "/tasks/a/total_timeout")
+        for value in (None, 0.25, 30):
+            with self.subTest(value=value):
+                self.assertEqual(self.load({"a": {"argv": ["a"], "total_timeout": value}}).tasks["a"].total_timeout, value)
+
     def test_validates_retry_delay(self):
         for value in (True, -1, 3601, "1", None, float("nan"), float("inf")):
             with self.subTest(value=value), self.assertRaises(WorkflowError) as raised:

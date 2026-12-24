@@ -154,6 +154,50 @@ class EngineTests(unittest.TestCase):
         self.assertEqual([a["status"] for a in task["attempts"]], ["timeout", "timeout"])
         self.assertIn("Tiempo límite agotado", task["error"])
 
+    def test_total_timeout_stops_running_attempt_and_prevents_retries(self):
+        workflow = self.workflow({"slow": {"argv": [sys.executable, "-c", "import time; time.sleep(20)"],
+                                           "total_timeout": 0.15, "timeout": 10, "retries": 3}})
+        task = run_workflow(workflow)["tasks"][0]
+        self.assertEqual(task["status"], "failed")
+        self.assertIn("Tiempo límite total agotado", task["error"])
+        self.assertEqual([attempt["status"] for attempt in task["attempts"]], ["timeout"])
+        self.assertEqual(task["provenance"]["total_timeout"], 0.15)
+
+    def test_total_timeout_limits_retry_delay(self):
+        workflow = self.workflow({"fail": {"argv": [sys.executable, "-c", "raise SystemExit(2)"],
+                                           "total_timeout": 0.15, "retries": 3, "retry_delay": 30}})
+        with patch("runledger.execution.run_process", return_value=2) as process:
+            task = run_workflow(workflow)["tasks"][0]
+        self.assertEqual(process.call_count, 1)
+        self.assertEqual(task["status"], "failed")
+        self.assertIn("Tiempo límite total agotado", task["error"])
+        self.assertEqual([attempt["status"] for attempt in task["attempts"]], ["failed"])
+        self.assertLess(task["elapsed_seconds"], 5)
+
+    def test_total_timeout_allows_recovery_and_changes_cache_key(self):
+        script = "from pathlib import Path; Path('out').write_text('ok')"
+        config = {"argv": [sys.executable, "-c", script], "outputs": ["out"], "cache": True,
+                  "total_timeout": 10, "retries": 1}
+        workflow = self.workflow({"build": config})
+        with patch("runledger.execution.run_process", side_effect=[2, 0]):
+            (self.root / "out").write_text("ok")
+            first = run_workflow(workflow)["tasks"][0]
+        self.assertEqual([attempt["status"] for attempt in first["attempts"]], ["failed", "succeeded"])
+        self.assertEqual(run_workflow(workflow)["tasks"][0]["status"], "cached")
+        config["total_timeout"] = 20
+        second = run_workflow(self.workflow({"build": config}))["tasks"][0]
+        self.assertEqual(second["status"], "succeeded")
+        self.assertNotEqual(first["fingerprint"], second["fingerprint"])
+
+    def test_total_timeout_preserves_cancellation_during_retry_delay(self):
+        workflow = self.workflow({"fail": {"argv": [sys.executable, "-c", "raise SystemExit(2)"],
+                                           "total_timeout": 10, "retries": 1, "retry_delay": 30}})
+        with patch("runledger.execution.run_process", return_value=2), \
+             patch("runledger.control.Cancellation.wait", return_value=True) as wait:
+            task = run_workflow(workflow, jobs=2)["tasks"][0]
+        self.assertEqual(task["status"], "interrupted")
+        self.assertLessEqual(wait.call_args.args[0], 10)
+
     def test_retries_stop_when_inputs_change(self):
         (self.root / "source").write_text("before")
         script = "from pathlib import Path; Path('source').write_text('after'); raise SystemExit(3)"

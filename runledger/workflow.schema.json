@@ -35,6 +35,7 @@
         },
         "cache": {"type": "boolean"},
         "timeout": {"type": ["number", "null"], "exclusiveMinimum": 0},
+        "total_timeout": {"type": ["number", "null"], "exclusiveMinimum": 0, "maximum": 1.7976931348623157e308},
         "retries": {"type": "integer", "minimum": 0, "maximum": 10},
         "retry_delay": {"type": "number", "minimum": 0, "maximum": 3600},
         "retry_codes": {

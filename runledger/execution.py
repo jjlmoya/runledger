@@ -19,6 +19,10 @@ from .storage import write_json
 from .resume import matches
 
 
+class TaskDeadlineExceeded(Exception):
+    """The task exhausted its combined execution and retry budget."""
+
+
 def execute_task(
     workflow: Workflow, task: Task, previous: dict[str, dict[str, Any]],
     run_dir: Path, cache: Path, artifacts: ArtifactStore, run_id: str,
@@ -47,6 +51,7 @@ def execute_task(
             "platform": snapshot["platform"],
             "outputs": list(task.outputs),
             "timeout": task.timeout,
+            **({"total_timeout": task.total_timeout} if task.total_timeout is not None else {}),
             "retries": task.retries,
             "retry_delay": task.retry_delay,
             **({"retry_codes": list(task.retry_codes)} if task.retry_codes is not None else {}),
@@ -97,16 +102,33 @@ def execute_task(
             result["stderr"] = stderr_path.name
             if task.retries:
                 result["attempts"] = []
+            deadline = (time.monotonic() + task.total_timeout) if task.total_timeout is not None else None
+
+            def remaining_budget() -> float | None:
+                if deadline is None:
+                    return None
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise TaskDeadlineExceeded()
+                return remaining
+
             with stdout_path.open("wb") as stdout, stderr_path.open("wb") as stderr:
                 for attempt in range(1, task.retries + 2):
                     if attempt > 1:
                         check_snapshot()
                         if task.retry_delay:
+                            remaining = remaining_budget()
+                            delay = task.retry_delay if remaining is None else min(task.retry_delay, remaining)
                             if cancelled is None:
-                                time.sleep(task.retry_delay)
-                            elif cancelled.wait(task.retry_delay):
+                                time.sleep(delay)
+                            elif cancelled.wait(delay):
                                 raise RunCancelled()
+                            if remaining is not None and remaining <= task.retry_delay:
+                                raise TaskDeadlineExceeded()
                             check_snapshot()
+                    remaining = remaining_budget()
+                    budget_limited = remaining is not None and (task.timeout is None or remaining <= task.timeout)
+                    attempt_timeout = remaining if budget_limited else task.timeout
                     log_start = {"stdout": os.fstat(stdout.fileno()).st_size,
                                  "stderr": os.fstat(stderr.fileno()).st_size} if task.retries else {}
                     attempt_started = time.monotonic()
@@ -123,10 +145,12 @@ def execute_task(
                     try:
                         returncode = run_process(
                             task.argv, cwd=workflow.root, env=env, stdout=stdout, stderr=stderr,
-                            timeout=task.timeout, cancelled=cancelled,
+                            timeout=attempt_timeout, cancelled=cancelled,
                         )
                     except subprocess.TimeoutExpired:
                         record_attempt("timeout", None)
+                        if budget_limited:
+                            raise TaskDeadlineExceeded()
                         if attempt > task.retries:
                             raise
                         continue
@@ -148,6 +172,8 @@ def execute_task(
                 write_json(entry, {"run_id": run_id, "outputs": result["outputs"], "modes": modes})
     except RunCancelled as exc:
         result.update(status="interrupted", error=str(exc))
+    except TaskDeadlineExceeded:
+        result.update(status="failed", error=f"Tiempo límite total agotado ({task.total_timeout:g} s)")
     except subprocess.TimeoutExpired:
         detail = f" ({task.timeout:g} s)" if task.timeout is not None else ""
         result.update(status="failed", error="Tiempo límite agotado" + detail)
