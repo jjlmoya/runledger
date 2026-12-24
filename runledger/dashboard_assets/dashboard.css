@@ -97,6 +97,7 @@ h2 { font-size: 23px; letter-spacing: -.9px; line-height: 1.15; margin-bottom: 0
 .log-stream h4 { margin: 0 0 6px; color: var(--muted); font-size: 10px; letter-spacing: .7px; text-transform: uppercase; }
 .log-stream pre { max-height: 220px; overflow: auto; margin: 0; padding: 10px; border-radius: 8px; background: #f4f6f2; color: #29372e; font: 11px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
 .log-empty, .log-note { margin: 8px 0 0; color: var(--muted); font-size: 11px; line-height: 1.45; }
+.log-note:empty { display: none; }
 .history-panel .panel-heading { margin-bottom: 15px; }
 .history-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .auto-refresh { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 12px; cursor: pointer; }

@@ -23,6 +23,8 @@ let impactRequest = 0;
 let verifyRequest = 0;
 let stateRequest = 0;
 let autoTimer = null;
+let refreshVisibleLogs = null;
+let logView = null;
 
 const changeLabels = {
   added: "Añadida", removed: "Eliminada", changed: "Cambió",
@@ -164,6 +166,8 @@ function renderGraph(run) {
 
 function renderDetail(run) {
   const detail = byId("task-detail");
+  rememberLogScroll(detail.querySelector(".task-logs"));
+  refreshVisibleLogs = null;
   detail.replaceChildren();
   const task = run?.tasks.find((item) => item.name === selectedTask);
   if (!task) {
@@ -199,7 +203,24 @@ function renderDetail(run) {
   showTaskLogs(run, task, detail);
 }
 
-function showTaskLogs(run, task, detail, attempt = null) {
+function rememberLogScroll(panel) {
+  if (!panel || !logView) return;
+  for (const output of panel.querySelectorAll("pre[data-stream]")) {
+    logView.positions.set(output.dataset.stream, {
+      top: output.scrollTop, left: output.scrollLeft,
+      bottom: output.scrollHeight - output.clientHeight - output.scrollTop <= 4,
+    });
+  }
+}
+
+function showTaskLogs(run, task, detail, attempt = undefined) {
+  const key = run.id + ":" + task.name;
+  if (!logView || logView.key !== key) logView = {key, attempt: null, positions: new Map()};
+  if (attempt === undefined) attempt = logView.attempt;
+  if (attempt !== logView.attempt) {
+    logView.attempt = attempt;
+    logView.positions.clear();
+  }
   const panel = element("section", "task-logs");
   panel.setAttribute("aria-label", "Salida guardada de la tarea");
   function header() {
@@ -218,60 +239,75 @@ function showTaskLogs(run, task, detail, attempt = null) {
       }
       select.value = attempt === null ? "" : String(attempt);
       select.addEventListener("change", () => {
+        rememberLogScroll(panel);
         panel.remove();
         showTaskLogs(run, task, detail, select.value ? Number(select.value) : null);
       });
       label.append(select);
       heading.append(label);
     }
-    return heading;
-  }
-  panel.append(header(), element("p", "log-empty", "Cargando registros…"));
-  detail.append(panel);
-  const request = ++logRequest;
-  const params = new URLSearchParams({run: run.id, task: task.name});
-  if (attempt !== null) params.set("attempt", String(attempt));
-  fetch("/api/logs?" + params.toString()).then(async (response) => {
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.error || "No se pudieron cargar los registros.");
-    if (!panel.isConnected || request !== logRequest) return;
-    panel.replaceChildren(header());
-    if (result.status === "running") {
+    if (task.status === "running") {
       const refresh = element("button", "secondary", "Actualizar salida");
       refresh.type = "button";
-      refresh.addEventListener("click", () => {
-        panel.remove();
-        showTaskLogs(run, task, detail, attempt);
-      });
-      panel.append(refresh, element("p", "log-note", "La tarea sigue en curso. Puedes actualizar esta salida."));
-    } else if (task.status === "running") {
-      panel.append(element("p", "log-note", "La tarea terminó. Actualiza el historial para ver su estado final."));
+      refresh.addEventListener("click", () => fetchLogs());
+      heading.append(refresh);
     }
-    if (!result.streams.length) {
-      const message = task.status === "cached"
-        ? "Resultado reutilizado de caché; no hay salida nueva."
-        : result.status === "running" ? "Los registros todavía no están disponibles."
-        : "No hay salida guardada para esta tarea en esta ejecución.";
-      panel.append(element("p", "log-empty", message));
-      return;
-    }
-    for (const stream of result.streams) {
-      const block = element("section", "log-stream");
-      block.append(element("h4", "", stream.name === "stderr" ? "Errores" : "Salida estándar"));
-      const output = element("pre");
-      output.setAttribute("aria-label", stream.name === "stderr" ? "stderr" : "stdout");
-      output.textContent = stream.text || "(Sin salida)";
-      block.append(output);
-      if (stream.truncated) {
-        block.append(element("p", "log-note", "Se muestran los últimos 64 KB de la selección."));
+    return heading;
+  }
+  const content = element("div", "log-content");
+  const feedback = element("p", "log-note");
+  content.append(element("p", "log-empty", "Cargando registros…"));
+  panel.append(header(), feedback, content);
+  detail.append(panel);
+  const params = new URLSearchParams({run: run.id, task: task.name});
+  if (attempt !== null) params.set("attempt", String(attempt));
+  let pending = false, previous = null;
+  async function fetchLogs(automatic = false) {
+    if (pending || !panel.isConnected) return;
+    pending = true;
+    const request = ++logRequest;
+    try {
+      const response = await fetch("/api/logs?" + params.toString());
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "No se pudieron cargar los registros.");
+      if (!panel.isConnected || request !== logRequest || (automatic && !byId("auto-refresh").checked)) return;
+      feedback.textContent = result.status === "running" ? "La tarea sigue en curso."
+        : task.status === "running" ? "La tarea terminó. Actualiza el historial para ver su estado final." : "";
+      const signature = JSON.stringify(result);
+      if (signature === previous) return;
+      previous = signature;
+      rememberLogScroll(panel);
+      content.replaceChildren();
+      if (!result.streams.length) {
+        const message = task.status === "cached" ? "Resultado reutilizado de caché; no hay salida nueva."
+          : result.status === "running" ? "Los registros todavía no están disponibles."
+          : "No hay salida guardada para esta tarea en esta ejecución.";
+        content.append(element("p", "log-empty", message));
       }
-      panel.append(block);
+      for (const stream of result.streams) {
+        const block = element("section", "log-stream");
+        block.append(element("h4", "", stream.name === "stderr" ? "Errores" : "Salida estándar"));
+        const output = element("pre");
+        output.dataset.stream = stream.name;
+        output.setAttribute("aria-label", stream.name === "stderr" ? "stderr" : "stdout");
+        output.textContent = stream.text || "(Sin salida)";
+        block.append(output);
+        if (stream.truncated) block.append(element("p", "log-note", "Se muestran los últimos 64 KB de la selección."));
+        content.append(block);
+        const position = logView?.key === key ? logView.positions.get(stream.name) : null;
+        if (position) {
+          output.scrollTop = position.bottom ? output.scrollHeight : position.top;
+          output.scrollLeft = position.left;
+        }
+      }
+    } catch (error) {
+      if (panel.isConnected && request === logRequest) feedback.textContent = error.message;
+    } finally {
+      pending = false;
     }
-  }).catch((error) => {
-    if (!panel.isConnected || request !== logRequest) return;
-    panel.replaceChildren(header(),
-      element("p", "log-empty", error.message));
-  });
+  }
+  refreshVisibleLogs = task.status === "running" ? () => fetchLogs(true) : null;
+  fetchLogs();
 }
 
 function renderHistory(run) {
@@ -559,6 +595,7 @@ function scheduleAutoRefresh() {
   autoTimer = setTimeout(async () => {
     try {
       await load(null, true);
+      await refreshVisibleLogs?.();
     } catch (error) {
       if (byId("auto-refresh").checked) byId("auto-status").textContent = "No se pudo actualizar. Se volverá a intentar.";
       autoTimer = setTimeout(scheduleAutoRefresh, 3000);

@@ -18,7 +18,7 @@ function fixture() {
     return elements.get(id);
   };
   const document = {getElementById: element, addEventListener() {}, hidden: false, activeElement: null};
-  const context = vm.createContext({document, calls, console,
+  const context = vm.createContext({document, calls, console, URLSearchParams,
     fetch: () => new Promise(() => {}),
     setTimeout: (callback, delay) => {const id = ++timerId; timers.set(id, {callback, delay}); return id;},
     clearTimeout: (id) => timers.delete(id),
@@ -57,6 +57,50 @@ test("automatic refresh preserves selection and avoids rebuilding unchanged deta
   f.calls.length = 0;
   await f.evaluate("load(null, true)");
   assert.ok(f.calls.includes("graph") && f.calls.includes("detail"));
+});
+
+test("live logs preserve scroll position and follow the end only when already there", async () => {
+  const f = fixture();
+  class Element {
+    constructor(tag) {
+      this.tag = tag; this.children = []; this.dataset = {}; this.isConnected = true;
+      this.scrollTop = 0; this.scrollLeft = 0; this.scrollHeight = 500; this.clientHeight = 100;
+    }
+    append(...items) {this.children.push(...items);}
+    replaceChildren(...items) {this.children = items;}
+    setAttribute() {}
+    addEventListener() {}
+    querySelectorAll() {
+      return this.children.flatMap((child) => child instanceof Element
+        ? [...(child.tag === "pre" && child.dataset.stream ? [child] : []), ...child.querySelectorAll()]
+        : []);
+    }
+  }
+  f.document.createElement = (tag) => new Element(tag);
+  f.element("auto-refresh").checked = true;
+  let text = "first";
+  f.context.fetch = async () => ({ok: true, json: async () => ({status: "running", streams: [{name: "stdout", text}]})});
+  const detail = new Element("div");
+  f.context.detail = detail;
+  f.evaluate('showTaskLogs({id: "run"}, {name: "task", status: "running"}, detail)');
+  await new Promise(setImmediate);
+  let output = detail.querySelectorAll()[0];
+  assert.equal(output.textContent, "first");
+  output.scrollTop = 120; output.scrollLeft = 7;
+  text = "second";
+  await f.evaluate("refreshVisibleLogs()");
+  output = detail.querySelectorAll()[0];
+  assert.equal(output.textContent, "second");
+  assert.equal(output.scrollTop, 120);
+  assert.equal(output.scrollLeft, 7);
+  output.scrollTop = 400;
+  text = "third";
+  await f.evaluate("refreshVisibleLogs()");
+  output = detail.querySelectorAll()[0];
+  assert.equal(output.scrollTop, 500);
+  const previous = output;
+  await f.evaluate("refreshVisibleLogs()");
+  assert.equal(detail.querySelectorAll()[0], previous);
 });
 
 test("polling pauses when hidden or disabled and ignores an in-flight response", async () => {

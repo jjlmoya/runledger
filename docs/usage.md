@@ -42,7 +42,7 @@ Si usas `--root` junto con `--workflow`, ambos deben señalar el mismo directori
 
 El panel muestra las 30 ejecuciones más recientes. Usa «Actualizar» para incorporar ejecuciones realizadas desde la terminal. El servidor escucha únicamente en la interfaz local y no ejecuta comandos en este modo.
 
-Activa **Actualizar automáticamente** para consultar el historial cada tres segundos mientras la pestaña esté visible. La selección de ejecución y tarea se conserva cuando sigue disponible. Desactívalo para detener las consultas. La salida de una tarea en curso se puede actualizar desde su sección de registros.
+Activa **Actualizar automáticamente** para consultar el historial y la salida de la tarea seleccionada en curso cada tres segundos mientras la pestaña esté visible. La selección se conserva cuando sigue disponible. Los registros siguen el final de la salida si estás al final y mantienen tu posición si estás leyendo líneas anteriores. Desactívalo para detener las consultas. También puedes actualizar la salida manualmente desde la sección de registros.
 
 Selecciona una ejecución en el historial y pulsa **Verificar archivos** para comparar sus entradas y salidas con los archivos actuales. El panel indica cuáles cambiaron, faltan o no pudieron leerse. La comprobación es de solo lectura y puede tardar según el tamaño de los archivos.
 
