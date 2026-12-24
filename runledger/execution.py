@@ -45,6 +45,7 @@ def execute_task(
             "timeout": task.timeout,
             "retries": task.retries,
             "retry_delay": task.retry_delay,
+            **({"retry_codes": list(task.retry_codes)} if task.retry_codes is not None else {}),
         }
 
         def check_snapshot() -> None:
@@ -123,7 +124,7 @@ def execute_task(
                             "returncode": returncode,
                             "elapsed_seconds": round(time.monotonic() - attempt_started, 6),
                         })
-                    if returncode == 0:
+                    if returncode == 0 or (task.retry_codes is not None and returncode not in task.retry_codes):
                         break
             result["returncode"] = returncode
             if returncode != 0:

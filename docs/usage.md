@@ -86,7 +86,8 @@ El archivo JSON contiene un objeto `tasks`. Cada tarea requiere una lista `argv`
       "cache": true,
       "timeout": 60,
       "retries": 2,
-      "retry_delay": 3
+      "retry_delay": 3,
+      "retry_codes": [75]
     }
   }
 }
@@ -100,6 +101,7 @@ El archivo JSON contiene un objeto `tasks`. Cada tarea requiere una lista `argv`
 - `timeout` indica el tiempo máximo de cada intento en segundos.
 - `retries` permite entre 0 y 10 reintentos tras un código de salida distinto de cero o un tiempo límite agotado. El valor predeterminado es 0. Los errores al iniciar el proceso y las cancelaciones detienen la tarea. Cada intento queda registrado en `attempts` cuando se habilitan reintentos, y sus salidas se concatenan en los registros de la tarea. Puedes consultar los intentos en la terminal, el panel y el informe Markdown. Activa esta opción solo si repetir el comando es seguro, ya que un intento fallido puede haber producido efectos parciales.
 - `retry_delay` indica la pausa fija entre intentos en segundos, de 0 a 3600. El valor predeterminado es 0. La pausa se puede interrumpir al cancelar una ejecución paralela. Runledger vuelve a comprobar las entradas antes de lanzar el siguiente intento. La pausa cuenta para la duración total de la tarea y queda fuera de su `timeout`.
+- `retry_codes` limita los reintentos a los códigos de salida indicados. Sin esta opción se reintenta cualquier código distinto de cero. Una lista vacía permite reintentar únicamente los tiempos límite agotados. Los códigos deben ser enteros distintos y no nulos. Los tiempos límite se reintentan mientras queden intentos disponibles.
 
 La opción `run --jobs 2` permite ejecutar hasta dos tareas independientes a la vez. El valor predeterminado es 1. Si una tarea falla, no se inician más tareas y se espera a las que ya estaban en ejecución. Declara las dependencias de cualquier archivo compartido y evita efectos externos simultáneos. Al interrumpir o agotar el tiempo, Runledger termina el grupo de procesos de la tarea en POSIX. En Windows termina el proceso directo. Los procesos que se separen del grupo o los secundarios de Windows pueden seguir ejecutándose.
 

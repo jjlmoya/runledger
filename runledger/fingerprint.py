@@ -76,6 +76,7 @@ def task_snapshot(
         "timeout": task.timeout,
         **({"retries": task.retries} if task.retries else {}),
         **({"retry_delay": task.retry_delay} if task.retry_delay else {}),
+        **({"retry_codes": task.retry_codes} if task.retry_codes is not None else {}),
         "dependencies": {
             name: {
                 "fingerprint": previous[name]["fingerprint"],

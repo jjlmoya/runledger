@@ -62,6 +62,7 @@ class Task:
     timeout: float | None
     retries: int = 0
     retry_delay: float = 0
+    retry_codes: tuple[int, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -176,7 +177,7 @@ def load_workflow(filename: str | Path) -> Workflow:
         raise WorkflowError("'tasks' debe ser un objeto no vacío", code="invalid_structure", location="/tasks")
 
     tasks: dict[str, Task] = {}
-    allowed = {"argv", "depends_on", "inputs", "outputs", "env", "cache", "timeout", "retries", "retry_delay"}
+    allowed = {"argv", "depends_on", "inputs", "outputs", "env", "cache", "timeout", "retries", "retry_delay", "retry_codes"}
     task_names: set[str] = set()
     for name, raw in raw_tasks.items():
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", name):
@@ -223,7 +224,16 @@ def load_workflow(filename: str | Path) -> Workflow:
         if (isinstance(retry_delay, bool) or not isinstance(retry_delay, (int, float))
                 or not 0 <= retry_delay <= 3600):
             raise WorkflowError(f"{name}.retry_delay debe estar entre 0 y 3600 segundos", code="invalid_retry_delay", location=_pointer("tasks", name, "retry_delay"))
-        tasks[name] = Task(name, argv, depends, inputs, outputs, env, cache, timeout, int(retries), retry_delay)
+        codes = raw.get("retry_codes")
+        if "retry_codes" in raw:
+            if (not isinstance(codes, list) or any(
+                isinstance(code, bool) or not isinstance(code, (int, float))
+                or not -(2 ** 31) <= code < 2 ** 32 or int(code) != code or code == 0
+                for code in codes
+            ) or len(set(codes)) != len(codes)):
+                raise WorkflowError(f"{name}.retry_codes debe contener códigos enteros distintos y no nulos", code="invalid_retry_codes", location=_pointer("tasks", name, "retry_codes"))
+            codes = tuple(sorted(int(code) for code in codes))
+        tasks[name] = Task(name, argv, depends, inputs, outputs, env, cache, timeout, int(retries), retry_delay, codes)
 
     workflow = Workflow(path.parent, tasks, path.name, hashlib.sha256(raw_bytes).hexdigest())
     owners: dict[str, str] = {}

@@ -207,6 +207,26 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(len(task["attempts"]), 2)
         self.assertGreaterEqual(task["elapsed_seconds"], 0.12)
 
+    def test_retry_codes_stop_on_permanent_failures(self):
+        workflow = self.workflow({"build": {"argv": [sys.executable, "-c", "raise SystemExit(2)"],
+                                           "retries": 3, "retry_codes": [7]}})
+        task = run_workflow(workflow)["tasks"][0]
+        self.assertEqual(task["status"], "failed")
+        self.assertEqual(task["returncode"], 2)
+        self.assertEqual(len(task["attempts"]), 1)
+        self.assertEqual(task["provenance"]["retry_codes"], [7])
+        with patch("runledger.execution.run_process", side_effect=[7, 0]) as process:
+            task = run_workflow(workflow)["tasks"][0]
+        self.assertEqual(process.call_count, 2)
+        self.assertEqual(task["status"], "succeeded")
+
+    def test_empty_retry_codes_still_retries_timeouts(self):
+        workflow = self.workflow({"build": {"argv": [sys.executable, "-c", "pass"],
+                                           "retries": 1, "retry_codes": [], "timeout": 1}})
+        with patch("runledger.execution.run_process", side_effect=[subprocess.TimeoutExpired("task", 1), 0]):
+            task = run_workflow(workflow)["tasks"][0]
+        self.assertEqual([attempt["status"] for attempt in task["attempts"]], ["timeout", "succeeded"])
+
 
 if __name__ == "__main__":
     unittest.main()

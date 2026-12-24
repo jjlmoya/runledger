@@ -36,7 +36,11 @@
         "cache": {"type": "boolean"},
         "timeout": {"type": ["number", "null"], "exclusiveMinimum": 0},
         "retries": {"type": "integer", "minimum": 0, "maximum": 10},
-        "retry_delay": {"type": "number", "minimum": 0, "maximum": 3600}
+        "retry_delay": {"type": "number", "minimum": 0, "maximum": 3600},
+        "retry_codes": {
+          "type": "array", "uniqueItems": true,
+          "items": {"type": "integer", "minimum": -2147483648, "maximum": 4294967295, "not": {"const": 0}}
+        }
       },
       "if": {"properties": {"cache": {"const": true}}, "required": ["cache"]},
       "then": {"required": ["outputs"], "properties": {"outputs": {"minItems": 1}}}
