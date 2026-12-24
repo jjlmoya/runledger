@@ -66,6 +66,8 @@ El archivo JSON contiene un objeto `tasks`. Cada tarea requiere una lista `argv`
 
 La opción `run --jobs 2` permite ejecutar hasta dos tareas independientes a la vez. El valor predeterminado es 1. Si una tarea falla, no se inician más tareas y se espera a las que ya estaban en ejecución. Declara las dependencias de cualquier archivo compartido y evita efectos externos simultáneos. Al interrumpir o agotar el tiempo, Runledger termina el grupo de procesos de la tarea en POSIX. En Windows termina el proceso directo. Los procesos que se separen del grupo o los secundarios de Windows pueden seguir ejecutándose.
 
+Añade `--keep-going` para completar las ramas independientes después de un fallo. Las tareas que dependen de una tarea fallida u omitida quedan como `skipped` y registran sus dependencias bloqueantes. La ejecución termina con código 1 si alguna tarea falla. La opción funciona también con `--jobs 1`.
+
 Runledger busca el ejecutable en el `PATH` de la tarea y utiliza la ruta encontrada para calcular la huella y lanzar el proceso. Las rutas relativas se interpretan desde el directorio del flujo. En Windows, `PATHEXT` puede configurarse en `env`. Los archivos `.bat` y `.cmd` requieren invocar explícitamente su intérprete. La resolución explícita evita diferencias de búsqueda descritas en la [documentación de subprocess](https://docs.python.org/3/library/subprocess.html#popen-constructor).
 
 Los comandos se ejecutan sin intérprete de órdenes y con el directorio del flujo como directorio de trabajo. Ejecuta únicamente flujos de confianza. Las tareas tienen los permisos de tu usuario y pueden modificar archivos o acceder a la red.

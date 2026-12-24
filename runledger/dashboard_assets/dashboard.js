@@ -3,7 +3,7 @@
 const byId = (id) => document.getElementById(id);
 const labels = {
   succeeded: "Correcta", cached: "En caché", restored: "Restaurada",
-  resumed: "Reanudada", failed: "Fallida", running: "En curso", interrupted: "Interrumpida"
+  resumed: "Reanudada", failed: "Fallida", running: "En curso", interrupted: "Interrumpida", skipped: "Omitida"
 };
 const taskLabels = {
   read_data: "Leer datos", aggregate: "Agregar", check_quality: "Validar calidad", publish_report: "Publicar informe"
@@ -155,6 +155,7 @@ function renderDetail(run) {
     ["Duración", duration(task.elapsed_seconds)],
     ["Caché", reasonLabels[task.cache_reason] || task.cache_reason || "—"],
     ["Dependencias", task.dependencies === null ? "Sin registro" : task.dependencies.length ? task.dependencies.join(", ") : "Ninguna"],
+    ["Bloqueada por", task.blocked_by?.join(", ") || "—"],
     ["Archivos de salida", task.outputs.join(", ") || "Ninguno"]
   ]) {
     const row = element("div");

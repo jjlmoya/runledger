@@ -51,12 +51,18 @@ def demo_workflow() -> Iterator[Workflow]:
         yield workflow
 
 
+def _names(value: Any) -> list[str]:
+    return [name for name in value if isinstance(name, str)] if isinstance(value, list) else []
+
+
 def public_run(record: dict[str, Any]) -> dict[str, Any]:
     """Expose only display fields to the browser."""
     tasks = []
     for task in record["tasks"]:
         provenance = task.get("provenance")
         dependencies = provenance.get("dependencies") if isinstance(provenance, dict) else None
+        if task["status"] == "skipped":
+            dependencies = dict.fromkeys(_names(task.get("depends_on")))
         cache = task.get("cache")
         tasks.append({
             "name": task["name"], "status": task["status"],
@@ -64,6 +70,7 @@ def public_run(record: dict[str, Any]) -> dict[str, Any]:
             "dependencies": list(dependencies) if isinstance(dependencies, dict) else None,
             "outputs": list(task.get("outputs") or {}),
             "cache_reason": cache.get("reason") if isinstance(cache, dict) else None,
+            "blocked_by": _names(task.get("blocked_by")),
         })
     return {key: record.get(key) for key in ("id", "status", "started_at", "finished_at", "jobs")} | {"tasks": tasks}
 

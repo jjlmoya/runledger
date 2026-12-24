@@ -70,7 +70,7 @@ def valid_record(record: Any, directory: str) -> bool:
     for task in record["tasks"]:
         if (not isinstance(task, dict) or not isinstance(task.get("name"), str)
                 or task.get("status") not in (
-                    "running", "succeeded", "failed", "interrupted", "cached", "restored", "resumed"
+                    "running", "succeeded", "failed", "interrupted", "cached", "restored", "resumed", "skipped"
                 ) or not isinstance(task.get("outputs"), dict)):
             return False
         outputs = task["outputs"]

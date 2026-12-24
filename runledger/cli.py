@@ -35,6 +35,7 @@ def _parser() -> argparse.ArgumentParser:
             cache_mode.add_argument("--restore", action="store_true", help="Restaurar salidas desde el almacén local")
             sub.add_argument("--resume", help="Reutilizar resultados verificados de una ejecución fallida")
             sub.add_argument("--jobs", type=int, default=1, help="Máximo de tareas simultáneas")
+            sub.add_argument("--keep-going", action="store_true", help="Continuar las tareas independientes tras un fallo")
             sub.add_argument("--explain", action="store_true", help="Explicar las decisiones de caché")
     sub = commands.add_parser("preview", help="Prever la reutilización sin ejecutar tareas")
     sub.add_argument("workflow", help="Archivo JSON del flujo")
@@ -124,7 +125,7 @@ def main(argv: list[str] | None = None) -> int:
                     print("\n".join(order))
                 return 0
             result = run_workflow(workflow, args.targets, use_cache=not args.no_cache,
-                                  restore=args.restore, jobs=args.jobs, resume=args.resume)
+                                  restore=args.restore, jobs=args.jobs, resume=args.resume, keep_going=args.keep_going)
             if args.json:
                 _json(result)
             else:
@@ -137,6 +138,8 @@ def main(argv: list[str] | None = None) -> int:
                         print(f"    caché: {decision['reason']}" + (f" ({detail})" if detail else ""))
                     if "error" in task:
                         print(f"    {task['error']}")
+                    if "blocked_by" in task:
+                        print("    Bloqueada por: " + ", ".join(task["blocked_by"]))
                     if "snapshot_changes" in task:
                         print("    Cambios: " + ", ".join(task["snapshot_changes"]))
             return 0 if result["status"] == "succeeded" else 1

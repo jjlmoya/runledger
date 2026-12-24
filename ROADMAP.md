@@ -10,6 +10,7 @@ Las prioridades pueden cambiar cuando las pruebas o el uso del ejemplo revelen u
 - [x] Conservar artefactos en un almacén por contenido y permitir su restauración explícita.
 - [x] Añadir una limpieza explícita de artefactos sin referencias con vista previa.
 - [x] Ejecutar tareas independientes en paralelo con un límite configurable.
+- [x] Continuar ramas independientes tras un fallo y registrar las tareas omitidas.
 - [x] Reanudar una ejecución fallida después de comprobar los resultados previos.
 - [x] Auditar la integridad del historial, las referencias de caché y los artefactos locales.
 - [x] Exportar informes Markdown de ejecuciones con huellas y dependencias.

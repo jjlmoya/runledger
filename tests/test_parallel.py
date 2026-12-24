@@ -5,7 +5,11 @@ import unittest
 from pathlib import Path
 
 from runledger.engine import run_workflow
+from runledger.audit import audit_state
+from runledger.dashboard import public_run
 from runledger.model import WorkflowError, load_workflow
+from runledger.report import render_report
+from runledger.storage import show_run
 
 
 class ParallelTests(unittest.TestCase):
@@ -64,6 +68,47 @@ class ParallelTests(unittest.TestCase):
             (self.root / f"t{i}.txt").unlink()
         restored = run_workflow(workflow, jobs=4, restore=True)
         self.assertEqual([task["status"] for task in restored["tasks"]], ["restored"] * 4)
+
+    def test_keep_going_finishes_independent_branches_and_records_skips(self):
+        workflow = self.workflow({
+            "fail": {"argv": [sys.executable, "-c", "raise SystemExit(3)"]},
+            "blocked": {"argv": [sys.executable, "-c", "open('bad', 'w').close()"], "depends_on": ["fail"]},
+            "downstream": {"argv": [sys.executable, "-c", "open('bad2', 'w').close()"], "depends_on": ["blocked"]},
+            "independent": {"argv": [sys.executable, "-c", "open('ok', 'w').close()"], "outputs": ["ok"]},
+            "finish": {"argv": [sys.executable, "-c", "open('done', 'w').close()"], "depends_on": ["independent"]},
+        })
+        for jobs in (1, 3):
+            with self.subTest(jobs=jobs):
+                result = run_workflow(workflow, jobs=jobs, keep_going=True)
+                tasks = {task["name"]: task for task in result["tasks"]}
+                self.assertEqual(result["status"], "failed")
+                self.assertEqual({name: task["status"] for name, task in tasks.items()}, {
+                    "fail": "failed", "blocked": "skipped", "downstream": "skipped",
+                    "independent": "succeeded", "finish": "succeeded",
+                })
+                self.assertEqual(tasks["blocked"]["blocked_by"], ["fail"])
+                self.assertEqual(tasks["downstream"]["blocked_by"], ["blocked"])
+                self.assertFalse((self.root / "bad").exists())
+                self.assertFalse((self.root / "bad2").exists())
+                self.assertTrue((self.root / "done").exists())
+                self.assertEqual(show_run(result["id"], self.root), result)
+                self.assertEqual(audit_state(self.root)["status"], "ok")
+                public = {task["name"]: task for task in public_run(result)["tasks"]}
+                self.assertEqual(public["blocked"]["dependencies"], ["fail"])
+                self.assertEqual(public["downstream"]["blocked_by"], ["blocked"])
+                self.assertIn("Bloqueada por: fail", render_report(result["id"], self.root))
+
+    def test_resume_reuses_successful_independent_branch(self):
+        workflow = self.workflow({
+            "fail": {"argv": [sys.executable, "-c", "from pathlib import Path; assert Path('allow').exists()"]},
+            "independent": {"argv": [sys.executable, "-c", "open('ok', 'w').close()"], "outputs": ["ok"]},
+            "after": {"argv": [sys.executable, "-c", "pass"], "depends_on": ["fail"]},
+        })
+        failed = run_workflow(workflow, keep_going=True)
+        (self.root / "allow").touch()
+        resumed = run_workflow(workflow, resume=failed["id"], keep_going=True)
+        self.assertEqual(resumed["status"], "succeeded")
+        self.assertEqual({task["name"]: task["status"] for task in resumed["tasks"]}["independent"], "resumed")
 
     def test_rejects_invalid_worker_counts(self):
         workflow = self.workflow({"a": {"argv": [sys.executable, "-c", "pass"]}})

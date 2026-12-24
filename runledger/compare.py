@@ -45,7 +45,7 @@ def compare_runs(before_id: str, after_id: str, root: str | Path = ".") -> dict[
             continue
 
         fields = []
-        for field in ("status", "fingerprint", "outputs", "output_modes"):
+        for field in ("status", "fingerprint", "outputs", "output_modes", "blocked_by"):
             if old.get(field, _MISSING) != new.get(field, _MISSING):
                 fields.append(field)
         for field in ("outputs", "output_modes"):

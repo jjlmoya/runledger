@@ -15,7 +15,7 @@ from .storage import now, run_lock, storage_path, write_json
 
 def run_workflow(
     workflow: Workflow, targets: list[str] | None = None, *, use_cache: bool = True,
-    restore: bool = False, jobs: int = 1, resume: str | None = None,
+    restore: bool = False, jobs: int = 1, resume: str | None = None, keep_going: bool = False,
 ) -> dict[str, Any]:
     if type(jobs) is not int or jobs < 1:
         raise WorkflowError("jobs debe ser un entero positivo")
@@ -40,15 +40,15 @@ def run_workflow(
             "id": run_id, "status": "running", "started_at": now(),
             "finished_at": None, "targets": targets or [], "tasks": [], "jobs": jobs,
             "workflow": {"file": workflow.source_name, "sha256": workflow.source_sha256},
-            "options": {"use_cache": use_cache, "restore": restore, "resume": resume},
+            "options": {"use_cache": use_cache, "restore": restore, "resume": resume, "keep_going": keep_going},
         }
         write_json(record_path, record)
         previous: dict[str, dict[str, Any]] = {}
         try:
-            if jobs > 1:
+            if jobs > 1 or keep_going:
                 success = run_parallel(
                     workflow, order, jobs, record, record_path, run_dir, cache, artifacts,
-                    use_cache=use_cache, restore=restore, candidates=candidates,
+                    use_cache=use_cache, restore=restore, candidates=candidates, keep_going=keep_going,
                 )
                 record["status"] = "succeeded" if success else "failed"
                 return record

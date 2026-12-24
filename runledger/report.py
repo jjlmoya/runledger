@@ -83,6 +83,9 @@ def render_report(identifier: str, root: str | Path = ".") -> str:
         provenance = _mapping(task.get("provenance"))
         lines.extend(["", f"### {_cell(task['name'])}", "",
                       f"- Huella de tarea: {_digest(task.get('fingerprint'))}"])
+        blocked = task.get("blocked_by")
+        if isinstance(blocked, list) and blocked:
+            lines.append("- Bloqueada por: " + ", ".join(_cell(name) for name in blocked))
         dependencies = _mapping(provenance.get("dependencies"))
         if dependencies:
             lines.extend(["", "#### Dependencias", "", "| Tarea | Huella |", "| --- | --- |"])

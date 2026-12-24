@@ -39,6 +39,19 @@ class CliTests(unittest.TestCase):
         self.assertEqual(json.loads(result.stdout)["jobs"], 2)
         self.assertEqual(self.cli("run", self.manifest, "--jobs", "0").returncode, 2)
 
+    def test_keep_going_reports_skipped_tasks(self):
+        self.manifest.write_text(json.dumps({"tasks": {
+            "fail": {"argv": [sys.executable, "-c", "raise SystemExit(2)"]},
+            "after": {"argv": [sys.executable, "-c", "pass"], "depends_on": ["fail"]},
+            "other": {"argv": [sys.executable, "-c", "pass"]},
+        }}))
+        result = self.cli("run", self.manifest, "--keep-going", "--json")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        tasks = {task["name"]: task for task in json.loads(result.stdout)["tasks"]}
+        self.assertEqual(tasks["after"]["status"], "skipped")
+        self.assertEqual(tasks["after"]["blocked_by"], ["fail"])
+        self.assertEqual(tasks["other"]["status"], "succeeded")
+
     def test_prune_defaults_to_preview(self):
         result = self.cli("prune", "--root", self.root, "--json")
         self.assertEqual(result.returncode, 0)

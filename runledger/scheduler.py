@@ -24,6 +24,7 @@ def run_parallel(
     workflow: Workflow, order: list[str], jobs: int, record: dict[str, Any],
     record_path: Path, run_dir: Path, cache: Path, artifacts: ArtifactStore,
     *, use_cache: bool, restore: bool, candidates: dict[str, dict[str, Any]],
+    keep_going: bool = False,
 ) -> bool:
     pending = set(order)
     completed: dict[str, dict[str, Any]] = {}
@@ -33,7 +34,7 @@ def run_parallel(
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         try:
             while pending or running:
-                if not failed:
+                if not failed or keep_going:
                     for name in order:
                         if len(running) >= jobs:
                             break
@@ -41,6 +42,15 @@ def run_parallel(
                         if name not in pending or not all(dep in completed for dep in task.depends_on):
                             continue
                         pending.remove(name)
+                        blocked = [dep for dep in task.depends_on
+                                   if completed[dep]["status"] in ("failed", "skipped")]
+                        if blocked:
+                            result = new_result(name)
+                            result.update(status="skipped", blocked_by=blocked, depends_on=list(task.depends_on))
+                            record["tasks"].append(result)
+                            completed[name] = result
+                            write_json(record_path, record)
+                            continue
                         result = new_result(name)
                         placeholder = new_result(name)
                         record["tasks"].append(placeholder)
