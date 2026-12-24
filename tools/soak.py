@@ -10,8 +10,10 @@ import tempfile
 from pathlib import Path
 
 from runledger.engine import run_workflow
+from runledger.audit import audit_state
 from runledger.maintenance import prune_artifacts
 from runledger.model import load_workflow
+from runledger.preview import preview_workflow
 from runledger.verify import verify_run
 
 TASK_SCRIPT = """\
@@ -97,6 +99,68 @@ def run_case(seed: int, jobs: int, max_tasks: int) -> None:
         check_values(2)
         if prune_artifacts(root)["files"]:
             raise AssertionError("Referenced artifacts were marked for pruning")
+
+        failure_root = root / "failure-case"
+        failure_root.mkdir()
+        failure_tasks = {
+            "fail": {"argv": [sys.executable, "-c", "pass"], "inputs": ["gate.txt"]},
+            "blocked": {
+                "argv": [sys.executable, "-c",
+                         "from pathlib import Path; Path('out').mkdir(exist_ok=True); Path('out/blocked.txt').write_text('bad')"],
+                "depends_on": ["fail"], "outputs": ["out/blocked.txt"],
+            },
+            "independent": {
+                "argv": [sys.executable, "-c",
+                         "from pathlib import Path; Path('out').mkdir(exist_ok=True); Path('out/independent.txt').write_text('ok')"],
+                "outputs": ["out/independent.txt"], "cache": True,
+            },
+            "later": {
+                "argv": [sys.executable, "-c",
+                         "from pathlib import Path; assert Path('out/independent.txt').read_text() == 'ok'; "
+                         "Path('out/later.txt').write_text('done')"],
+                "depends_on": ["independent"], "inputs": ["out/independent.txt"],
+                "outputs": ["out/later.txt"], "cache": True,
+            },
+        }
+        failure_items = list(failure_tasks.items())
+        rng.shuffle(failure_items)
+        failure_manifest = failure_root / "failure.json"
+        failure_manifest.write_text(json.dumps({"tasks": dict(failure_items)}), encoding="utf-8")
+        failure_workflow = load_workflow(failure_manifest)
+
+        failed = run_workflow(failure_workflow, jobs=jobs, keep_going=True)
+        statuses = {task["name"]: task["status"] for task in failed["tasks"]}
+        if statuses != {"fail": "failed", "blocked": "skipped",
+                        "independent": "succeeded", "later": "succeeded"}:
+            raise AssertionError(f"Keep-going states are incorrect: {statuses}")
+        blocked = next(task for task in failed["tasks"] if task["name"] == "blocked")
+        if blocked.get("blocked_by") != ["fail"] or (failure_root / "out" / "blocked.txt").exists():
+            raise AssertionError(f"Blocked task was executed: {blocked}")
+        if audit_state(failure_root)["status"] != "ok":
+            raise AssertionError("Keep-going history failed its integrity audit")
+
+        (failure_root / "gate.txt").write_text("ready", encoding="utf-8")
+        resumed = run_workflow(failure_workflow, jobs=jobs, resume=failed["id"], keep_going=True)
+        resumed_statuses = {task["name"]: task["status"] for task in resumed["tasks"]}
+        if resumed["status"] != "succeeded" or resumed_statuses["independent"] != "resumed":
+            raise AssertionError(f"Keep-going resume failed: {resumed_statuses}")
+        if verify_run(resumed["id"], failure_root)["status"] != "verified":
+            raise AssertionError("Resumed outputs failed verification")
+
+        (failure_root / "out" / "independent.txt").unlink()
+        preview = preview_workflow(failure_workflow, restore=True)
+        preview_statuses = {task["name"]: task["status"] for task in preview}
+        if preview_statuses != {"fail": "execute", "blocked": "deferred",
+                                "independent": "restorable", "later": "deferred"}:
+            raise AssertionError(f"Restore preview is incorrect: {preview_statuses}")
+        restored = run_workflow(failure_workflow, jobs=jobs, restore=True)
+        restored_statuses = {task["name"]: task["status"] for task in restored["tasks"]}
+        if restored["status"] != "succeeded" or restored_statuses["independent"] != "restored":
+            raise AssertionError(f"Restoration after resume failed: {restored_statuses}")
+        if verify_run(restored["id"], failure_root)["status"] != "verified":
+            raise AssertionError("Restored outputs failed verification")
+        if audit_state(failure_root)["status"] != "ok" or prune_artifacts(failure_root)["files"]:
+            raise AssertionError("Combined recovery flow failed its integrity checks")
 
 
 def main() -> int:

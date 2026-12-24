@@ -42,7 +42,7 @@ La integración de GitHub ejecuta esta comprobación en cada sistema de su matri
 
 ## Pruebas de estrés
 
-El generador crea flujos temporales y compara los resultados con una referencia independiente. También comprueba la caché, la restauración y la invalidación tras cambiar entradas.
+El generador crea flujos temporales y compara los resultados con una referencia independiente. También comprueba la caché, la restauración y la invalidación tras cambiar entradas. En cada semilla ejecuta otra rama con un fallo deliberado, confirma qué tareas se omiten, reanuda las ramas recuperables y revisa una restauración prevista sin escritura.
 
 ```sh
 python3 -m tools.soak --cases 100 --seed 1000 --jobs 4 --max-tasks 10
