@@ -205,9 +205,12 @@ Los eventos se guardan en `.runledger/runs/ID/events.jsonl` aunque la ejecución
 ```sh
 python -m runledger bundle export ID ejecucion.zip --root DIRECTORIO
 python -m runledger bundle verify ejecucion.zip --json
+python -m runledger bundle inspect ejecucion.zip --json
 ```
 
 El ZIP contiene un resumen, un informe, un manifiesto de huellas y el historial de eventos cuando está disponible. Los comandos, las variables de entorno y el contenido de los archivos de salida quedan fuera. Las rutas y los nombres de tareas sí aparecen en el paquete. Añade `--include-logs` a `bundle export` únicamente si quieres compartir la salida de consola, que puede contener secretos.
+
+`bundle inspect` verifica el paquete y muestra el estado y las tareas. Con `--json` devuelve también las huellas de salida y los metadatos del resumen. Nunca muestra la salida de consola.
 
 La verificación funciona sin el proyecto y sin extraer el ZIP. Comprueba las huellas, la estructura y la coherencia del historial. Los paquetes admiten hasta 16 MiB por archivo y 64 MiB en total. El destino debe ser un archivo nuevo. Las huellas detectan cambios accidentales y no acreditan quién creó el paquete.
 

@@ -79,7 +79,7 @@ The starter includes a sample CSV, two dependent tasks, and a Git ignore file. E
 
 For scripts and integrations, add `--events` to receive live, versioned JSON Lines as tasks start and finish.
 Use `runledger events ID` to retrieve the saved event history after a run.
-Export a portable evidence package with `runledger bundle export ID run.zip` and check it offline with `runledger bundle verify run.zip`. Console logs are excluded by default.
+Export a portable evidence package with `runledger bundle export ID run.zip` and check it offline with `runledger bundle verify run.zip`. Use `runledger bundle inspect run.zip` to view its verified task summary offline. Console logs are excluded by default.
 
 With the virtual environment active, run the same workflow twice:
 

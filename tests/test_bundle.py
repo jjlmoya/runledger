@@ -9,7 +9,7 @@ import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
-from runledger.bundle import export_bundle, verify_bundle
+from runledger.bundle import export_bundle, inspect_bundle, verify_bundle
 from runledger.engine import run_workflow
 from runledger.model import WorkflowError, load_workflow
 
@@ -62,6 +62,31 @@ class BundleTests(unittest.TestCase):
         cli = subprocess.run([sys.executable, "-m", "runledger", "bundle", "verify", str(first), "--json"],
                              capture_output=True, check=True, timeout=10)
         self.assertEqual(json.loads(cli.stdout)["run_id"], self.record["id"])
+
+    def test_inspect_validates_before_returning_summary(self):
+        archive = self.root / "inspect.zip"
+        export_bundle(self.record["id"], archive, self.root, include_logs=True)
+        (self.root / ".runledger").rename(self.root / "hidden")
+        result = inspect_bundle(archive)
+        self.assertEqual(result["status"], "verified")
+        self.assertEqual(result["summary"]["id"], self.record["id"])
+        self.assertEqual(result["summary"]["tasks"][0]["name"], "build")
+        self.assertNotIn("secret-console", json.dumps(result))
+        cli = subprocess.run([sys.executable, "-m", "runledger", "bundle", "inspect", str(archive), "--json"],
+                             capture_output=True, check=True, timeout=10)
+        self.assertEqual(json.loads(cli.stdout), result)
+        human = subprocess.run([sys.executable, "-m", "runledger", "bundle", "inspect", str(archive)],
+                               capture_output=True, check=True, timeout=10)
+        self.assertIn(b"build: succeeded", human.stdout)
+        changed = self.root / "changed.zip"
+        self.rewrite(archive, changed, {"summary.json": b"{}"})
+        with self.assertRaises(WorkflowError):
+            inspect_bundle(changed)
+        invalid = subprocess.run([sys.executable, "-m", "runledger", "bundle", "inspect", str(changed), "--json"],
+                                 capture_output=True, timeout=10)
+        self.assertEqual(invalid.returncode, 1)
+        self.assertEqual(json.loads(invalid.stdout)["status"], "invalid")
+        self.assertEqual(invalid.stderr, b"")
 
     def test_refuses_overwrite_and_detects_tampering(self):
         original, changed = self.root / "original.zip", self.root / "changed.zip"

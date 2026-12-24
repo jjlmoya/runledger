@@ -146,8 +146,8 @@ def export_bundle(identifier: str, destination: str | Path, root: str | Path = "
     return {"status": "exported", "run_id": record["id"], "path": str(path), "files": len(members)}
 
 
-def verify_bundle(source: str | Path) -> dict[str, Any]:
-    """Check archive limits, member hashes and journal consistency without extraction."""
+def _read_verified_bundle(source: str | Path) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Read and validate a single archive before exposing its metadata."""
     path = Path(source)
     try:
         if path.stat().st_size > _MAX_TOTAL + 4 * 1024 * 1024:
@@ -188,8 +188,20 @@ def verify_bundle(source: str | Path) -> dict[str, Any]:
             events = [json.loads(line) for line in contents["events.jsonl"].decode("utf-8").splitlines()]
             validate_journal(events, summary)
         return {"status": "verified", "run_id": manifest["run_id"], "files": len(contents),
-                "includes_logs": manifest["includes_logs"], "includes_events": manifest["includes_events"]}
+                "includes_logs": manifest["includes_logs"], "includes_events": manifest["includes_events"]}, summary
     except WorkflowError:
         raise
     except (OSError, ValueError, TypeError, KeyError, OverflowError, UnicodeError, zipfile.BadZipFile, RuntimeError) as exc:
         raise WorkflowError("No se pudo verificar el paquete") from exc
+
+
+def verify_bundle(source: str | Path) -> dict[str, Any]:
+    """Check archive limits, member hashes and journal consistency without extraction."""
+    verification, _ = _read_verified_bundle(source)
+    return verification
+
+
+def inspect_bundle(source: str | Path) -> dict[str, Any]:
+    """Return the recorded summary only after validating the archive."""
+    verification, summary = _read_verified_bundle(source)
+    return {**verification, "summary": summary}

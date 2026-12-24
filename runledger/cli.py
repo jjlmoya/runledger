@@ -12,7 +12,7 @@ from importlib.resources import files
 from . import __version__
 from .audit import audit_state
 from .attempts import display_attempts
-from .bundle import export_bundle, verify_bundle
+from .bundle import export_bundle, inspect_bundle, verify_bundle
 from .compare import compare_runs
 from .control import cancel_run
 from .engine import run_workflow
@@ -48,6 +48,9 @@ def _parser() -> argparse.ArgumentParser:
     verify = bundles.add_parser("verify", help="Verificar un paquete sin extraerlo")
     verify.add_argument("source", help="Archivo ZIP")
     verify.add_argument("--json", action="store_true")
+    inspect = bundles.add_parser("inspect", help="Consultar el resumen de un paquete verificado")
+    inspect.add_argument("source", help="Archivo ZIP")
+    inspect.add_argument("--json", action="store_true")
     for command in ("plan", "run"):
         sub = commands.add_parser(command)
         sub.add_argument("workflow", help="Archivo JSON del flujo")
@@ -176,7 +179,7 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"Paquete exportado: {result['path']}")
                 return 0
             try:
-                result = verify_bundle(args.source)
+                result = (inspect_bundle if args.bundle_command == "inspect" else verify_bundle)(args.source)
             except WorkflowError as exc:
                 if args.json:
                     _json({"status": "invalid", "error": str(exc)})
@@ -187,6 +190,11 @@ def main(argv: list[str] | None = None) -> int:
                 _json(result)
             else:
                 print(f"Paquete verificado: {result['run_id']}")
+                if args.bundle_command == "inspect":
+                    summary = result["summary"]
+                    print(f"Estado: {summary['status']} | Inicio: {summary['started_at']}")
+                    for task in summary["tasks"]:
+                        print(f"  {task['name']}: {task['status']}")
             return 0
         if args.command == "init":
             result = initialize_project(args.directory)
