@@ -90,7 +90,7 @@ Para prever la reutilización de caché sin ejecutar comandos usa
 python3 -m runledger preview examples/basic/workflow.json report --json
 ```
 
-La vista previa indica `cached`, `execute`, `deferred` o `blocked`. Una tarea queda pendiente de evaluar si alguna dependencia va a ejecutarse. La previsión usa el estado actual y puede cambiar antes de ejecutar el flujo.
+La vista previa indica `cached`, `execute`, `deferred` o `blocked`. Una tarea queda pendiente de evaluar si alguna dependencia va a ejecutarse. Los archivos de entrada y ejecutables ausentes bloquean la tarea. La previsión usa el estado actual y puede cambiar antes de ejecutar el flujo.
 
 Para ver las decisiones de caché durante una ejecución
 

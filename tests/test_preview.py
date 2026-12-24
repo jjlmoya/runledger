@@ -39,6 +39,16 @@ class PreviewTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertEqual(json.loads(result.stdout)[-1]["status"], "blocked")
 
+    def test_missing_executable_is_blocked_without_creating_state(self):
+        manifest = self.root / "missing.json"
+        manifest.write_text(json.dumps({"tasks": {
+            "missing": {"argv": [str(self.root / "missing-program")]}
+        }}))
+        result = preview_workflow(load_workflow(manifest))
+        self.assertEqual(result[0]["status"], "blocked")
+        self.assertEqual(result[0]["reason"], "unavailable_executable")
+        self.assertFalse((self.root / ".runledger").exists())
+
     def test_preview_predicts_hits_and_defers_dirty_dependencies(self):
         run_workflow(self.workflow, ["read"])
         result = preview_workflow(self.workflow, ["read"])

@@ -25,6 +25,10 @@ def preview_workflow(workflow: Workflow, targets: list[str] | None = None) -> li
             continue
         try:
             snapshot = task_snapshot(workflow, task, known, task_environment(task))
+            if snapshot["executable"]["path"] is None:
+                result.update(status="blocked", reason="unavailable_executable",
+                              error=f"Ejecutable no encontrado o no ejecutable: {task.argv[0]}")
+                continue
             fingerprint = digest_json(snapshot)
             result["fingerprint"] = fingerprint
             if not task.cache:
