@@ -90,6 +90,21 @@
       </form>
       <div id="compare-result" class="compare-result" role="status" aria-live="polite"></div>
     </section>
+    <section id="impact-panel" class="panel impact-panel" aria-labelledby="impact-title" hidden>
+      <div class="panel-heading">
+        <div><p class="eyebrow">PLANIFICACIÓN</p><h2 id="impact-title">Impacto de cambios</h2></div>
+      </div>
+      <p class="panel-description">Consulta qué tareas podrían verse afectadas por archivos modificados, sin ejecutar el flujo.</p>
+      <form id="impact-form" class="impact-form">
+        <label for="impact-paths">Rutas relativas, una por línea</label>
+        <textarea id="impact-paths" rows="3" placeholder="src/datos.csv"></textarea>
+        <div class="impact-actions">
+          <button class="secondary" type="submit">Consultar impacto</button>
+          <button id="impact-git" class="secondary" type="button">Detectar con Git</button>
+        </div>
+      </form>
+      <div id="impact-result" class="impact-result" role="status" aria-live="polite"></div>
+    </section>
     <footer id="footer">Runledger · Datos de demostración locales</footer>
   </main>
 </body>

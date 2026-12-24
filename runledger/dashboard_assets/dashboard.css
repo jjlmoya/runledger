@@ -118,6 +118,14 @@ tr.selected { background: #f2f8f0; }
 .compare-task { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
 .compare-paths { color: var(--muted); font-size: 11px; margin-top: 4px; overflow-wrap: anywhere; }
 .comparison-download { display: inline-block; margin-top: 12px; color: var(--green); font-size: 13px; font-weight: 650; }
+.impact-panel { margin-top: 18px; }
+.impact-form { display: grid; gap: 8px; max-width: 580px; }
+.impact-form label { color: var(--muted); font-size: 12px; font-weight: 650; }
+.impact-form textarea { width: 100%; resize: vertical; padding: 10px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); font: inherit; }
+.impact-form textarea:focus-visible { outline: 3px solid #6b9fdf; outline-offset: 3px; }
+.impact-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.impact-result:not(:empty) { margin-top: 16px; }
+.impact-list { padding-left: 20px; font-size: 13px; line-height: 1.65; overflow-wrap: anywhere; }
 footer { color: #738175; font-size: 12px; padding: 19px 2px 0; }
 @media (max-width: 800px) {
   .workspace-grid { grid-template-columns: 1fr; }

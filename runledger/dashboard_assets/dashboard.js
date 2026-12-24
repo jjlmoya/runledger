@@ -19,6 +19,7 @@ let selectedRun = null;
 let selectedTask = null;
 let logRequest = 0;
 let comparisonRequest = 0;
+let impactRequest = 0;
 
 const changeLabels = {
   added: "Añadida", removed: "Eliminada", changed: "Cambió",
@@ -346,6 +347,42 @@ function render() {
   renderHistory(run);
 }
 
+async function requestImpact(git = false) {
+  const target = byId("impact-result");
+  const paths = byId("impact-paths").value.split(/\r?\n/).filter((path) => path.length > 0);
+  if (!git && !paths.length) {
+    target.replaceChildren(element("p", "log-empty", "Indica al menos una ruta."));
+    return;
+  }
+  const query = new URLSearchParams();
+  if (git) query.set("git", "1");
+  else for (const path of paths) query.append("path", path);
+  const request = ++impactRequest;
+  target.replaceChildren(element("p", "log-empty", "Consultando impacto…"));
+  try {
+    const response = await fetch("/api/impact?" + query.toString());
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "No se pudo consultar el impacto.");
+    if (request !== impactRequest) return;
+    target.replaceChildren(element("p", "compare-summary", result.tasks.length + " tareas potencialmente afectadas"));
+    const list = element("ul", "impact-list");
+    for (const task of result.tasks) {
+      const reasons = [
+        ...task.inputs.map((path) => "entrada " + path),
+        ...task.outputs.map((path) => "salida " + path),
+        ...task.dependencies.map((name) => "depende de " + name)
+      ];
+      list.append(element("li", "", task.name + " · " + reasons.join(", ")));
+    }
+    if (result.tasks.length) target.append(list);
+    if (result.unmatched.length) {
+      target.append(element("p", "log-note", "Sin declaración en el flujo · " + result.unmatched.join(", ")));
+    }
+  } catch (error) {
+    if (request === impactRequest) target.replaceChildren(element("p", "log-empty", error.message));
+  }
+}
+
 function notice(message) {
   byId("notice").textContent = message;
 }
@@ -357,6 +394,9 @@ async function load(preferred = null) {
   runs = state.runs;
   token = state.token || "";
   isDemo = state.can_run !== false;
+  byId("impact-panel").hidden = !state.can_analyze;
+  byId("impact-git").hidden = isDemo;
+  if (isDemo && !byId("impact-paths").value) byId("impact-paths").value = "measurements.csv";
   byId("run-actions").hidden = !isDemo;
   byId("project-context").textContent = isDemo ? "PROYECTO DE DEMOSTRACIÓN" : "PROYECTO LOCAL · " + state.project;
   byId("project-subtitle").textContent = isDemo
@@ -369,6 +409,15 @@ async function load(preferred = null) {
   render();
 }
 
+byId("impact-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  requestImpact();
+});
+byId("impact-git").addEventListener("click", () => requestImpact(true));
+byId("impact-paths").addEventListener("input", () => {
+  impactRequest++;
+  byId("impact-result").replaceChildren();
+});
 byId("compare-before").addEventListener("change", resetComparison);
 byId("compare-after").addEventListener("change", resetComparison);
 byId("compare-form").addEventListener("submit", async (event) => {

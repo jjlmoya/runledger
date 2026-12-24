@@ -32,6 +32,14 @@ Para consultar el historial de un proyecto existente en modo de solo lectura
 python -m runledger dashboard --root DIRECTORIO
 ```
 
+Para habilitar también la consulta de impacto, indica el archivo del flujo. El directorio del archivo se usa como proyecto.
+
+```sh
+python -m runledger dashboard --workflow examples/basic/workflow.json
+```
+
+Si usas `--root` junto con `--workflow`, ambos deben señalar el mismo directorio de proyecto. El panel del proyecto sigue siendo de solo lectura.
+
 El panel muestra las 30 ejecuciones más recientes. Usa «Actualizar» para incorporar ejecuciones realizadas desde la terminal. El servidor escucha únicamente en la interfaz local y no ejecuta comandos en este modo.
 
 Al seleccionar una tarea puedes consultar su salida estándar y de error desde el panel. Para mantener la respuesta ligera, si un registro supera 64 KB se muestran sus últimos 64 KB. Las tareas reutilizadas desde caché no generan registros nuevos. La salida puede contener datos sensibles; revísala antes de compartirla.
@@ -173,6 +181,8 @@ python -m runledger impact examples/basic/workflow.json --git
 La consulta sigue las dependencias declaradas e incluye los productores de salidas modificadas. Repite `--target` para limitarla a varias tareas finales. Las rutas sin uso en el flujo seleccionado aparecen por separado. La consulta no ejecuta comandos ni crea estado local. El resultado indica impacto potencial y no comprueba el contenido actual de los archivos.
 
 Con `--git` se incluyen los cambios preparados, sin preparar y los archivos nuevos sin ignorar del proyecto. Los renombrados incluyen la ruta anterior y la nueva. Se excluye el estado local de Runledger. Puedes combinar `--git` con rutas explícitas. Requiere Git y un proyecto dentro de un repositorio accesible.
+
+En el panel, **Impacto de cambios** permite consultar rutas manualmente o detectarlas con Git. En la demostración puedes probar rutas como `measurements.csv`.
 
 Para compartir la comparación, añade `--markdown` o pulsa **Descargar comparación en Markdown** en el panel después de comparar. El informe incluye rutas y campos modificados, y omite los valores de comandos y variables de entorno.
 

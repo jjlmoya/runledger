@@ -55,6 +55,11 @@ class DashboardTests(unittest.TestCase):
         self.assertIn(b"showTaskLogs", dashboard_js)
         self.assertIn(b"Salida de tarea", dashboard_js)
         self.assertIn(b"compare-form", self.request("GET", "/")[1])
+        self.assertIn(b"impact-form", self.request("GET", "/")[1])
+        self.assertTrue(self.state()["can_analyze"])
+        status, body = self.request("GET", "/api/impact?path=measurements.csv")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)["tasks"][0]["name"], "read_data")
         self.assertIn(b"renderComparison", dashboard_js)
         state = self.state()
         self.assertGreaterEqual(len(state["runs"]), 3)
@@ -171,8 +176,48 @@ class ProjectDashboardTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertFalse(state["can_run"])
         self.assertIsNone(state["token"])
+        self.assertFalse(state["can_analyze"])
+        self.assertEqual(self.request("GET", "/api/impact?path=data.csv")[0], 400)
         self.assertEqual(state["runs"], [])
         self.assertFalse((self.root / ".runledger").exists())
+
+    def test_configured_workflow_impact_is_read_only_and_reloads(self):
+        manifest = self.root / "workflow.json"
+        tasks = {"build": {"argv": ["never-run"], "inputs": ["data.csv"]},
+                 "report": {"argv": ["never-run"], "depends_on": ["build"]}}
+        manifest.write_text(json.dumps({"tasks": tasks}), encoding="utf-8")
+        with DashboardServer(("127.0.0.1", 0), root=self.root, workflow_path=manifest) as server:
+            thread = Thread(target=server.serve_forever)
+            thread.start()
+            def request(path):
+                connection = http.client.HTTPConnection("127.0.0.1", server.server_address[1], timeout=10)
+                try:
+                    connection.request("GET", path)
+                    response = connection.getresponse()
+                    return response.status, json.loads(response.read())
+                finally:
+                    connection.close()
+            try:
+                status, state = request("/api/state")
+                self.assertEqual(status, 200)
+                self.assertTrue(state["can_analyze"])
+                self.assertFalse(state["can_run"])
+                status, result = request("/api/impact?path=data.csv")
+                self.assertEqual(status, 200)
+                self.assertEqual([task["name"] for task in result["tasks"]], ["build", "report"])
+                for path in ("/api/impact", "/api/impact?path=../outside", "/api/impact?git=0",
+                             "/api/impact?path=", "/api/impact?extra=1"):
+                    self.assertEqual(request(path)[0], 400)
+                tasks["build"]["inputs"] = ["new.csv"]
+                manifest.write_text(json.dumps({"tasks": tasks}), encoding="utf-8")
+                self.assertEqual(request("/api/impact?path=data.csv")[1]["unmatched"], ["data.csv"])
+            finally:
+                server.shutdown()
+                thread.join()
+        self.assertFalse((self.root / ".runledger").exists())
+        with tempfile.TemporaryDirectory() as other:
+            with self.assertRaises(WorkflowError):
+                DashboardServer(("127.0.0.1", 0), root=Path(other), workflow_path=manifest)
         self.assertEqual(self.request("POST", "/api/run", '{"fresh":false}')[0], 403)
 
     def test_refresh_reads_runs_created_after_server_start(self):

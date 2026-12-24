@@ -18,6 +18,7 @@ import webbrowser
 
 from .compare import compare_runs
 from .engine import run_workflow
+from .impact import analyze_impact, git_changed_paths
 from .logs import task_log_paths
 from .model import Workflow, WorkflowError, load_workflow
 from .report import render_comparison
@@ -110,13 +111,18 @@ def public_task_logs(
 class DashboardServer(ThreadingHTTPServer):
     daemon_threads = False
 
-    def __init__(self, address: tuple[str, int], workflow: Workflow | None = None, *, root: Path | None = None):
+    def __init__(self, address: tuple[str, int], workflow: Workflow | None = None, *, root: Path | None = None,
+                 workflow_path: Path | None = None):
         if workflow is not None and root is not None:
             raise WorkflowError("Indica un flujo de demostración o un proyecto")
         if workflow is None and (root is None or not root.is_dir()):
             raise WorkflowError("El directorio del proyecto no existe")
         self.workflow = workflow
         self.root = workflow.root if workflow is not None else root.resolve()
+        self.workflow_path = (self.root / workflow.source_name if workflow is not None and workflow.source_name
+                              else workflow_path.resolve() if workflow_path is not None else None)
+        if self.workflow_path is not None and load_workflow(self.workflow_path).root != self.root:
+            raise WorkflowError("El flujo debe estar en el directorio del proyecto")
         storage_path(self.root)
         self.is_demo = workflow is not None
         self.token = secrets.token_urlsafe(32) if self.is_demo else None
@@ -175,7 +181,31 @@ class DashboardHandler(BaseHTTPRequestHandler):
                     return
             self.send_json(HTTPStatus.OK, {"runs": [public_run(record) for record in records],
                                          "token": self.server.token, "can_run": self.server.is_demo,
+                                         "can_analyze": self.server.workflow_path is not None,
                                          "project": self.server.root.name or "Proyecto"})
+            return
+        if route.path == "/api/impact":
+            if self.server.workflow_path is None:
+                self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Configura un flujo para consultar el impacto"})
+                return
+            try:
+                query = parse_qs(route.query, keep_blank_values=True, strict_parsing=True, max_num_fields=101)
+                if (set(query) - {"path", "git"} or not query
+                        or ("git" in query and query["git"] != ["1"])
+                        or any(not path or len(path) > 4096 for path in query.get("path", []))):
+                    raise ValueError
+                workflow = load_workflow(self.server.workflow_path)
+                if workflow.root != self.server.root:
+                    raise WorkflowError("El flujo debe estar en el directorio del proyecto")
+                paths = query.get("path", []) + (git_changed_paths(self.server.root) if "git" in query else [])
+                result = analyze_impact(workflow, paths)
+            except ValueError as exc:
+                self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc) if isinstance(exc, WorkflowError) else "Solicitud inválida"})
+                return
+            except OSError:
+                self.send_json(HTTPStatus.BAD_REQUEST, {"error": "No se pudo consultar el flujo"})
+                return
+            self.send_json(HTTPStatus.OK, result)
             return
         if route.path == "/api/logs":
             try:
@@ -264,11 +294,14 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self.server.run_lock.release()
 
 
-def serve_dashboard(port: int = 0, *, browser: bool = True, root: Path | None = None) -> None:
+def serve_dashboard(port: int = 0, *, browser: bool = True, root: Path | None = None,
+                    workflow_path: Path | None = None) -> None:
     if not 0 <= port <= 65535:
         raise ValueError("El puerto debe estar entre 0 y 65535")
+    if workflow_path is not None and root is None:
+        root = workflow_path.resolve().parent
     with (demo_workflow() if root is None else nullcontext(None)) as workflow:
-        with DashboardServer(("127.0.0.1", port), workflow, root=root) as server:
+        with DashboardServer(("127.0.0.1", port), workflow, root=root, workflow_path=workflow_path) as server:
             url = f"http://127.0.0.1:{server.server_address[1]}"
             print(f"Panel local: {url}", flush=True)
             print("Pulsa Ctrl+C para cerrar.", flush=True)
