@@ -11,6 +11,7 @@ from . import __version__
 from .audit import audit_state
 from .compare import compare_runs
 from .engine import run_workflow
+from .impact import analyze_impact
 from .logs import task_log_paths
 from .storage import history, show_run
 from .model import WorkflowError, load_workflow
@@ -43,6 +44,11 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("targets", nargs="*", help="Tareas finales, opcionales")
     sub.add_argument("--json", action="store_true")
     sub.add_argument("--restore", action="store_true", help="Prever la restauración de artefactos")
+    sub = commands.add_parser("impact", help="Consultar tareas afectadas por cambios de archivos")
+    sub.add_argument("workflow", help="Archivo JSON del flujo")
+    sub.add_argument("paths", nargs="+", help="Rutas relativas al proyecto que cambiaron")
+    sub.add_argument("--target", action="append", help="Limitar a una tarea final; se puede repetir")
+    sub.add_argument("--json", action="store_true")
     commands.add_parser("schema", help="Mostrar el esquema JSON del flujo")
     sub = commands.add_parser("dashboard", help="Abrir el panel local")
     sub.add_argument("--root", help="Proyecto existente para consultar en modo de solo lectura")
@@ -121,6 +127,21 @@ def main(argv: list[str] | None = None) -> int:
                 for task in result:
                     print(f"{task['name']}: {task['status']} ({task['reason']})")
             return 1 if any(task["status"] == "blocked" for task in result) else 0
+        if args.command == "impact":
+            result = analyze_impact(load_workflow(args.workflow), args.paths, args.target)
+            if args.json:
+                _json(result)
+            else:
+                for task in result["tasks"]:
+                    reasons = [f"entrada {path}" for path in task["inputs"]]
+                    reasons += [f"salida {path}" for path in task["outputs"]]
+                    reasons += [f"depende de {name}" for name in task["dependencies"]]
+                    print(f"{task['name']}: {', '.join(reasons)}")
+                if not result["tasks"]:
+                    print("Ninguna tarea afectada")
+                for path in result["unmatched"]:
+                    print(f"Sin declaración en el flujo seleccionado: {path}")
+            return 0
         if args.command == "validate":
             result = validate_workflow(args.workflow)
             if args.json:

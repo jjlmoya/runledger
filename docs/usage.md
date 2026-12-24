@@ -160,6 +160,17 @@ Por defecto se muestran ambos canales. Las tareas reutilizadas desde caché no t
 
 Para comparar dos ejecuciones usa `python -m runledger diff ID_ANTERIOR ID_NUEVO --root DIRECTORIO`. Añade `--json` para consultar los campos y las rutas que cambiaron. Los registros antiguos pueden carecer de procedencia y se señalan como desconocidos.
 
+## Consultar el impacto de cambios
+
+Para ver qué tareas podrían verse afectadas por archivos modificados, indica sus rutas relativas al directorio del flujo.
+
+```sh
+python -m runledger impact examples/basic/workflow.json measurements.csv
+python -m runledger impact examples/basic/workflow.json process.py build/summary.json --target report --json
+```
+
+La consulta sigue las dependencias declaradas e incluye los productores de salidas modificadas. Repite `--target` para limitarla a varias tareas finales. Las rutas sin uso en el flujo seleccionado aparecen por separado. La consulta no ejecuta comandos ni crea estado local. El resultado indica impacto potencial y no comprueba el contenido actual de los archivos.
+
 Para compartir la comparación, añade `--markdown` o pulsa **Descargar comparación en Markdown** en el panel después de comparar. El informe incluye rutas y campos modificados, y omite los valores de comandos y variables de entorno.
 
 ```sh
