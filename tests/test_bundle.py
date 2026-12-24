@@ -85,7 +85,8 @@ class BundleTests(unittest.TestCase):
                                capture_output=True, timeout=10)
         self.assertEqual(human.returncode, 1)
         self.assertEqual(human.stdout, b"")
-        self.assertIn("Paquete no válido", human.stderr.decode("utf-8"))
+        self.assertTrue(human.stderr.startswith(b"Paquete no v"))
+        self.assertNotIn(b"Traceback", human.stderr)
 
     def test_rejects_unsafe_duplicate_and_symlink_members(self):
         original, changed = self.root / "original.zip", self.root / "changed.zip"
