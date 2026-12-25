@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "runledger"
 version = "0.1.0"
-description = "Ejecución local y trazable de flujos de tareas"
+description = "Reproducible, traceable local task workflows"
 readme = "README.md"
 license = {file = "LICENSE"}
 requires-python = ">=3.11"

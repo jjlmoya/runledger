@@ -109,6 +109,8 @@ python -m pip install -e .
 python -m runledger --help
 ```
 
+La ayuda aparece en inglés por defecto. Define `RUNLEDGER_HELP_LANGUAGE=es` en el entorno para mostrar las descripciones en español.
+
 ## Definir un flujo
 
 La instalación también puede realizarse con `python -m pip install .` desde el repositorio.
