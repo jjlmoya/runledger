@@ -8,3 +8,4 @@ dist/
 .DS_Store
 
 examples/basic/build/
+examples/inventory/build/
