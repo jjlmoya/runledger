@@ -427,6 +427,8 @@ Resume completed tasks with `run WORKFLOW --resume ID`. The request is recorded 
 
 After a failure, use `python -m runledger run WORKFLOW --resume ID`. Runledger reuses completed tasks whose files and fingerprints still match. Tasks without verifiable outputs run again. This option supports `--jobs` and is incompatible with `--no-cache`.
 
+The project lock protects selection of the source run and the new run's references from concurrent history pruning.
+
 To inspect which tasks would resume without executing commands, use `python -m runledger preview WORKFLOW --resume ID`. You can combine it with `--restore` and `--json`.
 
 ## History and logs

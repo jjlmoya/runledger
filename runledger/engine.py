@@ -30,10 +30,12 @@ def run_workflow(
         raise WorkflowError("No se puede reanudar con --no-cache")
     order = workflow.plan(targets)
     forced = validate_forced_tasks(order, force, use_cache=use_cache)
-    candidates = load_candidates(resume, workflow.root)
     storage = storage_path(workflow.root)
     run_id = uuid.uuid4().hex
     with run_lock(storage, run_id=run_id):
+        # Retention also holds this lock. Keep the source run alive while its
+        # results are selected and recorded as references in the new run.
+        candidates = load_candidates(resume, workflow.root)
         runs = storage / "runs"
         cache = storage / "cache"
         artifacts = ArtifactStore(storage)

@@ -401,6 +401,8 @@ Puedes reanudar las tareas completadas con `run FLUJO --resume ID`. La solicitud
 
 Después de un fallo, usa `python -m runledger run FLUJO --resume ID`. Runledger reutiliza tareas completadas cuyos archivos y huellas siguen coincidiendo. Las tareas sin salidas verificables vuelven a ejecutarse. La opción admite `--jobs` y es incompatible con `--no-cache`.
 
+El bloqueo del proyecto protege la selección de la ejecución de origen y las referencias nuevas frente a una limpieza simultánea del historial.
+
 Para revisar qué tareas se reanudarían sin ejecutar comandos, usa `python -m runledger preview FLUJO --resume ID`. Puedes combinarlo con `--restore` y `--json`.
 
 ## Historial

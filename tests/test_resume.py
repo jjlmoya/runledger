@@ -5,10 +5,13 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from runledger.engine import run_workflow
 from runledger.model import WorkflowError, load_workflow
 from runledger.preview import preview_workflow
+from runledger.retention import prune_runs
+from runledger.resume import load_candidates
 from runledger.storage import write_json
 
 
@@ -75,6 +78,23 @@ class ResumeTests(unittest.TestCase):
             preview_workflow(self.workflow, resume=failed["id"])
         with self.assertRaisesRegex(WorkflowError, "duplicados"):
             run_workflow(self.workflow, resume=failed["id"])
+
+    def test_resume_holds_lock_while_selecting_source(self):
+        source = run_workflow(self.workflow)
+        run_workflow(self.workflow)
+        (self.root / "allow").touch()
+
+        def select(identifier, root):
+            with self.assertRaisesRegex(WorkflowError, "otra ejecución"):
+                prune_runs(root, keep=1, apply=True)
+            return load_candidates(identifier, root)
+
+        with patch("runledger.engine.load_candidates", side_effect=select):
+            result = run_workflow(self.workflow, resume=source["id"])
+        self.assertEqual(result["status"], "succeeded")
+        self.assertEqual(result["tasks"][0]["resumed_from"], source["id"])
+        self.assertTrue((self.root / ".runledger" / "runs" / source["id"]).is_dir())
+        self.assertFalse((self.root / ".runledger" / "lock").exists())
 
 
 if __name__ == "__main__":
