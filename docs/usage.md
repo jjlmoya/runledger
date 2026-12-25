@@ -24,7 +24,7 @@ Los comandos de esta guía usan `python` del entorno virtual activo.
 
 ## Panel local de demostración
 
-Ejecuta `python -m runledger dashboard` desde el repositorio para abrir una demostración interactiva. El panel utiliza un proyecto temporal con tareas reales y elimina sus archivos al cerrar el servidor con Ctrl+C. Usa `--no-browser` para mostrar únicamente la dirección y `--port 8765` para elegir un puerto.
+Ejecuta `python -m runledger dashboard` desde el repositorio para abrir una demostración interactiva. El panel utiliza un proyecto temporal con tareas reales y elimina sus archivos al cerrar el servidor con Ctrl+C. Se abre en inglés y el selector de idioma permite cambiar a español. La preferencia se guarda en el navegador cuando el almacenamiento local está disponible. Los registros de los comandos conservan su idioma original. Usa `--no-browser` para mostrar únicamente la dirección y `--port 8765` para elegir un puerto.
 
 Para consultar el historial de un proyecto existente en modo de solo lectura
 

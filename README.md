@@ -33,7 +33,7 @@ On each run, it checks the declared inputs and outputs. For cache-enabled tasks,
 
 ## See the difference on the next run
 
-In this demo, the first pass runs four tasks in 559 ms. On the next pass, Runledger verifies and reuses all four results in 8 ms.
+In this demo, a fresh pass ran four tasks in 557 ms. A cached pass verified and reused all four results in 8 ms.
 
 ![Runledger dashboard after all four task results were reused from cache](docs/screenshots/cache.jpg)
 
@@ -63,7 +63,7 @@ py -3 -m venv .venv
 python -m runledger dashboard
 ~~~
 
-The demo opens in your browser with sample data. The dashboard currently uses Spanish labels. Select **Ejecutar flujo** to watch the workflow run. Toggle **Ignorar caché** to compare a full run with one that reuses results. Press Ctrl+C to close the dashboard and remove the temporary demo files.
+The demo opens in your browser with sample data. The dashboard opens in English. Use the language selector to switch to Spanish. Select **Run workflow** to watch the workflow run. Toggle **Ignore cache** to compare a full run with one that reuses results. Press Ctrl+C to close the dashboard and remove the temporary demo files.
 
 ### Create a project and check the cache
 

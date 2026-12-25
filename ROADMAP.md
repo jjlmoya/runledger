@@ -46,6 +46,7 @@ Las prioridades pueden cambiar cuando las pruebas o el uso del ejemplo revelen u
 - [x] Limitar el tiempo combinado de ejecución y reintentos de una tarea con `total_timeout`.
 - [x] Coordinar tareas paralelas que requieren recursos exclusivos compartidos.
 - [x] Mostrar una planificación por rondas que respeta dependencias, recursos y límite de tareas.
+- [x] Ofrecer el panel en inglés y español con preferencia persistente.
 
 ## Criterios
 
