@@ -96,6 +96,8 @@ python -m runledger timing ID --root examples/basic --json
 
 The result includes wall time, the sum of measured task durations and the critical path. The path accounts for dependencies and measured task time, including cache checks. Resource contention and worker limits can increase wall time. Incomplete runs or older records without enough dependency or duration data omit the critical path.
 
+Use `python -m runledger timeline ID --root PROJECT_DIR` to draw task intervals on a shared time scale. Add `--json` for offsets in seconds, peak active tasks, busy time and idle time. These intervals use lifecycle event timestamps and include scheduling overhead. Skipped tasks have no interval. If a started task has no finish event, aggregate overlap metrics are unavailable. Older runs without an event journal cannot be plotted.
+
 For completed runs with sufficient data, the dashboard also shows the critical path above the dependency graph and outlines its tasks in gold.
 
 To compare a run with a baseline, use

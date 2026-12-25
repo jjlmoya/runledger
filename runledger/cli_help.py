@@ -3,6 +3,7 @@
 import os
 
 _ENGLISH = {
+    "Consultar el solapamiento de tareas en una ejecución": "Inspect task overlap in a recorded run",
     "Prever o eliminar ejecuciones antiguas": "Preview or remove old runs",
     "Número mínimo de ejecuciones recientes a conservar": "Minimum number of recent runs to keep",
     "Eliminar las ejecuciones seleccionadas": "Delete the selected runs",

@@ -35,6 +35,7 @@ from .scaffold import initialize_project
 from .schedule import plan_schedule
 from .stats import run_stats
 from .timing import run_timing
+from .timeline import render_timeline, run_timeline
 from .verify import verify_run
 from .validation import validate_workflow
 from .workflow_diff import compare_workflows, workflow_from_git
@@ -187,6 +188,10 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--baseline", help=help_text("Comparar las duraciones con una ejecución anterior"))
     sub.add_argument("--max-regression", type=float, metavar="SECONDS",
                      help=help_text("Limitar el aumento del tiempo total en segundos respecto a la referencia"))
+    sub.add_argument("--json", action="store_true")
+    sub = commands.add_parser("timeline", help=help_text("Consultar el solapamiento de tareas en una ejecución"))
+    sub.add_argument("id", help=help_text("Identificador completo o prefijo único"))
+    sub.add_argument("--root", default=".", help=help_text("Directorio del proyecto"))
     sub.add_argument("--json", action="store_true")
     sub = commands.add_parser("diff", help=help_text("Comparar dos ejecuciones"))
     sub.add_argument("before", help=help_text("Identificador de la primera ejecución"))
@@ -392,6 +397,13 @@ def main(argv: list[str] | None = None) -> int:
                 print("Afectadas antes: " + (", ".join(result["affected_before"]) or "—"))
                 print("Afectadas después: " + (", ".join(result["affected_after"]) or "—"))
             return 1 if args.check and result["changed"] else 0
+        if args.command == "timeline":
+            result = run_timeline(args.id, args.root)
+            if args.json:
+                _json(result)
+            else:
+                write_bytes(render_timeline(result).encode("utf-8"))
+            return 0
         if args.command == "explain":
             result = explain_workflow(load_workflow(args.workflow), args.against, args.targets)
             if args.json:

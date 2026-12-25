@@ -98,6 +98,8 @@ python -m runledger timing ID --root examples/basic --json
 
 El resultado incluye el tiempo total, la suma de las duraciones medidas y la ruta crítica. La ruta considera las dependencias y el tiempo de cada tarea, incluidas las comprobaciones de caché. Los recursos compartidos y el límite de tareas simultáneas pueden aumentar el tiempo total. Si faltan datos de dependencias o duraciones, se omite la ruta crítica.
 
+Usa `python -m runledger timeline ID --root DIRECTORIO` para dibujar los intervalos de las tareas en una escala común. Añade `--json` para obtener los segundos desde el inicio, el máximo de tareas activas y los tiempos ocupado e inactivo. Los intervalos usan las fechas de los eventos e incluyen el tiempo de planificación. Las tareas omitidas no tienen intervalo. Si falta el evento final de una tarea iniciada, las métricas de solapamiento quedan sin calcular. Las ejecuciones antiguas sin historial de eventos no se pueden dibujar.
+
 En las ejecuciones completadas con datos suficientes, el panel muestra también la ruta crítica sobre el grafo y resalta sus tareas en dorado.
 
 Para comparar una ejecución con una referencia, usa
