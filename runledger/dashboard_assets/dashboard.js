@@ -330,7 +330,7 @@ function renderGraph(run) {
   const critical = byId("critical-path");
   const path = run?.critical_path;
   critical.hidden = !path;
-  critical.textContent = path ? tr("Ruta crítica") + " · " + path.seconds.toFixed(2) + " s · " +
+  critical.textContent = path ? tr("Ruta crítica") + " · " + duration(path.seconds) + " · " +
     path.tasks.map((name) => isDemo && taskLabels[name] ? tr(taskLabels[name]) : name).join(" → ") : "";
   const criticalTasks = new Set(path?.tasks || []);
   if (!run) {

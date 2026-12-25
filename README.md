@@ -28,16 +28,17 @@ On each run, it checks the declared inputs and outputs. For cache-enabled tasks,
 - **Pick up where you left off.** Inspect stdout and stderr in the dashboard or terminal, resume verified tasks, and restore saved artifacts.
 - **Stop a running workflow safely.** Request cancellation from another terminal and resume completed tasks later.
 - **Understand each decision.** Compare runs, verify current files, audit history, and export Markdown reports.
+- **Find the slowest dependency chain.** The dashboard highlights the critical path and shows its measured duration.
 - **See the impact of a change.** Use `impact --git` to see which tasks depend on local changes, or `run --git` to execute the affected tasks.
 - **Keep independent work moving.** With `--keep-going`, branches that do not depend on a failed task can finish.
 
 ## See the difference on the next run
 
-In this demo, a fresh pass ran four tasks in 557 ms. A cached pass verified and reused all four results in 8 ms.
+In this demo, a fresh pass ran four tasks in 619 ms. A cached pass verified and reused all four results in 12 ms.
 
 ![Runledger dashboard after all four task results were reused from cache](docs/screenshots/cache.jpg)
 
-*Local demo: 4 results reused in 8 ms. Savings depend on how long your own commands take.*
+*Local demo: 4 results reused in 12 ms. Savings depend on how long your own commands take.*
 
 ## Try it in a minute
 

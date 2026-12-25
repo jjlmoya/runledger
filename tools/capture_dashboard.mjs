@@ -1,0 +1,107 @@
+// Capture the real demo dashboard with Chrome and Node.js 22 or newer.
+import {spawn} from "node:child_process";
+import {mkdtemp, mkdir, readFile, rm, writeFile} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {dirname, join, resolve} from "node:path";
+import {fileURLToPath} from "node:url";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const output = resolve(process.argv[2] || join(root, "docs/screenshots"));
+const chrome = process.env.CHROME_BIN || (process.platform === "darwin"
+  ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+  : process.platform === "win32"
+    ? join(process.env.PROGRAMFILES || "C:\\Program Files", "Google", "Chrome", "Application", "chrome.exe")
+    : "google-chrome");
+const python = process.env.RUNLEDGER_PYTHON || (process.platform === "win32" ? "python" : "python3");
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+
+async function until(check, description, child) {
+  for (let attempt = 0; attempt < 150; attempt++) {
+    if (child?.failure) throw child.failure;
+    try {
+      const value = await check();
+      if (value) return value;
+    } catch (_) {}
+    await sleep(100);
+  }
+  throw new Error("Timed out waiting for " + description);
+}
+
+function launch(command, args) {
+  const child = spawn(command, args, {cwd: root, stdio: ["ignore", "pipe", "pipe"]});
+  child.on("error", (error) => {child.failure = error;});
+  child.on("exit", (code) => {child.failure ||= new Error(command + " exited: " + code);});
+  child.stderr.resume();
+  return child;
+}
+
+async function connect(url) {
+  const socket = new WebSocket(url);
+  await new Promise((done, fail) => {
+    socket.addEventListener("open", done, {once: true});
+    socket.addEventListener("error", fail, {once: true});
+  });
+  let next = 0;
+  const pending = new Map();
+  socket.addEventListener("message", ({data}) => {
+    const message = JSON.parse(data);
+    const request = pending.get(message.id);
+    if (!request) return;
+    pending.delete(message.id);
+    clearTimeout(request.timer);
+    if (message.error) request.fail(new Error(message.error.message));
+    else request.done(message.result);
+  });
+  return {
+    close: () => socket.close(),
+    send: (method, params = {}) => new Promise((done, fail) => {
+      const id = ++next;
+      const timer = setTimeout(() => {pending.delete(id); fail(new Error(method + " timed out"));}, 10000);
+      pending.set(id, {done, fail, timer});
+      socket.send(JSON.stringify({id, method, params}));
+    }),
+  };
+}
+
+const profile = await mkdtemp(join(tmpdir(), "runledger-capture-"));
+let server, browser, client;
+try {
+  server = launch(python, ["-u", "-m", "runledger", "dashboard", "--no-browser"]);
+  let stdout = "";
+  server.stdout.on("data", (chunk) => {stdout += chunk;});
+  const dashboard = await until(() => {
+    return stdout.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];
+  }, "dashboard", server);
+  browser = launch(chrome, ["--headless=new", "--remote-debugging-port=0", "--user-data-dir=" + profile,
+    "--no-first-run", "--no-default-browser-check", "--disable-background-networking", "about:blank"]);
+  const port = await until(async () => {
+    return (await readFile(join(profile, "DevToolsActivePort"), "utf8")).split("\n")[0];
+  }, "Chrome", browser);
+  const page = await (await fetch("http://127.0.0.1:" + port + "/json/new?about:blank", {method: "PUT"})).json();
+  client = await connect(page.webSocketDebuggerUrl);
+  const evaluate = async (expression) => (await client.send("Runtime.evaluate", {
+    expression, returnByValue: true, awaitPromise: true,
+  })).result.value;
+  await client.send("Page.enable");
+  await client.send("Emulation.setDeviceMetricsOverride", {width: 1422, height: 1275, deviceScaleFactor: 1, mobile: false});
+  await client.send("Page.navigate", {url: dashboard});
+  await until(() => evaluate("document.querySelector('#metric-tasks')?.textContent === '4' && !document.querySelector('#critical-path')?.hidden"), "demo data");
+  await evaluate("document.fonts.ready.then(() => true)");
+  await sleep(400);
+  const capture = async () => (await client.send("Page.captureScreenshot", {format: "jpeg", quality: 90})).data;
+  const overview = await capture();
+  await evaluate("document.querySelectorAll('#history .run-link')[1].click()");
+  await until(() => evaluate("document.querySelector('#metric-cache')?.textContent === '4'"), "cached run");
+  await sleep(400);
+  const cache = await capture();
+  await mkdir(output, {recursive: true});
+  await writeFile(join(output, "overview.jpg"), Buffer.from(overview, "base64"));
+  await writeFile(join(output, "cache.jpg"), Buffer.from(cache, "base64"));
+  console.log("Captured dashboard screenshots in " + output);
+} finally {
+  client?.close();
+  browser?.kill();
+  server?.kill("SIGINT");
+  await sleep(500);
+  await rm(profile, {recursive: true, force: true, maxRetries: 5, retryDelay: 200});
+}
