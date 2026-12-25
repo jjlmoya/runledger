@@ -172,6 +172,18 @@ Al terminar un comando, Runledger vuelve a comprobar las entradas y el ejecutabl
 
 La caché depende de que declares todas las entradas relevantes. Las tareas que dependen de la hora, de servicios externos o de otros estados cambiantes suelen requerir `cache: false`. Usa `--no-cache` para forzar una ejecución.
 
+## Comprobar requisitos locales
+
+Antes de ejecutar un flujo, `doctor` comprueba los ejecutables y las rutas de las tareas seleccionadas y sus dependencias.
+
+~~~sh
+python -m runledger doctor examples/basic/workflow.json report --json
+~~~
+
+La comprobación usa el entorno de cada tarea y las mismas reglas para resolver ejecutables que la ejecución. Las entradas externas y los ejecutables ausentes se indican como incidencias. Una entrada que producirá otra tarea seleccionada se marca como `generated` si todavía no existe. También se detectan directorios donde se esperan archivos.
+
+El comando no ejecuta tareas, lee contenidos de archivos ni crea estado local. El estado `ready` describe el sistema de archivos y la búsqueda de ejecutables actuales. No garantiza que los comandos terminen correctamente ni que produzcan sus archivos. Devuelve 0 si está preparado, 1 si hay incidencias y 2 si el flujo o la invocación son inválidos.
+
 ## Validación
 
 ```sh

@@ -96,7 +96,7 @@ python -m runledger history --root examples/basic
 
 ## Connect your own commands
 
-Define what each task runs, which files it needs, and what it produces. Dependencies determine the execution order. Use `plan --schedule --jobs 2` with a workflow path to preview compatible parallel groups.
+Define what each task runs, which files it needs, and what it produces. Dependencies determine the execution order. Run `doctor workflow.json` to check local prerequisites before launching tasks. Use `plan --schedule --jobs 2` with a workflow path to preview compatible parallel groups.
 
 ~~~json
 {

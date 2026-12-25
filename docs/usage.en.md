@@ -174,6 +174,18 @@ After a command finishes, Runledger checks inputs and the executable again. If i
 
 Caching depends on declaring all relevant inputs. Tasks that depend on the clock, external services or other changing state generally need `cache: false`. Use `--no-cache` to force a run.
 
+## Check local prerequisites
+
+Before running a workflow, use `doctor` to check executable resolution and file paths for the selected tasks and their dependencies.
+
+~~~sh
+python -m runledger doctor examples/basic/workflow.json report --json
+~~~
+
+The check uses each task's environment and the same executable resolution rules as execution. Missing external inputs and executables are reported as issues. An input that another selected task will produce is marked `generated` when it does not yet exist. Existing directories where files are expected are also reported.
+
+The command does not launch tasks, read file contents or create local state. A `ready` result describes the current filesystem and executable search path. It cannot guarantee that a command will succeed or that generated files will be produced. The command exits with 0 when ready, 1 for prerequisite issues and 2 for an invalid workflow or invocation.
+
 ## Validate a workflow
 
 ```sh

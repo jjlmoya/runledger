@@ -47,6 +47,7 @@ Las prioridades pueden cambiar cuando las pruebas o el uso del ejemplo revelen u
 - [x] Coordinar tareas paralelas que requieren recursos exclusivos compartidos.
 - [x] Mostrar una planificación por rondas que respeta dependencias, recursos y límite de tareas.
 - [x] Ofrecer el panel en inglés y español con preferencia persistente.
+- [x] Comprobar ejecutables y archivos requeridos antes de ejecutar un flujo con `doctor`.
 
 ## Criterios
 

@@ -15,6 +15,7 @@ from .attempts import display_attempts
 from .bundle import export_bundle, inspect_bundle, verify_bundle
 from .compare import compare_bundles, compare_runs
 from .control import cancel_run
+from .doctor import inspect_prerequisites
 from .engine import run_workflow
 from .events import make_event, run_journal
 from .impact import analyze_impact, git_changed_paths, select_affected
@@ -77,6 +78,10 @@ def _parser() -> argparse.ArgumentParser:
             sub.add_argument("--keep-going", action="store_true", help="Continuar las tareas independientes tras un fallo")
             sub.add_argument("--explain", action="store_true", help="Explicar las decisiones de caché")
             _selection_arguments(sub)
+    sub = commands.add_parser("doctor", help="Comprobar ejecutables y archivos sin ejecutar tareas")
+    sub.add_argument("workflow", help="Archivo JSON del flujo")
+    sub.add_argument("targets", nargs="*", help="Tareas finales, opcionales")
+    sub.add_argument("--json", action="store_true")
     sub = commands.add_parser("preview", help="Prever la reutilización sin ejecutar tareas")
     sub.add_argument("workflow", help="Archivo JSON del flujo")
     sub.add_argument("targets", nargs="*", help="Tareas finales, opcionales")
@@ -260,6 +265,15 @@ def main(argv: list[str] | None = None) -> int:
             for event in run_journal(args.id, args.root):
                 _event(event)
             return 0
+        if args.command == "doctor":
+            result = inspect_prerequisites(load_workflow(args.workflow), args.targets)
+            if args.json:
+                _json(result)
+            else:
+                print("Entorno preparado" if result["status"] == "ready" else "Se detectaron incidencias")
+                for issue in result["issues"]:
+                    print(f"  {issue['task']}: {issue['code']}" + (f" · {issue['path']}" if "path" in issue else ""))
+            return 0 if result["status"] == "ready" else 1
         if args.command == "preview":
             workflow = load_workflow(args.workflow)
             selection = select_affected(workflow, args.targets, args.affected, git=args.git, base=args.base)
