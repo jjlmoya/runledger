@@ -11,8 +11,31 @@ from .model import Workflow, WorkflowError
 from .patterns import expand_patterns, matches_input
 
 
-def inspect_prerequisites(workflow: Workflow, targets: list[str] | None = None) -> dict[str, Any]:
+_HINTS = {
+    "environment_missing": ("Set the required variable in the process environment or secret manager.",
+                            "Define la variable requerida en el entorno o gestor de secretos."),
+    "executable_missing": ("Install the executable or correct argv[0] and the task's PATH.",
+                           "Instala el ejecutable o corrige argv[0] y el PATH de la tarea."),
+    "executable_unavailable": ("Check executable permissions and the task's executable path.",
+                               "Comprueba los permisos y la ruta del ejecutable."),
+    "input_glob_unavailable": ("Check input glob paths and permissions inside the project.",
+                               "Comprueba las rutas y permisos de los patrones de entrada."),
+    "input_not_file": ("Point the input to a file, or correct the existing directory.",
+                       "Indica un archivo como entrada o corrige el directorio existente."),
+    "input_missing": ("Create the input file or declare a dependency on its producer.",
+                      "Crea el archivo de entrada o declara una dependencia de su productor."),
+    "output_not_file": ("Choose an output path that is not an existing directory.",
+                        "Elige una ruta de salida que no sea un directorio existente."),
+    "output_parent_not_directory": ("Choose an output path whose existing parents are directories.",
+                                    "Elige una ruta cuyos directorios superiores sean válidos."),
+}
+
+
+def inspect_prerequisites(workflow: Workflow, targets: list[str] | None = None, *,
+                          hints: bool = False, language: str = "es") -> dict[str, Any]:
     """Check executables and file paths for the selected tasks and their dependencies."""
+    if language not in ("en", "es"):
+        raise ValueError("Unsupported hint language")
     order = workflow.plan(targets)
     producers = {
         workflow.path(path): name
@@ -30,6 +53,8 @@ def inspect_prerequisites(workflow: Workflow, targets: list[str] | None = None) 
                 item["path"] = path
             if variable is not None:
                 item["variable"] = variable
+            if hints:
+                item["hint"] = _HINTS[code][0 if language == "en" else 1]
             issues.append(item)
 
         for key in task.pass_env:

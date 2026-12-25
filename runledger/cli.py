@@ -126,6 +126,8 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("workflow", help=help_text("Archivo JSON del flujo"))
     sub.add_argument("targets", nargs="*", help=help_text("Tareas finales, opcionales"))
     sub.add_argument("--json", action="store_true")
+    sub.add_argument("--hints", action="store_true", help=help_text("Mostrar sugerencias para resolver incidencias"))
+    sub.add_argument("--language", choices=("es", "en"), default="es", help=help_text("Idioma de los diagnósticos"))
     sub = commands.add_parser("preview", help=help_text("Prever la reutilización sin ejecutar tareas"))
     sub.add_argument("workflow", help=help_text("Archivo JSON del flujo"))
     sub.add_argument("targets", nargs="*", help=help_text("Tareas finales, opcionales"))
@@ -422,14 +424,19 @@ def main(argv: list[str] | None = None) -> int:
                 _event(event)
             return 0
         if args.command == "doctor":
-            result = inspect_prerequisites(load_workflow(args.workflow), args.targets)
+            result = inspect_prerequisites(load_workflow(args.workflow), args.targets, hints=args.hints, language=args.language)
             if args.json:
                 _json(result)
             else:
-                print("Entorno preparado" if result["status"] == "ready" else "Se detectaron incidencias")
+                if args.language == "en":
+                    print("Environment ready" if result["status"] == "ready" else "Prerequisite issues found")
+                else:
+                    print("Entorno preparado" if result["status"] == "ready" else "Se detectaron incidencias")
                 for issue in result["issues"]:
                     detail = issue.get("path", issue.get("variable"))
                     print(f"  {issue['task']}: {issue['code']}" + (f" · {detail}" if detail else ""))
+                    if args.hints:
+                        print(f"    {issue['hint']}")
             return 0 if result["status"] == "ready" else 1
         if args.command == "preview":
             if args.no_cache and (args.restore or args.resume):

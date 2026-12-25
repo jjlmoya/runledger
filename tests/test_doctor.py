@@ -67,6 +67,25 @@ class DoctorTests(unittest.TestCase):
         self.manifest.write_text("{}")
         self.assertEqual(self.cli().returncode, 2)
 
+    def test_optional_hints_are_localized_and_do_not_expose_values(self):
+        workflow = self.workflow({"build": {"argv": ["missing-executable-runledger", "private-argument"],
+                                          "inputs": ["missing"], "pass_env": ["RUNLEDGER_TEST_MISSING_TOKEN"]}})
+        plain = inspect_prerequisites(workflow)
+        self.assertTrue(all("hint" not in issue for issue in plain["issues"]))
+        english = inspect_prerequisites(workflow, hints=True, language="en")
+        spanish = inspect_prerequisites(workflow, hints=True, language="es")
+        self.assertEqual([i["code"] for i in english["issues"]], [i["code"] for i in plain["issues"]])
+        self.assertTrue(all(a["hint"] != b["hint"] for a, b in zip(english["issues"], spanish["issues"])))
+        self.assertNotIn("private-argument", json.dumps(english))
+        cli = self.cli("--hints", "--language", "en", "--json")
+        self.assertEqual(cli.returncode, 1, cli.stderr)
+        self.assertEqual(json.loads(cli.stdout), english)
+        text = self.cli("--hints", "--language", "en").stdout.decode("utf-8")
+        self.assertIn("Prerequisite issues found", text)
+        self.assertIn("Create the input file", text)
+        with self.assertRaises(ValueError):
+            inspect_prerequisites(workflow, language="fr")
+
 
 if __name__ == "__main__":
     unittest.main()

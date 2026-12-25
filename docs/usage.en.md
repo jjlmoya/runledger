@@ -326,9 +326,12 @@ Before running a workflow, use `doctor` to check executable resolution and file 
 
 ~~~sh
 python -m runledger doctor examples/basic/workflow.json report --json
+python -m runledger doctor examples/basic/workflow.json report --hints --language en
 ~~~
 
 The check uses each task's environment and the same executable resolution rules as execution. Missing external inputs and executables are reported as issues. An input that another selected task will produce is marked `generated` when it does not yet exist. Existing directories where files are expected are also reported.
+
+Add `--hints` for suggested fixes in text or as a `hint` field on each JSON issue. Use `--language en` or `--language es` to select the hint language. Suggestions do not change files or reveal environment values.
 
 The command does not launch tasks, read file contents or create local state. A `ready` result describes the current filesystem and executable search path. It cannot guarantee that a command will succeed or that generated files will be produced. The command exits with 0 when ready, 1 for prerequisite issues and 2 for an invalid workflow or invocation.
 
