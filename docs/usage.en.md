@@ -50,6 +50,8 @@ When a workflow is configured, choose **Check reproducibility** to also compare 
 
 For a successful run with fresh task measurements, select a worker count in **Estimate schedule** and choose **Estimate times**. The simulated intervals respect dependencies and exclusive resources. A changed workflow or cached task makes the estimate unavailable.
 
+Choose **Compare 1–16 workers** in the same panel to view estimated durations as proportional bars, with speedup and time saved against the preceding worker count. The comparison uses the selected run and does not execute tasks.
+
 Select a task to inspect its standard output and standard error. The dashboard displays the last 64 KB of each stream when a log exceeds that size. Cached tasks do not produce new logs. Output may contain sensitive data, so review it before sharing.
 
 Under **Compare runs**, choose an earlier and a later run. The dashboard shows changed tasks, their statuses and affected paths. Command and environment values are excluded from the comparison.

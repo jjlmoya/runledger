@@ -133,6 +133,16 @@ try {
   const estimate = (await client.send("Page.captureScreenshot", {
     format: "jpeg", quality: 90, captureBeyondViewport: true, clip: estimateBounds,
   })).data;
+  await evaluate("document.querySelector('#scaling-button').click()");
+  await until(() => evaluate("document.querySelectorAll('#estimate-result .timeline-row').length === 16"), "worker comparison");
+  await sleep(400);
+  const scalingBounds = await evaluate(`(() => {
+    const r = document.querySelector('#estimate-panel').getBoundingClientRect();
+    return {x: 0, y: Math.max(0, r.top + scrollY - 16), width: 1422, height: Math.ceil(r.height + 32), scale: 1};
+  })()`);
+  const scaling = (await client.send("Page.captureScreenshot", {
+    format: "jpeg", quality: 90, captureBeyondViewport: true, clip: scalingBounds,
+  })).data;
   await evaluate("document.querySelector('#stats-refresh').click()");
   await until(() => evaluate("document.querySelectorAll('.stats-card').length >= 1"), "historical timings");
   await client.send("Emulation.setDeviceMetricsOverride", {width: 1422, height: 900, deviceScaleFactor: 1, mobile: false});
@@ -157,6 +167,7 @@ try {
   await writeFile(join(output, "cache.jpg"), Buffer.from(cache, "base64"));
   await writeFile(join(output, "timeline.jpg"), Buffer.from(timeline, "base64"));
   await writeFile(join(output, "estimate.jpg"), Buffer.from(estimate, "base64"));
+  await writeFile(join(output, "scaling.jpg"), Buffer.from(scaling, "base64"));
   await writeFile(join(output, "timings.jpg"), Buffer.from(stats, "base64"));
   await writeFile(join(output, "reproducibility.jpg"), Buffer.from(reproducibility, "base64"));
   await writeFile(join(output, "report.jpg"), Buffer.from(report, "base64"));

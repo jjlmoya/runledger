@@ -6,6 +6,39 @@ const vm = require("node:vm");
 
 const source = readFileSync(join(__dirname, "../runledger/dashboard_assets/dashboard.js"), "utf8");
 
+test("worker comparison draws proportional bars and ignores stale responses", async () => {
+  const f = fixture();
+  class Element {
+    constructor() {this.children = []; this.attributes = {};}
+    append(...items) {this.children.push(...items);}
+    replaceChildren(...items) {this.children = items;}
+    setAttribute(key, value) {this.attributes[key] = value;}
+  }
+  const target = new Element();
+  f.element("estimate-result").append = (...items) => target.append(...items);
+  f.element("estimate-result").replaceChildren = (...items) => target.replaceChildren(...items);
+  f.document.createElement = () => new Element();
+  f.document.createElementNS = () => new Element();
+  f.evaluate('runs = [{id: "first", status: "succeeded"}, {id: "second", status: "succeeded"}]; selectedRun = "first"; canAnalyze = true; syncEstimate(currentRun());');
+  let resolve, url;
+  f.context.fetch = (path) => {url = path; return new Promise((done) => {resolve = done;});};
+  const pending = f.evaluate("requestEstimate(true)");
+  assert.match(url, /run=first&scale_to=16/);
+  assert.equal(f.element("scaling-button").disabled, true);
+  f.evaluate('selectedRun = "second"; syncEstimate(currentRun());');
+  resolve({ok: true, json: async () => ({status: "estimated", points: []})});
+  await pending;
+  assert.equal(f.evaluate("lastEstimate"), null);
+  f.context.fetch = async () => ({ok: true, json: async () => ({status: "estimated", points: [
+    {jobs: 1, estimated_seconds: 10, speedup: 1, saved_seconds: null},
+    {jobs: 2, estimated_seconds: 5, speedup: 2, saved_seconds: 5}]})});
+  await f.evaluate("requestEstimate(true)");
+  assert.equal(target.children[1].children[1].children[1].attributes.width, 1000);
+  assert.equal(target.children[2].children[1].children[1].attributes.width, 500);
+  assert.match(target.children[2].children[2].textContent, /2.00×/);
+  assert.equal(f.element("scaling-button").disabled, false);
+});
+
 test("schedule estimates use selected workers and discard stale responses", async () => {
   const f = fixture();
   class Element {

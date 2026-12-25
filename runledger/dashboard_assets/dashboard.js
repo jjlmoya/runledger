@@ -74,6 +74,8 @@ const translations = {
   "Calculando estimación…": "Calculating estimate…", "No se pudo calcular la estimación.": "Could not calculate the estimate.",
   "Tiempo estimado": "Estimated time", "Estimación no disponible": "Estimate unavailable",
   "Tiempo secuencial": "Serial time", "Aceleración": "Speedup", "Ruta crítica": "Critical path",
+  "Comparar 1–16 trabajadores": "Compare 1–16 workers", "Ahorro anterior": "Saved vs previous",
+  "Comparación de trabajadores": "Worker comparison",
   "Carga por recurso": "Resource workload",
   "Descargar informe HTML": "Download HTML report",
   "different_workflow": "Workflow definition changed", "incomplete_measurements": "Incomplete measurements",
@@ -425,6 +427,30 @@ function renderEstimate(result) {
     target.append(element("p", "log-note", tr("Estimación no disponible") + " · " + tr(reasons[result.reason] || result.reason || "")));
     return;
   }
+  if (Array.isArray(result.points)) {
+    target.append(element("p", "log-note", tr("Comparación de trabajadores")));
+    const maximum = Math.max(0, ...result.points.map((point) => point.estimated_seconds));
+    for (const point of result.points) {
+      const row = element("div", "timeline-row scaling-row");
+      row.append(element("span", "timeline-task", point.jobs + " · " + tr("Trabajadores")));
+      const track = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      for (const [key, value] of Object.entries({class: "timeline-track", viewBox: "0 0 1000 18",
+        preserveAspectRatio: "none", "aria-hidden": "true"})) track.setAttribute(key, value);
+      const rect = (className, width) => {
+        const shape = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        for (const [key, value] of Object.entries({class: className, x: 0, y: 1, width, height: 16, rx: 5})) shape.setAttribute(key, value);
+        return shape;
+      };
+      track.append(rect("track", 1000));
+      if (maximum > 0) track.append(rect("interval", point.estimated_seconds / maximum * 1000));
+      const details = [duration(point.estimated_seconds)];
+      if (point.speedup !== null) details.push(point.speedup.toFixed(2) + "×");
+      if (point.saved_seconds !== null) details.push(tr("Ahorro anterior") + " " + duration(point.saved_seconds));
+      row.append(track, element("span", "timeline-span", details.join(" · ")));
+      target.append(row);
+    }
+    return;
+  }
   target.append(element("p", "log-note", tr("Tiempo estimado") + " · " + duration(result.estimated_seconds)));
   if (Array.isArray(result.critical_path)) {
     const metrics = element("div", "timing-deltas");
@@ -474,9 +500,10 @@ function syncEstimate(run) {
   if (key !== estimateKey) { estimateKey = key; resetEstimate(); }
   else if (lastEstimate) renderEstimate(lastEstimate);
   byId("estimate-button").disabled = !canAnalyze || !run || run.status !== "succeeded" || estimateLoading;
+  byId("scaling-button").disabled = byId("estimate-button").disabled;
 }
 
-async function requestEstimate() {
+async function requestEstimate(scaling = false) {
   const run = currentRun();
   if (!canAnalyze || !run || run.status !== "succeeded") return;
   const request = ++estimateRequest;
@@ -484,9 +511,11 @@ async function requestEstimate() {
   estimateLoading = true;
   lastEstimate = null;
   button.disabled = true;
+  byId("scaling-button").disabled = true;
   target.replaceChildren(element("p", "log-note", tr("Calculando estimación…")));
   try {
-    const response = await fetch("/api/estimate?" + new URLSearchParams({run: run.id, jobs: byId("estimate-jobs").value}).toString());
+    const options = scaling ? {run: run.id, scale_to: "16"} : {run: run.id, jobs: byId("estimate-jobs").value};
+    const response = await fetch("/api/estimate?" + new URLSearchParams(options).toString());
     if (!response.ok) throw new Error();
     const result = await response.json();
     if (request !== estimateRequest) return;
@@ -495,7 +524,7 @@ async function requestEstimate() {
   } catch (_) {
     if (request === estimateRequest) target.replaceChildren(element("p", "log-note", tr("No se pudo calcular la estimación.")));
   } finally {
-    if (request === estimateRequest) { estimateLoading = false; button.disabled = false; }
+    if (request === estimateRequest) { estimateLoading = false; button.disabled = false; byId("scaling-button").disabled = false; }
   }
 }
 
@@ -1169,7 +1198,8 @@ byId("history-next").addEventListener("click", () => { if (historyPage.has_more)
 byId("verify-button").addEventListener("click", () => requestVerification());
 byId("repro-button").addEventListener("click", () => requestVerification(true));
 byId("timeline-button").addEventListener("click", requestTimeline);
-byId("estimate-button").addEventListener("click", requestEstimate);
+byId("estimate-button").addEventListener("click", () => requestEstimate());
+byId("scaling-button").addEventListener("click", () => requestEstimate(true));
 byId("estimate-jobs").addEventListener("change", () => { resetEstimate(); syncEstimate(currentRun()); });
 byId("impact-form").addEventListener("submit", (event) => {
   event.preventDefault();

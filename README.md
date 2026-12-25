@@ -67,6 +67,15 @@ Choose a successful fresh run and select a worker count under **Estimate schedul
 
 The estimate depends on past measurements. Actual times can change with machine load and inputs.
 
+Use **Compare 1–16 workers** to see where additional workers stop saving time.
+
+<details>
+<summary>View the worker comparison</summary>
+
+![Worker comparison showing estimated durations, speedup and savings](docs/screenshots/scaling.jpg)
+
+</details>
+
 ## Share a report anyone can open
 
 Download an HTML report from the history panel to share task timings, output fingerprints and the recorded timeline. The file opens in a browser and works offline. Commands, environment values and console logs are excluded.

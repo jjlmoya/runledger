@@ -121,6 +121,23 @@ class DashboardTests(unittest.TestCase):
             self.assertEqual(self.request("GET", "/api/estimate" + suffix)[0], 400)
         self.assertEqual(len(self.state()["runs"]), len(runs))
 
+    def test_scaling_endpoint_compares_workers_without_running_tasks(self):
+        runs = self.state()["runs"]
+        run = next(run for run in runs if run["status"] == "succeeded"
+                   and all(task["status"] == "succeeded" for task in run["tasks"]))
+        status, body = self.request("GET", "/api/estimate?" + urlencode({"run": run["id"], "scale_to": 4}))
+        self.assertEqual(status, 200)
+        result = json.loads(body)
+        self.assertEqual(result["status"], "estimated")
+        self.assertEqual([point["jobs"] for point in result["points"]], [1, 2, 3, 4])
+        for point in result["points"]:
+            status, body = self.request("GET", "/api/estimate?" + urlencode({"run": run["id"], "jobs": point["jobs"]}))
+            self.assertEqual(status, 200)
+            self.assertEqual(point["estimated_seconds"], json.loads(body)["estimated_seconds"])
+        for suffix in ("&scale_to=0", "&scale_to=33", "&scale_to=2&jobs=2", "&scale_to=2&scale_to=3"):
+            self.assertEqual(self.request("GET", "/api/estimate?run=" + run["id"] + suffix)[0], 400)
+        self.assertEqual(len(self.state()["runs"]), len(runs))
+
     def test_html_report_endpoint_is_read_only_and_validates_parameters(self):
         run = self.state()["runs"][0]
         status, body = self.request("GET", "/api/report.html?" + urlencode({"run": run["id"], "language": "en"}))

@@ -141,6 +141,7 @@ tr.selected { background: #f2f8f0; }
 .timeline-panel { margin-top: 18px; }
 .timeline-result:not(:empty) { display: grid; gap: 10px; }
 .timeline-row { display: grid; grid-template-columns: minmax(100px, 180px) minmax(100px, 1fr) minmax(80px, auto); align-items: center; gap: 12px; }
+.scaling-row { grid-template-columns: minmax(100px, 180px) minmax(100px, 1fr) 260px; }
 .timeline-task { color: var(--green); background: transparent; border: 0; text-align: left; padding: 5px 0; font-size: 13px; font-weight: 650; overflow-wrap: anywhere; }
 .timeline-task:hover, .timeline-task[aria-pressed="true"] { text-decoration: underline; }
 .timeline-track { display: block; width: 100%; height: 18px; }
