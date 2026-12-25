@@ -9,6 +9,7 @@ import json
 import math
 import os
 import re
+import unicodedata
 import zipfile
 from datetime import datetime
 from pathlib import Path
@@ -17,7 +18,7 @@ from typing import Any
 from .artifacts import ArtifactStore
 from .events import run_journal, validate_journal
 from .logs import task_log_paths
-from .model import Workflow, WorkflowError
+from .model import Workflow, WorkflowError, _windows_component_valid
 from .report import render_report
 from .storage import show_run, storage_path, valid_record
 
@@ -174,7 +175,7 @@ def export_bundle(identifier: str, destination: str | Path, root: str | Path = "
             "sha256": _hash(buffer.getvalue())}
 
 
-def _read_verified_bundle(source: str | Path, expected_sha256: str | None = None) -> tuple[dict[str, Any], dict[str, Any]]:
+def _read_verified_bundle(source: str | Path, expected_sha256: str | None = None) -> tuple[dict[str, Any], dict[str, Any], dict[str, bytes]]:
     """Read and validate a single archive before exposing its metadata."""
     path = Path(source)
     try:
@@ -236,7 +237,7 @@ def _read_verified_bundle(source: str | Path, expected_sha256: str | None = None
             validate_journal(events, summary)
         return {"status": "verified", "run_id": manifest["run_id"], "files": len(contents),
                 "includes_logs": manifest["includes_logs"], "includes_events": manifest["includes_events"],
-                "includes_artifacts": manifest.get("includes_artifacts", False)}, summary
+                "includes_artifacts": manifest.get("includes_artifacts", False)}, summary, contents
     except WorkflowError:
         raise
     except (OSError, ValueError, TypeError, KeyError, OverflowError, UnicodeError, zipfile.BadZipFile, RuntimeError) as exc:
@@ -245,11 +246,98 @@ def _read_verified_bundle(source: str | Path, expected_sha256: str | None = None
 
 def verify_bundle(source: str | Path, *, expected_sha256: str | None = None) -> dict[str, Any]:
     """Check archive limits, member hashes and journal consistency without extraction."""
-    verification, _ = _read_verified_bundle(source, expected_sha256)
+    verification, _, _ = _read_verified_bundle(source, expected_sha256)
     return verification
 
 
 def inspect_bundle(source: str | Path) -> dict[str, Any]:
     """Return the recorded summary only after validating the archive."""
-    verification, summary = _read_verified_bundle(source)
+    verification, summary, _ = _read_verified_bundle(source)
     return {**verification, "summary": summary}
+
+
+def unpack_bundle(source: str | Path, destination: str | Path, *, expected_sha256: str | None = None,
+                  preserve_modes: bool = False) -> dict[str, Any]:
+    """Verify a bundle and write only its output files into a new directory."""
+    verification, summary, contents = _read_verified_bundle(source, expected_sha256)
+    if not verification["includes_artifacts"]:
+        raise WorkflowError("El paquete no incluye artefactos")
+    files = {}
+    entries: dict[str, tuple[str, str]] = {}
+    for task in summary["tasks"]:
+        for name, digest in task["outputs"].items():
+            parts = name.split("/")
+            if any(not _windows_component_valid(part) or part.upper() in ("CONIN$", "CONOUT$") for part in parts):
+                raise WorkflowError(f"Ruta de salida no válida para extracción: {name}")
+            for index in range(1, len(parts) + 1):
+                prefix = "/".join(parts[:index])
+                key = unicodedata.normalize("NFC", prefix).casefold()
+                kind = "file" if index == len(parts) else "directory"
+                if key in entries and (entries[key] != (prefix, kind) or kind == "file"):
+                    raise WorkflowError(f"Rutas de salida incompatibles: {name}")
+                entries[key] = (prefix, kind)
+            modes = task.get("output_modes") or {}
+            files[name] = (digest, modes.get(name, 0o644))
+
+    root = Path(destination)
+    root.mkdir(mode=0o700)  # Exclusive creation also rejects existing links.
+    root_identity = root.lstat()
+    resolved_root = root.resolve()
+    created_files = []
+    created_dirs = [(root, root_identity)]
+
+    def check_root() -> None:
+        current = root.lstat()
+        if root.is_symlink() or not os.path.samestat(root_identity, current) or root.resolve() != resolved_root:
+            raise WorkflowError("El directorio de extracción cambió")
+
+    def check_parent(path: Path) -> None:
+        check_root()
+        if not path.parent.resolve().is_relative_to(resolved_root) and path != root:
+            raise WorkflowError("El destino de extracción contiene un enlace")
+
+    try:
+        for name, (digest, mode) in sorted(files.items()):
+            check_root()
+            target = root.joinpath(*name.split("/"))
+            parent = root
+            for part in name.split("/")[:-1]:
+                parent = parent / part
+                if not parent.exists():
+                    parent.mkdir(mode=0o700)
+                    created_dirs.append((parent, parent.lstat()))
+                if parent.is_symlink() or not parent.is_dir() or not parent.resolve().is_relative_to(resolved_root):
+                    raise WorkflowError("El destino de extracción contiene un enlace")
+            with target.open("xb") as output:
+                created_files.append((target, os.fstat(output.fileno())))
+                output.write(contents[f"artifacts/{digest}"])
+            check_parent(target)
+            if not os.path.samestat(created_files[-1][1], target.lstat()):
+                raise WorkflowError("El archivo de extracción cambió")
+            target.chmod((mode & 0o777) if preserve_modes else 0o600)
+    except BaseException as exc:
+        failures = []
+        try:
+            check_root()
+        except (OSError, WorkflowError) as changed:
+            raise WorkflowError(f"El destino cambió durante la extracción; revisa {root}") from changed
+        for path, identity in reversed(created_files):
+            try:
+                check_parent(path)
+                if not os.path.samestat(identity, path.lstat()):
+                    raise OSError("El archivo cambió")
+                path.unlink()
+            except (OSError, WorkflowError):
+                failures.append(str(path))
+        for path, identity in reversed(created_dirs):
+            try:
+                check_parent(path)
+                if not os.path.samestat(identity, path.lstat()):
+                    raise OSError("El directorio cambió")
+                path.rmdir()
+            except (OSError, WorkflowError):
+                failures.append(str(path))
+        if failures:
+            raise WorkflowError("Extracción incompleta; revisa " + ", ".join(failures)) from exc
+        raise
+    return {"status": "unpacked", "run_id": verification["run_id"], "destination": str(root), "files": sorted(files)}

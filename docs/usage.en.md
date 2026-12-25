@@ -371,6 +371,14 @@ The ZIP contains a summary, report, hash manifest and event history when availab
 
 Add `--include-artifacts` to include output contents. These files can contain sensitive data. The bundle stores each distinct content hash under `artifacts/SHA256`, and the summary maps project paths to those hashes. Runledger uses the local object store or a current output that still matches the recorded hash. Export fails if any content is unavailable or exceeds the bundle limits. Verification checks the artifact contents against both the manifest and the summary. Bundles are never extracted automatically.
 
+To extract the verified outputs into a new directory, run
+
+```sh
+python -m runledger bundle unpack run.zip recovered --sha256 DIGEST
+```
+
+The destination must not exist and its parent must exist. Extraction checks all output paths for portable names and conflicts before writing. Files receive owner-only permissions where supported. Add `--preserve-modes` to apply the recorded permissions, including executable bits. Only output files are extracted. Use a digest from a trusted channel to authenticate the exact archive.
+
 Export prints the ZIP's SHA-256 digest and includes it in `--json` output. Share the digest through a trusted channel, then verify the exact archive with `runledger bundle verify run.zip --sha256 DIGEST`. Without a trusted digest, the internal hashes detect corruption but cannot establish who created the package.
 
 `bundle inspect` verifies the package and shows its status and tasks. With `--json`, it also returns output fingerprints and summary metadata. It never displays console output. `bundle diff` compares two verified packages and accepts `--json` or `--markdown`. It compares statuses, fingerprints and recorded outputs. Detailed provenance and workflow configuration are excluded from bundles, so some differences are reported as unknown.

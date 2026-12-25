@@ -345,6 +345,14 @@ El ZIP contiene un resumen, un informe, un manifiesto de huellas y el historial 
 
 Añade `--include-artifacts` para incluir el contenido de las salidas. Estos archivos pueden contener datos sensibles. El paquete guarda cada huella distinta en `artifacts/SHA256` y el resumen relaciona las rutas del proyecto con esas huellas. Runledger usa el almacén local o una salida actual que aún coincida con la huella registrada. La exportación falla si falta contenido o supera los límites del paquete. La verificación contrasta los artefactos con el manifiesto y el resumen. Los paquetes nunca se extraen automáticamente.
 
+Para extraer las salidas verificadas en un directorio nuevo, usa
+
+```sh
+python -m runledger bundle unpack ejecucion.zip recuperado --sha256 HUELLA
+```
+
+El destino no debe existir y su directorio padre debe existir. Antes de escribir se comprueban los nombres portables y los conflictos de rutas. Los archivos reciben permisos solo para el propietario cuando el sistema lo permite. Añade `--preserve-modes` para aplicar los permisos registrados, incluidos los de ejecución. Solo se extraen archivos de salida. Usa una huella obtenida por un canal de confianza para verificar el paquete exacto.
+
 La exportación muestra la huella SHA-256 del ZIP y la incluye en la salida `--json`. Comparte la huella por un canal de confianza y verifica el archivo exacto con `runledger bundle verify ejecucion.zip --sha256 HUELLA`. Sin una huella de confianza, las huellas internas detectan daños, pero no identifican al creador del paquete.
 
 `bundle inspect` verifica el paquete y muestra el estado y las tareas. Con `--json` devuelve también las huellas de salida y los metadatos del resumen. Nunca muestra la salida de consola. `bundle diff` compara dos paquetes verificados y admite `--json` o `--markdown`. Compara estados, huellas y salidas registradas. La procedencia detallada y la configuración del flujo no se incluyen en los paquetes, por lo que algunas diferencias se indican como desconocidas.

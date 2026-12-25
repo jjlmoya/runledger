@@ -12,7 +12,7 @@ from importlib.resources import files
 from . import __version__
 from .audit import audit_state
 from .attempts import display_attempts
-from .bundle import export_bundle, inspect_bundle, verify_bundle
+from .bundle import export_bundle, inspect_bundle, unpack_bundle, verify_bundle
 from .cache import validate_forced_tasks
 from .compare import compare_bundles, compare_runs
 from .control import cancel_run
@@ -66,6 +66,12 @@ def _parser() -> argparse.ArgumentParser:
     inspect = bundles.add_parser("inspect", help=help_text("Consultar el resumen de un paquete verificado"))
     inspect.add_argument("source", help=help_text("Archivo ZIP"))
     inspect.add_argument("--json", action="store_true")
+    unpack = bundles.add_parser("unpack", help=help_text("Extraer artefactos verificados en un directorio nuevo"))
+    unpack.add_argument("source", help=help_text("Archivo ZIP"))
+    unpack.add_argument("destination", help=help_text("Directorio de destino nuevo"))
+    unpack.add_argument("--sha256", help=help_text("Comprobar la huella SHA-256 esperada del paquete"))
+    unpack.add_argument("--preserve-modes", action="store_true", help=help_text("Conservar permisos de salida registrados"))
+    unpack.add_argument("--json", action="store_true")
     compare = bundles.add_parser("diff", help=help_text("Comparar dos paquetes verificados"))
     compare.add_argument("before", help=help_text("Paquete anterior"))
     compare.add_argument("after", help=help_text("Paquete posterior"))
@@ -251,6 +257,16 @@ def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
         if args.command == "bundle":
+            if args.bundle_command == "unpack":
+                result = unpack_bundle(args.source, args.destination, expected_sha256=args.sha256,
+                                       preserve_modes=args.preserve_modes)
+                if args.json:
+                    _json(result)
+                else:
+                    print(f"Artefactos extraídos en {result['destination']}")
+                    for name in result["files"]:
+                        print(f"  {name}")
+                return 0
             if args.bundle_command == "export":
                 result = export_bundle(args.id, args.destination, args.root, include_logs=args.include_logs,
                                        include_artifacts=args.include_artifacts, language=args.language)

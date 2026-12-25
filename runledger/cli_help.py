@@ -3,6 +3,9 @@
 import os
 
 _ENGLISH = {
+    "Extraer artefactos verificados en un directorio nuevo": "Extract verified artifacts into a new directory",
+    "Directorio de destino nuevo": "New destination directory",
+    "Conservar permisos de salida registrados": "Preserve recorded output permissions",
     "Incluir archivos de salida, que pueden contener datos sensibles": "Include output files, which may contain sensitive data",
     "Repetir tareas cuando cambian sus entradas": "Rerun tasks when their inputs change",
     "Intervalo de consulta en segundos": "Polling interval in seconds",

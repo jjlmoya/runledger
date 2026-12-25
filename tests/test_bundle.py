@@ -1,5 +1,6 @@
 import hashlib
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -9,7 +10,7 @@ import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
-from runledger.bundle import export_bundle, inspect_bundle, verify_bundle
+from runledger.bundle import export_bundle, inspect_bundle, unpack_bundle, verify_bundle
 from runledger.engine import run_workflow
 from runledger.model import WorkflowError, load_workflow
 
@@ -137,6 +138,68 @@ class BundleTests(unittest.TestCase):
         with zipfile.ZipFile(archive) as source:
             self.assertEqual(len([name for name in source.namelist() if name.startswith("artifacts/")]), 1)
         self.assertTrue(verify_bundle(archive)["includes_artifacts"])
+
+    def test_unpack_verifies_and_never_overwrites(self):
+        archive = self.root / "outputs.zip"
+        exported = export_bundle(self.record["id"], archive, self.root, include_artifacts=True)
+        destination = self.root / "unpacked"
+        cli = subprocess.run([sys.executable, "-m", "runledger", "bundle", "unpack", str(archive), str(destination),
+                              "--sha256", exported["sha256"], "--json"], check=True, capture_output=True, timeout=10)
+        self.assertEqual(json.loads(cli.stdout)["files"], ["out"])
+        self.assertEqual((destination / "out").read_bytes(), b"ok")
+        if os.name != "nt":
+            self.assertEqual((destination / "out").stat().st_mode & 0o777, 0o600)
+        (destination / "out").write_bytes(b"keep")
+        with self.assertRaises(FileExistsError):
+            unpack_bundle(archive, destination)
+        self.assertEqual((destination / "out").read_bytes(), b"keep")
+        with self.assertRaises(WorkflowError):
+            unpack_bundle(archive, self.root / "wrong-hash", expected_sha256="0" * 64)
+        self.assertFalse((self.root / "wrong-hash").exists())
+        plain = self.root / "plain.zip"
+        export_bundle(self.record["id"], plain, self.root)
+        with self.assertRaisesRegex(WorkflowError, "no incluye"):
+            unpack_bundle(plain, self.root / "plain")
+
+    def test_unpack_rejects_nonportable_and_conflicting_paths_before_writing(self):
+        archive, changed = self.root / "outputs.zip", self.root / "changed.zip"
+        export_bundle(self.record["id"], archive, self.root, include_artifacts=True)
+        with zipfile.ZipFile(archive) as source:
+            summary = json.loads(source.read("summary.json"))
+        digest = summary["tasks"][0]["outputs"]["out"]
+        for paths in (("CON.txt",), ("a", "A/child"), ("folder/x", "FOLDER/y"), ("bad:name",)):
+            with self.subTest(paths=paths):
+                summary["tasks"][0]["outputs"] = {path: digest for path in paths}
+                summary["tasks"][0]["output_modes"] = {path: 0o644 for path in paths}
+                self.rewrite(archive, changed, {"summary.json": json.dumps(summary).encode()}, update_manifest=True)
+                destination = self.root / "unsafe"
+                with self.assertRaises(WorkflowError):
+                    unpack_bundle(changed, destination)
+                self.assertFalse(destination.exists())
+
+    def test_unpack_cleans_up_its_files_on_write_failure(self):
+        archive = self.root / "outputs.zip"
+        export_bundle(self.record["id"], archive, self.root, include_artifacts=True)
+        destination = self.root / "partial"
+        with patch("runledger.bundle.Path.chmod", side_effect=OSError("failed")), self.assertRaises(OSError):
+            unpack_bundle(archive, destination)
+        self.assertFalse(destination.exists())
+
+    def test_unpack_nested_outputs_and_optional_permissions(self):
+        manifest = self.root / "nested.json"
+        manifest.write_text(json.dumps({"tasks": {"build": {
+            "argv": [sys.executable, "-c", "from pathlib import Path; p=Path('build'); p.mkdir(); "
+                     "f=p/'script'; f.write_text('hello'); f.chmod(0o755)"],
+            "outputs": ["build/script"], "cache": True,
+        }}}), encoding="utf-8")
+        record = run_workflow(load_workflow(manifest))
+        archive = self.root / "nested.zip"
+        export_bundle(record["id"], archive, self.root, include_artifacts=True)
+        destination = self.root / "nested"
+        unpack_bundle(archive, destination, preserve_modes=True)
+        self.assertEqual((destination / "build/script").read_text(encoding="utf-8"), "hello")
+        if os.name != "nt":
+            self.assertEqual((destination / "build/script").stat().st_mode & 0o777, 0o755)
 
     def test_refuses_overwrite_and_detects_tampering(self):
         original, changed = self.root / "original.zip", self.root / "changed.zip"
