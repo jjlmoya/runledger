@@ -5,9 +5,11 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
-from runledger.artifacts import ArtifactStore
+from runledger.artifacts import ArtifactStore, restore_outputs
 from runledger.engine import run_workflow
+from runledger.fingerprint import digest_file
 from runledger.model import WorkflowError, load_workflow
 from runledger.verify import verify_run
 
@@ -67,6 +69,30 @@ class RestoreTests(unittest.TestCase):
     def test_restore_and_no_cache_conflict(self):
         with self.assertRaises(WorkflowError):
             run_workflow(self.workflow, use_cache=False, restore=True)
+
+    def test_staging_failure_leaves_all_existing_outputs_untouched(self):
+        store = ArtifactStore(self.root / ".runledger")
+        outputs, modes = {}, {}
+        for name in ("one", "two"):
+            source = self.root / (name + ".source")
+            source.write_text("saved " + name, encoding="utf-8")
+            outputs[name] = digest_file(source)
+            modes[name] = 0o644
+            store.put(source, outputs[name])
+            (self.root / name).write_text("current " + name, encoding="utf-8")
+        restore = store.restore
+        def fail_second(digest, destination, mode):
+            if digest == outputs["two"]:
+                raise OSError("staging failed")
+            restore(digest, destination, mode)
+        with patch.object(store, "restore", side_effect=fail_second), self.assertRaises(OSError):
+            restore_outputs(store, self.workflow, outputs, modes)
+        for name in outputs:
+            self.assertEqual((self.root / name).read_text(encoding="utf-8"), "current " + name)
+        self.assertEqual(list(self.root.glob(".runledger-restore-*")), [])
+        self.assertTrue(restore_outputs(store, self.workflow, outputs, modes))
+        for name in outputs:
+            self.assertEqual((self.root / name).read_text(encoding="utf-8"), "saved " + name)
 
 
 if __name__ == "__main__":

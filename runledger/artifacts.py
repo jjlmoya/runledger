@@ -81,11 +81,7 @@ def capture_outputs(store: ArtifactStore, workflow: Workflow, outputs: dict[str,
     return modes
 
 
-def prepare_restore(store: ArtifactStore, workflow: Workflow, outputs: dict[str, str],
-                    modes: dict[str, int] | None) -> dict[str, Path] | None:
-    """Check restore destinations and objects without writing any files."""
-    if modes is None or set(modes) != set(outputs):
-        return None
+def _restore_destinations(workflow: Workflow, outputs: dict[str, str]) -> dict[str, Path]:
     destinations = {}
     for name in outputs:
         destination = workflow.path(name)
@@ -98,6 +94,15 @@ def prepare_restore(store: ArtifactStore, workflow: Workflow, outputs: dict[str,
         if destination.exists() and not destination.is_file():
             raise WorkflowError(f"El destino no es un archivo: {name}")
         destinations[name] = destination
+    return destinations
+
+
+def prepare_restore(store: ArtifactStore, workflow: Workflow, outputs: dict[str, str],
+                    modes: dict[str, int] | None) -> dict[str, Path] | None:
+    """Check restore destinations and objects without writing any files."""
+    if modes is None or set(modes) != set(outputs):
+        return None
+    destinations = _restore_destinations(workflow, outputs)
     if not all(store.contains(digest) for digest in outputs.values()):
         return None
     return destinations
@@ -105,10 +110,24 @@ def prepare_restore(store: ArtifactStore, workflow: Workflow, outputs: dict[str,
 
 def restore_outputs(store: ArtifactStore, workflow: Workflow, outputs: dict[str, str],
                     modes: dict[str, int] | None) -> bool:
-    """Restore only when every object is available and destinations are safe."""
+    """Stage every verified object before replacing any destination."""
     destinations = prepare_restore(store, workflow, outputs, modes)
     if destinations is None:
         return False
-    for name, destination in destinations.items():
-        store.restore(outputs[name], destination, modes[name])
+    staged = {}
+    try:
+        for name, destination in destinations.items():
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            descriptor, filename = tempfile.mkstemp(prefix=".runledger-restore-", dir=destination.parent)
+            os.close(descriptor)
+            staged[name] = Path(filename)
+            store.restore(outputs[name], staged[name], modes[name])
+        # Check paths again after copying, before publishing any staged files.
+        if _restore_destinations(workflow, outputs) != destinations:
+            raise WorkflowError("Los destinos cambiaron durante la restauración")
+        for name, destination in destinations.items():
+            os.replace(staged[name], destination)
+    finally:
+        for temporary in staged.values():
+            temporary.unlink(missing_ok=True)
     return True
