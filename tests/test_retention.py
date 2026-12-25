@@ -3,15 +3,17 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 from runledger.audit import audit_state
+from runledger.control import cancel_run
 from runledger.engine import run_workflow
 from runledger.model import WorkflowError, load_workflow
 from runledger.retention import prune_runs
-from runledger.storage import write_json
+from runledger.storage import history, write_json
 
 
 class RetentionTests(unittest.TestCase):
@@ -112,3 +114,26 @@ class RetentionTests(unittest.TestCase):
         result = json.loads(cli.stdout)
         self.assertFalse(result["applied"])
         self.assertEqual(len(result["removed"]), 1)
+
+    def test_removes_cancelled_runs_with_empty_request_marker(self):
+        manifest = self.root / "slow.json"
+        manifest.write_text(json.dumps({"tasks": {"slow": {"argv": [sys.executable, "-c",
+            "import time; from pathlib import Path; Path('started').touch(); time.sleep(20)"]}}}), encoding="utf-8")
+        process = subprocess.Popen([sys.executable, "-m", "runledger", "run", str(manifest), "--json"],
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        try:
+            deadline = time.monotonic() + 8
+            while not (self.root / "started").exists() and process.poll() is None and time.monotonic() < deadline:
+                time.sleep(0.02)
+            self.assertTrue((self.root / "started").exists())
+            identifier = history(self.root)[0]["id"]
+            cancel_run(identifier, self.root)
+            process.communicate(timeout=6)
+            self.assertEqual(process.returncode, 130)
+        finally:
+            if process.poll() is None:
+                process.kill()
+                process.communicate()
+        self.run_task("plain")
+        self.assertIn(identifier, prune_runs(self.root, keep=1, apply=True)["removed"])
+        self.assertFalse((self.runs / identifier).exists())

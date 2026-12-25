@@ -83,6 +83,9 @@ def prune_runs(root: str | Path = ".", *, keep: int, apply: bool = False) -> dic
             allowed = {"record.json"}
             if records[identifier].get("events_file") == "events.jsonl":
                 allowed.add("events.jsonl")
+            request = directory / "cancel.request"
+            if request.is_file() and not request.is_symlink() and request.stat().st_size == 0:
+                allowed.add("cancel.request")
             for task in records[identifier]["tasks"]:
                 allowed.update(task[stream] for stream in ("stdout", "stderr") if stream in task)
             if any(path.is_symlink() or not path.is_file() or path.name not in allowed for path in directory.iterdir()):
