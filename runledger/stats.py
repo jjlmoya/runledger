@@ -33,7 +33,6 @@ def summarize_runs(records: list[dict[str, Any]]) -> dict[str, Any]:
         elif (not isinstance(workflow, dict) or not isinstance(workflow.get("sha256"), str)
               or not re.fullmatch(r"[0-9a-f]{64}", workflow["sha256"])
               or not isinstance(workflow.get("file"), str) or not isinstance(options, dict)
-              or any(type(options.get(key)) is not bool for key in ("use_cache", "restore", "keep_going"))
               or type(jobs) is not int or jobs < 1):
             reason = "missing_conditions"
         else:
@@ -43,6 +42,8 @@ def summarize_runs(records: list[dict[str, Any]]) -> dict[str, Any]:
                 timing = None
             if not timing or not timing["complete"] or timing["wall_seconds"] is None:
                 reason = "incomplete_measurements"
+            elif timing["execution_conditions"] is None:
+                reason = "missing_conditions"
             elif any(task["status"] not in ("succeeded", "cached", "restored", "resumed") for task in timing["tasks"]):
                 reason = "incomplete_measurements"
         if reason:
@@ -50,16 +51,16 @@ def summarize_runs(records: list[dict[str, Any]]) -> dict[str, Any]:
             continue
         outcomes = tuple(sorted((task["name"], task["status"]) for task in timing["tasks"]))
         key = (workflow["file"], workflow["sha256"], jobs, options["use_cache"], options["restore"],
-               options["keep_going"], outcomes)
+               options["keep_going"], timing["execution_conditions"]["resume"], outcomes)
         groups.setdefault(key, []).append((record, timing))
 
     results = []
     for key, samples in groups.items():
-        file, sha256, jobs, use_cache, restore, keep_going, outcomes = key
+        file, sha256, jobs, use_cache, restore, keep_going, resume, outcomes = key
         durations = [{task["name"]: task["seconds"] for task in timing["tasks"]} for _, timing in samples]
         results.append({
             "workflow": {"file": file, "sha256": sha256}, "jobs": jobs,
-            "options": {"use_cache": use_cache, "restore": restore, "keep_going": keep_going},
+            "options": {"use_cache": use_cache, "restore": restore, "keep_going": keep_going, "resume": resume},
             "task_statuses": dict(outcomes), "run_ids": [record["id"] for record, _ in samples],
             "count": len(samples), "wall_seconds": _distribution([t["wall_seconds"] for _, t in samples]),
             "critical_path_seconds": _distribution([t["critical_path_seconds"] for _, t in samples]),

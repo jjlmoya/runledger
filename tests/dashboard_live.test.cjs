@@ -216,13 +216,14 @@ test("historical timings show sample counts, cache outcomes and percentiles", ()
   const target = f.element("stats-result");
   target.children = [];
   target.append = (...items) => target.children.push(...items);
-  f.context.sample = {groups: [{workflow: {file: "flow.json", sha256: "a".repeat(64)}, count: 3, jobs: 2,
+  f.context.sample = {groups: [{workflow: {file: "flow.json", sha256: "a".repeat(64)}, count: 3, jobs: 2, options: {resume: true},
     task_statuses: {build: "cached"}, wall_seconds: {median: 1, p95: 2},
     critical_path_seconds: {median: 0.5, p95: 1}, tasks: {build: {median: 0.5, p95: 1}}}], skipped: {not_succeeded: 1}};
   f.evaluate("renderStats(sample)");
   const flatten = (node) => [node.textContent, ...(node.children || []).flatMap(flatten)];
   const text = target.children.flatMap(flatten).join(" ");
   assert.match(text, /3 samples · Workers 2 · 1 reused/);
+  assert.match(text, /Resume enabled/);
   assert.match(text, /p95 2.00 s/);
   assert.match(text, /build · Cached/);
   assert.match(text, /Skipped · 1/);

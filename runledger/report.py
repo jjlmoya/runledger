@@ -39,6 +39,7 @@ _ENGLISH = {
     "Ejecuciones": "Runs", "Trabajadores": "Workers", "Mínimo": "Minimum", "Mediana": "Median",
     "Máximo": "Maximum", "Omitidas": "Skipped", "Sin mediciones comparables": "No comparable measurements",
     "Restauración": "Restore", "Continuar tras fallos": "Keep going", "Sí": "Yes", "No": "No",
+    "Reanudación": "Resume",
     "Duraciones en segundos": "Durations in seconds",
 }
 
@@ -216,6 +217,7 @@ def render_stats(result: dict[str, Any], *, language: str = "es") -> str:
                       f"- {t('Trabajadores')}: {_cell(group['jobs'])}",
                       f"- {t('Caché')}: {boolean(options['use_cache'])}",
                       f"- {t('Restauración')}: {boolean(options['restore'])}",
+                      f"- {t('Reanudación')}: {boolean(options['resume'])}",
                       f"- {t('Continuar tras fallos')}: {boolean(options['keep_going'])}",
                       f"- {t('Ejecuciones')}: " + ", ".join(_cell(run_id) for run_id in group["run_ids"]),
                       "", t("Duraciones en segundos"), "",

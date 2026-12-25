@@ -51,6 +51,7 @@ const translations = {
   "Cargando tiempos…": "Loading timings…", "Sin mediciones comparables.": "No comparable measurements.",
   "No se pudieron cargar los tiempos.": "Could not load timings.", "muestras": "samples", "muestra": "sample",
   "Mediana": "Median", "Omitidas": "Skipped", "Trabajadores": "Workers", "reutilizadas": "reused",
+  "Con reanudación": "Resume enabled",
   "Runledger · Panel local": "Runledger · Local dashboard",
   "Espacio de trabajo": "Workspace",
   "En local": "Local",
@@ -284,7 +285,8 @@ function renderStats(result) {
     const card = element("article", "stats-card");
     card.append(element("h3", "stats-title", group.workflow.file + " · " + group.workflow.sha256.slice(0, 8)));
     const reused = Object.values(group.task_statuses).filter((status) => ["cached", "restored", "resumed"].includes(status)).length;
-    card.append(element("p", "log-note", `${group.count} ${tr(group.count === 1 ? "muestra" : "muestras")} · ${tr("Trabajadores")} ${group.jobs} · ${reused} ${tr("reutilizadas")}`));
+    const resume = group.options.resume ? ` · ${tr("Con reanudación")}` : "";
+    card.append(element("p", "log-note", `${group.count} ${tr(group.count === 1 ? "muestra" : "muestras")} · ${tr("Trabajadores")} ${group.jobs} · ${reused} ${tr("reutilizadas")}${resume}`));
     const metrics = element("div", "timing-deltas");
     for (const [label, values] of [["Tiempo total", group.wall_seconds], ["Ruta crítica", group.critical_path_seconds]]) {
       metrics.append(element("span", "", `${tr(label)} · ${tr("Mediana")} ${duration(values.median)} · p95 ${duration(values.p95)}`));

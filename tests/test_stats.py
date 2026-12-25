@@ -17,7 +17,7 @@ def record(seconds, *, status="succeeded", task_status="succeeded", jobs=1):
     return {"id": f"{seconds:032x}", "status": status, "started_at": start.isoformat(),
             "finished_at": (start + timedelta(seconds=seconds)).isoformat(), "jobs": jobs,
             "workflow": {"file": "flow.json", "sha256": "a" * 64},
-            "options": {"use_cache": True, "restore": False, "keep_going": False},
+            "options": {"use_cache": True, "restore": False, "keep_going": False, "resume": None},
             "planned_tasks": ["build"], "task_dependencies": {"build": []},
             "tasks": [{"name": "build", "status": task_status, "elapsed_seconds": seconds}]}
 
@@ -46,6 +46,15 @@ class StatsTests(unittest.TestCase):
         self.assertEqual(summarize_runs([incomplete])["skipped"], {"incomplete_measurements": 1})
         with self.assertRaises(WorkflowError):
             run_stats(limit=0)
+
+    def test_resume_policy_is_separate_even_when_no_task_was_reused(self):
+        resumed = record(2)
+        resumed["options"]["resume"] = "a" * 32
+        result = summarize_runs([record(1), resumed])
+        self.assertEqual(len(result["groups"]), 2)
+        self.assertEqual([group["options"]["resume"] for group in result["groups"]], [False, True])
+        del resumed["options"]["resume"]
+        self.assertEqual(summarize_runs([resumed])["skipped"], {"missing_conditions": 1})
 
     def test_markdown_is_bilingual_and_escapes_names(self):
         sample = record(2)

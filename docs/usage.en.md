@@ -127,6 +127,8 @@ Set `RUNLEDGER_HELP_LANGUAGE=es` in your environment to show Spanish help descri
 
 Export the same statistics with `python -m runledger stats --root PROJECT_DIR --markdown --language en > timings.md`. The report includes run IDs and execution options for each group.
 
+Runs made with `--resume` are grouped separately, even when no tasks were ultimately reused. Older records without execution options are skipped.
+
 The dashboard also offers **Historical timings**. Select **Load timings** to view grouped wall-time and critical-path percentiles, then expand **Tasks** for per-task measurements. Refresh the panel after new runs to update the snapshot.
 
 ## GitHub Actions
