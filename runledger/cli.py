@@ -34,7 +34,7 @@ from .stats import run_stats
 from .timing import run_timing
 from .verify import verify_run
 from .validation import validate_workflow
-from .workflow_diff import compare_workflows
+from .workflow_diff import compare_workflows, workflow_from_git
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -117,8 +117,9 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("workflow", help=help_text("Archivo JSON del flujo"))
     sub.add_argument("--json", action="store_true")
     sub = commands.add_parser("workflow-diff", help=help_text("Comparar dos definiciones de flujo"))
-    sub.add_argument("before", help=help_text("Archivo del flujo anterior"))
+    sub.add_argument("before", nargs="?", help=help_text("Archivo del flujo anterior"))
     sub.add_argument("after", help=help_text("Archivo del flujo posterior"))
+    sub.add_argument("--base", help=help_text("Comparar el flujo actual con una referencia Git"))
     formats = sub.add_mutually_exclusive_group()
     formats.add_argument("--json", action="store_true")
     formats.add_argument("--markdown", action="store_true", help=help_text("Exportar la comparación en Markdown"))
@@ -353,7 +354,10 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"Sin declaración en el flujo seleccionado: {path}")
             return 0
         if args.command == "workflow-diff":
-            result = compare_workflows(load_workflow(args.before), load_workflow(args.after))
+            if (args.base is None) != (args.before is not None):
+                raise WorkflowError("Indica dos archivos o un flujo y --base")
+            before = workflow_from_git(args.after, args.base) if args.base is not None else load_workflow(args.before)
+            result = compare_workflows(before, load_workflow(args.after))
             if args.json:
                 _json(result)
             elif args.markdown:

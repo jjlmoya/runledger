@@ -270,7 +270,10 @@ Compare two workflow definitions without running either one.
 
 ~~~sh
 python -m runledger workflow-diff before.json after.json --json
+python -m runledger workflow-diff --base origin/main workflow.json --markdown --language en
 ~~~
+
+With `--base`, Runledger reads the workflow from that Git commit and compares it with the current file. The reference must exist locally. The command leaves the working tree unchanged.
 
 The result lists added, removed and changed tasks, changed field names, execution plans, and downstream tasks affected in each definition. Command arguments and environment values are omitted. Formatting changes can alter the file hash without changing tasks.
 

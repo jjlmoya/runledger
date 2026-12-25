@@ -165,14 +165,21 @@ def load_workflow(filename: str | Path) -> Workflow:
     path = Path(filename).resolve()
     try:
         raw_bytes = path.read_bytes()
+    except OSError as exc:
+        raise WorkflowError(f"No se pudo leer {path}: {exc}", code="read_error") from exc
+    return parse_workflow(raw_bytes, path)
+
+
+def parse_workflow(raw_bytes: bytes, filename: str | Path) -> Workflow:
+    """Validate workflow bytes as if stored at the given project path."""
+    path = Path(filename).resolve()
+    try:
         data = json.loads(raw_bytes.decode("utf-8"), object_pairs_hook=_unique_object)
     except json.JSONDecodeError as exc:
         raise WorkflowError(f"JSON no válido: {exc.msg}", code="invalid_json",
                             line=exc.lineno, column=exc.colno) from exc
     except UnicodeError as exc:
         raise WorkflowError(f"Codificación no válida en {path}: {exc}", code="invalid_encoding") from exc
-    except OSError as exc:
-        raise WorkflowError(f"No se pudo leer {path}: {exc}", code="read_error") from exc
     if not isinstance(data, dict) or set(data) != {"tasks"}:
         raise WorkflowError("El documento debe contener únicamente la clave 'tasks'", code="invalid_structure", location="")
     raw_tasks = data["tasks"]

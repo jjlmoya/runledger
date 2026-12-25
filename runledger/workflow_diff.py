@@ -3,11 +3,43 @@
 from __future__ import annotations
 
 from dataclasses import fields
+import os
+from pathlib import Path
+import re
+import subprocess
 from typing import Any
 
-from .model import Task, Workflow
+from .model import Task, Workflow, WorkflowError, parse_workflow
 
 _FIELDS = tuple(field.name for field in fields(Task) if field.name != "name")
+
+
+def workflow_from_git(filename: str | Path, reference: str) -> Workflow:
+    """Read a workflow at a Git commit without changing the working tree."""
+    path = Path(filename).resolve()
+    if not reference or len(reference) > 1024 or "\0" in reference:
+        raise WorkflowError("Referencia Git no válida")
+
+    def git(*args: str) -> bytes:
+        try:
+            result = subprocess.run(["git", "--no-optional-locks", "-c", "core.fsmonitor=false", "-C", str(path.parent), *args],
+                                    capture_output=True, timeout=30, check=False)
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise WorkflowError("No se pudo consultar Git") from exc
+        if result.returncode:
+            raise WorkflowError("Referencia o archivo Git no disponible")
+        return result.stdout
+
+    top = Path(os.fsdecode(git("rev-parse", "--show-toplevel").removesuffix(b"\n"))).resolve()
+    try:
+        relative = path.relative_to(top).as_posix()
+    except ValueError as exc:
+        raise WorkflowError("El flujo debe estar dentro del repositorio Git") from exc
+    revision = git("rev-parse", "--verify", "--end-of-options", reference + "^{commit}").strip()
+    if not re.fullmatch(rb"[0-9a-f]{40}|[0-9a-f]{64}", revision):
+        raise WorkflowError("Referencia Git no válida")
+    content = git("cat-file", "blob", revision.decode("ascii") + ":" + relative)
+    return parse_workflow(content, path)
 
 
 def _affected(workflow: Workflow, changed: set[str]) -> list[str]:

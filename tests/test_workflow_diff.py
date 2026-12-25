@@ -5,9 +5,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from runledger.model import load_workflow
+from runledger.model import WorkflowError, load_workflow
 from runledger.report import render_workflow_diff
-from runledger.workflow_diff import compare_workflows
+from runledger.workflow_diff import compare_workflows, workflow_from_git
 
 
 class WorkflowDiffTests(unittest.TestCase):
@@ -80,6 +80,34 @@ class WorkflowDiffTests(unittest.TestCase):
         self.assertTrue(result["changed"])
         self.assertEqual(result["plan_before"], ["a", "b"])
         self.assertEqual(result["plan_after"], ["b", "a"])
+
+    def test_compare_with_git_revision_without_changing_worktree(self):
+        def git(*args):
+            return subprocess.run(["git", "-C", str(self.root), *args], capture_output=True, check=True).stdout
+        git("init")
+        nested = self.root / "nested"
+        nested.mkdir()
+        path = nested / "flow.json"
+        task = {"argv": [sys.executable, "-c", "pass"]}
+        path.write_text(json.dumps({"tasks": {"build": task}}))
+        git("add", "nested/flow.json")
+        git("-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-m", "baseline")
+        path.write_text(json.dumps({"tasks": {"build": task, "report": {**task, "depends_on": ["build"]}}}))
+        original = path.read_bytes()
+        baseline = workflow_from_git(path, "HEAD")
+        result = compare_workflows(baseline, load_workflow(path))
+        self.assertEqual(result["tasks"], [{"name": "report", "change": "added", "fields": []}])
+        cli = subprocess.run([sys.executable, "-m", "runledger", "workflow-diff", "--base", "HEAD", str(path),
+                              "--json", "--check"], capture_output=True)
+        self.assertEqual(cli.returncode, 1, cli.stderr)
+        self.assertEqual(json.loads(cli.stdout), result)
+        self.assertEqual(path.read_bytes(), original)
+        self.assertFalse((nested / ".runledger").exists())
+        for ref in ("--invalid", "missing-branch"):
+            with self.assertRaises(WorkflowError):
+                workflow_from_git(path, ref)
+        with self.assertRaises(WorkflowError):
+            workflow_from_git(nested / "missing.json", "HEAD")
 
 
 if __name__ == "__main__":

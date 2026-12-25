@@ -79,6 +79,7 @@ _ENGLISH = {
     "Indicar cambios de definición mediante el código de salida": "Return a nonzero exit code for definition changes",
     "Archivo del flujo anterior": "Previous workflow file",
     "Archivo del flujo posterior": "Later workflow file",
+    "Comparar el flujo actual con una referencia Git": "Compare the current workflow with a Git revision",
     "Resumir tiempos de ejecuciones comparables": "Summarize timings of comparable runs",
     "Exportar las estadísticas en Markdown": "Export timing statistics as Markdown",
     "Máximo de ejecuciones recientes a examinar": "Maximum recent runs to examine",
