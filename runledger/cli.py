@@ -40,7 +40,7 @@ from .scaffold import initialize_project
 from .schedule import estimate_scaling, estimate_schedule, plan_schedule
 from .stats import run_stats
 from .timing import run_timing
-from .timeline import render_timeline, run_timeline
+from .timeline import render_timeline, run_timeline, timeline_trace
 from .verify import verify_run
 from .watch import watch_workflow
 from .validation import validate_workflow
@@ -254,7 +254,9 @@ def _parser() -> argparse.ArgumentParser:
     sub = commands.add_parser("timeline", help=help_text("Consultar el solapamiento de tareas en una ejecución"))
     sub.add_argument("id", help=help_text("Identificador completo o prefijo único"))
     sub.add_argument("--root", default=".", help=help_text("Directorio del proyecto"))
-    sub.add_argument("--json", action="store_true")
+    formats = sub.add_mutually_exclusive_group()
+    formats.add_argument("--json", action="store_true")
+    formats.add_argument("--trace", action="store_true", help=help_text("Exportar una traza compatible con Chrome"))
     sub = commands.add_parser("diff", help=help_text("Comparar dos ejecuciones"))
     sub.add_argument("before", help=help_text("Identificador de la primera ejecución"))
     sub.add_argument("after", help=help_text("Identificador de la segunda ejecución"))
@@ -548,7 +550,9 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.command == "timeline":
             result = run_timeline(args.id, args.root)
-            if args.json:
+            if args.trace:
+                _json(timeline_trace(result))
+            elif args.json:
                 _json(result)
             else:
                 write_bytes(render_timeline(result).encode("utf-8"))

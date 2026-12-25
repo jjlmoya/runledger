@@ -125,6 +125,14 @@ El resultado incluye el tiempo total, la suma de las duraciones medidas y la rut
 
 Usa `python -m runledger timeline ID --root DIRECTORIO` para dibujar los intervalos de las tareas en una escala común. Añade `--json` para obtener los segundos desde el inicio, el máximo de tareas activas y los tiempos ocupado e inactivo. Los intervalos usan las fechas de los eventos e incluyen el tiempo de planificación. Las tareas omitidas no tienen intervalo. Si falta el evento final de una tarea iniciada, las métricas de solapamiento quedan sin calcular. Las ejecuciones antiguas sin historial de eventos no se pueden dibujar.
 
+Para exportar una línea temporal completa a un visor del formato Chrome Trace Event, como Perfetto, usa
+
+```sh
+python -m runledger timeline ID --root DIRECTORIO --trace > trace.json
+```
+
+Abre el JSON en el visor. Los intervalos usan microsegundos desde el inicio de la ejecución. Los carriles muestran el solapamiento y no identifican hilos del sistema operativo. Las tareas omitidas se excluyen y las líneas temporales incompletas no se pueden exportar.
+
 En el panel, selecciona una ejecución terminada y pulsa **Ver línea temporal**. Selecciona el nombre de una tarea en el gráfico para abrir sus detalles. El panel carga la línea temporal cuando la solicitas.
 
 En las ejecuciones completadas con datos suficientes, el panel muestra también la ruta crítica sobre el grafo y resalta sus tareas en dorado.

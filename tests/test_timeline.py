@@ -8,7 +8,7 @@ from pathlib import Path
 
 from runledger.engine import run_workflow
 from runledger.model import WorkflowError, load_workflow
-from runledger.timeline import analyze_timeline, render_timeline, run_timeline
+from runledger.timeline import analyze_timeline, render_timeline, run_timeline, timeline_trace
 
 
 class TimelineTests(unittest.TestCase):
@@ -54,6 +54,22 @@ class TimelineTests(unittest.TestCase):
         self.assertIsNone(result["busy_seconds"])
         self.assertIsNone(result["peak_tasks"])
         self.assertIsNone(result["tasks"][0]["end_seconds"])
+        with self.assertRaisesRegex(WorkflowError, "incompleta"):
+            timeline_trace(result)
+
+    def test_trace_assigns_nonoverlapping_lanes_and_omits_skipped_tasks(self):
+        result = {"run_id": self.identifier, "complete": True, "tasks": [
+            {"name": name, "start_seconds": start, "end_seconds": end, "status": status}
+            for name, start, end, status in (
+                ("a", 0.1, 3, "succeeded"), ("b", 1, 2, "failed"),
+                ("c", 2, 4, "succeeded"), ("skip", None, None, "skipped"))]}
+        trace = timeline_trace(result)
+        self.assertEqual(trace["displayTimeUnit"], "ms")
+        spans = [event for event in trace["traceEvents"] if event["ph"] == "X"]
+        self.assertEqual([(e["name"], e["tid"], e["ts"], e["dur"]) for e in spans], [
+            ("a", 1, 100000, 2900000), ("b", 2, 1000000, 1000000), ("c", 2, 2000000, 2000000)])
+        self.assertEqual(spans[1]["args"], {"status": "failed"})
+        self.assertEqual(len([e for e in trace["traceEvents"] if e["name"] == "thread_name"]), 2)
 
     def test_real_journal_and_cli(self):
         with tempfile.TemporaryDirectory() as scratch:
@@ -69,3 +85,9 @@ class TimelineTests(unittest.TestCase):
             cli = subprocess.run([sys.executable, "-m", "runledger", "timeline", record["id"], "--root", scratch, "--json"],
                                  capture_output=True, check=True, timeout=10)
             self.assertEqual(json.loads(cli.stdout), result)
+            trace = subprocess.run([sys.executable, "-m", "runledger", "timeline", record["id"], "--root", scratch, "--trace"],
+                                   capture_output=True, check=True, timeout=10)
+            self.assertEqual(json.loads(trace.stdout), timeline_trace(result))
+            conflict = subprocess.run([sys.executable, "-m", "runledger", "timeline", record["id"], "--trace", "--json"],
+                                      capture_output=True, timeout=10)
+            self.assertEqual(conflict.returncode, 2)

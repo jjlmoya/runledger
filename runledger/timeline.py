@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import heapq
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -52,6 +53,39 @@ def analyze_timeline(events: list[dict[str, Any]], record: dict[str, Any]) -> di
 def run_timeline(identifier: str, root: str | Path = ".") -> dict[str, Any]:
     record = show_run(identifier, root)
     return analyze_timeline(run_journal(record["id"], root), record)
+
+
+def timeline_trace(result: dict[str, Any]) -> dict[str, Any]:
+    """Convert complete task intervals to Chrome Trace Event Format."""
+    if not result["complete"]:
+        raise WorkflowError("La línea temporal incompleta no se puede exportar como traza")
+    intervals = []
+    for task in result["tasks"]:
+        start, end = task["start_seconds"], task["end_seconds"]
+        if start is None or end is None:
+            continue
+        intervals.append((round(start * 1_000_000), round(end * 1_000_000), task))
+    intervals.sort(key=lambda item: item[0])
+    busy: list[tuple[int, int]] = []
+    available: list[int] = []
+    lanes = 0
+    events = [{"ph": "M", "name": "process_name", "pid": 1, "tid": 0,
+               "args": {"name": "Runledger " + result["run_id"]}}]
+    for start, end, task in intervals:
+        while busy and busy[0][0] <= start:
+            _, lane = heapq.heappop(busy)
+            heapq.heappush(available, lane)
+        if available:
+            lane = heapq.heappop(available)
+        else:
+            lanes += 1
+            lane = lanes
+            events.append({"ph": "M", "name": "thread_name", "pid": 1, "tid": lane,
+                           "args": {"name": f"Task lane {lane}"}})
+        heapq.heappush(busy, (end, lane))
+        events.append({"ph": "X", "cat": "task", "name": task["name"], "pid": 1, "tid": lane,
+                       "ts": start, "dur": end - start, "args": {"status": task["status"]}})
+    return {"traceEvents": events, "displayTimeUnit": "ms"}
 
 
 def render_timeline(result: dict[str, Any], *, width: int = 40) -> str:
