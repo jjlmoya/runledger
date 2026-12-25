@@ -171,6 +171,8 @@ Set `base` to a Git revision to run tasks affected by changes since that revisio
 
 Set `review-workflow: 'true'` with `base` and `summary: 'true'` to add a definition comparison to the job summary. The workflow file must exist at the base revision. The comparison omits command arguments and environment values.
 
+To enforce a wall-time budget, pass `timing-baseline` with a recorded run ID and `max-regression` with the allowed increase in seconds. For example, run the action once with `no-cache: 'true'`, then pass its `run-id` to a second step using the same workflow and options. The baseline must exist in the project's local history. The `timing-status` and `wall-delta-seconds` outputs report the result. A regression fails the step with exit code 1. Incomparable measurements fail with code 2. The budget cannot be combined with `base` change selection. Hosted runners need persistent or explicitly restored history to compare across jobs.
+
 Set `show-logs: 'true'` to print the tails of failed tasks' saved output in the job log. Each stream is limited to 16 KiB and the combined output to 64 KiB. Logs may contain secrets. Enable this option only when the job log is an appropriate place for that output.
 
 Set `bundle-path` to a new ZIP file in an existing directory to export portable evidence after a run, including failed runs. The `bundle-path` output contains the absolute path when export succeeds. The bundle excludes console logs. Use an artifact upload step with `if: always() && steps.ledger.outputs.bundle-path != ''` to retain it after the job. A skipped run produces no bundle. Existing files are never overwritten.

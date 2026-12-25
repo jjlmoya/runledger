@@ -34,6 +34,7 @@ On each run, it checks the declared inputs and outputs. For cache-enabled tasks,
 - **Keep a workflow running during development.** Use `watch` to rerun affected tasks when declared source files change.
 - **Keep independent work moving.** With `--keep-going`, branches that do not depend on a failed task can finish.
 - **Run workflows in GitHub Actions.** The [composite action](docs/usage.en.md#github-actions) adds a Markdown report to the job summary.
+- **Catch slower workflows in CI.** Set a wall-time budget against a recorded baseline to flag regressions in the GitHub Actions step.
 
 ## See the difference on the next run
 

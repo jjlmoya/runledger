@@ -84,6 +84,27 @@ jobs:
           RUN_ID: ${{ steps.forced.outputs.run-id }}
         run: |
           python -c 'import os; from runledger.storage import show_run; r = show_run(os.environ["RUN_ID"], "examples/basic"); assert r["options"]["force"] == ["summarize"]; assert r["tasks"][0]["cache"]["reason"] == "forced"'
+      - uses: ./.github/actions/runledger
+        id: timingbase
+        with:
+          workflow: examples/basic/workflow.json
+          targets: report
+          no-cache: 'true'
+      - uses: ./.github/actions/runledger
+        id: timingcheck
+        with:
+          workflow: examples/basic/workflow.json
+          targets: report
+          no-cache: 'true'
+          timing-baseline: ${{ steps.timingbase.outputs.run-id }}
+          max-regression: '30'
+      - name: Check timing budget outputs
+        env:
+          TIMING_STATUS: ${{ steps.timingcheck.outputs.timing-status }}
+          WALL_DELTA: ${{ steps.timingcheck.outputs.wall-delta-seconds }}
+        run: |
+          test "$TIMING_STATUS" = within_budget
+          test -n "$WALL_DELTA"
   test:
     runs-on: ${{ matrix.os == 'macos' && (inputs.macos_runner || 'macos-15-intel') || matrix.os }}
     strategy:

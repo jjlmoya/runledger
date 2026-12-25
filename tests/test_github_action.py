@@ -36,6 +36,7 @@ class GitHubActionTests(unittest.TestCase):
             "RUNLEDGER_ACTION_BUNDLE_INCLUDE_ARTIFACTS": "false",
             "RUNLEDGER_ACTION_FORCE": "",
             "RUNLEDGER_ACTION_REVIEW_WORKFLOW": "false",
+            "RUNLEDGER_ACTION_TIMING_BASELINE": "", "RUNLEDGER_ACTION_MAX_REGRESSION": "",
             "GITHUB_STEP_SUMMARY": str(self.summary), "PYTHONIOENCODING": "utf-8",
         })
         env.update(overrides)
@@ -163,6 +164,47 @@ class GitHubActionTests(unittest.TestCase):
             result = self.action(**options)
             self.assertEqual(result.returncode, 2)
             self.assertFalse((self.root / ".runledger").exists())
+
+    def test_timing_budget_reports_regressions_and_incomparable_runs(self):
+        delay = self.root / "delay"
+        delay.write_text("0")
+        self.workflow.write_text(json.dumps({"tasks": {"build": {
+            "argv": [sys.executable, "-c", "import time; from pathlib import Path; time.sleep(float(Path('delay').read_text()))"],
+            "inputs": ["delay"],
+        }}}))
+        first = self.action(RUNLEDGER_ACTION_NO_CACHE="true")
+        self.assertEqual(first.returncode, 0, first.stderr)
+        baseline = dict(line.split("=", 1) for line in self.output.read_text().splitlines())["run-id"]
+        options = {"RUNLEDGER_ACTION_TIMING_BASELINE": baseline, "RUNLEDGER_ACTION_MAX_REGRESSION": "100",
+                   "RUNLEDGER_ACTION_NO_CACHE": "true"}
+        self.output.unlink()
+        within = self.action(**options)
+        self.assertEqual(within.returncode, 0, within.stderr)
+        self.assertIn("timing-status=within_budget", self.output.read_text())
+        self.assertIn("wall-delta-seconds=", self.output.read_text())
+        self.assertIn("## Timing budget", self.summary.read_text())
+        delay.write_text("0.7")
+        self.output.unlink()
+        regressed = self.action(**{**options, "RUNLEDGER_ACTION_MAX_REGRESSION": "0"})
+        self.assertEqual(regressed.returncode, 1, regressed.stderr)
+        self.assertIn("timing-status=regressed", self.output.read_text())
+        self.output.unlink()
+        unavailable = self.action(**{**options, "RUNLEDGER_ACTION_JOBS": "2"})
+        self.assertEqual(unavailable.returncode, 2, unavailable.stderr)
+        self.assertIn("timing-status=unavailable", self.output.read_text())
+        self.assertIn("different_execution_conditions", self.summary.read_text())
+
+    def test_invalid_timing_budget_never_starts_workflow(self):
+        for options in ({"RUNLEDGER_ACTION_TIMING_BASELINE": "abcd"},
+                        {"RUNLEDGER_ACTION_MAX_REGRESSION": "1"},
+                        {"RUNLEDGER_ACTION_TIMING_BASELINE": "abcd", "RUNLEDGER_ACTION_MAX_REGRESSION": "nan"},
+                        {"RUNLEDGER_ACTION_TIMING_BASELINE": "abcd", "RUNLEDGER_ACTION_MAX_REGRESSION": "-1"},
+                        {"RUNLEDGER_ACTION_TIMING_BASELINE": "abcd", "RUNLEDGER_ACTION_MAX_REGRESSION": "1",
+                         "RUNLEDGER_ACTION_BASE": "HEAD"}):
+            with self.subTest(options=options):
+                self.assertEqual(self.action(**options).returncode, 2)
+                self.assertFalse((self.root / ".runledger").exists())
+                self.assertFalse(self.output.exists())
 
     def test_failed_logs_are_opt_in_bounded_and_disable_workflow_commands(self):
         script = ("import sys; print('x' * 20000, flush=True); "

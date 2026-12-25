@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import secrets
@@ -15,6 +16,8 @@ from .bundle import export_bundle
 from .logs import task_log_paths
 from .model import WorkflowError, load_workflow
 from .report import render_report, render_workflow_diff
+from .storage import show_run
+from .timing import analyze_timing, wall_time_budget
 from .workflow_diff import compare_workflows, workflow_from_git
 
 _STREAM_LIMIT = 16 * 1024
@@ -86,6 +89,27 @@ def main() -> int:
         include_artifacts = _boolean("BUNDLE_INCLUDE_ARTIFACTS")
         review_workflow = _boolean("REVIEW_WORKFLOW")
         base = os.environ.get("RUNLEDGER_ACTION_BASE", "")
+        timing_baseline = os.environ.get("RUNLEDGER_ACTION_TIMING_BASELINE", "")
+        limit_text = os.environ.get("RUNLEDGER_ACTION_MAX_REGRESSION", "")
+        baseline_timing = limit = None
+        if bool(timing_baseline) != bool(limit_text):
+            raise ValueError("timing-baseline and max-regression must be provided together")
+        if timing_baseline:
+            if base:
+                raise ValueError("timing-baseline cannot be combined with base")
+            try:
+                limit = float(limit_text)
+            except ValueError as exc:
+                raise ValueError("max-regression must be a finite nonnegative number") from exc
+            if not math.isfinite(limit) or limit < 0:
+                raise ValueError("max-regression must be a finite nonnegative number")
+            baseline_record = show_run(timing_baseline, path.parent)
+            baseline_workflow = baseline_record.get("workflow")
+            if not isinstance(baseline_workflow, dict) or baseline_workflow.get("file") != path.name:
+                raise ValueError("timing-baseline must belong to the same workflow file")
+            baseline_timing = analyze_timing(baseline_record)
+            if not baseline_timing["complete"] or baseline_timing["wall_seconds"] is None:
+                raise ValueError("timing-baseline must have complete measurements")
         if review_workflow and (not base or not summary):
             raise ValueError("review-workflow requires base and summary")
         review = ""
@@ -148,6 +172,15 @@ def main() -> int:
             with open(output, "a", encoding="utf-8") as stream:
                 stream.write(f"run-id={run_id}\nstatus={status}\n")
         print(f"Runledger run {run_id}: {status}")
+        budget = None
+        if baseline_timing is not None:
+            budget = wall_time_budget(baseline_timing, analyze_timing(result), limit)
+            print(f"Runledger timing budget: {budget['status']}")
+            if output:
+                with open(output, "a", encoding="utf-8") as stream:
+                    stream.write(f"timing-status={budget['status']}\n")
+                    if budget["delta_seconds"] is not None:
+                        stream.write(f"wall-delta-seconds={budget['delta_seconds']}\n")
         if status != "succeeded":
             failed = [task["name"] for task in result["tasks"] if task["status"] in ("failed", "interrupted")]
             if failed:
@@ -159,13 +192,22 @@ def main() -> int:
             with open(summary_path, "a", encoding="utf-8") as stream:
                 stream.write(render_report(run_id, path.parent, language="en"))
                 stream.write(review)
+                if budget:
+                    stream.write(f"\n## Timing budget\n\nStatus: `{budget['status']}`  \n"
+                                 f"Maximum regression: {limit:g} s  \n")
+                    if budget["delta_seconds"] is not None:
+                        stream.write(f"Wall-time change: {budget['delta_seconds']:+g} s\n")
+                    if budget["reason"]:
+                        stream.write(f"Reason: `{budget['reason']}`\n")
         if bundle_path:
             bundle = export_bundle(run_id, bundle_path, path.parent, language="en", include_artifacts=include_artifacts)
             if output:
                 with open(output, "a", encoding="utf-8") as stream:
                     stream.write(f"bundle-path={bundle_path}\nbundle-sha256={bundle['sha256']}\n")
             print("Runledger evidence bundle exported.")
-        return process.returncode
+        if process.returncode:
+            return process.returncode
+        return {"within_budget": 0, "regressed": 1, "unavailable": 2}[budget["status"]] if budget else 0
     except OSError:
         print("Runledger action could not read or write a required file.", file=sys.stderr)
         return 2

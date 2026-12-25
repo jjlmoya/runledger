@@ -145,6 +145,8 @@ El parámetro opcional `base` selecciona tareas afectadas desde una referencia G
 
 Activa `review-workflow: 'true'` con `base` y `summary: 'true'` para añadir la comparación de definiciones al resumen. El archivo debe existir en la referencia base. La comparación omite argumentos y valores del entorno.
 
+Para aplicar un presupuesto de tiempo total, indica `timing-baseline` con el ID de una ejecución guardada y `max-regression` con el aumento permitido en segundos. Puedes ejecutar primero la acción con `no-cache: 'true'` y pasar su `run-id` a un segundo paso con el mismo flujo y opciones. La referencia debe existir en el historial local del proyecto. Las salidas `timing-status` y `wall-delta-seconds` indican el resultado. Una regresión devuelve 1 y las mediciones no comparables devuelven 2. No combines el presupuesto con `base`. Para comparar entre trabajos alojados hay que conservar o restaurar el historial.
+
 La acción compuesta incluida instala Runledger, ejecuta el flujo y añade un informe en inglés al resumen del trabajo. Consulta el [ejemplo de configuración](usage.en.md#github-actions) y fija un SHA completo para reproducir la versión utilizada.
 
 La acción acepta `workflow`, `targets`, `jobs`, `no-cache`, `restore`, `keep-going` y `summary`. Devuelve `run-id` y `status`. Un flujo fallido hace fallar el paso. El resumen incluye nombres y rutas, pero omite argumentos, valores de entorno y salida de consola. Los ejecutores alojados son temporales y requieren guardar el estado explícitamente para reutilizarlo entre trabajos.

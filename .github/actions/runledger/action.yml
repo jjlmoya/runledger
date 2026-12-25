@@ -40,6 +40,12 @@ inputs:
   review-workflow:
     description: Include a workflow definition comparison against base in the job summary
     default: 'false'
+  timing-baseline:
+    description: Optional recorded run ID for a wall-time regression budget
+    default: ''
+  max-regression:
+    description: Maximum allowed wall-time increase in seconds, with timing-baseline
+    default: ''
 outputs:
   run-id:
     description: Recorded run ID
@@ -53,6 +59,12 @@ outputs:
   bundle-sha256:
     description: SHA-256 digest of the exported bundle when available
     value: ${{ steps.run.outputs.bundle-sha256 }}
+  timing-status:
+    description: Timing budget result when configured
+    value: ${{ steps.run.outputs.timing-status }}
+  wall-delta-seconds:
+    description: Wall-time change against the baseline when available
+    value: ${{ steps.run.outputs.wall-delta-seconds }}
 runs:
   using: composite
   steps:
@@ -77,4 +89,6 @@ runs:
         RUNLEDGER_ACTION_BUNDLE_PATH: ${{ inputs.bundle-path }}
         RUNLEDGER_ACTION_BUNDLE_INCLUDE_ARTIFACTS: ${{ inputs.bundle-include-artifacts }}
         RUNLEDGER_ACTION_REVIEW_WORKFLOW: ${{ inputs.review-workflow }}
+        RUNLEDGER_ACTION_TIMING_BASELINE: ${{ inputs.timing-baseline }}
+        RUNLEDGER_ACTION_MAX_REGRESSION: ${{ inputs.max-regression }}
       run: python -I -m runledger.github_action
