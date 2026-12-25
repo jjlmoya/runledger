@@ -8,7 +8,7 @@ from pathlib import Path
 from link_support import symlink
 from runledger.artifacts import ArtifactStore
 from runledger.engine import run_workflow
-from runledger.model import load_workflow
+from runledger.model import WorkflowError, load_workflow
 from runledger.preview import preview_workflow
 
 
@@ -81,6 +81,31 @@ class PreviewTests(unittest.TestCase):
         result = preview_workflow(self.workflow, ["read"])
         self.assertEqual([task["status"] for task in result], ["execute", "deferred"])
         self.assertEqual(result[0]["reason"], "changed_outputs")
+
+    def test_no_cache_preview_matches_forced_execution_without_writing(self):
+        run_workflow(self.workflow, ["read"])
+        state = self.root / ".runledger"
+        before = {path.relative_to(state): path.read_bytes() for path in state.rglob("*") if path.is_file()}
+        result = preview_workflow(self.workflow, ["read"], use_cache=False)
+        self.assertEqual([(task["status"], task["reason"]) for task in result],
+                         [("execute", "forced"), ("deferred", "dependency_will_run")])
+        cli = subprocess.run([sys.executable, "-m", "runledger", "preview", str(self.root / "flow.json"),
+                              "read", "--no-cache", "--json"], capture_output=True, check=True)
+        self.assertEqual(json.loads(cli.stdout), result)
+        after = {path.relative_to(state): path.read_bytes() for path in state.rglob("*") if path.is_file()}
+        self.assertEqual(before, after)
+        run = run_workflow(self.workflow, ["read"], use_cache=False)
+        self.assertEqual([task["status"] for task in run["tasks"]], ["succeeded", "succeeded"])
+        self.assertEqual([task["cache"]["reason"] for task in run["tasks"]], ["forced", "forced"])
+
+    def test_no_cache_rejects_restore_and_resume(self):
+        for options in ({"restore": True}, {"resume": "unknown"}):
+            with self.subTest(options=options), self.assertRaises(WorkflowError):
+                preview_workflow(self.workflow, use_cache=False, **options)
+        for flag in (("--restore",), ("--resume", "unknown")):
+            cli = subprocess.run([sys.executable, "-m", "runledger", "preview", str(self.root / "flow.json"),
+                                  "--no-cache", "--affected", "unmatched", *flag], capture_output=True)
+            self.assertEqual(cli.returncode, 2)
 
     def test_restore_preview_checks_objects_without_writing(self):
         first = run_workflow(self.workflow, ["read"])

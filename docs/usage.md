@@ -163,9 +163,12 @@ Para prever la reutilización de caché sin ejecutar comandos usa
 
 ```sh
 python -m runledger preview examples/basic/workflow.json report --json
+python -m runledger preview examples/basic/workflow.json report --no-cache --json
 ```
 
 La vista previa indica `cached`, `execute`, `deferred` o `blocked`. Una tarea queda pendiente de evaluar si alguna dependencia va a ejecutarse. Los archivos de entrada y ejecutables ausentes bloquean la tarea. Sus dependientes también quedan bloqueadas con el motivo `dependency_blocked` y los nombres de las dependencias que las bloquean. La previsión usa el estado actual y puede cambiar antes de ejecutar el flujo.
+
+Usa `--no-cache` para prever una ejecución forzada. Las tareas con caché reciben el motivo `forced` y sus dependientes quedan pendientes. Esta opción no se puede combinar con `--restore` ni con `--resume`.
 
 Añade `--restore` a `preview` para comprobar los artefactos que podría recuperar `run --restore`. El estado `restorable` indica una restauración viable sin escribir archivos. Las tareas dependientes quedan pendientes hasta que sus entradas estén disponibles. Si falta un artefacto válido, la tarea se marca para ejecución.
 

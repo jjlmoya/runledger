@@ -13,7 +13,10 @@ from .storage import storage_path
 
 
 def preview_workflow(workflow: Workflow, targets: list[str] | None = None, *,
-                     restore: bool = False, resume: str | None = None) -> list[dict[str, Any]]:
+                     restore: bool = False, resume: str | None = None,
+                     use_cache: bool = True) -> list[dict[str, Any]]:
+    if not use_cache and (restore or resume):
+        raise WorkflowError("No se puede restaurar ni reanudar con la caché desactivada")
     order = workflow.plan(targets)
     candidates = load_candidates(resume, workflow.root)
     storage = storage_path(workflow.root)
@@ -55,6 +58,9 @@ def preview_workflow(workflow: Workflow, targets: list[str] | None = None, *,
                 continue
             if not task.cache:
                 result.update(status="execute", reason="disabled")
+                continue
+            if not use_cache:
+                result.update(status="execute", reason="forced")
                 continue
             decision = inspect_entry(cache / (fingerprint + ".json"), workflow, task,
                                      fingerprint=fingerprint, origins=origins)

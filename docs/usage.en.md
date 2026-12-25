@@ -165,9 +165,12 @@ To preview cache reuse without running commands, use
 
 ```sh
 python -m runledger preview examples/basic/workflow.json report --json
+python -m runledger preview examples/basic/workflow.json report --no-cache --json
 ```
 
 The preview reports `cached`, `execute`, `deferred` or `blocked`. A task is deferred if a dependency must run first. Missing inputs or executables block a task. Its dependent tasks are also marked `blocked` with reason `dependency_blocked` and the names of the blocking dependencies. The preview reflects current state and may change before execution.
+
+Use `--no-cache` to preview a forced run. Cache-enabled tasks receive the reason `forced` and their dependents remain deferred. This option cannot be combined with `--restore` or `--resume`.
 
 Add `--restore` to preview to check artifacts that `run --restore` could recover. The `restorable` status indicates a viable restoration without writing files. Dependent tasks wait until their inputs are available. If a valid artifact is unavailable, the task is marked for execution.
 

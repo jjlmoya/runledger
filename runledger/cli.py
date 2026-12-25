@@ -91,6 +91,7 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("targets", nargs="*", help="Tareas finales, opcionales")
     sub.add_argument("--json", action="store_true")
     sub.add_argument("--restore", action="store_true", help="Prever la restauración de artefactos")
+    sub.add_argument("--no-cache", action="store_true", help="Prever una ejecución sin reutilizar caché")
     sub.add_argument("--resume", help="Prever la reanudación de una ejecución fallida")
     _selection_arguments(sub)
     sub = commands.add_parser("impact", help="Consultar tareas afectadas por cambios de archivos")
@@ -283,6 +284,8 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"  {issue['task']}: {issue['code']}" + (f" · {detail}" if detail else ""))
             return 0 if result["status"] == "ready" else 1
         if args.command == "preview":
+            if args.no_cache and (args.restore or args.resume):
+                raise WorkflowError("No se puede restaurar ni reanudar con la caché desactivada")
             workflow = load_workflow(args.workflow)
             selection = select_affected(workflow, args.targets, args.affected, git=args.git, base=args.base)
             targets = [task["name"] for task in selection["impact"]["tasks"]] if selection is not None else args.targets
@@ -291,7 +294,8 @@ def main(argv: list[str] | None = None) -> int:
                     load_candidates(args.resume, workflow.root)
                 result = []
             else:
-                result = preview_workflow(workflow, targets, restore=args.restore, resume=args.resume)
+                result = preview_workflow(workflow, targets, restore=args.restore, resume=args.resume,
+                                          use_cache=not args.no_cache)
             if args.json:
                 _json(result)
             else:
