@@ -108,6 +108,8 @@ python -m runledger timing DESPUES_ID --baseline ANTES_ID --root PROJECT_DIR --j
 
 La comparación incluye los cambios en tiempo total, suma de tareas, ruta crítica y duración por tarea. Un valor positivo indica que la ejecución posterior tardó más. Las tareas sin una medición comparable no tienen diferencia calculada. La caché, la carga del equipo y los cambios del flujo pueden influir en los tiempos.
 
+Añade `--max-regression 2` a la comparación para permitir hasta dos segundos adicionales de tiempo total. El código de salida es 0 dentro del presupuesto, 1 si se supera y 2 si faltan datos comparables o los argumentos no son válidos. El JSON incluye el objeto `budget`. Ambas ejecuciones deben tener mediciones completas y los mismos nombres de tarea. Conviene comparar ejecuciones con condiciones similares de caché y equipo.
+
 Añade `--inputs` para comprobar también las entradas de cada tarea frente a sus huellas y permisos registrados. Por ejemplo, `python -m runledger verify ID --root examples/basic --inputs --json` devuelve las comprobaciones separadas en `files` y `inputs`. Si faltan datos de entradas en un registro antiguo, el estado será `unverifiable` y `unavailable_inputs` indicará las tareas afectadas.
 
 Para instalar el comando en un entorno virtual

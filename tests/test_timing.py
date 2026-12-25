@@ -9,7 +9,7 @@ from runledger.audit import audit_state
 from runledger.engine import run_workflow
 from runledger.model import WorkflowError, load_workflow
 from runledger.storage import write_json
-from runledger.timing import analyze_timing, compare_timing, run_timing
+from runledger.timing import analyze_timing, compare_timing, run_timing, wall_time_budget
 
 
 class TimingTests(unittest.TestCase):
@@ -82,6 +82,49 @@ class TimingTests(unittest.TestCase):
         incomplete = compare_timing(baseline, analyze_timing(record))
         self.assertIsNone(incomplete["task_delta_seconds"])
         self.assertIsNone(incomplete["critical_path_delta_seconds"])
+
+    def test_wall_budget_boundaries_and_unavailable_data(self):
+        before = analyze_timing(self.record())
+        record = self.record()
+        record["finished_at"] = "2026-01-01T00:00:12+00:00"
+        after = analyze_timing(record)
+        self.assertEqual(wall_time_budget(before, after, 2)["status"], "within_budget")
+        self.assertEqual(wall_time_budget(before, after, 1.99)["status"], "regressed")
+        self.assertEqual(wall_time_budget(after, before, 0)["status"], "within_budget")
+        for limit in (-1, float("nan"), float("inf"), True):
+            with self.assertRaises(WorkflowError):
+                wall_time_budget(before, after, limit)
+        record["status"] = "failed"
+        self.assertEqual(wall_time_budget(before, analyze_timing(record), 2)["reason"], "incomplete_measurements")
+        record["status"] = "succeeded"
+        record["planned_tasks"].append("extra")
+        record["task_dependencies"]["extra"] = []
+        record["tasks"].append({"name": "extra", "status": "succeeded", "elapsed_seconds": 1})
+        self.assertEqual(wall_time_budget(before, analyze_timing(record), 2)["reason"], "different_tasks")
+
+    def test_cli_wall_budget_exit_codes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            manifest = root / "flow.json"
+            manifest.write_text(json.dumps({"tasks": {"build": {"argv": [sys.executable, "-c", "pass"]}}}))
+            first = run_workflow(load_workflow(manifest))
+            second = run_workflow(load_workflow(manifest))
+            first.update(started_at="2026-01-01T00:00:00+00:00", finished_at="2026-01-01T00:00:10+00:00")
+            second.update(started_at="2026-01-01T00:00:00+00:00", finished_at="2026-01-01T00:00:12+00:00")
+            for record in (first, second):
+                write_json(root / ".runledger" / "runs" / record["id"] / "record.json", record)
+            command = [sys.executable, "-m", "runledger", "timing", second["id"], "--root", str(root), "--json"]
+            for limit, code, status in (("2", 0, "within_budget"), ("1", 1, "regressed")):
+                result = subprocess.run([*command, "--baseline", first["id"], "--max-regression", limit], capture_output=True)
+                self.assertEqual(result.returncode, code, result.stderr)
+                self.assertEqual(json.loads(result.stdout)["budget"]["status"], status)
+            for extra in (["--max-regression", "1"], ["--baseline", first["id"], "--max-regression", "nan"]):
+                self.assertEqual(subprocess.run([*command, *extra], capture_output=True).returncode, 2)
+            first["status"] = "failed"
+            write_json(root / ".runledger" / "runs" / first["id"] / "record.json", first)
+            result = subprocess.run([*command, "--baseline", first["id"], "--max-regression", "2"], capture_output=True)
+            self.assertEqual(result.returncode, 2)
+            self.assertEqual(json.loads(result.stdout)["budget"]["status"], "unavailable")
 
     def test_real_parallel_run_and_cli(self):
         with tempfile.TemporaryDirectory() as directory:

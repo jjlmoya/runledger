@@ -106,6 +106,12 @@ python -m runledger timing AFTER_ID --baseline BEFORE_ID --root PROJECT_DIR --js
 
 The comparison reports changes in wall time, total task time, critical-path duration and individual task durations. Positive values mean the later run took longer. Tasks without a matching measurement have no delta. Cache hits, machine load and workflow changes can affect the measurements.
 
+To check a wall-time budget in CI, add `--max-regression 2` to allow at most two additional seconds. The command exits with 0 within budget, 1 for a regression, and 2 when the comparison is unavailable or the arguments are invalid. The JSON output includes a `budget` object. Both runs must have complete measurements and the same task names. Compare runs with similar cache and machine conditions for useful results.
+
+~~~sh
+python -m runledger timing AFTER_ID --baseline BEFORE_ID --root PROJECT_DIR --max-regression 2 --json
+~~~
+
 Add `--inputs` to check each task's inputs against their recorded fingerprints and permissions. For example, `python -m runledger verify ID --root examples/basic --inputs --json` returns separate `files` and `inputs` checks. If an older record lacks input data, the status is `unverifiable` and `unavailable_inputs` lists the affected tasks.
 
 To install the command in your virtual environment, run

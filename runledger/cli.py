@@ -151,6 +151,8 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("id", help=help_text("Identificador completo o prefijo único"))
     sub.add_argument("--root", default=".", help=help_text("Directorio del proyecto"))
     sub.add_argument("--baseline", help=help_text("Comparar las duraciones con una ejecución anterior"))
+    sub.add_argument("--max-regression", type=float, metavar="SECONDS",
+                     help=help_text("Limitar el aumento del tiempo total en segundos respecto a la referencia"))
     sub.add_argument("--json", action="store_true")
     sub = commands.add_parser("diff", help=help_text("Comparar dos ejecuciones"))
     sub.add_argument("before", help=help_text("Identificador de la primera ejecución"))
@@ -452,7 +454,8 @@ def main(argv: list[str] | None = None) -> int:
                 print(report, end="")
             return 0
         if args.command == "timing":
-            result = run_timing(args.id, args.root, baseline=args.baseline)
+            result = run_timing(args.id, args.root, baseline=args.baseline,
+                                max_regression_seconds=args.max_regression)
             if args.json:
                 _json(result)
             else:
@@ -477,6 +480,11 @@ def main(argv: list[str] | None = None) -> int:
                         delta = task["delta_seconds"]
                         print(f"  {task['name']}: {delta:+g} s" if delta is not None
                               else f"  {task['name']}: sin datos comparables")
+                if "budget" in result:
+                    budget = result["budget"]
+                    print(f"Presupuesto de regresión: {budget['status']} ({budget['max_regression_seconds']:g} s)")
+            if "budget" in result:
+                return {"within_budget": 0, "regressed": 1, "unavailable": 2}[result["budget"]["status"]]
             return 0
         if args.command == "history":
             records = history(args.root)

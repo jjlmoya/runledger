@@ -69,6 +69,7 @@ _ENGLISH = {
     "Continuar las tareas independientes tras un fallo": "Continue independent tasks after a failure",
     "Explicar las decisiones de caché": "Explain cache decisions",
     "Comparar las duraciones con una ejecución anterior": "Compare durations with a baseline run",
+    "Limitar el aumento del tiempo total en segundos respecto a la referencia": "Limit wall-time increase in seconds against the baseline",
     "Mostrar el orden de las tareas": "Show task execution order",
     "Ejecutar un flujo local": "Run a local workflow",
     "Validar un flujo sin ejecutarlo": "Validate a workflow without running it",
