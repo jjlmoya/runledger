@@ -51,16 +51,18 @@ def summarize_runs(records: list[dict[str, Any]]) -> dict[str, Any]:
             continue
         outcomes = tuple(sorted((task["name"], task["status"]) for task in timing["tasks"]))
         key = (workflow["file"], workflow["sha256"], jobs, options["use_cache"], options["restore"],
-               options["keep_going"], timing["execution_conditions"]["resume"], outcomes)
+               options["keep_going"], timing["execution_conditions"]["resume"],
+               tuple(timing["execution_conditions"].get("force", [])), outcomes)
         groups.setdefault(key, []).append((record, timing))
 
     results = []
     for key, samples in groups.items():
-        file, sha256, jobs, use_cache, restore, keep_going, resume, outcomes = key
+        file, sha256, jobs, use_cache, restore, keep_going, resume, force, outcomes = key
         durations = [{task["name"]: task["seconds"] for task in timing["tasks"]} for _, timing in samples]
         results.append({
             "workflow": {"file": file, "sha256": sha256}, "jobs": jobs,
-            "options": {"use_cache": use_cache, "restore": restore, "keep_going": keep_going, "resume": resume},
+            "options": {"use_cache": use_cache, "restore": restore, "keep_going": keep_going, "resume": resume,
+                        **({"force": list(force)} if force else {})},
             "task_statuses": dict(outcomes), "run_ids": [record["id"] for record, _ in samples],
             "count": len(samples), "wall_seconds": _distribution([t["wall_seconds"] for _, t in samples]),
             "critical_path_seconds": _distribution([t["critical_path_seconds"] for _, t in samples]),

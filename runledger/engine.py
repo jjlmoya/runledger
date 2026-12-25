@@ -6,7 +6,7 @@ import uuid
 from typing import Any
 
 from .artifacts import ArtifactStore
-from .cache import OriginRecords
+from .cache import OriginRecords, validate_forced_tasks
 from .control import Cancellation
 from .events import EventSink, append_event, make_event
 from .execution import execute_task
@@ -20,7 +20,7 @@ def run_workflow(
     workflow: Workflow, targets: list[str] | None = None, *, use_cache: bool = True,
     restore: bool = False, jobs: int = 1, resume: str | None = None, keep_going: bool = False,
     selection: dict[str, Any] | None = None,
-    on_event: EventSink | None = None,
+    on_event: EventSink | None = None, force: list[str] | None = None,
 ) -> dict[str, Any]:
     if type(jobs) is not int or jobs < 1:
         raise WorkflowError("jobs debe ser un entero positivo")
@@ -29,6 +29,7 @@ def run_workflow(
     if resume and not use_cache:
         raise WorkflowError("No se puede reanudar con --no-cache")
     order = workflow.plan(targets)
+    forced = validate_forced_tasks(order, force, use_cache=use_cache)
     candidates = load_candidates(resume, workflow.root)
     storage = storage_path(workflow.root)
     run_id = uuid.uuid4().hex
@@ -53,6 +54,8 @@ def run_workflow(
         }
         if selection is not None:
             record["selection"] = selection
+        if forced:
+            record["options"]["force"] = sorted(forced)
         write_json(record_path, record)
         previous: dict[str, dict[str, Any]] = {}
         sink_failed = False
@@ -79,7 +82,7 @@ def run_workflow(
                 success = run_parallel(
                     workflow, order, jobs, record, record_path, run_dir, cache, artifacts,
                     use_cache=use_cache, restore=restore, candidates=candidates, keep_going=keep_going,
-                    origins=origins, cancelled=cancelled, emit=emit,
+                    origins=origins, cancelled=cancelled, emit=emit, force=forced,
                 )
                 requested = cancelled.is_set()
                 record["status"] = "interrupted" if requested else "succeeded" if success else "failed"
@@ -99,7 +102,7 @@ def run_workflow(
                     execute_task(
                         workflow, task, previous, run_dir, cache, artifacts, run_id,
                         result, use_cache=use_cache, restore=restore, cancelled=cancelled,
-                        resume_candidate=candidates.get(name), origins=origins,
+                        resume_candidate=candidates.get(name), origins=origins, force=name in forced,
                     )
                 finally:
                     write_json(record_path, record)

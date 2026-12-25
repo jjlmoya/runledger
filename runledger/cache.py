@@ -15,6 +15,17 @@ from .model import Task, Workflow, WorkflowError
 from .storage import storage_path, valid_record
 
 
+def validate_forced_tasks(order: list[str], names: list[str] | None, *, use_cache: bool) -> frozenset[str]:
+    """Reject forced tasks outside the selected plan before creating run state."""
+    forced = frozenset(names or [])
+    if forced and not use_cache:
+        raise WorkflowError("No se puede combinar --force con --no-cache")
+    unknown = forced.difference(order)
+    if unknown:
+        raise WorkflowError("Tareas fuera del plan seleccionado: " + ", ".join(sorted(unknown)))
+    return forced
+
+
 @dataclass(frozen=True)
 class CacheDecision:
     reason: str

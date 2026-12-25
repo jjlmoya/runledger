@@ -36,8 +36,12 @@ def _execution_conditions(record: dict[str, Any]) -> dict[str, Any] | None:
             or any(type(options.get(key)) is not bool for key in ("use_cache", "restore", "keep_going"))
             or "resume" not in options or (options["resume"] is not None and not isinstance(options["resume"], str))):
         return None
+    force = options.get("force", [])
+    if (not isinstance(force, list) or any(not isinstance(name, str) or not name for name in force)
+            or len(set(force)) != len(force)):
+        return None
     return {"jobs": jobs, **{key: options[key] for key in ("use_cache", "restore", "keep_going")},
-            "resume": options["resume"] is not None}
+            "resume": options["resume"] is not None, **({"force": sorted(force)} if force else {})}
 
 
 def analyze_timing(record: dict[str, Any]) -> dict[str, Any]:

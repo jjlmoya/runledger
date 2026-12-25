@@ -26,6 +26,7 @@ def run_parallel(
     record_path: Path, run_dir: Path, cache: Path, artifacts: ArtifactStore,
     *, use_cache: bool, restore: bool, candidates: dict[str, dict[str, Any]], origins: OriginRecords,
     cancelled: Cancellation, emit: Callable[..., None], keep_going: bool = False,
+    force: frozenset[str] = frozenset(),
 ) -> bool:
     pending = set(order)
     completed: dict[str, dict[str, Any]] = {}
@@ -68,6 +69,7 @@ def run_parallel(
                             execute_task, workflow, task, dependencies, run_dir, cache,
                             artifacts, record["id"], result, use_cache=use_cache, restore=restore,
                             resume_candidate=candidates.get(name), cancelled=cancelled, origins=origins,
+                            force=name in force,
                         )
                         running[future] = placeholder
                 if not running:

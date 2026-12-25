@@ -23,6 +23,14 @@ def record(seconds, *, status="succeeded", task_status="succeeded", jobs=1):
 
 
 class StatsTests(unittest.TestCase):
+    def test_forced_tasks_are_separate_execution_conditions(self):
+        regular, forced = record(1), record(2)
+        forced["options"]["force"] = ["build"]
+        result = summarize_runs([regular, forced])
+        self.assertEqual(len(result["groups"]), 2)
+        self.assertEqual(result["groups"][1]["options"]["force"], ["build"])
+        self.assertIn("Forced tasks: build", render_stats(result, language="en"))
+
     def test_distributions_and_separate_conditions(self):
         records = [record(n) for n in range(1, 21)]
         records += [record(2, task_status="cached"), record(3, jobs=2), record(4, status="failed")]

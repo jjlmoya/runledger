@@ -107,6 +107,48 @@ class PreviewTests(unittest.TestCase):
                                   "--no-cache", "--affected", "unmatched", *flag], capture_output=True)
             self.assertEqual(cli.returncode, 2)
 
+    def test_force_repeats_only_selected_tasks_and_preview_defers_dependents(self):
+        run_workflow(self.workflow, ["read"])
+        preview = preview_workflow(self.workflow, ["read"], force=["build"])
+        self.assertEqual([(t["status"], t["reason"]) for t in preview],
+                         [("execute", "forced"), ("deferred", "dependency_will_run")])
+        cli = subprocess.run([sys.executable, "-m", "runledger", "preview", str(self.root / "flow.json"),
+                              "read", "--force", "build", "--json"], capture_output=True, check=True)
+        self.assertEqual(json.loads(cli.stdout), preview)
+        for jobs in (1, 2):
+            run = run_workflow(self.workflow, ["read"], force=["build"], jobs=jobs)
+            self.assertEqual([t["status"] for t in run["tasks"]], ["succeeded", "cached"])
+            self.assertEqual(run["tasks"][0]["cache"]["reason"], "forced")
+            self.assertEqual(run["options"]["force"], ["build"])
+        cli = subprocess.run([sys.executable, "-m", "runledger", "run", str(self.root / "flow.json"),
+                              "read", "--force", "read", "--json"], capture_output=True, check=True)
+        self.assertEqual([t["status"] for t in json.loads(cli.stdout)["tasks"]], ["cached", "succeeded"])
+
+    def test_force_rejects_unselected_tasks_and_no_cache_without_writing(self):
+        for command in ("run", "preview"):
+            for flags in (("--force", "independent"), ("--force", "build", "--no-cache"),
+                          ("--force", "build", "--affected", "unmatched")):
+                with self.subTest(command=command, flags=flags):
+                    cli = subprocess.run([sys.executable, "-m", "runledger", command, str(self.root / "flow.json"),
+                                          "read", *flags, "--json"], capture_output=True)
+                    self.assertEqual(cli.returncode, 2, cli.stdout + cli.stderr)
+        self.assertFalse((self.root / ".runledger").exists())
+
+    def test_force_overrides_resume_for_one_task(self):
+        path = self.root / "resume.json"
+        path.write_text(json.dumps({"tasks": {
+            "build": {"argv": [sys.executable, "-c", "open('out','w').write('ok')"], "outputs": ["out"], "cache": True},
+            "fail": {"argv": [sys.executable, "-c", "from pathlib import Path; assert Path('allow').exists()"],
+                     "depends_on": ["build"]},
+        }}), encoding="utf-8")
+        workflow = load_workflow(path)
+        failed = run_workflow(workflow)
+        (self.root / "allow").touch()
+        self.assertEqual(preview_workflow(workflow, resume=failed["id"], force=["build"])[0]["reason"], "forced")
+        resumed = run_workflow(workflow, resume=failed["id"], force=["build"])
+        self.assertEqual([task["status"] for task in resumed["tasks"]], ["succeeded", "succeeded"])
+        self.assertEqual(resumed["tasks"][0]["cache"]["reason"], "forced")
+
     def test_restore_preview_checks_objects_without_writing(self):
         first = run_workflow(self.workflow, ["read"])
         (self.root / "out").unlink()

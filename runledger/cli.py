@@ -13,6 +13,7 @@ from . import __version__
 from .audit import audit_state
 from .attempts import display_attempts
 from .bundle import export_bundle, inspect_bundle, verify_bundle
+from .cache import validate_forced_tasks
 from .compare import compare_bundles, compare_runs
 from .control import cancel_run
 from .doctor import inspect_prerequisites
@@ -84,6 +85,7 @@ def _parser() -> argparse.ArgumentParser:
             cache_mode.add_argument("--no-cache", action="store_true", help=help_text("Ejecutar también las tareas en caché"))
             cache_mode.add_argument("--restore", action="store_true", help=help_text("Restaurar salidas desde el almacén local"))
             sub.add_argument("--resume", help=help_text("Reutilizar resultados verificados de una ejecución fallida"))
+            sub.add_argument("--force", action="append", metavar="TASK", help=help_text("Repetir una tarea aunque tenga caché; se puede repetir"))
             sub.add_argument("--jobs", type=int, default=1, help=help_text("Máximo de tareas simultáneas"))
             sub.add_argument("--keep-going", action="store_true", help=help_text("Continuar las tareas independientes tras un fallo"))
             sub.add_argument("--explain", action="store_true", help=help_text("Explicar las decisiones de caché"))
@@ -99,6 +101,7 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--restore", action="store_true", help=help_text("Prever la restauración de artefactos"))
     sub.add_argument("--no-cache", action="store_true", help=help_text("Prever una ejecución sin reutilizar caché"))
     sub.add_argument("--resume", help=help_text("Prever la reanudación de una ejecución fallida"))
+    sub.add_argument("--force", action="append", metavar="TASK", help=help_text("Repetir una tarea aunque tenga caché; se puede repetir"))
     _selection_arguments(sub)
     sub = commands.add_parser("impact", help=help_text("Consultar tareas afectadas por cambios de archivos"))
     sub.add_argument("workflow", help=help_text("Archivo JSON del flujo"))
@@ -321,12 +324,13 @@ def main(argv: list[str] | None = None) -> int:
             selection = select_affected(workflow, args.targets, args.affected, git=args.git, base=args.base)
             targets = [task["name"] for task in selection["impact"]["tasks"]] if selection is not None else args.targets
             if selection is not None and not targets:
+                validate_forced_tasks([], args.force, use_cache=not args.no_cache)
                 if args.resume:
                     load_candidates(args.resume, workflow.root)
                 result = []
             else:
                 result = preview_workflow(workflow, targets, restore=args.restore, resume=args.resume,
-                                          use_cache=not args.no_cache)
+                                          use_cache=not args.no_cache, force=args.force)
             if args.json:
                 _json(result)
             else:
@@ -423,6 +427,7 @@ def main(argv: list[str] | None = None) -> int:
                 impact = selection["impact"]
                 targets = [task["name"] for task in impact["tasks"]]
                 if not targets:
+                    validate_forced_tasks([], args.force, use_cache=not args.no_cache)
                     if args.resume:
                         load_candidates(args.resume, workflow.root)
                     result = {"id": None, "status": "no_tasks", "tasks": [], "selection": selection}
@@ -437,7 +442,7 @@ def main(argv: list[str] | None = None) -> int:
                     return 0
             result = run_workflow(workflow, targets, use_cache=not args.no_cache,
                                   restore=args.restore, jobs=args.jobs, resume=args.resume,
-                                  keep_going=args.keep_going, selection=selection,
+                                  keep_going=args.keep_going, selection=selection, force=args.force,
                                   on_event=_event if args.events else None)
             if args.events:
                 pass

@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from .artifacts import ArtifactStore, prepare_restore
-from .cache import OriginRecords, inspect_entry
+from .cache import OriginRecords, inspect_entry, validate_forced_tasks
 from .fingerprint import MissingEnvironment, digest_json, file_modes, task_environment, task_snapshot
 from .model import Workflow, WorkflowError
 from .resume import load_candidates, matches
@@ -14,10 +14,11 @@ from .storage import storage_path
 
 def preview_workflow(workflow: Workflow, targets: list[str] | None = None, *,
                      restore: bool = False, resume: str | None = None,
-                     use_cache: bool = True) -> list[dict[str, Any]]:
+                     use_cache: bool = True, force: list[str] | None = None) -> list[dict[str, Any]]:
     if not use_cache and (restore or resume):
         raise WorkflowError("No se puede restaurar ni reanudar con la caché desactivada")
     order = workflow.plan(targets)
+    forced = validate_forced_tasks(order, force, use_cache=use_cache)
     candidates = load_candidates(resume, workflow.root)
     storage = storage_path(workflow.root)
     cache = storage / "cache"
@@ -50,6 +51,9 @@ def preview_workflow(workflow: Workflow, targets: list[str] | None = None, *,
             fingerprint = digest_json(snapshot)
             result["fingerprint"] = fingerprint
             candidate = candidates.get(name)
+            if name in forced:
+                result.update(status="execute", reason="forced")
+                continue
             if matches(candidate, workflow, task, fingerprint):
                 previous = candidate["task"]
                 result.update(status="resumed", reason="resumed", resumed_from=candidate["run_id"])

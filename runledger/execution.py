@@ -28,7 +28,7 @@ def execute_task(
     run_dir: Path, cache: Path, artifacts: ArtifactStore, run_id: str,
     result: dict[str, Any], *, use_cache: bool, restore: bool,
     resume_candidate: dict[str, Any] | None = None, cancelled: Event | Cancellation | None = None,
-    origins: OriginRecords | None = None,
+    origins: OriginRecords | None = None, force: bool = False,
 ) -> dict[str, Any]:
     name = task.name
     started = time.monotonic()
@@ -84,7 +84,7 @@ def execute_task(
                 )
                 raise WorkflowError("Las entradas o el ejecutable cambiaron durante la tarea")
 
-        if matches(resume_candidate, workflow, task, fingerprint):
+        if not force and matches(resume_candidate, workflow, task, fingerprint):
             check_dependencies()
             result.update(status="resumed", outputs=resume_candidate["task"]["outputs"],
                           output_modes=resume_candidate["task"]["output_modes"],
@@ -92,7 +92,9 @@ def execute_task(
                           cache={"reason": "resumed", "paths": []})
             return result
         entry = cache / (fingerprint + ".json")
-        if not task.cache:
+        if force:
+            decision = CacheDecision("forced")
+        elif not task.cache:
             decision = CacheDecision("disabled")
         elif not use_cache:
             decision = CacheDecision("forced")

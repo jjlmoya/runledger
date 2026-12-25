@@ -109,6 +109,9 @@ class TimingTests(unittest.TestCase):
         record["jobs"] = 2
         self.assertEqual(wall_time_budget(before, analyze_timing(record), 0)["reason"], "different_execution_conditions")
         record["jobs"] = 1
+        record["options"]["force"] = ["build"]
+        self.assertEqual(wall_time_budget(before, analyze_timing(record), 0)["reason"], "different_execution_conditions")
+        del record["options"]["force"]
         record["tasks"][0]["status"] = "cached"
         self.assertEqual(wall_time_budget(before, analyze_timing(record), 0)["reason"], "different_task_outcomes")
         del record["options"]

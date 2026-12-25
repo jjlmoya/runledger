@@ -242,6 +242,8 @@ The preview reports `cached`, `execute`, `deferred` or `blocked`. A task is defe
 
 Use `--no-cache` to preview a forced run. Cache-enabled tasks receive the reason `forced` and their dependents remain deferred. This option cannot be combined with `--restore` or `--resume`.
 
+To repeat a specific task, add `--force TASK` to `run` or `preview`. Repeat the option for multiple tasks. For example, `runledger run workflow.json report --force summarize` reruns `summarize` and reuses other results when their fingerprints still match. Forced tasks also bypass resume and restoration. Each must be in the selected plan, and `--force` cannot be combined with `--no-cache`.
+
 Add `--restore` to preview to check artifacts that `run --restore` could recover. The `restorable` status indicates a viable restoration without writing files. Dependent tasks wait until their inputs are available. If a valid artifact is unavailable, the task is marked for execution.
 
 To see cache decisions during a run, use
