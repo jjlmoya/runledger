@@ -24,7 +24,8 @@ from .logs import attempt_log_ranges, task_log_paths
 from .attempts import display_attempts
 from .model import Workflow, WorkflowError, load_workflow
 from .report import render_comparison
-from .storage import query_history, storage_path
+from .storage import query_history, show_run, storage_path
+from .schedule import estimate_schedule
 from .stats import run_stats
 from .timing import analyze_timing
 from .timeline import run_timeline
@@ -284,6 +285,25 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 result = run_timeline(query["run"][0], self.server.root)
             except (ValueError, WorkflowError, OSError):
                 self.send_json(HTTPStatus.BAD_REQUEST, {"error": "No se pudo consultar la línea temporal"})
+                return
+            self.send_json(HTTPStatus.OK, result)
+            return
+        if route.path == "/api/estimate":
+            try:
+                query = parse_qs(route.query, keep_blank_values=True, strict_parsing=True, max_num_fields=2)
+                if (set(query) != {"run", "jobs"} or any(len(values) != 1 for values in query.values())
+                        or not re.fullmatch(r"[0-9a-f]{32}", query["run"][0])
+                        or not re.fullmatch(r"[0-9]{1,2}", query["jobs"][0])
+                        or not 1 <= int(query["jobs"][0]) <= 32 or self.server.workflow_path is None):
+                    raise ValueError
+                workflow = load_workflow(self.server.workflow_path)
+                if workflow.root != self.server.root:
+                    raise ValueError
+                record = show_run(query["run"][0], self.server.root)
+                targets = record.get("planned_tasks") if record.get("workflow", {}).get("sha256") == workflow.source_sha256 else None
+                result = estimate_schedule(workflow, record, targets, jobs=int(query["jobs"][0]))
+            except (ValueError, WorkflowError, OSError, AttributeError):
+                self.send_json(HTTPStatus.BAD_REQUEST, {"error": "No se pudo calcular la estimación"})
                 return
             self.send_json(HTTPStatus.OK, result)
             return

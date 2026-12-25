@@ -42,6 +42,8 @@ python -m runledger dashboard --workflow examples/basic/workflow.json
 
 Si usas `--root` junto con `--workflow`, ambos deben señalar el mismo directorio de proyecto. El panel del proyecto sigue siendo de solo lectura.
 
+Selecciona una ejecución correcta con tareas ejecutadas sin caché. En **Estimar planificación**, elige el número de trabajadores y pulsa **Estimar tiempos**. Los intervalos simulados respetan las dependencias y los recursos exclusivos. Si cambió el flujo o se reutilizaron tareas, la estimación no estará disponible.
+
 El panel muestra las ejecuciones de más a menos recientes, hasta 30 por página. Usa el filtro de estado y los controles de página para consultar ejecuciones antiguas. Selecciona una ejecución en **Comparar ejecuciones** antes de cambiar de página para conservarla y compararla con otra página. Las ejecuciones activas y la limpieza del historial pueden cambiar el contenido entre consultas. Usa «Actualizar» para incorporar ejecuciones realizadas desde la terminal. El servidor escucha únicamente en la interfaz local y no ejecuta comandos en este modo.
 
 Activa **Actualizar automáticamente** para consultar el historial y la salida de la tarea seleccionada en curso cada tres segundos mientras la pestaña esté visible. La selección se conserva cuando sigue disponible. Los registros siguen el final de la salida si estás al final y mantienen tu posición si estás leyendo líneas anteriores. Desactívalo para detener las consultas. También puedes actualizar la salida manualmente desde la sección de registros.

@@ -109,6 +109,19 @@
       <p class="panel-description" data-i18n="Consulta el solapamiento de tareas de la ejecución seleccionada.">Consulta el solapamiento de tareas de la ejecución seleccionada.</p>
       <div id="timeline-result" class="timeline-result" role="status" aria-live="polite"></div>
     </section>
+    <section id="estimate-panel" class="panel timeline-panel" aria-labelledby="estimate-title" hidden>
+      <div class="panel-heading">
+        <div><p class="eyebrow" data-i18n="RENDIMIENTO">RENDIMIENTO</p><h2 id="estimate-title" data-i18n="Estimar planificación">Estimar planificación</h2></div>
+        <div class="history-actions">
+          <label><span data-i18n="Trabajadores">Trabajadores</span>
+            <select id="estimate-jobs"><option>1</option><option selected>2</option><option>4</option><option>8</option><option>16</option></select>
+          </label>
+          <button id="estimate-button" class="secondary" type="button" disabled data-i18n="Estimar tiempos">Estimar tiempos</button>
+        </div>
+      </div>
+      <p class="panel-description" data-i18n="Simula la ejecución con las duraciones de referencia y los recursos exclusivos.">Simula la ejecución con las duraciones de referencia y los recursos exclusivos.</p>
+      <div id="estimate-result" class="timeline-result" role="status" aria-live="polite"></div>
+    </section>
     <section class="panel stats-panel" aria-labelledby="stats-title">
       <div class="panel-heading">
         <div><p class="eyebrow" data-i18n="RENDIMIENTO">RENDIMIENTO</p><h2 id="stats-title" data-i18n="Tiempos históricos">Tiempos históricos</h2></div>

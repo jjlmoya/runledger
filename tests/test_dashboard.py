@@ -102,6 +102,25 @@ class DashboardTests(unittest.TestCase):
                      "/api/timeline?run=" + run["id"] + "&run=" + run["id"]):
             self.assertEqual(self.request("GET", path)[0], 400)
 
+    def test_estimate_endpoint_uses_selected_run_without_executing(self):
+        runs = self.state()["runs"]
+        status, body = self.request("GET", "/api/estimate?" + urlencode({"run": runs[0]["id"], "jobs": 2}))
+        self.assertEqual(status, 200)
+        result = json.loads(body)
+        self.assertEqual(result["status"], "estimated")
+        self.assertEqual(result["jobs"], 2)
+        self.assertEqual({task["name"] for task in result["tasks"]}, {task["name"] for task in runs[0]["tasks"]})
+        self.assertNotIn(str(self.workflow.root), body.decode())
+        self.assertNotIn("argv", body.decode())
+        cached = next(run for run in runs if any(task["status"] == "cached" for task in run["tasks"]))
+        status, body = self.request("GET", "/api/estimate?" + urlencode({"run": cached["id"], "jobs": 1}))
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)["reason"], "missing_fresh_tasks")
+        for suffix in ("", "?run=abcd&jobs=2", "?run=" + runs[0]["id"] + "&jobs=0",
+                       "?run=" + runs[0]["id"] + "&jobs=33", "?run=" + runs[0]["id"] + "&jobs=2&jobs=1"):
+            self.assertEqual(self.request("GET", "/api/estimate" + suffix)[0], 400)
+        self.assertEqual(len(self.state()["runs"]), len(runs))
+
     def test_stats_endpoint_returns_grouped_timings(self):
         status, body = self.request("GET", "/api/stats")
         self.assertEqual(status, 200)

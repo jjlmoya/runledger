@@ -6,6 +6,40 @@ const vm = require("node:vm");
 
 const source = readFileSync(join(__dirname, "../runledger/dashboard_assets/dashboard.js"), "utf8");
 
+test("schedule estimates use selected workers and discard stale responses", async () => {
+  const f = fixture();
+  class Element {
+    constructor() {this.children = []; this.attributes = {};}
+    append(...items) {this.children.push(...items);}
+    replaceChildren(...items) {this.children = items;}
+    setAttribute(key, value) {this.attributes[key] = value;}
+  }
+  const target = new Element();
+  f.element("estimate-result").append = (...items) => target.append(...items);
+  f.element("estimate-result").replaceChildren = (...items) => target.replaceChildren(...items);
+  f.element("estimate-jobs").value = "4";
+  f.document.createElement = () => new Element();
+  f.document.createElementNS = () => new Element();
+  f.evaluate('runs = [{id: "first", status: "succeeded"}, {id: "second", status: "succeeded"}]; selectedRun = "first"; canAnalyze = true; syncEstimate(currentRun());');
+  let resolve, url;
+  f.context.fetch = (path) => {url = path; return new Promise((done) => {resolve = done;});};
+  const pending = f.evaluate("requestEstimate()");
+  assert.match(url, /run=first&jobs=4/);
+  f.evaluate('selectedRun = "second"; syncEstimate(currentRun());');
+  resolve({ok: true, json: async () => ({status: "estimated", estimated_seconds: 4, tasks: []})});
+  await pending;
+  assert.equal(f.evaluate("lastEstimate"), null);
+  f.context.fetch = async () => ({ok: true, json: async () => ({status: "estimated", estimated_seconds: 4,
+    tasks: [{name: "build", start_seconds: 1, finish_seconds: 4}]})});
+  await f.evaluate("requestEstimate()");
+  const row = target.children[1];
+  assert.equal(row.className, "timeline-row");
+  assert.equal(row.children[1].children[1].attributes.x, 250);
+  assert.equal(row.children[1].children[1].attributes.width, 750);
+  f.listeners.get("estimate-jobs:change")();
+  assert.equal(f.evaluate("lastEstimate"), null);
+});
+
 function fixture() {
   const elements = new Map(), timers = new Map(), calls = [], listeners = new Map(), storage = new Map();
   let timerId = 0;

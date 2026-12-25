@@ -58,6 +58,14 @@ Open **Task timeline** to see when tasks ran together, how much time the workflo
 
 ![Task timeline showing overlapping aggregate and quality checks in a real demo run](docs/screenshots/timeline.jpg)
 
+## Estimate a future run
+
+Choose a successful fresh run and select a worker count under **Estimate schedule**. Runledger uses its recorded task durations to simulate dependencies and exclusive resources. See which tasks could overlap before changing your worker count.
+
+![Schedule estimate showing predicted task intervals and worker count](docs/screenshots/estimate.jpg)
+
+The estimate depends on past measurements. Actual times can change with machine load and inputs.
+
 ## Track performance over time
 
 Load **Historical timings** in the dashboard to see median and p95 durations for the whole workflow, its critical path, and individual tasks. Runledger keeps cached and fresh runs in separate groups so you can compare like with like.

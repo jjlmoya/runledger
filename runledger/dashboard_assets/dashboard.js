@@ -36,6 +36,10 @@ let timelineRequest = 0;
 let timelineKey = null;
 let lastTimeline = null;
 let timelineLoading = false;
+let estimateRequest = 0;
+let estimateKey = null;
+let lastEstimate = null;
+let estimateLoading = false;
 
 const changeLabels = {
   added: "Añadida", removed: "Eliminada", changed: "Cambió",
@@ -65,6 +69,12 @@ const translations = {
   "Cargando línea temporal…": "Loading timeline…", "No se pudo consultar la línea temporal.": "Timeline unavailable.",
   "Pico de tareas": "Peak tasks", "Tiempo ocupado": "Busy time", "Tiempo inactivo": "Idle time",
   "Historial de tareas incompleto": "Incomplete task history", "Sin intervalo": "No interval",
+  "Estimar planificación": "Estimate schedule", "Estimar tiempos": "Estimate times",
+  "Simula la ejecución con las duraciones de referencia y los recursos exclusivos.": "Simulate execution using baseline durations and exclusive resources.",
+  "Calculando estimación…": "Calculating estimate…", "No se pudo calcular la estimación.": "Could not calculate the estimate.",
+  "Tiempo estimado": "Estimated time", "Estimación no disponible": "Estimate unavailable",
+  "different_workflow": "Workflow definition changed", "incomplete_measurements": "Incomplete measurements",
+  "missing_fresh_tasks": "Selected tasks were missing or reused", "different_dependencies": "Dependencies changed",
   "RENDIMIENTO": "PERFORMANCE", "Tiempos históricos": "Historical timings",
   "Consultar tiempos": "Load timings", "Actualizar tiempos": "Refresh timings",
   "Resume las últimas 50 ejecuciones por flujo y condiciones de caché.": "Summarizes the latest 50 runs by workflow and cache conditions.",
@@ -401,6 +411,78 @@ function syncTimeline(run) {
     byId("timeline-result").replaceChildren();
   } else if (lastTimeline) renderTimeline(lastTimeline);
   byId("timeline-button").disabled = !run || run.status === "running" || timelineLoading;
+}
+
+function renderEstimate(result) {
+  const target = byId("estimate-result");
+  target.replaceChildren();
+  if (result.status !== "estimated") {
+    const reasons = {different_workflow: "different_workflow", incomplete_measurements: "incomplete_measurements",
+      missing_fresh_tasks: "missing_fresh_tasks", different_dependencies: "different_dependencies"};
+    target.append(element("p", "log-note", tr("Estimación no disponible") + " · " + tr(reasons[result.reason] || result.reason || "")));
+    return;
+  }
+  target.append(element("p", "log-note", tr("Tiempo estimado") + " · " + duration(result.estimated_seconds)));
+  for (const task of result.tasks) {
+    const row = element("div", "timeline-row");
+    const name = isDemo && taskLabels[task.name] ? tr(taskLabels[task.name]) : task.name;
+    row.append(element("span", "timeline-task", name));
+    const track = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    track.setAttribute("class", "timeline-track");
+    track.setAttribute("viewBox", "0 0 1000 18");
+    track.setAttribute("preserveAspectRatio", "none");
+    track.setAttribute("aria-hidden", "true");
+    const rect = (className, x, width) => {
+      const shape = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+      for (const [key, value] of Object.entries({class: className, x, y: 1, width, height: 16, rx: 5})) shape.setAttribute(key, value);
+      return shape;
+    };
+    track.append(rect("track", 0, 1000));
+    if (result.estimated_seconds > 0) {
+      const x = Math.min(999, Math.max(0, task.start_seconds / result.estimated_seconds * 1000));
+      const width = Math.min(1000 - x, Math.max(1, (task.finish_seconds - task.start_seconds) / result.estimated_seconds * 1000));
+      track.append(rect("interval", x, width));
+    }
+    row.append(track, element("span", "timeline-span", duration(task.start_seconds) + " – " + duration(task.finish_seconds)));
+    target.append(row);
+  }
+}
+
+function resetEstimate() {
+  estimateRequest++;
+  estimateLoading = false;
+  lastEstimate = null;
+  byId("estimate-result").replaceChildren();
+}
+
+function syncEstimate(run) {
+  const key = run ? run.id + ":" + run.status : null;
+  if (key !== estimateKey) { estimateKey = key; resetEstimate(); }
+  else if (lastEstimate) renderEstimate(lastEstimate);
+  byId("estimate-button").disabled = !canAnalyze || !run || run.status !== "succeeded" || estimateLoading;
+}
+
+async function requestEstimate() {
+  const run = currentRun();
+  if (!canAnalyze || !run || run.status !== "succeeded") return;
+  const request = ++estimateRequest;
+  const target = byId("estimate-result"), button = byId("estimate-button");
+  estimateLoading = true;
+  lastEstimate = null;
+  button.disabled = true;
+  target.replaceChildren(element("p", "log-note", tr("Calculando estimación…")));
+  try {
+    const response = await fetch("/api/estimate?" + new URLSearchParams({run: run.id, jobs: byId("estimate-jobs").value}).toString());
+    if (!response.ok) throw new Error();
+    const result = await response.json();
+    if (request !== estimateRequest) return;
+    lastEstimate = result;
+    renderEstimate(result);
+  } catch (_) {
+    if (request === estimateRequest) target.replaceChildren(element("p", "log-note", tr("No se pudo calcular la estimación.")));
+  } finally {
+    if (request === estimateRequest) { estimateLoading = false; button.disabled = false; }
+  }
 }
 
 async function requestTimeline() {
@@ -905,6 +987,7 @@ function render() {
   renderMetrics(run);
   renderGraph(run);
   syncTimeline(run);
+  syncEstimate(run);
   renderDetail(run);
   renderHistory(run);
 }
@@ -990,6 +1073,7 @@ async function load(preferred = null, automatic = false) {
   isDemo = state.can_run !== false;
   canAnalyze = Boolean(state.can_analyze);
   byId("impact-panel").hidden = !state.can_analyze;
+  byId("estimate-panel").hidden = !state.can_analyze;
   byId("impact-git").hidden = isDemo;
   byId("impact-base-group").hidden = isDemo;
   if (isDemo && !byId("impact-paths").value) byId("impact-paths").value = "measurements.csv";
@@ -1020,6 +1104,7 @@ async function load(preferred = null, automatic = false) {
       renderMetrics(run);
       renderGraph(run);
       syncTimeline(run);
+      syncEstimate(run);
       renderDetail(run);
     }
     renderHistory(currentRun());
@@ -1067,6 +1152,8 @@ byId("history-next").addEventListener("click", () => { if (historyPage.has_more)
 byId("verify-button").addEventListener("click", () => requestVerification());
 byId("repro-button").addEventListener("click", () => requestVerification(true));
 byId("timeline-button").addEventListener("click", requestTimeline);
+byId("estimate-button").addEventListener("click", requestEstimate);
+byId("estimate-jobs").addEventListener("change", () => { resetEstimate(); syncEstimate(currentRun()); });
 byId("impact-form").addEventListener("submit", (event) => {
   event.preventDefault();
   requestImpact();
