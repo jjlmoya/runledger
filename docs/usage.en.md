@@ -419,6 +419,14 @@ When both packages contain timing context, `bundle diff` also reports wall-time,
 
 Use `runledger bundle timing run.zip --sha256 DIGEST --json` to inspect timing data and execution conditions without extracting the archive. This requires a bundle with timing context. Older bundles remain verifiable and inspectable.
 
+Compare two verified bundles and enforce a wall-time budget from any machine with the archives available.
+
+~~~sh
+runledger bundle timing after.zip --baseline before.zip --sha256 AFTER_DIGEST --baseline-sha256 BEFORE_DIGEST --max-regression 2 --json
+~~~
+
+The command exits with 0 within budget, 1 for a regression or invalid bundle, and 2 for an unavailable comparison or invalid options. The budget requires matching workflow filenames, task graphs, execution conditions and task outcomes. Omit `--max-regression` for a comparison without a gate. The JSON includes the comparison, comparability and, when requested, the budget result.
+
 Both commands can check trusted archive digests before showing results.
 
 ```sh

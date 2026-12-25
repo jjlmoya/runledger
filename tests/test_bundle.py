@@ -12,12 +12,54 @@ from unittest.mock import patch
 
 from runledger.bundle import bundle_timing, export_bundle, inspect_bundle, report_bundle, unpack_bundle, verify_bundle
 from runledger.timing import analyze_timing
-from runledger.compare import compare_bundles
+from runledger.compare import compare_bundle_timing, compare_bundles
 from runledger.engine import run_workflow
 from runledger.model import WorkflowError, load_workflow
 
 
 class BundleTests(unittest.TestCase):
+    def test_portable_timing_budget_checks_digests_and_comparability(self):
+        manifest = self.root / "workflow.json"
+        delay = self.root / "delay"
+        delay.write_text("0")
+        manifest.write_text(json.dumps({"tasks": {"build": {
+            "argv": [sys.executable, "-c", "import time; from pathlib import Path; time.sleep(float(Path('delay').read_text()))"],
+            "inputs": ["delay"],
+        }}}))
+        first = run_workflow(load_workflow(manifest), use_cache=False)
+        baseline = self.root / "baseline.zip"
+        digest = export_bundle(first["id"], baseline, self.root)["sha256"]
+        delay.write_text("0.7")
+        second = run_workflow(load_workflow(manifest), use_cache=False)
+        current = self.root / "current.zip"
+        current_digest = export_bundle(second["id"], current, self.root)["sha256"]
+        result = compare_bundle_timing(current, baseline, sha256=current_digest, baseline_sha256=digest,
+                                       max_regression_seconds=0)
+        self.assertEqual(result["budget"]["status"], "regressed")
+        self.assertTrue(result["timing_comparability"]["comparable"])
+        command = [sys.executable, "-m", "runledger", "bundle", "timing", str(current), "--baseline", str(baseline), "--json"]
+        for limit, status, code in ((0, "regressed", 1), (100, "within_budget", 0)):
+            cli = subprocess.run([*command, "--max-regression", str(limit), "--sha256", current_digest,
+                                  "--baseline-sha256", digest], capture_output=True)
+            self.assertEqual(cli.returncode, code, cli.stderr)
+            self.assertEqual(json.loads(cli.stdout)["budget"]["status"], status)
+        bad = subprocess.run([*command, "--baseline-sha256", "0" * 64], capture_output=True)
+        self.assertEqual(bad.returncode, 1)
+        self.assertEqual(json.loads(bad.stdout)["status"], "invalid")
+        renamed = self.root / "other.json"
+        renamed.write_bytes(manifest.read_bytes())
+        other = run_workflow(load_workflow(renamed), use_cache=False)
+        other_bundle = self.root / "other.zip"
+        export_bundle(other["id"], other_bundle, self.root)
+        result = compare_bundle_timing(other_bundle, baseline, max_regression_seconds=100)
+        self.assertEqual(result["budget"]["status"], "unavailable")
+        self.assertEqual(result["budget"]["reason"], "different_workflows")
+        cli = subprocess.run([sys.executable, "-m", "runledger", "bundle", "timing", str(other_bundle),
+                              "--baseline", str(baseline), "--max-regression", "100", "--json"], capture_output=True)
+        self.assertEqual(cli.returncode, 2)
+        invalid = subprocess.run([*command, "--max-regression", "nan"], capture_output=True)
+        self.assertEqual(invalid.returncode, 2)
+
     def test_portable_timing_matches_local_and_rejects_invalid_context(self):
         archive = self.root / "run.zip"
         exported = export_bundle(self.record["id"], archive, self.root)

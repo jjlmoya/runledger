@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import errno
 import json
+import math
 import os
 import sys
 from importlib.resources import files
@@ -15,7 +16,7 @@ from .attempts import display_attempts
 from .bundle import bundle_timing, export_bundle, inspect_bundle, report_bundle, unpack_bundle, verify_bundle
 from .cache import validate_forced_tasks
 from .cache_retention import prune_cache
-from .compare import compare_bundles, compare_runs
+from .compare import compare_bundle_timing, compare_bundles, compare_runs
 from .control import cancel_run
 from .doctor import inspect_prerequisites
 from .engine import run_workflow
@@ -77,6 +78,10 @@ def _parser() -> argparse.ArgumentParser:
     timing = bundles.add_parser("timing", help=help_text("Consultar tiempos de un paquete verificado"))
     timing.add_argument("source", help=help_text("Archivo ZIP"))
     timing.add_argument("--sha256", help=help_text("Comprobar la huella SHA-256 esperada del paquete"))
+    timing.add_argument("--baseline", help=help_text("Paquete de referencia para comparar tiempos"))
+    timing.add_argument("--baseline-sha256", help=help_text("Comprobar la huella SHA-256 del paquete de referencia"))
+    timing.add_argument("--max-regression", type=float,
+                        help=help_text("Limitar el aumento del tiempo total en segundos respecto a la referencia"))
     timing.add_argument("--json", action="store_true")
     unpack = bundles.add_parser("unpack", help=help_text("Extraer artefactos verificados en un directorio nuevo"))
     unpack.add_argument("source", help=help_text("Archivo ZIP"))
@@ -295,8 +300,17 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "bundle":
             if args.bundle_command == "timing":
+                if not args.baseline and (args.baseline_sha256 is not None or args.max_regression is not None):
+                    raise WorkflowError("La huella y el límite de regresión requieren un paquete de referencia")
+                if args.max_regression is not None and (not math.isfinite(args.max_regression) or args.max_regression < 0):
+                    raise WorkflowError("El límite de regresión debe ser un número finito no negativo")
                 try:
-                    result = bundle_timing(args.source, expected_sha256=args.sha256)
+                    if args.baseline:
+                        result = compare_bundle_timing(args.source, args.baseline, sha256=args.sha256,
+                                                       baseline_sha256=args.baseline_sha256,
+                                                       max_regression_seconds=args.max_regression)
+                    else:
+                        result = bundle_timing(args.source, expected_sha256=args.sha256)
                 except WorkflowError as exc:
                     if args.json:
                         _json({"status": "invalid", "error": str(exc)})
@@ -310,6 +324,14 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"{result['workflow_file']} · {timing['run_id']} · {timing['wall_seconds']} s")
                     for task in timing["tasks"]:
                         print(f"  {task['name']}: {task['seconds']} s")
+                    if "comparison" in result:
+                        print(f"Referencia: {result['comparison']['baseline_id']}")
+                        print(f"Cambio de tiempo total: {result['comparison']['wall_delta_seconds']} s")
+                        print(f"Comparabilidad: {result['timing_comparability']['reason'] or 'comparable'}")
+                    if "budget" in result:
+                        print(f"Presupuesto: {result['budget']['status']}")
+                if "budget" in result:
+                    return {"within_budget": 0, "regressed": 1, "unavailable": 2}[result["budget"]["status"]]
                 return 0
             if args.bundle_command == "report":
                 try:

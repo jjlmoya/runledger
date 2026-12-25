@@ -12,6 +12,26 @@ from .timing import analyze_timing, compare_timing, wall_time_budget
 _MISSING = object()
 
 
+def compare_bundle_timing(source: str | Path, baseline: str | Path, *,
+                          sha256: str | None = None, baseline_sha256: str | None = None,
+                          max_regression_seconds: float | None = None) -> dict[str, Any]:
+    """Compare verified portable timings and optionally enforce a wall-time budget."""
+    from .bundle import bundle_timing
+
+    before = bundle_timing(baseline, expected_sha256=baseline_sha256)
+    after = bundle_timing(source, expected_sha256=sha256)
+    comparison = compare_timing(before["timing"], after["timing"])
+    budget = wall_time_budget(before["timing"], after["timing"],
+                              0 if max_regression_seconds is None else max_regression_seconds)
+    if before["workflow_file"] != after["workflow_file"]:
+        budget.update(status="unavailable", reason="different_workflows")
+    after["comparison"] = comparison
+    after["timing_comparability"] = {"comparable": budget["reason"] is None, "reason": budget["reason"]}
+    if max_regression_seconds is not None:
+        after["budget"] = budget
+    return after
+
+
 def _changed_keys(before: Any, after: Any) -> list[str]:
     if not isinstance(before, dict) or not isinstance(after, dict):
         return []
