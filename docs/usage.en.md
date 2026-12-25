@@ -159,6 +159,8 @@ Set `base` to a Git revision to run tasks affected by changes since that revisio
 
 Set `show-logs: 'true'` to print the tails of failed tasks' saved output in the job log. Each stream is limited to 16 KiB and the combined output to 64 KiB. Logs may contain secrets. Enable this option only when the job log is an appropriate place for that output.
 
+Set `bundle-path` to a new ZIP file in an existing directory to export portable evidence after a run, including failed runs. The `bundle-path` output contains the absolute path when export succeeds. The bundle excludes console logs. Use an artifact upload step with `if: always() && steps.ledger.outputs.bundle-path != ''` to retain it after the job. A skipped run produces no bundle. Existing files are never overwritten.
+
 Run history is stored in the checkout's `.runledger` directory. GitHub-hosted runners are ephemeral, so reuse across jobs requires explicitly saving and restoring the state. Only use `pass_env` for variables you intend to expose to tasks.
 
 ## Define a workflow

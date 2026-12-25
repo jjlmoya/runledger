@@ -4,6 +4,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 
@@ -28,6 +29,7 @@ class GitHubActionTests(unittest.TestCase):
             "RUNLEDGER_ACTION_RESTORE": "false", "RUNLEDGER_ACTION_KEEP_GOING": "false",
             "RUNLEDGER_ACTION_SUMMARY": "true", "GITHUB_OUTPUT": str(self.output),
             "RUNLEDGER_ACTION_SHOW_LOGS": "false",
+            "RUNLEDGER_ACTION_BUNDLE_PATH": "",
             "GITHUB_STEP_SUMMARY": str(self.summary), "PYTHONIOENCODING": "utf-8",
         })
         env.update(overrides)
@@ -50,6 +52,28 @@ class GitHubActionTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("status=failed", self.output.read_text())
         self.assertFalse(self.summary.exists())
+
+    def test_optional_bundle_exports_without_console_logs(self):
+        bundle = self.root / "evidence.zip"
+        result = self.action(RUNLEDGER_ACTION_BUNDLE_PATH=str(bundle))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(f"bundle-path={bundle}", self.output.read_text())
+        with zipfile.ZipFile(bundle) as archive:
+            self.assertIn("summary.json", archive.namelist())
+            self.assertFalse(any(name.startswith("logs/") for name in archive.namelist()))
+        original = bundle.read_bytes()
+        invalid = self.action(RUNLEDGER_ACTION_BUNDLE_PATH=str(bundle))
+        self.assertEqual(invalid.returncode, 2)
+        self.assertEqual(bundle.read_bytes(), original)
+
+    def test_failed_run_can_export_bundle(self):
+        self.workflow.write_text(json.dumps({"tasks": {"build": {
+            "argv": [sys.executable, "-c", "raise SystemExit(4)"]}}}))
+        bundle = self.root / "failed.zip"
+        result = self.action(RUNLEDGER_ACTION_BUNDLE_PATH=str(bundle))
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertTrue(bundle.is_file())
+        self.assertIn(f"bundle-path={bundle}", self.output.read_text())
 
     def test_invalid_inputs_do_not_execute(self):
         for options in ({"RUNLEDGER_ACTION_JOBS": "0"}, {"RUNLEDGER_ACTION_TARGETS": "build;echo"},

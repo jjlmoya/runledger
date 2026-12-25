@@ -28,6 +28,9 @@ inputs:
   show-logs:
     description: Print bounded logs for failed tasks, which may contain secrets
     default: 'false'
+  bundle-path:
+    description: Optional new ZIP path for a portable evidence bundle without console logs
+    default: ''
 outputs:
   run-id:
     description: Recorded run ID
@@ -35,6 +38,9 @@ outputs:
   status:
     description: Recorded run status
     value: ${{ steps.run.outputs.status }}
+  bundle-path:
+    description: Absolute path to the exported bundle when available
+    value: ${{ steps.run.outputs.bundle-path }}
 runs:
   using: composite
   steps:
@@ -55,4 +61,5 @@ runs:
         RUNLEDGER_ACTION_KEEP_GOING: ${{ inputs.keep-going }}
         RUNLEDGER_ACTION_SUMMARY: ${{ inputs.summary }}
         RUNLEDGER_ACTION_SHOW_LOGS: ${{ inputs.show-logs }}
+        RUNLEDGER_ACTION_BUNDLE_PATH: ${{ inputs.bundle-path }}
       run: python -I -m runledger.github_action

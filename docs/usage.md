@@ -139,6 +139,8 @@ La acción acepta `workflow`, `targets`, `jobs`, `no-cache`, `restore`, `keep-go
 
 Con `show-logs: 'true'` se muestran las últimas salidas de las tareas fallidas, hasta 16 KiB por flujo de salida y 64 KiB en total. Los registros pueden contener secretos. Activa esta opción solo si el registro del trabajo puede contener esa información.
 
+Indica `bundle-path` con una ruta ZIP nueva en un directorio existente para exportar evidencia portátil, incluso si falla la ejecución. La salida `bundle-path` contiene la ruta absoluta cuando se exporta correctamente. El paquete omite los registros de consola. Para conservarlo, usa un paso de carga de artefactos con `if: always() && steps.ledger.outputs.bundle-path != ''`. Una ejecución omitida no genera paquete. Nunca se sobrescriben archivos existentes.
+
 ## Definir un flujo
 
 La instalación también puede realizarse con `python -m pip install .` desde el repositorio.

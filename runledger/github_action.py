@@ -11,6 +11,7 @@ import sys
 import unicodedata
 from pathlib import Path
 
+from .bundle import export_bundle
 from .logs import task_log_paths
 from .model import WorkflowError
 from .report import render_report
@@ -78,6 +79,14 @@ def main() -> int:
         no_cache, restore = _boolean("NO_CACHE"), _boolean("RESTORE")
         keep_going, summary = _boolean("KEEP_GOING"), _boolean("SUMMARY", "true")
         show_logs = _boolean("SHOW_LOGS")
+        bundle_path = os.environ.get("RUNLEDGER_ACTION_BUNDLE_PATH", "")
+        if bundle_path:
+            bundle_path = str(Path(bundle_path).absolute())
+            if any(char in bundle_path for char in "\r\n\0"):
+                raise ValueError("bundle-path must be a single path")
+            destination = Path(bundle_path)
+            if destination.exists() or destination.is_symlink() or not destination.parent.is_dir():
+                raise ValueError("bundle-path must name a new file in an existing directory")
         if no_cache and restore:
             raise ValueError("no-cache and restore cannot be combined")
         args = [sys.executable, *(["-I"] if sys.flags.isolated else []),
@@ -130,6 +139,12 @@ def main() -> int:
         if summary and summary_path:
             with open(summary_path, "a", encoding="utf-8") as stream:
                 stream.write(render_report(run_id, path.parent, language="en"))
+        if bundle_path:
+            export_bundle(run_id, bundle_path, path.parent, language="en")
+            if output:
+                with open(output, "a", encoding="utf-8") as stream:
+                    stream.write(f"bundle-path={bundle_path}\n")
+            print("Runledger evidence bundle exported.")
         return process.returncode
     except OSError:
         print("Runledger action could not read or write a required file.", file=sys.stderr)
