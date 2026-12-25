@@ -116,6 +116,14 @@ h2 { font-size: 23px; letter-spacing: -.9px; line-height: 1.15; margin-bottom: 0
 .verify-result:not(:empty) { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px; }
 .verify-result h3 { margin: 12px 0 4px; font-size: 13px; }
 .verify-result .impact-list { margin-top: 4px; }
+.repro-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 8px; margin: 10px 0; }
+.repro-card { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; }
+.repro-card strong { overflow-wrap: anywhere; font-size: 13px; }
+.repro-state { font-size: 11px; font-weight: 650; color: var(--muted); }
+.repro-state.match { color: var(--green); }
+.repro-state.changed, .repro-state.unverifiable { color: #a64b34; }
+.repro-files { margin-top: 10px; }
+.repro-files summary { cursor: pointer; color: var(--green); font-size: 13px; font-weight: 650; }
 .secondary { border: 1px solid var(--line); background: #fff; color: var(--green); border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 650; }
 .secondary:hover { background: #f0f6ee; }
 .empty { color: var(--muted); font-size: 13px; padding: 14px 0; margin: 0; white-space: normal; }

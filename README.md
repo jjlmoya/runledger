@@ -43,6 +43,14 @@ In this demo, a fresh pass ran four tasks in 605 ms. A cached pass verified and 
 
 *Local demo: 4 results reused in 13 ms. Savings depend on how long your own commands take.*
 
+## Check whether a run is still reproducible
+
+Select a run and click **Check reproducibility**. Runledger compares the current workflow, inputs, executables and environment with the saved run. The panel shows which tasks still match and which need attention. Open **File details** to inspect individual inputs and outputs. The check runs without executing your commands.
+
+![Runledger history showing four verified task cards and expandable file details](docs/screenshots/reproducibility.jpg)
+
+From the terminal, use `runledger verify ID --root PROJECT_DIR --workflow PROJECT_DIR/workflow.json` for the same check. External services can still change independently of the recorded environment.
+
 ## See tasks overlap
 
 Open **Task timeline** to see when tasks ran together, how much time the workflow was busy, and its peak concurrency. Select a task in the timeline to inspect its details.

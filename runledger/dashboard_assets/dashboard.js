@@ -58,6 +58,8 @@ const translations = {
   "Dependencia modificada": "Dependency changed", "Huella modificada": "Fingerprint changed",
   "Datos insuficientes": "Insufficient data", "Coincide": "Matches", "Cambió": "Changed",
   "Sin datos suficientes": "Insufficient data",
+  "Reproducibilidad comprobada": "Reproducibility verified", "Hay cambios en la ejecución": "Run has changed",
+  "Detalles de archivos": "File details",
   "Línea temporal": "Task timeline", "Ver línea temporal": "View timeline",
   "Consulta el solapamiento de tareas de la ejecución seleccionada.": "Explore task overlap for the selected run.",
   "Cargando línea temporal…": "Loading timeline…", "No se pudo consultar la línea temporal.": "Timeline unavailable.",
@@ -728,6 +730,10 @@ async function requestVerification(reproducibility = false) {
     const statuses = {verified: tr("Archivos verificados"), changed: tr("Hay archivos que ya no coinciden"),
       incomplete: tr("La ejecución está incompleta"), no_outputs: tr("Sin salidas registradas"),
       unverifiable: tr("Faltan datos para verificar")};
+    if (reproducibility) {
+      statuses.verified = tr("Reproducibilidad comprobada");
+      statuses.changed = tr("Hay cambios en la ejecución");
+    }
     target.replaceChildren(element("p", "compare-summary", tr(statuses[result.status] || result.status)),
       element("p", "log-note", tr("Ejecución ") + run.id.slice(0, 8)));
     if (result.reproducibility) {
@@ -737,24 +743,32 @@ async function requestVerification(reproducibility = false) {
         missing_recorded_result: "Datos insuficientes", snapshot_unavailable: "Datos insuficientes", incomplete_run: "Datos insuficientes"};
       target.append(element("h3", "", tr("Reproducibilidad")));
       if (check.reason) target.append(element("p", "log-note", tr(reasons[check.reason] || check.reason)));
-      const list = element("ul", "impact-list");
+      const list = element("div", "repro-grid");
       for (const task of check.tasks) {
         const status = {match: "Coincide", changed: "Cambió", unverifiable: "Datos insuficientes"}[task.status] || task.status;
         const detail = task.fields?.map((field) => tr(fieldLabels[field] || field)).join(", ") ||
           (task.reason ? tr(reasons[task.reason] || task.reason) : "");
-        list.append(element("li", "", `${task.name} · ${tr(status)}${detail ? " · " + detail : ""}`));
+        const card = element("div", "repro-card");
+        card.append(element("strong", "", task.name), element("span", "repro-state " + task.status, tr(status)));
+        if (detail) card.append(element("small", "log-note", detail));
+        list.append(card);
       }
       if (check.tasks.length) target.append(list);
+    }
+    const fileTarget = reproducibility ? element("details", "repro-files") : target;
+    if (reproducibility) {
+      fileTarget.append(element("summary", "", tr("Detalles de archivos")));
+      target.append(fileTarget);
     }
     const fileStatuses = {match: tr("Coincide"), changed: tr("Cambió"), missing: tr("Ausente"), added: tr("Añadida"), unreadable: tr("No se pudo leer")};
     for (const [label, files] of [[tr("Entradas"), result.inputs], [tr("Salidas"), result.files]]) {
       if (!files.length) continue;
-      target.append(element("h3", "", tr(label)));
+      fileTarget.append(element("h3", "", tr(label)));
       const list = element("ul", "impact-list");
       for (const file of files) {
         list.append(element("li", "", `${file.task} · ${file.path} · ${tr(fileStatuses[file.status] || file.status)}`));
       }
-      target.append(list);
+      fileTarget.append(list);
     }
     if (result.unavailable_inputs.length) {
       target.append(element("p", "log-note", tr("Sin datos de entradas · ") + result.unavailable_inputs.join(", ")));

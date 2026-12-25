@@ -65,7 +65,10 @@ test("reproducibility checks use the configured workflow and discard stale respo
       reason: "fingerprint_changed", fields: ["argv"]}]}})});
   await f.evaluate("requestVerification(true)");
   assert.equal(target.children[2].textContent, "Reproducibility");
-  assert.match(target.children[3].children[0].textContent, /build · Changed · command/);
+  const card = target.children[3].children[0];
+  assert.equal(card.children[0].textContent, "build");
+  assert.equal(card.children[1].textContent, "Changed");
+  assert.equal(card.children[2].textContent, "command");
   f.evaluate("canAnalyze = false");
   f.context.fetch = () => {throw Error("must not fetch");};
   await f.evaluate("requestVerification(true)");

@@ -97,6 +97,16 @@ try {
   const freshDuration = await evaluate("document.querySelector('#metric-time').textContent");
   const capture = async () => (await client.send("Page.captureScreenshot", {format: "jpeg", quality: 90})).data;
   const overview = await capture();
+  await evaluate("document.querySelector('#repro-button').click()");
+  await until(() => evaluate("document.querySelector('#verify-result')?.textContent.includes('Reproducibility')"), "reproducibility check");
+  const reproBounds = await evaluate(`(() => {
+    const r = document.querySelector('.history-panel').getBoundingClientRect();
+    return {x: 0, y: Math.max(0, r.top + scrollY - 16), width: 1422, height: Math.ceil(r.height + 32), scale: 1};
+  })()`);
+  const reproducibility = (await client.send("Page.captureScreenshot", {
+    format: "jpeg", quality: 90, captureBeyondViewport: true, clip: reproBounds,
+  })).data;
+  await evaluate("window.scrollTo(0, 0)");
   await evaluate("document.querySelectorAll('#history .run-link')[1].click()");
   await until(() => evaluate("document.querySelector('#metric-cache')?.textContent === '4'"), "cached run");
   await sleep(400);
@@ -130,6 +140,7 @@ try {
   await writeFile(join(output, "cache.jpg"), Buffer.from(cache, "base64"));
   await writeFile(join(output, "timeline.jpg"), Buffer.from(timeline, "base64"));
   await writeFile(join(output, "timings.jpg"), Buffer.from(stats, "base64"));
+  await writeFile(join(output, "reproducibility.jpg"), Buffer.from(reproducibility, "base64"));
   console.log("Captured dashboard screenshots in " + output);
   console.log("Demo duration: fresh " + freshDuration + ", cached " + cachedDuration);
 } finally {
