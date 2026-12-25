@@ -40,11 +40,23 @@ def hash_files(workflow: Workflow, names: tuple[str, ...]) -> dict[str, str]:
 def file_modes(workflow: Workflow, names: tuple[str, ...]) -> dict[str, int]:
     return {name: workflow.path(name).stat().st_mode & 0o777 for name in names}
 
-def task_environment(task: Task) -> dict[str, str]:
+class MissingEnvironment(WorkflowError):
+    """A required inherited variable is absent."""
+
+    def __init__(self, names: list[str]):
+        super().__init__("Variables de entorno ausentes: " + ", ".join(names))
+        self.names = names
+
+
+def task_environment(task: Task, *, require_all: bool = True) -> dict[str, str]:
     # Only PATH and the Windows system directory are inherited by default.
     env = {"PATH": os.environ.get("PATH", os.defpath)}
     if os.name == "nt" and "SYSTEMROOT" in os.environ:
         env["SYSTEMROOT"] = os.environ["SYSTEMROOT"]
+    missing = [key for key in task.pass_env if key not in os.environ]
+    if missing and require_all:
+        raise MissingEnvironment(missing)
+    env.update({key: os.environ[key] for key in task.pass_env if key in os.environ})
     env.update(task.env)
     if os.name == "nt":
         env = {key.upper(): value for key, value in env.items()}

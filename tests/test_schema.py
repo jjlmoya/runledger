@@ -89,6 +89,7 @@ class SchemaTests(unittest.TestCase):
         self.assertTrue(validator.is_valid({"tasks": {"a": {"argv": ["echo", "x", "x"]}}}))
         self.assertTrue(validator.is_valid({"tasks": {"a": {"argv": ["x"], "retries": 2, "retry_delay": 0.5}}}))
         self.assertTrue(validator.is_valid({"tasks": {"a": {"argv": ["x"], "resources": ["db", "network"]}}}))
+        self.assertTrue(validator.is_valid({"tasks": {"a": {"argv": ["x"], "pass_env": ["API_TOKEN"]}}}))
         self.assertTrue(validator.is_valid({"tasks": {"a": {"argv": ["x"], "total_timeout": 0.5}}}))
         self.assertTrue(validator.is_valid({"tasks": {"a": {"argv": ["x"], "retry_codes": [7, -1]}}}))
         for invalid in (
@@ -100,6 +101,8 @@ class SchemaTests(unittest.TestCase):
             {"tasks": {"a": {"argv": ["x"], "total_timeout": 0}}},
             {"tasks": {"a": {"argv": ["x"], "resources": ["db", "db"]}}},
             {"tasks": {"a": {"argv": ["x"], "resources": ["bad name"]}}},
+            {"tasks": {"a": {"argv": ["x"], "pass_env": ["BAD=NAME"]}}},
+            {"tasks": {"a": {"argv": ["x"], "pass_env": ["TOKEN", "TOKEN"]}}},
             {"tasks": {"a": {"argv": ["x"], "retries": 11}}},
             {"tasks": {"a": {"argv": ["x"], "retry_delay": -1}}},
             {"tasks": {"a": {"argv": ["x"], "retry_delay": 3601}}},

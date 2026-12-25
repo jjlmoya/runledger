@@ -6,7 +6,7 @@ from typing import Any
 
 from .artifacts import ArtifactStore, prepare_restore
 from .cache import OriginRecords, inspect_entry
-from .fingerprint import digest_json, file_modes, task_environment, task_snapshot
+from .fingerprint import MissingEnvironment, digest_json, file_modes, task_environment, task_snapshot
 from .model import Workflow, WorkflowError
 from .resume import load_candidates, matches
 from .storage import storage_path
@@ -81,6 +81,9 @@ def preview_workflow(workflow: Workflow, targets: list[str] | None = None, *,
                     result.update(status="restorable", reason="restored")
             else:
                 result["status"] = "execute"
+        except MissingEnvironment as exc:
+            result.update(status="blocked", reason="missing_environment", variables=exc.names)
+            blocked.add(name)
         except (OSError, WorkflowError) as exc:
             result.update(status="blocked", reason="unavailable_input", error=str(exc))
             blocked.add(name)

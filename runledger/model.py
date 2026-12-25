@@ -65,6 +65,7 @@ class Task:
     retry_codes: tuple[int, ...] | None = None
     total_timeout: float | None = None
     resources: tuple[str, ...] = ()
+    pass_env: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -179,7 +180,7 @@ def load_workflow(filename: str | Path) -> Workflow:
         raise WorkflowError("'tasks' debe ser un objeto no vacío", code="invalid_structure", location="/tasks")
 
     tasks: dict[str, Task] = {}
-    allowed = {"argv", "depends_on", "inputs", "outputs", "env", "cache", "timeout", "retries", "retry_delay", "retry_codes", "total_timeout", "resources"}
+    allowed = {"argv", "depends_on", "inputs", "outputs", "env", "pass_env", "cache", "timeout", "retries", "retry_delay", "retry_codes", "total_timeout", "resources"}
     task_names: set[str] = set()
     for name, raw in raw_tasks.items():
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", name):
@@ -213,6 +214,12 @@ def load_workflow(filename: str | Path) -> Workflow:
             for k, v in env.items()
         ):
             raise WorkflowError(f"{name}.env debe contener variables de entorno válidas", code="invalid_env", location=_pointer("tasks", name, "env"))
+        pass_env = _strings(raw.get("pass_env", []), f"{name}.pass_env", location=_pointer("tasks", name, "pass_env"))
+        if (any(not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", key) for key in pass_env)
+                or len({key.upper() for key in pass_env}) != len(pass_env)
+                or {key.upper() for key in pass_env}.intersection(key.upper() for key in env)):
+            raise WorkflowError(f"{name}.pass_env debe contener nombres únicos sin solaparse con env",
+                                code="invalid_pass_env", location=_pointer("tasks", name, "pass_env"))
         cache = raw.get("cache", False)
         if not isinstance(cache, bool) or (cache and not outputs):
             raise WorkflowError(f"{name}.cache requiere un booleano y archivos de salida", code="invalid_cache", location=_pointer("tasks", name, "cache"))
@@ -246,7 +253,7 @@ def load_workflow(filename: str | Path) -> Workflow:
             ) or len(set(codes)) != len(codes)):
                 raise WorkflowError(f"{name}.retry_codes debe contener códigos enteros distintos y no nulos", code="invalid_retry_codes", location=_pointer("tasks", name, "retry_codes"))
             codes = tuple(sorted(int(code) for code in codes))
-        tasks[name] = Task(name, argv, depends, inputs, outputs, env, cache, timeout, int(retries), retry_delay, codes, total_timeout, tuple(sorted(resources)))
+        tasks[name] = Task(name, argv, depends, inputs, outputs, env, cache, timeout, int(retries), retry_delay, codes, total_timeout, tuple(sorted(resources)), pass_env)
 
     workflow = Workflow(path.parent, tasks, path.name, hashlib.sha256(raw_bytes).hexdigest())
     owners: dict[str, str] = {}

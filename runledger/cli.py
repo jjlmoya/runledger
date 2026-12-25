@@ -279,7 +279,8 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 print("Entorno preparado" if result["status"] == "ready" else "Se detectaron incidencias")
                 for issue in result["issues"]:
-                    print(f"  {issue['task']}: {issue['code']}" + (f" · {issue['path']}" if "path" in issue else ""))
+                    detail = issue.get("path", issue.get("variable"))
+                    print(f"  {issue['task']}: {issue['code']}" + (f" · {detail}" if detail else ""))
             return 0 if result["status"] == "ready" else 1
         if args.command == "preview":
             workflow = load_workflow(args.workflow)

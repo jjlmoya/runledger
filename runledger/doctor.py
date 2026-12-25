@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from typing import Any
 
 from .executable import resolve_executable
@@ -22,14 +23,19 @@ def inspect_prerequisites(workflow: Workflow, targets: list[str] | None = None) 
         entry: dict[str, Any] = {"name": name, "executable": None, "inputs": [], "outputs": []}
         tasks.append(entry)
 
-        def issue(code: str, path: str | None = None) -> None:
+        def issue(code: str, path: str | None = None, *, variable: str | None = None) -> None:
             item = {"task": name, "code": code}
             if path is not None:
                 item["path"] = path
+            if variable is not None:
+                item["variable"] = variable
             issues.append(item)
 
+        for key in task.pass_env:
+            if key not in os.environ:
+                issue("environment_missing", variable=key)
         try:
-            executable = resolve_executable(workflow.root, task.argv[0], task_environment(task))
+            executable = resolve_executable(workflow.root, task.argv[0], task_environment(task, require_all=False))
             if executable is None:
                 issue("executable_missing")
             else:
