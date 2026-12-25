@@ -8,6 +8,7 @@ import os
 import re
 import uuid
 from contextlib import nullcontext
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +29,21 @@ def _replace_bytes(path: Path, data: bytes) -> None:
         temporary.unlink(missing_ok=True)
 
 
+def _commit_recovery(directory: Path, journal: Path, record: dict[str, Any],
+                     original: dict[str, Any], events: list[dict[str, Any]], *, staged: bool) -> None:
+    # The marker lets a subsequent recovery finish if the process stops
+    # between the two atomic replacements.
+    write_json(directory / "record.json", record)
+    try:
+        data = b"".join((json.dumps(event, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
+                        for event in events)
+        _replace_bytes(journal, data)
+    except BaseException:
+        if not staged:
+            write_json(directory / "record.json", original)
+        raise
+
+
 def recover_run(identifier: str, root: str | Path = ".", *, apply: bool = False) -> dict[str, Any]:
     """Preview or finalize an abandoned run after its workspace lock is removed."""
     storage = storage_path(Path(root))
@@ -37,10 +53,9 @@ def recover_run(identifier: str, root: str | Path = ".", *, apply: bool = False)
         raise WorkflowError("No hay historial local para recuperar")
     with run_lock(storage) if apply else nullcontext():
         original = show_run(identifier, root)
-        already_staged = (original["status"] == "interrupted" and
-                          original.get("recovery") == {"reason": "abandoned_run"})
-        if original["status"] != "running" and not already_staged:
-            raise WorkflowError("Solo se pueden recuperar ejecuciones abandonadas")
+        marker = original.get("recovery")
+        already_staged = (isinstance(marker, dict) and marker.get("reason") in ("abandoned_run", "unsealed_run")
+                          and original["status"] != "running")
         record = copy.deepcopy(original)
         directory = storage / "runs" / record["id"]
         journal = directory / "events.jsonl"
@@ -61,6 +76,26 @@ def recover_run(identifier: str, root: str | Path = ".", *, apply: bool = False)
                 return {"status": "already_recovered", "run_id": record["id"], "tasks": []}
         if any(event.get("event") == "run_finished" for event in events):
             raise WorkflowError("El historial ya contiene un evento final incoherente")
+        unsealed = (already_staged and marker["reason"] == "unsealed_run") or (
+            not already_staged and original["status"] != "running")
+        if unsealed:
+            try:
+                finished_at = datetime.fromisoformat(record["finished_at"])
+                started_at = datetime.fromisoformat(record["started_at"])
+                statuses = {task["status"] for task in record["tasks"]}
+                if (finished_at.utcoffset() is None or started_at.utcoffset() is None or finished_at < started_at
+                        or "running" in statuses
+                        or (record["status"] == "succeeded" and statuses - {"succeeded", "cached", "restored", "resumed"})
+                        or (record["status"] == "failed" and "failed" not in statuses)):
+                    raise ValueError("invalid final record")
+            except (KeyError, TypeError, ValueError) as exc:
+                raise WorkflowError("El registro final no es válido para recuperación") from exc
+            record["recovery"] = {"reason": "unsealed_run"}
+            events.append(make_event("run_finished", record["id"], status=record["status"]))
+            validate_journal(events, record)
+            if apply:
+                _commit_recovery(directory, journal, record, original, events, staged=already_staged)
+            return {"status": "recovered" if apply else "recoverable", "run_id": record["id"], "tasks": []}
         started = {event.get("task") for event in events if event.get("event") == "task_started"
                    and isinstance(event.get("task"), str)}
         finished = {event.get("task") for event in events if event.get("event") == "task_finished"
@@ -90,15 +125,5 @@ def recover_run(identifier: str, root: str | Path = ".", *, apply: bool = False)
         events.append(make_event("run_finished", record["id"], status="interrupted"))
         validate_journal(events, record)
         if apply:
-            # The marker lets a subsequent recovery finish if the process stops
-            # between the two atomic replacements.
-            write_json(directory / "record.json", record)
-            try:
-                data = b"".join((json.dumps(event, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
-                                for event in events)
-                _replace_bytes(journal, data)
-            except BaseException:
-                if not already_staged:
-                    write_json(directory / "record.json", original)
-                raise
+            _commit_recovery(directory, journal, record, original, events, staged=already_staged)
         return {"status": "recovered" if apply else "recoverable", "run_id": record["id"], "tasks": changed}

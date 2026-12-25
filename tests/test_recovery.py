@@ -91,6 +91,36 @@ class RecoveryTests(unittest.TestCase):
         with self.assertRaises(WorkflowError):
             recover_run(run["id"], self.root, apply=True)
 
+    def test_seals_a_completed_record_after_a_real_crash(self):
+        script = ("import os,sys; import runledger.engine as engine; from runledger.model import load_workflow; "
+                  "original=engine.append_event; "
+                  "exec('def append(path,event):\\n if event[\\\"event\\\"] == \\\"run_finished\\\": os._exit(9)\\n original(path,event)'); "
+                  "engine.append_event=append; engine.run_workflow(load_workflow(sys.argv[1]))")
+        result = subprocess.run([sys.executable, "-c", script, str(self.manifest)], timeout=10)
+        self.assertEqual(result.returncode, 9)
+        run = history(self.root)[0]
+        self.assertEqual(run["status"], "succeeded")
+        inspect_lock(self.root, apply=True)
+        self.assertEqual(recover_run(run["id"], self.root)["status"], "recoverable")
+        recover_run(run["id"], self.root, apply=True)
+        sealed = show_run(run["id"], self.root)
+        self.assertEqual(sealed["status"], "succeeded")
+        self.assertEqual(sealed["finished_at"], run["finished_at"])
+        self.assertEqual(audit_state(self.root)["status"], "ok")
+        self.assertEqual(recover_run(run["id"], self.root)["status"], "already_recovered")
+        with self.assertRaises(WorkflowError):
+            run_timeline(run["id"], self.root)
+
+    def test_unsealed_record_with_inconsistent_tasks_is_rejected(self):
+        run = self.abandon()
+        path = self.root / ".runledger" / "runs" / run["id"] / "record.json"
+        run.update(status="succeeded", finished_at=run["started_at"])
+        run["tasks"][0].update(status="succeeded", elapsed_seconds=1, returncode=0)
+        write_json(path, run)
+        with self.assertRaises(WorkflowError):
+            recover_run(run["id"], self.root, apply=True)
+        self.assertEqual(show_run(run["id"], self.root), run)
+
 
 if __name__ == "__main__":
     unittest.main()

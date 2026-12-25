@@ -556,6 +556,8 @@ Locks from older versions, other hosts, unreadable files and processes whose sta
 
 After confirming that any child processes have also stopped, preview recovery with `runledger recover ID --root PROJECT_DIR`. Add `--apply` to mark the abandoned run `interrupted` and complete its validated event history. The command refuses damaged journals and can be rerun if recovery was interrupted. Run `audit` afterward. Completed tasks remain available to `run --resume ID`. Recovery cannot determine the original stop time, so wall-time measurements and the timeline are unavailable for that run.
 
+If the run record already has a final status but the process stopped before writing its final event, `recover` can seal the validated journal while preserving that status and its recorded finish time. The timeline is unavailable because its final event was reconstructed. A fully sealed run needs no recovery.
+
 The lock starts with the process ID and run ID, followed by an ownership token. If a lock was replaced while a run was exiting, the previous owner leaves the replacement in place.
 
 ## Development

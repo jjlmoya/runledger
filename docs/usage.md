@@ -525,6 +525,8 @@ Los bloqueos antiguos, de otros equipos o ilegibles y aquellos cuyo proceso no s
 
 Después de confirmar que los procesos secundarios también terminaron, consulta la recuperación con `runledger recover ID --root DIRECTORIO`. Añade `--apply` para marcar la ejecución como `interrupted` y completar su historial de eventos validado. El comando rechaza historiales dañados y se puede repetir si la recuperación se interrumpió. Ejecuta `audit` después. Las tareas completadas siguen disponibles para `run --resume ID`. La hora de terminación original es desconocida, por lo que el tiempo total y la línea temporal no están disponibles para esa ejecución.
 
+Si el registro ya tiene un estado final y el proceso terminó antes de escribir el último evento, `recover` puede cerrar el historial validado conservando el estado y la hora de finalización. La línea temporal no está disponible porque se reconstruyó el evento final. Una ejecución con el historial completo no necesita recuperación.
+
 ## Desarrollo
 
 ```sh

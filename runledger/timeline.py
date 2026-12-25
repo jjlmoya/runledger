@@ -13,7 +13,7 @@ from .storage import show_run
 
 def analyze_timeline(events: list[dict[str, Any]], record: dict[str, Any]) -> dict[str, Any]:
     """Measure event intervals, preserving unfinished tasks as unknown."""
-    if record.get("recovery") == {"reason": "abandoned_run"}:
+    if record.get("recovery") in ({"reason": "abandoned_run"}, {"reason": "unsealed_run"}):
         raise WorkflowError("La recuperación no dispone de tiempos de cierre fiables para la línea temporal")
     validate_journal(events, record)
     stamps = [datetime.fromisoformat(event["timestamp"]) for event in events]
