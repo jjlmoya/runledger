@@ -91,29 +91,47 @@ def estimate_schedule(workflow: Workflow, record: dict[str, Any], targets: list[
         last = previous[last]
     critical_path.reverse()
 
-    pending, done, held = set(order), set(), set()
+    # Keep only dependency-ready tasks in workflow order. Resource conflicts
+    # return to the queue until a running task releases its resources.
+    position = {name: index for index, name in enumerate(order)}
+    remaining = {name: len(workflow.tasks[name].depends_on) for name in order}
+    dependents: dict[str, list[str]] = {name: [] for name in order}
+    for name in order:
+        for parent in workflow.tasks[name].depends_on:
+            dependents[parent].append(name)
+    ready = [position[name] for name in order if not remaining[name]]
+    heapq.heapify(ready)
+    held: set[str] = set()
     running: list[tuple[float, int, str]] = []
     rows = []
     now = 0.0
-    while pending or running:
-        for index, name in enumerate(order):
-            if len(running) >= jobs:
-                break
+    while ready or running:
+        deferred = []
+        while ready and len(running) < jobs:
+            index = heapq.heappop(ready)
+            name = order[index]
             task = workflow.tasks[name]
-            if name not in pending or not set(task.depends_on) <= done or held.intersection(task.resources):
+            if held.intersection(task.resources):
+                deferred.append(index)
                 continue
-            pending.remove(name)
             held.update(task.resources)
             end = now + measured[name]["seconds"]
             heapq.heappush(running, (end, index, name))
             rows.append({"name": name, "start_seconds": round(now, 6), "finish_seconds": round(end, 6)})
+        for index in deferred:
+            heapq.heappush(ready, index)
         if not running:
             raise WorkflowError("No se pudo completar la planificación")
         now = running[0][0]
         while running and running[0][0] == now:
             _, _, name = heapq.heappop(running)
             held.difference_update(workflow.tasks[name].resources)
-            done.add(name)
+            for child in dependents[name]:
+                remaining[child] -= 1
+                if not remaining[child]:
+                    heapq.heappush(ready, position[child])
+    if len(rows) != len(order):
+        raise WorkflowError("No se pudo completar la planificación")
     return {**result, "status": "estimated", "reason": None, "estimated_seconds": round(now, 6), "tasks": rows,
             "serial_seconds": round(serial, 6), "speedup": round(serial / now, 6) if now > 0 else None,
             "critical_path_seconds": round(critical_seconds, 6), "critical_path": critical_path,

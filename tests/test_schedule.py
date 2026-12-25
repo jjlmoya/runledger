@@ -73,6 +73,28 @@ class ScheduleTests(unittest.TestCase):
             plan_schedule(self.workflow, ["missing"])
 
     def test_generated_estimates_respect_timing_and_resource_bounds(self):
+        def reference_rows(workflow, order, durations, jobs):
+            pending, done, held, running, rows = set(order), set(), set(), {}, []
+            now = 0
+            while pending or running:
+                for name in order:
+                    if len(running) == jobs:
+                        break
+                    task = workflow.tasks[name]
+                    if name not in pending or not set(task.depends_on) <= done or held.intersection(task.resources):
+                        continue
+                    pending.remove(name)
+                    held.update(task.resources)
+                    running[name] = now + durations[name]
+                    rows.append({"name": name, "start_seconds": now, "finish_seconds": running[name]})
+                now = min(running.values())
+                for name in list(running):
+                    if running[name] == now:
+                        del running[name]
+                        held.difference_update(workflow.tasks[name].resources)
+                        done.add(name)
+            return rows
+
         for seed in range(40):
             rng = random.Random(seed)
             tasks, durations = {}, {}
@@ -101,6 +123,7 @@ class ScheduleTests(unittest.TestCase):
                         estimate = estimate_schedule(workflow, record, targets, jobs=jobs)
                         self.assertEqual(estimate["status"], "estimated")
                         rows = estimate["tasks"]
+                        self.assertEqual(rows, reference_rows(workflow, workflow.plan(targets), durations, jobs))
                         times = {row["name"]: (row["start_seconds"], row["finish_seconds"]) for row in rows}
                         self.assertEqual(len(rows), len(selected))
                         self.assertEqual(set(times), selected)
