@@ -75,7 +75,7 @@ def executable_snapshot(root: Path, argv0: str, env: dict[str, str]) -> dict[str
 def task_snapshot(
     workflow: Workflow, task: Task, previous: dict[str, dict[str, Any]], env: dict[str, str]
 ) -> dict[str, Any]:
-    glob_inputs = expand_patterns(workflow, task.input_globs)
+    glob_inputs = expand_patterns(workflow, task.input_globs, task.input_excludes)
     if glob_inputs:
         owners = {_path_key(workflow.path(output)): owner.name
                   for owner in workflow.tasks.values() for output in owner.outputs}
@@ -96,6 +96,7 @@ def task_snapshot(
         "inputs": hash_files(workflow, inputs),
         "input_modes": file_modes(workflow, inputs),
         **({"input_globs": task.input_globs, "glob_inputs": glob_inputs} if task.input_globs else {}),
+        **({"input_excludes": task.input_excludes} if task.input_excludes else {}),
         "outputs": task.outputs,
         "timeout": task.timeout,
         **({"resources": task.resources} if task.resources else {}),

@@ -116,3 +116,37 @@ class InputGlobTests(unittest.TestCase):
         symlink(self.root / "alias", self.root / "real", target_is_directory=True)
         self.assertEqual(expand_patterns(workflow, ["**/*.csv"]), ("real/file.csv",))
         self.assertFalse(matches_pattern("**/*.csv", ".runledger/file.csv"))
+
+    def test_excludes_apply_only_to_globs_and_are_respected_everywhere(self):
+        data = self.root / "data"
+        (data / "tmp").mkdir(parents=True)
+        (data / "a.csv").write_text("a", encoding="utf-8")
+        (data / "tmp" / "keep.csv").write_text("keep", encoding="utf-8")
+        workflow = self.workflow({"build": {
+            "argv": [sys.executable, "-c", "open('out','w').write('ok')"], "outputs": ["out"], "cache": True,
+            "inputs": ["data/tmp/keep.csv"], "input_globs": ["data/**/*.csv"],
+            "input_excludes": ["data/tmp/**"],
+        }})
+        self.assertEqual(expand_patterns(workflow, ["data/**/*.csv"], ["data/tmp/**"]), ("data/a.csv",))
+        first = run_workflow(workflow)
+        (data / "tmp/new.csv").write_text("new", encoding="utf-8")
+        self.assertEqual(run_workflow(workflow)["tasks"][0]["status"], "cached")
+        self.assertEqual(verify_run(first["id"], self.root, inputs=True)["status"], "verified")
+        impact = analyze_impact(workflow, ["data/tmp/new.csv", "data/tmp/keep.csv"])
+        self.assertEqual(impact["tasks"][0]["inputs"], ["data/tmp/keep.csv"])
+        self.assertEqual(impact["unmatched"], ["data/tmp/new.csv"])
+        (data / "tmp/keep.csv").write_text("changed", encoding="utf-8")
+        self.assertEqual(run_workflow(workflow)["tasks"][0]["status"], "succeeded")
+
+    def test_excluded_outputs_do_not_require_dependencies(self):
+        tasks = {"produce": {"argv": [sys.executable], "outputs": ["data/tmp.csv"]},
+                 "consume": {"argv": [sys.executable], "input_globs": ["data/*.csv"],
+                             "input_excludes": ["data/tmp.csv"]}}
+        self.workflow(tasks)
+        for excludes in (["../bad"], ["x", "x"]):
+            tasks["consume"]["input_excludes"] = excludes
+            with self.assertRaises(WorkflowError):
+                self.workflow(tasks)
+        tasks["consume"] = {"argv": [sys.executable], "input_excludes": ["data/tmp.csv"]}
+        with self.assertRaises(WorkflowError):
+            self.workflow(tasks)

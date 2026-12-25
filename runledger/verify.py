@@ -57,14 +57,16 @@ def verify_run(identifier: str, root: str | Path = ".", *, inputs: bool = False)
                 continue
             for name, expected in hashes.items():
                 input_files.append(_check_file(workflow, task["name"], name, expected, modes))
-            if "input_globs" in provenance or "glob_inputs" in provenance:
+            if any(key in provenance for key in ("input_globs", "glob_inputs", "input_excludes")):
                 patterns, recorded = provenance.get("input_globs"), provenance.get("glob_inputs")
+                excludes = provenance.get("input_excludes", [])
                 if (not isinstance(patterns, list) or not all(isinstance(p, str) and valid_pattern(p) for p in patterns)
+                        or not isinstance(excludes, list) or not all(isinstance(p, str) and valid_pattern(p) for p in excludes)
                         or not isinstance(recorded, list) or not all(isinstance(p, str) and p in hashes for p in recorded)):
                     unavailable.append(task["name"])
                     continue
                 try:
-                    current = set(expand_patterns(workflow, patterns))
+                    current = set(expand_patterns(workflow, patterns, excludes))
                 except (OSError, WorkflowError):
                     unavailable.append(task["name"])
                     continue

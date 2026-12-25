@@ -41,13 +41,19 @@ def matches_pattern(pattern: str, path: str) -> bool:
             and _match(pattern, path))
 
 
-def expand_patterns(workflow: Workflow, patterns: tuple[str, ...] | list[str]) -> tuple[str, ...]:
+def matches_input(patterns: tuple[str, ...] | list[str], excludes: tuple[str, ...] | list[str], path: str) -> bool:
+    return (any(matches_pattern(pattern, path) for pattern in patterns)
+            and not any(matches_pattern(pattern, path) for pattern in excludes))
+
+
+def expand_patterns(workflow: Workflow, patterns: tuple[str, ...] | list[str],
+                    excludes: tuple[str, ...] | list[str] = ()) -> tuple[str, ...]:
     """List matching regular files without traversing symlink directories."""
     from .model import WorkflowError
 
     if not patterns:
         return ()
-    if any(not valid_pattern(pattern) for pattern in patterns):
+    if any(not valid_pattern(pattern) for pattern in (*patterns, *excludes)):
         raise WorkflowError("Patrón de entrada no válido")
     found = set()
 
@@ -65,10 +71,12 @@ def expand_patterns(workflow: Workflow, patterns: tuple[str, ...] | list[str]) -
         prefix = "" if base == "." else base.replace(os.sep, "/") + "/"
         dirs[:] = [name for name in dirs if name.casefold() not in (".git", ".runledger")
                    and ordinary_directory(workflow.root / (prefix + name))
+                   and not any(pattern.split("/")[-1] == "**" and matches_pattern(pattern, prefix + name)
+                               for pattern in excludes)
                    and any(_match(pattern, prefix + name, prefix=True) for pattern in patterns)]
         for name in files:
             relative = prefix + name
-            if any(matches_pattern(pattern, relative) for pattern in patterns):
+            if matches_input(patterns, excludes, relative):
                 path = workflow.path(relative)
                 if path.is_file():
                     found.add(relative)

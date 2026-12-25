@@ -29,6 +29,7 @@
         "resources": {"type": "array", "uniqueItems": true, "items": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"}},
         "inputs": {"$ref": "#/$defs/strings"},
         "input_globs": {"$ref": "#/$defs/strings"},
+        "input_excludes": {"$ref": "#/$defs/strings"},
         "outputs": {"$ref": "#/$defs/strings"},
         "pass_env": {"type": "array", "uniqueItems": true, "items": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"}},
         "env": {

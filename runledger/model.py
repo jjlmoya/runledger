@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from .patterns import matches_pattern, valid_pattern
+from .patterns import matches_input, valid_pattern
 
 
 class WorkflowError(ValueError):
@@ -69,6 +69,7 @@ class Task:
     resources: tuple[str, ...] = ()
     pass_env: tuple[str, ...] = ()
     input_globs: tuple[str, ...] = ()
+    input_excludes: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -190,7 +191,7 @@ def parse_workflow(raw_bytes: bytes, filename: str | Path) -> Workflow:
         raise WorkflowError("'tasks' debe ser un objeto no vacío", code="invalid_structure", location="/tasks")
 
     tasks: dict[str, Task] = {}
-    allowed = {"argv", "depends_on", "inputs", "input_globs", "outputs", "env", "pass_env", "cache", "timeout", "retries", "retry_delay", "retry_codes", "total_timeout", "resources"}
+    allowed = {"argv", "depends_on", "inputs", "input_globs", "input_excludes", "outputs", "env", "pass_env", "cache", "timeout", "retries", "retry_delay", "retry_codes", "total_timeout", "resources"}
     task_names: set[str] = set()
     for name, raw in raw_tasks.items():
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", name):
@@ -212,6 +213,11 @@ def parse_workflow(raw_bytes: bytes, filename: str | Path) -> Workflow:
         if len(set(input_globs)) != len(input_globs) or any(not valid_pattern(p) for p in input_globs):
             raise WorkflowError(f"{name}.input_globs debe contener patrones relativos únicos válidos",
                                 code="invalid_input_globs", location=_pointer("tasks", name, "input_globs"))
+        input_excludes = _strings(raw.get("input_excludes", []), f"{name}.input_excludes", location=_pointer("tasks", name, "input_excludes"))
+        if (input_excludes and not input_globs or len(set(input_excludes)) != len(input_excludes)
+                or any(not valid_pattern(p) for p in input_excludes)):
+            raise WorkflowError(f"{name}.input_excludes requiere patrones válidos y input_globs",
+                                code="invalid_input_excludes", location=_pointer("tasks", name, "input_excludes"))
         outputs = _strings(raw.get("outputs", []), f"{name}.outputs", location=_pointer("tasks", name, "outputs"))
         resources = _strings(raw.get("resources", []), f"{name}.resources", location=_pointer("tasks", name, "resources"))
         if any(not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", resource) for resource in resources) or len(set(resources)) != len(resources):
@@ -267,7 +273,7 @@ def parse_workflow(raw_bytes: bytes, filename: str | Path) -> Workflow:
             ) or len(set(codes)) != len(codes)):
                 raise WorkflowError(f"{name}.retry_codes debe contener códigos enteros distintos y no nulos", code="invalid_retry_codes", location=_pointer("tasks", name, "retry_codes"))
             codes = tuple(sorted(int(code) for code in codes))
-        tasks[name] = Task(name, argv, depends, inputs, outputs, env, cache, timeout, int(retries), retry_delay, codes, total_timeout, tuple(sorted(resources)), pass_env, input_globs)
+        tasks[name] = Task(name, argv, depends, inputs, outputs, env, cache, timeout, int(retries), retry_delay, codes, total_timeout, tuple(sorted(resources)), pass_env, input_globs, input_excludes)
 
     workflow = Workflow(path.parent, tasks, path.name, hashlib.sha256(raw_bytes).hexdigest())
     owners: dict[str, str] = {}
@@ -290,7 +296,7 @@ def parse_workflow(raw_bytes: bytes, filename: str | Path) -> Workflow:
         produced_inputs = [(item, owners.get(_path_key(workflow.path(item)))) for item in task.inputs]
         if task.input_globs:
             produced_inputs.extend((output, owner.name) for owner in tasks.values() for output in owner.outputs
-                                   if any(matches_pattern(pattern, output) for pattern in task.input_globs))
+                                   if matches_input(task.input_globs, task.input_excludes, output))
         if not any(producer for _, producer in produced_inputs):
             continue
         ancestors = set(workflow.plan(list(task.depends_on))) if task.depends_on else set()

@@ -9,7 +9,7 @@ import subprocess
 from typing import Any
 
 from .model import Workflow, WorkflowError, _path_key
-from .patterns import matches_pattern
+from .patterns import matches_input
 
 
 def analyze_impact(workflow: Workflow, paths: list[str],
@@ -49,7 +49,7 @@ def analyze_impact(workflow: Workflow, paths: list[str],
         task = workflow.tasks[name]
         inputs = [path for path in task.inputs if _path_key(workflow.path(path)) in changed]
         glob_matches = {key: path for key, path in changed.items()
-                        if any(matches_pattern(pattern, path) for pattern in task.input_globs)}
+                        if matches_input(task.input_globs, task.input_excludes, path)}
         inputs.extend(path for path in glob_matches.values() if path not in inputs)
         outputs = [path for path in task.outputs if _path_key(workflow.path(path)) in changed]
         dependencies = [dep for dep in task.depends_on if dep in affected]
