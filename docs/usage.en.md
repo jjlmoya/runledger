@@ -106,7 +106,7 @@ python -m runledger timing AFTER_ID --baseline BEFORE_ID --root PROJECT_DIR --js
 
 The comparison reports changes in wall time, total task time, critical-path duration and individual task durations. Positive values mean the later run took longer. Tasks without a matching measurement have no delta. Cache hits, machine load and workflow changes can affect the measurements.
 
-To check a wall-time budget in CI, add `--max-regression 2` to allow at most two additional seconds. The command exits with 0 within budget, 1 for a regression, and 2 when the comparison is unavailable or the arguments are invalid. The JSON output includes a `budget` object. Both runs must have complete measurements and the same task names. Compare runs with similar cache and machine conditions for useful results.
+To check a wall-time budget in CI, add `--max-regression 2` to allow at most two additional seconds. The command exits with 0 within budget, 1 for a regression, and 2 when the comparison is unavailable or the arguments are invalid. The JSON output includes a `budget` object. Both runs must have complete measurements, the same task names and outcomes, and matching worker and execution options. This prevents a cached run from masking a regression in a fresh run. The machine and external load can still affect results.
 
 ~~~sh
 python -m runledger timing AFTER_ID --baseline BEFORE_ID --root PROJECT_DIR --max-regression 2 --json

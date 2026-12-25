@@ -16,6 +16,7 @@ class TimingTests(unittest.TestCase):
     def record(self):
         return {
             "id": "a" * 32, "status": "succeeded",
+            "jobs": 1, "options": {"use_cache": True, "restore": False, "keep_going": False, "resume": None},
             "started_at": "2026-01-01T00:00:00+00:00", "finished_at": "2026-01-01T00:00:10+00:00",
             "planned_tasks": ["a", "b", "c", "end"],
             "task_dependencies": {"a": [], "b": [], "c": ["a"], "end": ["b", "c"]},
@@ -101,6 +102,17 @@ class TimingTests(unittest.TestCase):
         record["task_dependencies"]["extra"] = []
         record["tasks"].append({"name": "extra", "status": "succeeded", "elapsed_seconds": 1})
         self.assertEqual(wall_time_budget(before, analyze_timing(record), 2)["reason"], "different_tasks")
+
+    def test_wall_budget_rejects_different_execution_conditions(self):
+        before = analyze_timing(self.record())
+        record = self.record()
+        record["jobs"] = 2
+        self.assertEqual(wall_time_budget(before, analyze_timing(record), 0)["reason"], "different_execution_conditions")
+        record["jobs"] = 1
+        record["tasks"][0]["status"] = "cached"
+        self.assertEqual(wall_time_budget(before, analyze_timing(record), 0)["reason"], "different_task_outcomes")
+        del record["options"]
+        self.assertEqual(wall_time_budget(before, analyze_timing(record), 0)["reason"], "missing_execution_conditions")
 
     def test_cli_wall_budget_exit_codes(self):
         with tempfile.TemporaryDirectory() as directory:

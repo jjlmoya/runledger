@@ -30,6 +30,16 @@ def _wall_seconds(record: dict[str, Any]) -> float | None:
         return None
 
 
+def _execution_conditions(record: dict[str, Any]) -> dict[str, Any] | None:
+    jobs, options = record.get("jobs"), record.get("options")
+    if (type(jobs) is not int or jobs < 1 or not isinstance(options, dict)
+            or any(type(options.get(key)) is not bool for key in ("use_cache", "restore", "keep_going"))
+            or "resume" not in options or (options["resume"] is not None and not isinstance(options["resume"], str))):
+        return None
+    return {"jobs": jobs, **{key: options[key] for key in ("use_cache", "restore", "keep_going")},
+            "resume": options["resume"] is not None}
+
+
 def analyze_timing(record: dict[str, Any]) -> dict[str, Any]:
     """Use recorded durations to calculate the longest dependency chain."""
     if record.get("status") == "running":
@@ -95,6 +105,7 @@ def analyze_timing(record: dict[str, Any]) -> dict[str, Any]:
         path.reverse()
     return {
         "run_id": record["id"], "complete": complete, "wall_seconds": _wall_seconds(record),
+        "execution_conditions": _execution_conditions(record),
         "task_seconds": round(sum(row["seconds"] or 0 for row in rows), 6),
         "critical_path": path, "critical_path_seconds": duration, "missing": missing,
         "valid_dependencies": valid_order and all(row["depends_on"] is not None for row in rows), "tasks": rows,
@@ -137,6 +148,14 @@ def wall_time_budget(before: dict[str, Any], after: dict[str, Any], limit: float
         reason = "incomplete_measurements"
     elif {task["name"] for task in before["tasks"]} != {task["name"] for task in after["tasks"]}:
         reason = "different_tasks"
+    elif before.get("execution_conditions") is None or after.get("execution_conditions") is None:
+        reason = "missing_execution_conditions"
+    elif before["execution_conditions"] != after["execution_conditions"]:
+        reason = "different_execution_conditions"
+    elif {task["name"]: task["status"] for task in before["tasks"]} != {
+        task["name"]: task["status"] for task in after["tasks"]
+    }:
+        reason = "different_task_outcomes"
     status = "unavailable" if reason else "regressed" if delta > limit else "within_budget"
     return {"status": status, "max_regression_seconds": limit, "delta_seconds": delta, "reason": reason}
 
