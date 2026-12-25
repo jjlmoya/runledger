@@ -1,0 +1,12 @@
+include README.md LICENSE DEVELOPMENT.md ROADMAP.md
+recursive-include docs *.md *.jpg
+recursive-include examples *.py *.json *.csv *.md
+recursive-include tests *.py *.cjs
+recursive-include tools *.py *.mjs
+recursive-include .github *.yml
+prune examples/basic/build
+prune examples/inventory/build
+prune examples/basic/.runledger
+prune examples/inventory/.runledger
+global-exclude *.py[cod]
+global-exclude .DS_Store

@@ -48,6 +48,16 @@ La credencial se mantiene en el entorno del subshell. Evita imprimirla o activar
 
 ## Verificación de la instalación
 
+Para comprobar la distribución de código fuente y el wheel, instala `build` y las dependencias de pruebas, y ejecuta
+
+```sh
+python -m pip install '.[test]' build
+python -m build
+python tools/check_distribution.py dist --test-source
+```
+
+La comprobación ejecuta las pruebas desde una copia temporal del paquete fuente. GitHub Actions también verifica ambas distribuciones.
+
 Después de instalar el paquete en un entorno virtual con `python -m pip install .`, comprueba el ejecutable y los recursos instalados desde un directorio temporal.
 
 ```sh
