@@ -262,6 +262,8 @@ History and `run --json` include `cache.reason` and `cache.paths` for each task.
 
 After a command finishes, Runledger checks inputs and the executable again. If it detects changes, it marks the task as failed and does not cache the result. Files written by the command remain available for inspection. The check compares the initial and final states.
 
+Runledger also repeats this check before accepting a cached, restored or resumed result. If inputs changed during restoration, the restored files may remain on disk and the task is marked failed.
+
 Caching depends on declaring all relevant inputs. Tasks that depend on the clock, external services or other changing state generally need `cache: false`. Use `--no-cache` to force a run.
 
 ## Check local prerequisites

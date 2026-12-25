@@ -236,6 +236,8 @@ El historial y la salida de `run --json` incluyen `cache.reason` y `cache.paths`
 
 Al terminar un comando, Runledger vuelve a comprobar las entradas y el ejecutable. Si detecta cambios, marca la tarea como fallida y evita guardar su resultado en caché. Los archivos que el comando haya escrito permanecen disponibles para inspección. La comprobación compara los estados inicial y final.
 
+Runledger repite la comprobación antes de aceptar un resultado de caché, restaurado o reanudado. Si las entradas cambian durante la restauración, los archivos restaurados pueden permanecer en disco y la tarea se marca como fallida.
+
 La caché depende de que declares todas las entradas relevantes. Las tareas que dependen de la hora, de servicios externos o de otros estados cambiantes suelen requerir `cache: false`. Usa `--no-cache` para forzar una ejecución.
 
 ## Comprobar requisitos locales

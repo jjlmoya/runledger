@@ -88,7 +88,7 @@ def execute_task(
                 raise WorkflowError("Las entradas o el ejecutable cambiaron durante la tarea")
 
         if not force and matches(resume_candidate, workflow, task, fingerprint):
-            check_dependencies()
+            check_snapshot()
             result.update(status="resumed", outputs=resume_candidate["task"]["outputs"],
                           output_modes=resume_candidate["task"]["output_modes"],
                           resumed_from=resume_candidate["run_id"],
@@ -115,7 +115,7 @@ def execute_task(
             )
         result["cache"] = decision.summary()
         if decision.reason in ("hit", "restored") and decision.record is not None:
-            check_dependencies()
+            check_snapshot()
             result.update(status="cached" if decision.reason == "hit" else "restored",
                           outputs=decision.record["outputs"], output_modes=file_modes(workflow, task.outputs),
                           cached_from=decision.record["run_id"])
