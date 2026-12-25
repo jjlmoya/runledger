@@ -16,6 +16,7 @@ from runledger.logs import attempt_log_ranges
 from runledger.maintenance import prune_artifacts
 from runledger.model import load_workflow
 from runledger.preview import preview_workflow
+from runledger.schedule import plan_schedule
 from runledger.verify import verify_run
 
 TASK_SCRIPT = """\
@@ -29,6 +30,77 @@ value += sum(int(Path("out", dep + ".txt").read_text()) for dep in dependencies)
 Path("out").mkdir(exist_ok=True)
 Path("out", name + ".txt").write_text(str(value))
 """
+
+
+RESOURCE_SCRIPT = """\
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+name, *resources = sys.argv[1:]
+locks = []
+try:
+    for resource in resources:
+        path = Path(".resource-" + resource)
+        descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        os.close(descriptor)
+        locks.append(path)
+    start = time.monotonic_ns()
+    time.sleep(0.02)
+    end = time.monotonic_ns()
+    Path("out").mkdir(exist_ok=True)
+    Path("out", name + ".json").write_text(json.dumps([start, end]))
+finally:
+    for path in locks:
+        path.unlink()
+"""
+
+
+def check_resources(root: Path, rng: random.Random, jobs: int, max_tasks: int) -> None:
+    """Check actual resource exclusion against independent process timestamps."""
+    root.mkdir()
+    (root / "resource.py").write_text(RESOURCE_SCRIPT, encoding="utf-8")
+    count = min(max_tasks, 8)
+    resources = {"r0": ["db"], "r1": ["db"]}
+    for index in range(2, count):
+        resources[f"r{index}"] = [name for name in ("db", "network", "browser") if rng.random() < 0.5]
+    tasks = {
+        name: {"argv": [sys.executable, "resource.py", name, *required],
+               "inputs": ["resource.py"], "outputs": [f"out/{name}.json"],
+               "resources": required, "total_timeout": 30}
+        for name, required in resources.items()
+    }
+    manifest = root / "workflow.json"
+    manifest.write_text(json.dumps({"tasks": tasks}), encoding="utf-8")
+    workflow = load_workflow(manifest)
+    schedule = plan_schedule(workflow, jobs=jobs)
+    seen = set()
+    for wave in schedule["waves"]:
+        held = set()
+        if not 0 < len(wave["tasks"]) <= jobs:
+            raise AssertionError(f"Invalid schedule capacity: {wave}")
+        for name in wave["tasks"]:
+            if name in seen or held.intersection(resources[name]):
+                raise AssertionError(f"Conflicting schedule: {wave}")
+            seen.add(name)
+            held.update(resources[name])
+    if seen != set(tasks):
+        raise AssertionError("Schedule omitted tasks")
+    result = run_workflow(workflow, jobs=jobs, use_cache=False)
+    if result["status"] != "succeeded":
+        raise AssertionError(f"Resource execution failed: {result}")
+    intervals = {name: json.loads((root / "out" / f"{name}.json").read_text()) for name in tasks}
+    for left, required in resources.items():
+        for right in resources:
+            if left >= right or not set(required).intersection(resources[right]):
+                continue
+            a, b = intervals[left], intervals[right]
+            if not (a[1] <= b[0] or b[1] <= a[0]):
+                raise AssertionError(f"Shared resource overlap: {left} {a}, {right} {b}")
+    if list(root.glob(".resource-*")) or audit_state(root)["status"] != "ok":
+        raise AssertionError("Resource cleanup or audit failed")
 
 
 def run_case(seed: int, jobs: int, max_tasks: int) -> None:
@@ -213,6 +285,8 @@ def run_case(seed: int, jobs: int, max_tasks: int) -> None:
             raise AssertionError("Restored outputs failed verification")
         if audit_state(failure_root)["status"] != "ok" or prune_artifacts(failure_root)["files"]:
             raise AssertionError("Combined recovery flow failed its integrity checks")
+
+        check_resources(root / "resource-case", rng, jobs, max_tasks)
 
 
 def main() -> int:
