@@ -6,7 +6,7 @@
     <a href="https://github.com/jjlmoya/runledger/actions/workflows/tests.yml"><img src="https://github.com/jjlmoya/runledger/actions/workflows/tests.yml/badge.svg?branch=main" alt="Test status"></a>
     &nbsp; <code>Python 3.11+</code> &nbsp; <code>CLI + local dashboard</code> &nbsp; <a href="LICENSE">MIT license</a>
   </p>
-  <p><a href="#try-it-in-a-minute">Try the demo</a> &nbsp;·&nbsp; <a href="#what-does-runledger-solve">Why Runledger?</a> &nbsp;·&nbsp; <a href="docs/usage.md">Command reference</a></p>
+  <p><a href="#try-it-in-a-minute">Try the demo</a> &nbsp;·&nbsp; <a href="#what-does-runledger-solve">Why Runledger?</a> &nbsp;·&nbsp; <a href="docs/usage.en.md">Command reference</a></p>
 </div>
 
 ![Runledger dashboard showing a four-task workflow, task states, a selected task's output, and execution history](docs/screenshots/overview.jpg)
@@ -127,7 +127,7 @@ Runledger fits data pipelines, recurring reports, builds, and multi-step experim
 
 ## Explore further
 
-- [Command and options guide](docs/usage.md) — Spanish
+- [Command and options guide](docs/usage.en.md) · [Spanish version](docs/usage.md)
 - [Ready-to-run example workflow](examples/basic/workflow.json)
 - [JSON schema](runledger/workflow.schema.json)
 - [Lifecycle event schema](runledger/events.schema.json)

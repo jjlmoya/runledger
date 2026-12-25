@@ -1,5 +1,7 @@
 # Referencia de uso de Runledger
 
+[English guide](usage.en.md)
+
 Runledger ejecuta flujos de tareas en tu equipo y conserva un historial consultable. Está pensado para pequeños procesos de datos, compilaciones y experimentos en los que importa saber qué se ejecutó y qué archivos cambiaron.
 
 Requiere Python 3.11 o posterior. El núcleo utiliza la biblioteca estándar.

@@ -1,0 +1,352 @@
+# Runledger command reference
+
+Runledger runs task workflows on your machine and keeps a searchable execution history. It is designed for small data pipelines, builds and experiments where you need to know what ran and which files changed.
+
+Runledger requires Python 3.11 or newer. The core uses the standard library. The dashboard supports English and Spanish. CLI messages and generated reports currently use Spanish.
+
+## Set up your environment
+
+On macOS or Linux, create and activate a Python 3.11 virtual environment.
+
+```sh
+python3.11 -m venv .venv
+. .venv/bin/activate
+```
+
+On Windows PowerShell, run
+
+```powershell
+py -3.11 -m venv .venv
+.venv\Scripts\Activate.ps1
+```
+
+The commands below use `python` from the active virtual environment.
+
+## Local dashboard
+
+From the repository, run `python -m runledger dashboard` to open the interactive demo. The dashboard uses a temporary project with real tasks and removes it when you stop the server with Ctrl+C. It opens in English and the language selector switches to Spanish. The browser remembers the choice when local storage is available. Command logs retain their original language. Use `--no-browser` to print the address without opening a browser and `--port 8765` to choose a port.
+
+To view an existing project's history in read-only mode, run
+
+```sh
+python -m runledger dashboard --root PROJECT_DIR
+```
+
+To enable change-impact analysis, specify the workflow file. Its directory becomes the project root.
+
+```sh
+python -m runledger dashboard --workflow examples/basic/workflow.json
+```
+
+When you use `--root` and `--workflow` together, they must refer to the same project directory. The project dashboard remains read-only.
+
+The dashboard shows the 30 most recent runs. Select **Refresh** to include runs started from the terminal. The server listens only on the local interface and cannot execute commands in project mode.
+
+Enable **Auto-refresh** to check history and the selected running task's output every three seconds while the tab is visible. The selection is preserved when available. Logs follow the end of the output if you are already at the bottom and retain your position when you are reading earlier lines. Disable auto-refresh to stop polling. You can also refresh output manually in the logs section.
+
+Select a run and choose **Verify files** to compare its recorded inputs and outputs with the current files. The dashboard identifies changed, missing and unreadable files. Verification is read-only and can take time for large files.
+
+Select a task to inspect its standard output and standard error. The dashboard displays the last 64 KB of each stream when a log exceeds that size. Cached tasks do not produce new logs. Output may contain sensitive data, so review it before sharing.
+
+Under **Compare runs**, choose an earlier and a later run. The dashboard shows changed tasks, their statuses and affected paths. Command and environment values are excluded from the comparison.
+
+## Your first workflow
+
+To create a starter project in a new or existing directory, run
+
+```sh
+python -m runledger init my-project
+python -m runledger run my-project/workflow.json report --explain
+```
+
+This creates `workflow.json`, `tasks.py` and `sales.csv`. It also creates `.gitignore` if one does not exist. If any of the three starter files already exists, initialization stops without overwriting it. The workflow uses `python` from the active environment. Change `sales.csv` and run again to see cache invalidation.
+
+From the repository directory, try
+
+```sh
+python -m runledger plan examples/basic/workflow.json report
+python -m runledger run examples/basic/workflow.json report
+python -m runledger run examples/basic/workflow.json report
+python -m runledger history --root examples/basic
+```
+
+To preview a wave-based schedule without executing commands or creating local state, run
+
+```sh
+python -m runledger plan examples/basic/workflow.json report --schedule --jobs 2 --json
+```
+
+Each wave respects dependencies, the worker limit and exclusive resources. The plan assumes each wave finishes before the next starts. During execution, a task may start earlier as soon as its dependencies and resources are available. The plan does not estimate durations or cache decisions.
+
+The first run produces `examples/basic/build/summary.json` and `report.md`. The second reuses both results if inputs and outputs still match. Inspect a run with `python -m runledger show ID --root examples/basic`. A unique ID prefix is sufficient. Use `python -m runledger verify ID --root examples/basic` to check current files against recorded fingerprints and permissions. Older records may contain only fingerprints.
+
+Add `--inputs` to check each task's inputs against their recorded fingerprints and permissions. For example, `python -m runledger verify ID --root examples/basic --inputs --json` returns separate `files` and `inputs` checks. If an older record lacks input data, the status is `unverifiable` and `unavailable_inputs` lists the affected tasks.
+
+To install the command in your virtual environment, run
+
+```sh
+python -m pip install -e .
+python -m runledger --help
+```
+
+## Define a workflow
+
+You can also install with `python -m pip install .` from the repository. The JSON file contains a `tasks` object. Each task requires an `argv` list containing the program and its arguments.
+
+```json
+{
+  "tasks": {
+    "build": {
+      "argv": ["python", "build.py"],
+      "inputs": ["build.py", "source.csv"],
+      "outputs": ["result.json"],
+      "cache": true,
+      "timeout": 60,
+      "total_timeout": 180,
+      "retries": 2,
+      "retry_delay": 3,
+      "retry_codes": [75],
+      "resources": ["test_db"]
+    }
+  }
+}
+```
+
+- `depends_on` lists prerequisite tasks. An input produced by another task requires a direct or transitive dependency on its producer.
+- `inputs` and `outputs` contain file paths relative to the workflow directory. Paths outside the project and paths in Runledger's internal state are rejected.
+- `cache` defaults to false and requires at least one output when enabled. Existing output hashes are checked before reuse. Missing or changed outputs cause the task to run again.
+- On macOS and Windows, task names and output paths that differ only in case are rejected. Windows also rejects [reserved names and invalid characters](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file).
+- `env` adds explicit environment variables. Only `PATH` and, on Windows, `SYSTEMROOT` are inherited by default. The fingerprint includes the environment, executable, inputs and dependency results.
+- `resources` lists exclusive resource names, such as `["test_db", "browser"]`. Tasks sharing a name wait for one another, including during retries and delays. Names are case-sensitive. Locks apply within one run. Tasks without shared resources can run in parallel with `--jobs`.
+- `timeout` limits each attempt in seconds.
+- `total_timeout` optionally limits the combined time spent on attempts and delays in seconds. It must be positive and applies when executing the command, after checking the cache. When the budget runs out, the task fails without starting another attempt. Process cleanup can add time.
+- `retries` allows 0 to 10 retries after a nonzero exit code or timeout. The default is 0. Process startup errors and cancellations stop the task. When retries are enabled, each attempt is recorded in `attempts` and its output is appended to the task logs. Inspect attempts in the terminal, dashboard or Markdown report. Enable retries only when repeating the command is safe, since a failed attempt may have produced partial effects.
+- `retry_delay` sets a fixed delay between attempts in seconds, from 0 to 3600. The default is 0. Cancellation can interrupt the delay. Runledger checks inputs again before starting the next attempt. The delay counts toward the task's total duration and falls outside its per-attempt `timeout`.
+- `retry_codes` restricts retries to the listed exit codes. Without it, any nonzero code can be retried. An empty list allows retries only for timeouts. Codes must be distinct, nonzero integers. Timeouts are retried while attempts remain.
+
+Use `run --jobs 2` to run up to two independent tasks at once. The default is 1. If a task fails, Runledger stops starting new tasks and waits for those already running. Declare dependencies for shared files and avoid concurrent external side effects. On interruption or timeout, Runledger terminates the task's process group on POSIX. On Windows it terminates the direct process. Detached processes and Windows child processes may continue running.
+
+Add `--keep-going` to finish independent branches after a failure. Tasks depending on a failed or skipped task are marked `skipped` and record their blocking dependencies. The run exits with code 1 if any task fails. This option also works with `--jobs 1`.
+
+Runledger searches the task's `PATH` for the executable and uses the resolved path for both fingerprinting and execution. Relative paths are interpreted from the workflow directory. On Windows, `PATHEXT` can be set in `env`. For `.bat` and `.cmd` files, invoke the interpreter explicitly. Explicit resolution avoids the search differences described in the [subprocess documentation](https://docs.python.org/3/library/subprocess.html#popen-constructor).
+
+Commands run without a shell, with the workflow directory as their working directory. Run only trusted workflows. Tasks have your user's permissions and can modify files or access the network.
+
+## Restore and audit artifacts
+
+To recover outputs from the local artifact store, use `--restore`.
+
+```sh
+python -m runledger run examples/basic/workflow.json report --restore --explain
+```
+
+This option may overwrite modified output files. Runledger verifies artifacts before restoring them and rejects destinations containing symbolic links. If an artifact is missing or damaged, the task runs again. New results from cache-enabled tasks are stored in `.runledger/objects/`. Older records may require a run with `--no-cache` to populate the artifact store.
+
+To list unreferenced artifacts, use `python -m runledger prune --root PROJECT_DIR`. Add `--apply` to delete them. Pruning preserves hashes referenced by the cache and history and stops if it cannot verify the records. Use `--json` for structured output.
+
+Pruning also stops for incomplete runs, outputs that contradict their provenance, or cache entries without a matching origin run. Use `audit` to locate problems before inspecting the state manually.
+
+Cache reuse checks that the fingerprint, outputs and permissions match the originating task. If the reference is invalid, the task runs again. Auditing and pruning also detect altered permissions.
+
+To check local state integrity, use `python -m runledger audit --root PROJECT_DIR`. It checks history structure, standard output and error files, cache references and stored artifact hashes. Add `--json` for counts and structured issues. The command returns 1 for issues and 2 if it cannot access the state or another run is active. It holds the project lock during the check and does not modify records. Use `verify ID` to compare current project files with a particular run.
+
+## Preview cache decisions
+
+To preview cache reuse without running commands, use
+
+```sh
+python -m runledger preview examples/basic/workflow.json report --json
+```
+
+The preview reports `cached`, `execute`, `deferred` or `blocked`. A task is deferred if a dependency must run first. Missing inputs or executables block a task. The preview reflects current state and may change before execution.
+
+Add `--restore` to preview to check artifacts that `run --restore` could recover. The `restorable` status indicates a viable restoration without writing files. Dependent tasks wait until their inputs are available. If a valid artifact is unavailable, the task is marked for execution.
+
+To see cache decisions during a run, use
+
+```sh
+python -m runledger run examples/basic/workflow.json report --explain
+```
+
+History and `run --json` include `cache.reason` and `cache.paths` for each task. Possible reasons include `hit`, `missing_entry`, `invalid_entry`, `unreadable_entry`, `missing_outputs`, `changed_outputs`, `unreadable_outputs`, `disabled`, `forced`, `restored` and `artifact_unavailable`. A `not_checked` record indicates that the task failed before checking the cache. `missing_entry` may indicate a new fingerprint.
+
+After a command finishes, Runledger checks inputs and the executable again. If it detects changes, it marks the task as failed and does not cache the result. Files written by the command remain available for inspection. The check compares the initial and final states.
+
+Caching depends on declaring all relevant inputs. Tasks that depend on the clock, external services or other changing state generally need `cache: false`. Use `--no-cache` to force a run.
+
+## Validate a workflow
+
+```sh
+python -m runledger validate examples/basic/workflow.json --json
+```
+
+To obtain the schema for your editor, run `python -m runledger schema`. It is also available in [runledger/workflow.schema.json](../runledger/workflow.schema.json).
+
+The schema describes the document structure. Runledger additionally checks paths, dependencies and cycles.
+
+Validation checks the document, paths and dependencies without running commands or creating records. It returns `valid`, `diagnostics` and, for a valid workflow, `order`. A diagnostic includes `code`, `message` and `location` as a JSON pointer when known. Syntax errors also include `line` and `column`. Validation reports the first error and exits with code 2 for an invalid document.
+
+## Receive run events
+
+Use `--events` to read progress from another program. Each standard-output line contains a UTF-8 JSON object and is sent as the event occurs.
+
+```sh
+python -m runledger run examples/basic/workflow.json report --events
+```
+
+All events include `schema_version` set to `1`, `event`, `run_id` and a UTC `timestamp`. `run_started` includes `jobs` and the ordered `tasks` list. `task_started` includes `task`. `task_finished` includes `task`, `status`, `elapsed_seconds` and `returncode`. A skipped task may emit only `task_finished`. `run_finished` includes `status` and is emitted after the final record is saved. Parallel tasks may finish in any order.
+
+If change selection finds no tasks, `run_skipped` is emitted with `status: "no_tasks"` and `run_id: null`. A process failure or interruption may leave the sequence incomplete. Command output is saved in task logs. Check the process exit code for invocation errors or cancellation. `--events` and `--json` are mutually exclusive.
+
+To obtain the event schema for validation in another tool, run
+
+```sh
+python -m runledger schema --events
+```
+
+The schema uses JSON Schema Draft 2020-12. Validate each line separately. The workflow schema remains available through `python -m runledger schema`.
+
+To retrieve events from a completed run, use
+
+```sh
+python -m runledger events ID --root PROJECT_DIR
+```
+
+Events are stored in `.runledger/runs/ID/events.jsonl` even when the run does not use `--events`. The command checks the sequence against the record before emitting it. `audit` also detects missing, damaged or inconsistent files. Artifact pruning stops if the event history is inconsistent. Older runs lack this history. Integrity checks detect local inconsistencies and do not provide a cryptographic signature.
+
+## Share a run bundle
+
+```sh
+python -m runledger bundle export ID run.zip --root PROJECT_DIR
+python -m runledger bundle verify run.zip --json
+python -m runledger bundle inspect run.zip --json
+python -m runledger bundle diff before.zip after.zip --markdown
+```
+
+The ZIP contains a summary, report, hash manifest and event history when available. Commands, environment values and output file contents are excluded. Paths and task names are included. Add `--include-logs` to `bundle export` only if you intend to share console output, which may contain secrets.
+
+`bundle inspect` verifies the package and shows its status and tasks. With `--json`, it also returns output fingerprints and summary metadata. It never displays console output. `bundle diff` compares two verified packages and accepts `--json` or `--markdown`. It compares statuses, fingerprints and recorded outputs. Detailed provenance and workflow configuration are excluded from bundles, so some differences are reported as unknown.
+
+Verification works without the project and without extracting the ZIP. It checks hashes, structure and journal consistency. Packages allow up to 16 MiB per file and 64 MiB in total. The destination must be a new file. Hashes detect accidental changes and do not establish who created the package.
+
+## Cancel a running workflow
+
+From another terminal, find the run ID with `python -m runledger history --root PROJECT_DIR` and request cancellation with
+
+```sh
+python -m runledger cancel ID --root PROJECT_DIR
+```
+
+The request is accepted only for the run holding the project lock. Runledger stops starting tasks, interrupts active processes and records the run as `interrupted`. The run command exits with code 130. POSIX process groups are terminated and Windows terminates the direct process. Detached processes and Windows child processes may continue running. A request arriving as the run finishes may be too late to stop it.
+
+Resume completed tasks with `run WORKFLOW --resume ID`. The request is recorded in the run directory.
+
+## Resume a run
+
+After a failure, use `python -m runledger run WORKFLOW --resume ID`. Runledger reuses completed tasks whose files and fingerprints still match. Tasks without verifiable outputs run again. This option supports `--jobs` and is incompatible with `--no-cache`.
+
+To inspect which tasks would resume without executing commands, use `python -m runledger preview WORKFLOW --resume ID`. You can combine it with `--restore` and `--json`.
+
+## History and logs
+
+Records live in `.runledger/runs/` inside the workflow directory. Each record includes status, fingerprints and paths to standard output and error files. Each run records the workflow file fingerprint and the options used. Each task includes its arguments, input fingerprints and permissions, dependencies, platform and environment fingerprint. Environment variables are recorded by name and a combined fingerprint, without their values.
+
+Arguments are stored in local provenance. Avoid putting secrets in them and review logs before sharing. Timeout messages omit command arguments.
+
+To read `stdout` and `stderr` for a task, use the run ID and task name.
+
+```sh
+python -m runledger logs ID TASK --root PROJECT_DIR
+python -m runledger logs ID TASK --stream stderr --root PROJECT_DIR
+```
+
+Both streams are shown by default. Cached tasks have no new logs in that run. Logs may contain sensitive data, so review them before sharing.
+
+If retries were configured, add `--attempt N` to read only that attempt's bytes. For example, `python -m runledger logs ID TASK --attempt 1 --stream stderr --root PROJECT_DIR`. Older records without attempt ranges remain available through `logs` without `--attempt`. This option is incompatible with `--follow`.
+
+In the dashboard, the **Attempt** selector shows each attempt separately. The view displays up to the last 64 KB of each selected stream.
+
+You can also inspect a running task with `logs ID TASK` to see the output available at that moment. In the dashboard, select the task and choose **Refresh output** for another snapshot.
+
+To follow a stream in the terminal until the task finishes, use `python -m runledger logs ID TASK --stream stdout --follow --root PROJECT_DIR`. You can also follow `stderr`. Press Ctrl+C to stop following. If a record was left open after an interruption, stop the follow command manually.
+
+To compare two runs, use `python -m runledger diff BEFORE_ID AFTER_ID --root PROJECT_DIR`. Add `--json` to inspect changed fields and paths. Older records may lack provenance and are marked as unknown.
+
+## Check the impact of changes
+
+To see which tasks might be affected by changed files, provide paths relative to the workflow directory.
+
+```sh
+python -m runledger impact examples/basic/workflow.json measurements.csv
+python -m runledger impact examples/basic/workflow.json process.py build/summary.json --target report --json
+python -m runledger impact examples/basic/workflow.json --git
+python -m runledger impact examples/basic/workflow.json --base origin/main
+```
+
+The check follows declared dependencies and includes producers of changed outputs. Repeat `--target` to limit it to several final tasks. Paths unused by the selected workflow appear separately. The check runs no commands and creates no local state. It reports potential impact and does not check current file contents.
+
+If the workflow JSON file changes, the check includes all selected tasks as a precaution. Review cache decisions during a run to see which tasks actually need to execute.
+
+With `--git`, the check includes staged and unstaged changes and new, non-ignored files in the project. Renames include both the old and new paths. Runledger's local state is excluded. You can combine `--git` with explicit paths. This requires Git and an accessible repository.
+
+With `--base REFERENCE`, the working tree is compared with a Git commit, branch or tag. The check includes committed changes since that reference and new, non-ignored files. Use a local reference such as `main` if `origin/main` is unavailable.
+
+To execute affected tasks, use the same paths with `run --affected`, or select Git changes with `run --git` or `run --base REFERENCE`.
+
+```sh
+python -m runledger run examples/basic/workflow.json report --affected process.py --explain
+python -m runledger run examples/basic/workflow.json --git --explain
+```
+
+You can repeat `--affected` and combine it with Git. Task names before the options limit analysis to those targets and their dependencies. Execution includes prerequisites of selected tasks, which may run if they lack a valid cached result. If no tasks are affected, the command exits without creating a run. The selection and its reasons are saved in history when the workflow runs.
+
+To review the same selection without running commands or creating local state, use `preview`.
+
+~~~sh
+python -m runledger preview examples/basic/workflow.json report --affected process.py
+python -m runledger preview examples/basic/workflow.json --base origin/main --json
+~~~
+
+The preview includes prerequisites. A task may be `deferred` if its result depends on a task that still needs to run.
+
+In the dashboard, **Change impact** accepts paths or detects changes with Git. In the demo, try a path such as `measurements.csv`. In a configured project, you can also compare with a Git reference from the dashboard.
+
+## Export reports and comparisons
+
+To share a comparison, add `--markdown` or choose **Download comparison as Markdown** in the dashboard after comparing. The report includes changed paths and fields and omits command and environment values.
+
+```sh
+python -m runledger diff BEFORE_ID AFTER_ID --root PROJECT_DIR --markdown > comparison.md
+```
+
+To export a run summary as Markdown, use
+
+```sh
+python -m runledger report ID --root PROJECT_DIR > report.md
+```
+
+The report includes statuses, cache decisions, dependencies, declared paths and saved fingerprints. It omits command arguments, environment variables and console output. Review paths before sharing the file. The report reflects the historical record. Use `verify ID` to check current files.
+
+Records may contain sensitive information in local paths, arguments or command output. Avoid passing secrets as arguments.
+
+## Exit codes and local state
+
+The `plan`, `run`, `history` and `verify` commands accept `--json`. Verification returns 1 if a run is incomplete, lacks outputs, has changed files or lacks data needed for the requested check. A successful process returns 0, a task failure returns 1, and an invalid workflow or invocation returns 2.
+
+JSON output is encoded as UTF-8 even when the terminal uses another encoding. Configure integrations to read it as UTF-8.
+
+Only one run may be active per directory. An abrupt termination can leave `.runledger/lock`. Check that the previous process has stopped before removing that file.
+
+## Development
+
+```sh
+python -m unittest discover -s tests -v
+```
+
+GitHub Actions runs tests on changes to main, pull requests and manual requests. Local tests work without that service.
+
+To check the JSON schemas as well, install the optional dependencies with `python -m pip install -e '.[test]'`. The core works without them.
+
+See the [roadmap](../ROADMAP.md) and [development guide](../DEVELOPMENT.md), currently in Spanish. Include tests with changes where appropriate.
+
+[Guía de uso en español](usage.md)
