@@ -193,6 +193,7 @@ class EngineTests(unittest.TestCase):
         workflow = self.workflow({"fail": {"argv": [sys.executable, "-c", "raise SystemExit(2)"],
                                            "total_timeout": 10, "retries": 1, "retry_delay": 30}})
         with patch("runledger.execution.run_process", return_value=2), \
+             patch("runledger.execution.time.monotonic", return_value=10.1), \
              patch("runledger.control.Cancellation.wait", return_value=True) as wait:
             task = run_workflow(workflow, jobs=2)["tasks"][0]
         self.assertEqual(task["status"], "interrupted")

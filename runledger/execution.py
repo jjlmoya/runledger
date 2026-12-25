@@ -111,7 +111,8 @@ def execute_task(
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
                     raise TaskDeadlineExceeded()
-                return remaining
+                # Adding the timeout to a large clock value can round upward.
+                return min(remaining, task.total_timeout)
 
             with stdout_path.open("wb") as stdout, stderr_path.open("wb") as stderr:
                 for attempt in range(1, task.retries + 2):
