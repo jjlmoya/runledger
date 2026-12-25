@@ -29,6 +29,7 @@ from .report import render_comparison, render_report
 from .resume import load_candidates
 from .scaffold import initialize_project
 from .schedule import plan_schedule
+from .timing import run_timing
 from .verify import verify_run
 from .validation import validate_workflow
 
@@ -144,6 +145,10 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("id", help="Identificador completo o prefijo único")
     sub.add_argument("--root", default=".", help="Directorio del proyecto")
     sub.add_argument("--language", choices=("es", "en"), default="es", help="Idioma del informe Markdown")
+    sub = commands.add_parser("timing", help="Analizar duraciones y ruta crítica de una ejecución")
+    sub.add_argument("id", help="Identificador completo o prefijo único")
+    sub.add_argument("--root", default=".", help="Directorio del proyecto")
+    sub.add_argument("--json", action="store_true")
     sub = commands.add_parser("diff", help="Comparar dos ejecuciones")
     sub.add_argument("before", help="Identificador de la primera ejecución")
     sub.add_argument("after", help="Identificador de la segunda ejecución")
@@ -442,6 +447,21 @@ def main(argv: list[str] | None = None) -> int:
                 sys.stdout.buffer.write(report.encode("utf-8"))
             else:
                 print(report, end="")
+            return 0
+        if args.command == "timing":
+            result = run_timing(args.id, args.root)
+            if args.json:
+                _json(result)
+            else:
+                print(f"Ejecución {result['run_id']}")
+                print(f"Tiempo total: {result['wall_seconds']} s")
+                print(f"Suma de tareas medidas: {result['task_seconds']} s")
+                if result["complete"]:
+                    print(f"Ruta crítica: {' -> '.join(result['critical_path'])} ({result['critical_path_seconds']} s)")
+                else:
+                    print("Ruta crítica sin datos suficientes")
+                for task in result["tasks"]:
+                    print(f"  {task['name']}: {task['seconds']} s")
             return 0
         if args.command == "history":
             records = history(args.root)

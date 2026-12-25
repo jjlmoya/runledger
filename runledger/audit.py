@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from .events import read_journal
+from .graph import valid_recorded_graph
 from .fingerprint import digest_file
 from .model import WorkflowError
 from .storage import declared_outputs_match, run_lock, storage_path, valid_record
@@ -84,6 +85,10 @@ def _audit(storage: Path) -> dict[str, Any]:
                 task["status"] in ("failed", "skipped", "interrupted", "running") for task in record["tasks"]
             )):
                 issue("inconsistent_run", path / "record.json", "El estado de la ejecución contradice sus tareas.")
+            graph = record.get("task_dependencies")
+            graph_valid = valid_recorded_graph(record.get("planned_tasks"), graph)
+            if "task_dependencies" in record and not graph_valid:
+                issue("invalid_task_graph", path / "record.json", "El grafo de tareas registrado no es válido.")
             names = set()
             for task in record["tasks"]:
                 name = task["name"]
@@ -93,6 +98,12 @@ def _audit(storage: Path) -> dict[str, Any]:
                     issue("invalid_task", path / "record.json", "Nombre de tarea no válido o duplicado.")
                     continue
                 names.add(name)
+                provenance = task.get("provenance")
+                dependencies = provenance.get("dependencies") if isinstance(provenance, dict) else None
+                if graph_valid and (name not in graph or isinstance(dependencies, dict)
+                                    and set(dependencies) != set(graph[name])):
+                    issue("inconsistent_task_graph", path / "record.json",
+                          "Las dependencias no coinciden con la procedencia de la tarea.")
                 if not _outputs_valid(task["outputs"]):
                     issue("invalid_outputs", path / "record.json", "Las rutas de salida no son válidas.")
                 if not declared_outputs_match(task):

@@ -47,6 +47,7 @@ def run_workflow(
             "id": run_id, "status": "running", "started_at": now(),
             "finished_at": None, "targets": targets or [], "tasks": [], "jobs": jobs,
             "planned_tasks": order, "events_file": "events.jsonl",
+            "task_dependencies": {name: list(workflow.tasks[name].depends_on) for name in order},
             "workflow": {"file": workflow.source_name, "sha256": workflow.source_sha256},
             "options": {"use_cache": use_cache, "restore": restore, "resume": resume, "keep_going": keep_going},
         }

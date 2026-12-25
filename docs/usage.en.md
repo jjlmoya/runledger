@@ -88,6 +88,14 @@ The graph includes resource names and excludes commands and environment values. 
 
 The first run produces `examples/basic/build/summary.json` and `report.md`. The second reuses both results if inputs and outputs still match. Inspect a run with `python -m runledger show ID --root examples/basic`. A unique ID prefix is sufficient. Use `python -m runledger verify ID --root examples/basic` to check current files against recorded fingerprints and permissions. Older records may contain only fingerprints.
 
+To find the longest dependency chain using recorded task durations, run
+
+```sh
+python -m runledger timing ID --root examples/basic --json
+```
+
+The result includes wall time, the sum of measured task durations and the critical path. The path accounts for dependencies and measured task time, including cache checks. Resource contention and worker limits can increase wall time. Incomplete runs or older records without enough dependency or duration data omit the critical path.
+
 Add `--inputs` to check each task's inputs against their recorded fingerprints and permissions. For example, `python -m runledger verify ID --root examples/basic --inputs --json` returns separate `files` and `inputs` checks. If an older record lacks input data, the status is `unverifiable` and `unavailable_inputs` lists the affected tasks.
 
 To install the command in your virtual environment, run

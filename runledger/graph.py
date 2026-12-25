@@ -3,8 +3,24 @@
 from __future__ import annotations
 
 import json
+from typing import Any
 
 from .model import Workflow
+
+
+def valid_recorded_graph(order: Any, graph: Any) -> bool:
+    """Check that a recorded graph matches its topological task order."""
+    if (not isinstance(order, list) or any(not isinstance(name, str) for name in order)
+            or not isinstance(graph, dict) or len(set(order)) != len(order) or set(graph) != set(order)):
+        return False
+    seen = set()
+    for name in order:
+        deps = graph[name]
+        if (not isinstance(deps, list) or any(not isinstance(dep, str) for dep in deps)
+                or len(set(deps)) != len(deps) or not set(deps) <= seen):
+            return False
+        seen.add(name)
+    return True
 
 
 def render_dot(workflow: Workflow, targets: list[str] | None = None) -> str:

@@ -1,0 +1,88 @@
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+from runledger.audit import audit_state
+from runledger.engine import run_workflow
+from runledger.model import WorkflowError, load_workflow
+from runledger.storage import write_json
+from runledger.timing import analyze_timing, run_timing
+
+
+class TimingTests(unittest.TestCase):
+    def record(self):
+        return {
+            "id": "a" * 32, "status": "succeeded",
+            "started_at": "2026-01-01T00:00:00+00:00", "finished_at": "2026-01-01T00:00:10+00:00",
+            "planned_tasks": ["a", "b", "c", "end"],
+            "task_dependencies": {"a": [], "b": [], "c": ["a"], "end": ["b", "c"]},
+            "tasks": [{"name": name, "status": "succeeded", "elapsed_seconds": seconds}
+                      for name, seconds in (("a", 3), ("b", 5), ("c", 4), ("end", 2))],
+        }
+
+    def test_longest_chain_and_wall_time(self):
+        result = analyze_timing(self.record())
+        self.assertTrue(result["complete"])
+        self.assertEqual(result["critical_path"], ["a", "c", "end"])
+        self.assertEqual(result["critical_path_seconds"], 9)
+        self.assertEqual(result["task_seconds"], 14)
+        self.assertEqual(result["wall_seconds"], 10)
+
+    def test_missing_and_invalid_data_do_not_claim_a_critical_path(self):
+        record = self.record()
+        record["tasks"].pop()
+        result = analyze_timing(record)
+        self.assertFalse(result["complete"])
+        self.assertEqual(result["missing"], ["end"])
+        self.assertIsNone(result["critical_path"])
+        record = self.record()
+        record["task_dependencies"]["a"] = ["end"]
+        self.assertFalse(analyze_timing(record)["valid_dependencies"])
+        record = self.record()
+        del record["task_dependencies"]
+        self.assertFalse(analyze_timing(record)["complete"])
+        record = self.record()
+        record["status"] = "interrupted"
+        self.assertIsNone(analyze_timing(record)["critical_path"])
+        record["status"] = "running"
+        with self.assertRaises(WorkflowError):
+            analyze_timing(record)
+
+    def test_legacy_provenance_and_zero_duration_chain(self):
+        record = self.record()
+        graph = record.pop("task_dependencies")
+        for task in record["tasks"]:
+            task["elapsed_seconds"] = 0
+            task["provenance"] = {"dependencies": {name: {} for name in graph[task["name"]]}}
+        result = analyze_timing(record)
+        self.assertTrue(result["complete"])
+        self.assertEqual(result["critical_path"][-1], "end")
+        self.assertEqual(result["critical_path_seconds"], 0)
+
+    def test_real_parallel_run_and_cli(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            manifest = root / "flow.json"
+            command = [sys.executable, "-c", "pass"]
+            manifest.write_text(json.dumps({"tasks": {
+                "first": {"argv": command}, "other": {"argv": command},
+                "end": {"argv": command, "depends_on": ["first", "other"]},
+            }}), encoding="utf-8")
+            run = run_workflow(load_workflow(manifest), jobs=2)
+            result = run_timing(run["id"], root)
+            self.assertTrue(result["complete"])
+            self.assertEqual(result["critical_path"][-1], "end")
+            cli = subprocess.run([sys.executable, "-m", "runledger", "timing", run["id"],
+                                  "--root", str(root), "--json"], capture_output=True, check=True)
+            self.assertEqual(json.loads(cli.stdout), result)
+            run["task_dependencies"]["end"] = ["first"]
+            write_json(root / ".runledger" / "runs" / run["id"] / "record.json", run)
+            self.assertFalse(run_timing(run["id"], root)["complete"])
+            self.assertIn("inconsistent_task_graph", {issue["code"] for issue in audit_state(root)["issues"]})
+
+
+if __name__ == "__main__":
+    unittest.main()

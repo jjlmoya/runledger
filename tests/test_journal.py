@@ -90,6 +90,7 @@ class JournalTests(unittest.TestCase):
         path.unlink()
         record.pop("events_file")
         record.pop("planned_tasks")
+        record.pop("task_dependencies")
         (path.parent / "record.json").write_text(json.dumps(record), encoding="utf-8")
         with self.assertRaisesRegex(WorkflowError, "no tiene"):
             run_journal(record["id"], self.root)
