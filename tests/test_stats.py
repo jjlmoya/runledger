@@ -8,6 +8,7 @@ from pathlib import Path
 
 from runledger.engine import run_workflow
 from runledger.model import WorkflowError, load_workflow
+from runledger.report import render_stats
 from runledger.stats import run_stats, summarize_runs
 
 
@@ -46,6 +47,19 @@ class StatsTests(unittest.TestCase):
         with self.assertRaises(WorkflowError):
             run_stats(limit=0)
 
+    def test_markdown_is_bilingual_and_escapes_names(self):
+        sample = record(2)
+        sample["workflow"]["file"] = "flow|<script>.json"
+        sample["secret"] = "private-value"
+        result = summarize_runs([sample])
+        english = render_stats(result, language="en")
+        self.assertIn("# Runledger historical timings", english)
+        self.assertIn(r"flow\|&lt;script&gt;.json", english)
+        self.assertIn("| build | succeeded | 2 | 2 | 2 | 2 |", english)
+        self.assertNotIn("private-value", english)
+        self.assertIn("# Tiempos históricos de Runledger", render_stats(result))
+        self.assertIn("No comparable measurements", render_stats(summarize_runs([]), language="en"))
+
     def test_cli_uses_recent_local_history(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve()
@@ -59,6 +73,9 @@ class StatsTests(unittest.TestCase):
             cli = subprocess.run([sys.executable, "-m", "runledger", "stats", "--root", str(root), "--json"],
                                  capture_output=True, check=True)
             self.assertEqual(json.loads(cli.stdout), run_stats(root))
+            markdown = subprocess.run([sys.executable, "-m", "runledger", "stats", "--root", str(root),
+                                       "--markdown", "--language", "en"], capture_output=True, check=True)
+            self.assertEqual(markdown.stdout.decode("utf-8"), render_stats(run_stats(root), language="en"))
 
 
 if __name__ == "__main__":

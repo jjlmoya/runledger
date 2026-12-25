@@ -35,6 +35,11 @@ _ENGLISH = {
     "Ruta crítica": "Critical path", "Duración de tareas": "Task durations",
     "Segundos anteriores": "Before seconds", "Segundos posteriores": "After seconds",
     "Diferencia en segundos": "Delta seconds",
+    "Tiempos históricos de Runledger": "Runledger historical timings", "Muestras": "Samples",
+    "Ejecuciones": "Runs", "Trabajadores": "Workers", "Mínimo": "Minimum", "Mediana": "Median",
+    "Máximo": "Maximum", "Omitidas": "Skipped", "Sin mediciones comparables": "No comparable measurements",
+    "Restauración": "Restore", "Continuar tras fallos": "Keep going", "Sí": "Yes", "No": "No",
+    "Duraciones en segundos": "Durations in seconds",
 }
 
 
@@ -190,4 +195,36 @@ def render_comparison(result: dict[str, Any], *, language: str = "es") -> str:
                 if isinstance(row, dict):
                     lines.append(f"| {_cell(row.get('name'))} | {_duration(row.get('before_seconds'))} | "
                                  f"{_duration(row.get('after_seconds'))} | {_duration(row.get('delta_seconds'), signed=True)} |")
+    return "\n".join(lines) + "\n"
+
+
+def render_stats(result: dict[str, Any], *, language: str = "es") -> str:
+    """Render grouped historical timing statistics without commands or environment values."""
+    t = _translator(language)
+    lines = [f"# {t('Tiempos históricos de Runledger')}", "",
+             f"- {t('Ejecuciones')}: {_cell(result['examined'])}"]
+    for reason, count in sorted(result["skipped"].items()):
+        lines.append(f"- {t('Omitidas')}: {_cell(reason)} ({_cell(count)})")
+    if not result["groups"]:
+        lines.extend(["", t("Sin mediciones comparables")])
+    for group in result["groups"]:
+        workflow = group["workflow"]
+        options = group["options"]
+        boolean = lambda value: t("Sí" if value else "No")
+        lines.extend(["", f"## {_cell(workflow['file'])} · {_digest(workflow.get('sha256'))}", "",
+                      f"- {t('Muestras')}: {_cell(group['count'])}",
+                      f"- {t('Trabajadores')}: {_cell(group['jobs'])}",
+                      f"- {t('Caché')}: {boolean(options['use_cache'])}",
+                      f"- {t('Restauración')}: {boolean(options['restore'])}",
+                      f"- {t('Continuar tras fallos')}: {boolean(options['keep_going'])}",
+                      f"- {t('Ejecuciones')}: " + ", ".join(_cell(run_id) for run_id in group["run_ids"]),
+                      "", t("Duraciones en segundos"), "",
+                      f"| {t('Tarea')} | {t('Estado')} | {t('Mínimo')} | {t('Mediana')} | p95 | {t('Máximo')} |",
+                      "| --- | --- | --- | --- | --- | --- |"])
+        rows = [(t("Tiempo total"), None, group["wall_seconds"]),
+                (t("Ruta crítica"), None, group["critical_path_seconds"])]
+        rows.extend((name, group["task_statuses"].get(name), values) for name, values in sorted(group["tasks"].items()))
+        for name, status, values in rows:
+            lines.append(f"| {_cell(name)} | {_cell(status)} | " + " | ".join(_duration(values.get(key))
+                         for key in ("min", "median", "p95", "max")) + " |")
     return "\n".join(lines) + "\n"

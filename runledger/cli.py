@@ -26,7 +26,7 @@ from .storage import history, show_run
 from .model import WorkflowError, load_workflow
 from .maintenance import prune_artifacts
 from .preview import preview_workflow
-from .report import render_comparison, render_report
+from .report import render_comparison, render_report, render_stats
 from .resume import load_candidates
 from .scaffold import initialize_project
 from .schedule import plan_schedule
@@ -128,7 +128,10 @@ def _parser() -> argparse.ArgumentParser:
     sub = commands.add_parser("stats", help=help_text("Resumir tiempos de ejecuciones comparables"))
     sub.add_argument("--root", default=".")
     sub.add_argument("--limit", type=int, default=50, help=help_text("Máximo de ejecuciones recientes a examinar"))
-    sub.add_argument("--json", action="store_true")
+    formats = sub.add_mutually_exclusive_group()
+    formats.add_argument("--json", action="store_true")
+    formats.add_argument("--markdown", action="store_true", help=help_text("Exportar las estadísticas en Markdown"))
+    sub.add_argument("--language", choices=("es", "en"), default="es", help=help_text("Idioma del informe Markdown"))
     sub = commands.add_parser("show", help=help_text("Consultar una ejecución guardada"))
     sub.add_argument("id", help=help_text("Identificador completo o prefijo único"))
     sub.add_argument("--root", default=".", help=help_text("Directorio del proyecto"))
@@ -495,6 +498,8 @@ def main(argv: list[str] | None = None) -> int:
             result = run_stats(args.root, limit=args.limit)
             if args.json:
                 _json(result)
+            elif args.markdown:
+                write_bytes(render_stats(result, language=args.language).encode("utf-8"))
             else:
                 print(f"Ejecuciones examinadas: {result['examined']}")
                 for group in result["groups"]:

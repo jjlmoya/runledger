@@ -125,6 +125,8 @@ python -m runledger --help
 
 Set `RUNLEDGER_HELP_LANGUAGE=es` in your environment to show Spanish help descriptions. This setting affects help text only.
 
+Export the same statistics with `python -m runledger stats --root PROJECT_DIR --markdown --language en > timings.md`. The report includes run IDs and execution options for each group.
+
 The dashboard also offers **Historical timings**. Select **Load timings** to view grouped wall-time and critical-path percentiles, then expand **Tasks** for per-task measurements. Refresh the panel after new runs to update the snapshot.
 
 ## GitHub Actions

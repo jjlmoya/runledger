@@ -123,6 +123,8 @@ python -m runledger --help
 
 La ayuda aparece en inglés por defecto. Define `RUNLEDGER_HELP_LANGUAGE=es` en el entorno para mostrar las descripciones en español.
 
+Exporta las estadísticas con `python -m runledger stats --root DIRECTORIO --markdown > tiempos.md`. El informe incluye identificadores y opciones de ejecución por grupo.
+
 El panel ofrece **Tiempos históricos**. Pulsa **Consultar tiempos** para ver percentiles agrupados del tiempo total y la ruta crítica. Despliega **Tareas** para consultar cada tarea. Actualiza el panel después de nuevas ejecuciones.
 
 ## GitHub Actions
