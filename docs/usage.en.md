@@ -98,6 +98,14 @@ The result includes wall time, the sum of measured task durations and the critic
 
 For completed runs with sufficient data, the dashboard also shows the critical path above the dependency graph and outlines its tasks in gold.
 
+To compare a run with a baseline, use
+
+```sh
+python -m runledger timing AFTER_ID --baseline BEFORE_ID --root PROJECT_DIR --json
+```
+
+The comparison reports changes in wall time, total task time, critical-path duration and individual task durations. Positive values mean the later run took longer. Tasks without a matching measurement have no delta. Cache hits, machine load and workflow changes can affect the measurements.
+
 Add `--inputs` to check each task's inputs against their recorded fingerprints and permissions. For example, `python -m runledger verify ID --root examples/basic --inputs --json` returns separate `files` and `inputs` checks. If an older record lacks input data, the status is `unverifiable` and `unavailable_inputs` lists the affected tasks.
 
 To install the command in your virtual environment, run

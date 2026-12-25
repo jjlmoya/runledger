@@ -100,6 +100,14 @@ El resultado incluye el tiempo total, la suma de las duraciones medidas y la rut
 
 En las ejecuciones completadas con datos suficientes, el panel muestra también la ruta crítica sobre el grafo y resalta sus tareas en dorado.
 
+Para comparar una ejecución con una referencia, usa
+
+```sh
+python -m runledger timing DESPUES_ID --baseline ANTES_ID --root PROJECT_DIR --json
+```
+
+La comparación incluye los cambios en tiempo total, suma de tareas, ruta crítica y duración por tarea. Un valor positivo indica que la ejecución posterior tardó más. Las tareas sin una medición comparable no tienen diferencia calculada. La caché, la carga del equipo y los cambios del flujo pueden influir en los tiempos.
+
 Añade `--inputs` para comprobar también las entradas de cada tarea frente a sus huellas y permisos registrados. Por ejemplo, `python -m runledger verify ID --root examples/basic --inputs --json` devuelve las comprobaciones separadas en `files` y `inputs`. Si faltan datos de entradas en un registro antiguo, el estado será `unverifiable` y `unavailable_inputs` indicará las tareas afectadas.
 
 Para instalar el comando en un entorno virtual

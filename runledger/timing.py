@@ -101,5 +101,34 @@ def analyze_timing(record: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def run_timing(identifier: str, root: str | Path = ".") -> dict[str, Any]:
-    return analyze_timing(show_run(identifier, root))
+def _delta(before: float | None, after: float | None) -> float | None:
+    return round(after - before, 6) if before is not None and after is not None else None
+
+
+def compare_timing(before: dict[str, Any], after: dict[str, Any]) -> dict[str, Any]:
+    """Compare measured durations by task name, preserving missing values."""
+    old = {task["name"]: task for task in before["tasks"]}
+    new = {task["name"]: task for task in after["tasks"]}
+    tasks = []
+    for name in dict.fromkeys([*new, *old]):
+        first, second = old.get(name, {}), new.get(name, {})
+        tasks.append({
+            "name": name, "before_status": first.get("status"), "after_status": second.get("status"),
+            "before_seconds": first.get("seconds"), "after_seconds": second.get("seconds"),
+            "delta_seconds": _delta(first.get("seconds"), second.get("seconds")),
+        })
+    return {
+        "baseline_id": before["run_id"], "baseline_complete": before["complete"],
+        "wall_delta_seconds": _delta(before["wall_seconds"], after["wall_seconds"]),
+        "task_delta_seconds": _delta(before["task_seconds"], after["task_seconds"])
+        if before["complete"] and after["complete"] else None,
+        "critical_path_delta_seconds": _delta(before["critical_path_seconds"], after["critical_path_seconds"]),
+        "tasks": tasks,
+    }
+
+
+def run_timing(identifier: str, root: str | Path = ".", *, baseline: str | None = None) -> dict[str, Any]:
+    result = analyze_timing(show_run(identifier, root))
+    if baseline is not None:
+        result["comparison"] = compare_timing(analyze_timing(show_run(baseline, root)), result)
+    return result

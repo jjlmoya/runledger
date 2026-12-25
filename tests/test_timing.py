@@ -9,7 +9,7 @@ from runledger.audit import audit_state
 from runledger.engine import run_workflow
 from runledger.model import WorkflowError, load_workflow
 from runledger.storage import write_json
-from runledger.timing import analyze_timing, run_timing
+from runledger.timing import analyze_timing, compare_timing, run_timing
 
 
 class TimingTests(unittest.TestCase):
@@ -62,6 +62,27 @@ class TimingTests(unittest.TestCase):
         self.assertEqual(result["critical_path"][-1], "end")
         self.assertEqual(result["critical_path_seconds"], 0)
 
+    def test_comparison_handles_changed_added_and_removed_tasks(self):
+        baseline = analyze_timing(self.record())
+        record = self.record()
+        record["id"] = "b" * 32
+        record["tasks"][0]["elapsed_seconds"] = 1
+        record["tasks"].append({"name": "extra", "status": "succeeded", "elapsed_seconds": 4})
+        record["planned_tasks"].append("extra")
+        record["task_dependencies"]["extra"] = []
+        current = analyze_timing(record)
+        comparison = compare_timing(baseline, current)
+        self.assertEqual(comparison["task_delta_seconds"], 2)
+        self.assertEqual(comparison["critical_path_delta_seconds"], -2)
+        self.assertEqual(comparison["tasks"][0]["delta_seconds"], -2)
+        self.assertIsNone(comparison["tasks"][-1]["delta_seconds"])
+        reverse = compare_timing(current, baseline)
+        self.assertIsNone(reverse["tasks"][-1]["after_status"])
+        record["status"] = "failed"
+        incomplete = compare_timing(baseline, analyze_timing(record))
+        self.assertIsNone(incomplete["task_delta_seconds"])
+        self.assertIsNone(incomplete["critical_path_delta_seconds"])
+
     def test_real_parallel_run_and_cli(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve()
@@ -78,6 +99,11 @@ class TimingTests(unittest.TestCase):
             cli = subprocess.run([sys.executable, "-m", "runledger", "timing", run["id"],
                                   "--root", str(root), "--json"], capture_output=True, check=True)
             self.assertEqual(json.loads(cli.stdout), result)
+            second = run_workflow(load_workflow(manifest), jobs=2)
+            comparison = subprocess.run([sys.executable, "-m", "runledger", "timing", second["id"],
+                                         "--baseline", run["id"], "--root", str(root), "--json"],
+                                        capture_output=True, check=True)
+            self.assertEqual(json.loads(comparison.stdout), run_timing(second["id"], root, baseline=run["id"]))
             run["task_dependencies"]["end"] = ["first"]
             write_json(root / ".runledger" / "runs" / run["id"] / "record.json", run)
             self.assertFalse(run_timing(run["id"], root)["complete"])

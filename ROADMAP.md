@@ -52,6 +52,7 @@ Las prioridades pueden cambiar cuando las pruebas o el uso del ejemplo revelen u
 - [x] Exportar el grafo de dependencias seleccionado en formato Graphviz DOT.
 - [x] Heredar variables de entorno seleccionadas con `pass_env` y comprobar su disponibilidad.
 - [x] Analizar duraciones registradas y la ruta crítica de cada ejecución con `timing`.
+- [x] Comparar duraciones de tareas y rutas críticas con una ejecución de referencia.
 
 ## Criterios
 
