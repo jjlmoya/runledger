@@ -24,7 +24,7 @@ from .graph import render_dot
 from .cli_help import help_text
 from .impact import analyze_impact, git_changed_paths, select_affected
 from .logs import attempt_log_ranges, follow_task_log, task_log_paths
-from .storage import history, show_run
+from .storage import query_history, show_run
 from .model import WorkflowError, load_workflow
 from .maintenance import prune_artifacts
 from .preview import preview_workflow
@@ -173,6 +173,11 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--json", action="store_true")
     sub = commands.add_parser("history", help=help_text("Listar ejecuciones guardadas"))
     sub.add_argument("--root", default=".", help=help_text("Directorio del proyecto"))
+    sub.add_argument("--status", action="append", choices=("running", "succeeded", "failed", "interrupted"),
+                     help=help_text("Filtrar por estado de ejecución; se puede repetir"))
+    sub.add_argument("--task", action="append", help=help_text("Filtrar por tarea registrada; se puede repetir"))
+    sub.add_argument("--limit", type=int, help=help_text("Número máximo de resultados"))
+    sub.add_argument("--offset", type=int, default=0, help=help_text("Número de resultados filtrados que se omiten"))
     sub.add_argument("--json", action="store_true")
     sub = commands.add_parser("stats", help=help_text("Resumir tiempos de ejecuciones comparables"))
     sub.add_argument("--root", default=".")
@@ -659,7 +664,7 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"Omitidas: {count} ({reason})")
             return 0
         if args.command == "history":
-            records = history(args.root)
+            records = query_history(args.root, statuses=args.status, tasks=args.task, limit=args.limit, offset=args.offset)
             if args.json:
                 _json(records)
             else:

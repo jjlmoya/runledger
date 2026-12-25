@@ -131,7 +131,25 @@ def history(root: str | Path = ".") -> list[dict[str, Any]]:
                 records.append(record)
         except (OSError, ValueError):
             continue
-    return sorted(records, key=lambda item: item["started_at"], reverse=True)
+    return sorted(records, key=lambda item: (item["started_at"], item["id"]), reverse=True)
+
+
+def query_history(root: str | Path = ".", *, statuses: list[str] | None = None,
+                  tasks: list[str] | None = None, limit: int | None = None,
+                  offset: int = 0) -> list[dict[str, Any]]:
+    """Filter recorded runs before slicing the newest-first results."""
+    if limit is not None and (type(limit) is not int or limit < 1):
+        raise WorkflowError("limit debe ser un entero positivo")
+    if type(offset) is not int or offset < 0:
+        raise WorkflowError("offset debe ser un entero no negativo")
+    if statuses and any(status not in ("running", "succeeded", "failed", "interrupted") for status in statuses):
+        raise WorkflowError("Estado de ejecución no válido")
+    if tasks and any(not isinstance(task, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", task) for task in tasks):
+        raise WorkflowError("Nombre de tarea no válido")
+    records = [record for record in history(root)
+               if (not statuses or record["status"] in statuses)
+               and (not tasks or any(task["name"] in tasks for task in record["tasks"]))]
+    return records[offset:None if limit is None else offset + limit]
 
 
 def show_run(identifier: str, root: str | Path = ".") -> dict[str, Any]:

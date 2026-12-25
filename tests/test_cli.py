@@ -48,6 +48,11 @@ class CliTests(unittest.TestCase):
         record = json.loads(run.stdout)
         history = self.cli("history", "--root", self.root, "--json")
         self.assertEqual(json.loads(history.stdout), [record])
+        filtered = self.cli("history", "--root", self.root, "--status", "succeeded", "--task", "hello", "--limit", "1", "--json")
+        self.assertEqual(json.loads(filtered.stdout), [record])
+        skipped = self.cli("history", "--root", self.root, "--offset", "1", "--json")
+        self.assertEqual(json.loads(skipped.stdout), [])
+        self.assertEqual(self.cli("history", "--root", self.root, "--limit", "0").returncode, 2)
         show = self.cli("show", record["id"][:8], "--root", self.root)
         self.assertEqual(json.loads(show.stdout), record)
 

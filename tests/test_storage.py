@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 from runledger.model import WorkflowError
-from runledger.storage import history, run_lock, show_run, storage_path, write_json
+from runledger.storage import history, query_history, run_lock, show_run, storage_path, write_json
 
 
 class StorageTests(unittest.TestCase):
@@ -53,6 +53,24 @@ class StorageTests(unittest.TestCase):
         with self.assertRaisesRegex(WorkflowError, "ambiguo"):
             show_run("abcd", self.root)
         self.assertFalse(list(runs.glob("*/*.tmp")))
+
+    def test_query_history_filters_before_pagination(self):
+        runs = storage_path(self.root) / "runs"
+        for index, (status, task) in enumerate((("failed", "build"), ("succeeded", "test"),
+                                                 ("failed", "test"), ("failed", "build"))):
+            identifier = str(index) * 32
+            directory = runs / identifier
+            directory.mkdir(parents=True)
+            write_json(directory / "record.json", {"id": identifier, "started_at": f"2026-01-0{index + 1}",
+                       "status": status, "tasks": [{"name": task, "status": status, "outputs": {}}]})
+        result = query_history(self.root, statuses=["failed"], tasks=["build", "test"], limit=1, offset=1)
+        self.assertEqual([r["id"] for r in result], ["2" * 32])
+        self.assertEqual(len(query_history(self.root, tasks=["build"])), 2)
+        self.assertEqual(query_history(self.root, statuses=["succeeded"], tasks=["build"]), [])
+        self.assertEqual(query_history(self.root, offset=100), [])
+        for options in ({"limit": 0}, {"limit": True}, {"offset": -1}, {"statuses": ["bad"]}, {"tasks": ["../bad"]}):
+            with self.subTest(options=options), self.assertRaises(WorkflowError):
+                query_history(self.root, **options)
 
     def test_history_skips_malformed_records(self):
         directory = storage_path(self.root) / "runs" / ("a" * 32)
