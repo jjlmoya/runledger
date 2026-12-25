@@ -264,6 +264,17 @@ After a command finishes, Runledger checks inputs and the executable again. If i
 
 Runledger also repeats this check before accepting a cached, restored or resumed result. If inputs changed during restoration, the restored files may remain on disk and the task is marked failed.
 
+### Explain changes before running
+
+Compare the current workflow with a recorded run without executing commands or writing state.
+
+```sh
+python -m runledger explain examples/basic/workflow.json report --against ID
+python -m runledger explain examples/basic/workflow.json report --against ID --json
+```
+
+The comparison lists changed fingerprint fields and input paths. Environment and command values are omitted. A dependent task is deferred when its predecessor would run, because its new outputs are unknown. Missing inputs or older records without provenance can make comparison unavailable. The baseline must belong to the workflow's project directory.
+
 Caching depends on declaring all relevant inputs. Tasks that depend on the clock, external services or other changing state generally need `cache: false`. Use `--no-cache` to force a run.
 
 ## Check local prerequisites

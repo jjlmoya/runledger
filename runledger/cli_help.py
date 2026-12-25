@@ -3,6 +3,8 @@
 import os
 
 _ENGLISH = {
+    "Explicar cambios frente a una ejecución guardada": "Explain changes against a recorded run",
+    "Ejecución de referencia": "Baseline run ID or unique prefix",
     "Repetir una tarea aunque tenga caché; se puede repetir": "Run a task even if cached; repeat as needed",
     "Comprobar la huella SHA-256 esperada del paquete": "Check the expected SHA-256 digest of the package",
     "Ejecuta y registra flujos locales.": "Run and record local workflows.",

@@ -238,6 +238,17 @@ Al terminar un comando, Runledger vuelve a comprobar las entradas y el ejecutabl
 
 Runledger repite la comprobación antes de aceptar un resultado de caché, restaurado o reanudado. Si las entradas cambian durante la restauración, los archivos restaurados pueden permanecer en disco y la tarea se marca como fallida.
 
+### Explicar cambios antes de ejecutar
+
+Compara el flujo actual con una ejecución guardada sin ejecutar comandos ni escribir estado.
+
+```sh
+python -m runledger explain examples/basic/workflow.json report --against ID
+python -m runledger explain examples/basic/workflow.json report --against ID --json
+```
+
+La comparación muestra los campos de huella y las rutas de entrada que cambiaron. Omite los valores del entorno y los comandos. Una tarea dependiente queda pendiente si su predecesora se ejecutaría, porque aún se desconocen sus nuevas salidas. Las entradas ausentes y los registros antiguos sin procedencia pueden impedir la comparación. La referencia debe pertenecer al directorio del proyecto del flujo.
+
 La caché depende de que declares todas las entradas relevantes. Las tareas que dependen de la hora, de servicios externos o de otros estados cambiantes suelen requerir `cache: false`. Usa `--no-cache` para forzar una ejecución.
 
 ## Comprobar requisitos locales

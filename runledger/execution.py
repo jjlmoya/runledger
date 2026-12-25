@@ -12,7 +12,7 @@ from typing import Any
 from .artifacts import ArtifactStore, capture_outputs, restore_outputs
 from .cache import CacheDecision, OriginRecords, inspect_entry
 from .control import Cancellation, RunCancelled
-from .fingerprint import digest_json, file_modes, hash_files, task_environment, task_snapshot
+from .fingerprint import digest_json, file_modes, hash_files, snapshot_provenance, task_environment, task_snapshot
 from .model import Task, Workflow, WorkflowError
 from .process import run_process
 from .storage import write_json
@@ -56,27 +56,7 @@ def execute_task(
         snapshot = task_snapshot(workflow, task, previous, env)
         fingerprint = digest_json(snapshot)
         result["fingerprint"] = fingerprint
-        result["provenance"] = {
-            "argv": list(task.argv),
-            "inputs": snapshot["inputs"],
-            "input_modes": snapshot["input_modes"],
-            **({"input_globs": list(task.input_globs), "glob_inputs": list(snapshot["glob_inputs"])}
-               if task.input_globs else {}),
-            **({"input_excludes": list(task.input_excludes)} if task.input_excludes else {}),
-            "dependencies": snapshot["dependencies"],
-            "environment_keys": sorted(env),
-            "environment_sha256": digest_json(env),
-            "executable": snapshot["executable"],
-            "fingerprint_format": snapshot["format"],
-            "platform": snapshot["platform"],
-            "outputs": list(task.outputs),
-            "timeout": task.timeout,
-            **({"resources": list(task.resources)} if task.resources else {}),
-            **({"total_timeout": task.total_timeout} if task.total_timeout is not None else {}),
-            "retries": task.retries,
-            "retry_delay": task.retry_delay,
-            **({"retry_codes": list(task.retry_codes)} if task.retry_codes is not None else {}),
-        }
+        result["provenance"] = snapshot_provenance(task, snapshot)
 
         def check_snapshot() -> None:
             check_dependencies()

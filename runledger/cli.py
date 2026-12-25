@@ -19,6 +19,7 @@ from .control import cancel_run
 from .doctor import inspect_prerequisites
 from .engine import run_workflow
 from .events import make_event, run_journal
+from .explain import explain_workflow
 from .graph import render_dot
 from .cli_help import help_text
 from .impact import analyze_impact, git_changed_paths, select_affected
@@ -103,6 +104,11 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--resume", help=help_text("Prever la reanudación de una ejecución fallida"))
     sub.add_argument("--force", action="append", metavar="TASK", help=help_text("Repetir una tarea aunque tenga caché; se puede repetir"))
     _selection_arguments(sub)
+    sub = commands.add_parser("explain", help=help_text("Explicar cambios frente a una ejecución guardada"))
+    sub.add_argument("workflow", help=help_text("Archivo JSON del flujo"))
+    sub.add_argument("targets", nargs="*", help=help_text("Tareas finales, opcionales"))
+    sub.add_argument("--against", required=True, help=help_text("Ejecución de referencia"))
+    sub.add_argument("--json", action="store_true")
     sub = commands.add_parser("impact", help=help_text("Consultar tareas afectadas por cambios de archivos"))
     sub.add_argument("workflow", help=help_text("Archivo JSON del flujo"))
     sub.add_argument("paths", nargs="*", help=help_text("Rutas relativas al proyecto que cambiaron"))
@@ -380,6 +386,20 @@ def main(argv: list[str] | None = None) -> int:
                 print("Afectadas antes: " + (", ".join(result["affected_before"]) or "—"))
                 print("Afectadas después: " + (", ".join(result["affected_after"]) or "—"))
             return 1 if args.check and result["changed"] else 0
+        if args.command == "explain":
+            result = explain_workflow(load_workflow(args.workflow), args.against, args.targets)
+            if args.json:
+                _json(result)
+            else:
+                print(f"Referencia: {result['baseline']}")
+                for task in result["tasks"]:
+                    print(f"  {task['name']}: {task['preview']} | {task['comparison']}"
+                          + (f" | {task['reason']}" if task["reason"] else ""))
+                    if task["fields"]:
+                        print("    Campos: " + ", ".join(task["fields"]))
+                    for field, paths in task["paths"].items():
+                        print(f"    {field}: " + ", ".join(paths))
+            return 0
         if args.command == "validate":
             result = validate_workflow(args.workflow)
             if args.json:

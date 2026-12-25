@@ -119,3 +119,28 @@ def fingerprint_task(
     workflow: Workflow, task: Task, previous: dict[str, dict[str, Any]], env: dict[str, str]
 ) -> str:
     return digest_json(task_snapshot(workflow, task, previous, env))
+
+
+def snapshot_provenance(task: Task, snapshot: dict[str, Any]) -> dict[str, Any]:
+    """Store the inspectable parts of a snapshot without environment values."""
+    return {
+        "argv": list(task.argv),
+        "inputs": snapshot["inputs"],
+        "input_modes": snapshot["input_modes"],
+        **({"input_globs": list(task.input_globs), "glob_inputs": list(snapshot["glob_inputs"])}
+           if task.input_globs else {}),
+        **({"input_excludes": list(task.input_excludes)} if task.input_excludes else {}),
+        "dependencies": snapshot["dependencies"],
+        "environment_keys": sorted(snapshot["env"]),
+        "environment_sha256": digest_json(snapshot["env"]),
+        "executable": snapshot["executable"],
+        "fingerprint_format": snapshot["format"],
+        "platform": snapshot["platform"],
+        "outputs": list(task.outputs),
+        "timeout": task.timeout,
+        **({"resources": list(task.resources)} if task.resources else {}),
+        **({"total_timeout": task.total_timeout} if task.total_timeout is not None else {}),
+        "retries": task.retries,
+        "retry_delay": task.retry_delay,
+        **({"retry_codes": list(task.retry_codes)} if task.retry_codes is not None else {}),
+    }
