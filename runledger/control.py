@@ -9,7 +9,7 @@ from threading import Event
 from typing import Any
 
 from .model import WorkflowError
-from .storage import show_run, storage_path
+from .storage import host_fingerprint, show_run, storage_path
 
 
 class RunCancelled(WorkflowError):
@@ -40,9 +40,10 @@ class Cancellation:
         return True
 
 
-def _process_alive(pid: int) -> bool:
+def process_state(pid: int) -> str:
+    """Return alive, dead or unknown without signaling the process."""
     if not 0 < pid < 2 ** 32:
-        return False
+        return "unknown"
     if os.name == "nt":
         import ctypes
         from ctypes import wintypes
@@ -55,16 +56,23 @@ def _process_alive(pid: int) -> bool:
         kernel.CloseHandle.argtypes = (wintypes.HANDLE,)
         handle = kernel.OpenProcess(0x00100000, False, pid)  # SYNCHRONIZE
         if not handle:
-            return False
+            return "dead" if ctypes.get_last_error() == 87 else "unknown"  # ERROR_INVALID_PARAMETER
         try:
-            return kernel.WaitForSingleObject(handle, 0) == 0x00000102  # WAIT_TIMEOUT
+            result = kernel.WaitForSingleObject(handle, 0)
+            return "alive" if result == 0x00000102 else "dead" if result == 0 else "unknown"
         finally:
             kernel.CloseHandle(handle)
     try:
         os.kill(pid, 0)
-    except (ProcessLookupError, PermissionError, OverflowError):
-        return False
-    return True
+    except ProcessLookupError:
+        return "dead"
+    except (PermissionError, OverflowError, OSError):
+        return "unknown"
+    return "alive"
+
+
+def _process_alive(pid: int) -> bool:
+    return process_state(pid) == "alive"
 
 
 def cancel_run(identifier: str, root: str | Path = ".") -> dict[str, Any]:
@@ -79,9 +87,10 @@ def cancel_run(identifier: str, root: str | Path = ".") -> dict[str, Any]:
         if lock.is_symlink():
             raise WorkflowError("El bloqueo activo no es válido")
         owner = lock.read_text(encoding="utf-8").splitlines()
-        if (len(owner) not in (2, 3) or owner[1] != run_id
+        if (len(owner) not in (2, 3, 4) or owner[1] != run_id
                 or not owner[0].isascii() or not owner[0].isdigit()
-                or (len(owner) == 3 and (len(owner[2]) != 32 or any(c not in "0123456789abcdef" for c in owner[2])))):
+                or (len(owner) >= 3 and (len(owner[2]) != 32 or any(c not in "0123456789abcdef" for c in owner[2])))
+                or (len(owner) == 4 and owner[3] != host_fingerprint())):
             raise WorkflowError("La ejecución no posee el bloqueo activo")
         if not _process_alive(int(owner[0])):
             raise WorkflowError("El proceso que posee el bloqueo ya no está disponible")

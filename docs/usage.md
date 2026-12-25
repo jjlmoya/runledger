@@ -519,7 +519,9 @@ Los comandos `plan`, `run`, `history` y `verify` aceptan `--json`. La verificaci
 
 La salida de `--json` se codifica en UTF-8, incluso cuando la terminal usa otra codificación. Configura tus herramientas de integración para leerla como UTF-8.
 
-Solo se permite una ejecución activa por directorio. Tras una terminación abrupta puede quedar `.runledger/lock`. Comprueba que el proceso anterior haya terminado antes de retirar ese archivo.
+Solo se permite una ejecución activa por directorio. Tras una terminación abrupta puede quedar `.runledger/lock`. Inspecciónalo con `runledger unlock --root DIRECTORIO`. Si se confirma que el proceso local terminó, usa `runledger unlock --root DIRECTORIO --apply` para retirar el bloqueo. Añade `--json` para obtener el estado y el motivo.
+
+Los bloqueos antiguos, de otros equipos o ilegibles y aquellos cuyo proceso no se puede comprobar se conservan. La identificación del equipo usa su nombre de host, por lo que los directorios compartidos y contenedores con nombres idénticos requieren revisión manual. El desbloqueo no repara registros interrumpidos. Ejecuta `audit` después. Un `unlock.lock` abandonado también requiere revisión manual antes de retirarlo.
 
 ## Desarrollo
 

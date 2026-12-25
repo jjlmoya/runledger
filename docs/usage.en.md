@@ -550,7 +550,9 @@ The `plan`, `run`, `history` and `verify` commands accept `--json`. Verification
 
 JSON output is encoded as UTF-8 even when the terminal uses another encoding. Configure integrations to read it as UTF-8.
 
-Only one run may be active per directory. An abrupt termination can leave `.runledger/lock`. Check that the previous process has stopped before removing that file.
+Only one run may be active per directory. An abrupt termination can leave `.runledger/lock`. Inspect it with `runledger unlock --root PROJECT_DIR`. If the owner is confirmed dead on the same host, use `runledger unlock --root PROJECT_DIR --apply` to remove the lock. Add `--json` for the status and reason.
+
+Locks from older versions, other hosts, unreadable files and processes whose state cannot be determined are left in place. Host matching uses the machine hostname, so shared directories and containers with identical hostnames require manual investigation. Unlocking does not repair an interrupted record. Run `audit` afterward to inspect the ledger. An abandoned `unlock.lock` also requires manual inspection before removal.
 
 The lock starts with the process ID and run ID, followed by an ownership token. If a lock was replaced while a run was exiting, the previous owner leaves the replacement in place.
 

@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import json
+import hashlib
 import os
 import re
+import socket
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -16,6 +18,11 @@ from .model import WorkflowError
 
 def now() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+def host_fingerprint() -> str:
+    """Identify the host that owns a workspace lock without recording its name."""
+    return hashlib.sha256(socket.gethostname().encode("utf-8")).hexdigest()
 
 
 def write_json(path: Path, value: Any) -> None:
@@ -43,7 +50,7 @@ def storage_path(root: Path) -> Path:
 def run_lock(storage: Path, *, run_id: str | None = None) -> Iterator[None]:
     storage.mkdir(parents=True, exist_ok=True)
     lock = storage / "lock"
-    owner = f"{os.getpid()}\n{run_id or ''}\n{uuid.uuid4().hex}\n"
+    owner = f"{os.getpid()}\n{run_id or ''}\n{uuid.uuid4().hex}\n{host_fingerprint()}\n"
     try:
         descriptor = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
     except FileExistsError as exc:

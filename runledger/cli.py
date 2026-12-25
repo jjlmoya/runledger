@@ -24,6 +24,7 @@ from .graph import render_dot
 from .cli_help import help_text
 from .impact import analyze_impact, git_changed_paths, select_affected
 from .logs import attempt_log_ranges, follow_task_log, task_log_paths
+from .locks import inspect_lock
 from .storage import query_history, show_run
 from .model import WorkflowError, load_workflow
 from .maintenance import prune_artifacts
@@ -170,6 +171,10 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--json", action="store_true")
     sub = commands.add_parser("audit", help=help_text("Comprobar la integridad del historial y los artefactos"))
     sub.add_argument("--root", default=".", help=help_text("Directorio del proyecto"))
+    sub.add_argument("--json", action="store_true")
+    sub = commands.add_parser("unlock", help=help_text("Inspeccionar o retirar un bloqueo abandonado"))
+    sub.add_argument("--root", default=".", help=help_text("Directorio del proyecto"))
+    sub.add_argument("--apply", action="store_true", help=help_text("Retirar un bloqueo local abandonado confirmado"))
     sub.add_argument("--json", action="store_true")
     sub = commands.add_parser("history", help=help_text("Listar ejecuciones guardadas"))
     sub.add_argument("--root", default=".", help=help_text("Directorio del proyecto"))
@@ -592,6 +597,14 @@ def main(argv: list[str] | None = None) -> int:
                 for digest in result["files"]:
                     print(f"  {digest}")
                 print(f"{len(result['files'])} artefactos, {result['bytes']} bytes")
+            return 0
+        if args.command == "unlock":
+            result = inspect_lock(args.root, apply=args.apply)
+            if args.json:
+                _json(result)
+            else:
+                print("Bloqueo:", result["status"], "·", result.get("reason", ""),
+                      f"· PID {result['pid']}" if "pid" in result else "")
             return 0
         if args.command == "audit":
             result = audit_state(args.root)

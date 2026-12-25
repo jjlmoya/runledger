@@ -59,6 +59,8 @@ _ENGLISH = {
     "Mostrar la dirección sin abrir el navegador": "Print the address without opening a browser",
     "Eliminar los artefactos sin referencias": "Delete unreferenced artifacts",
     "Comprobar la integridad del historial y los artefactos": "Check history and artifact integrity",
+    "Inspeccionar o retirar un bloqueo abandonado": "Inspect or remove an abandoned lock",
+    "Retirar un bloqueo local abandonado confirmado": "Remove a confirmed abandoned local lock",
     "Solicitar la cancelación de una ejecución activa": "Request cancellation of an active run",
     "Leer los eventos guardados de una ejecución": "Read a run's saved events",
     "Leer los registros de salida de una tarea": "Read a task's output logs",
