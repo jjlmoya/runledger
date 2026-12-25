@@ -118,6 +118,8 @@ Para resumir el historial usa `python -m runledger stats --root DIRECTORIO --lim
 
 Añade `--inputs` para comprobar también las entradas de cada tarea frente a sus huellas y permisos registrados. Por ejemplo, `python -m runledger verify ID --root examples/basic --inputs --json` devuelve las comprobaciones separadas en `files` y `inputs`. Si faltan datos de entradas en un registro antiguo, el estado será `unverifiable` y `unavailable_inputs` indicará las tareas afectadas.
 
+Una ejecución correcta con metadatos incoherentes de tareas, plan o salidas declaradas también se marca como `unverifiable`. El campo JSON `record_issues` identifica las incoherencias. Usa `audit` para comprobar el historial completo.
+
 Para instalar el comando en un entorno virtual
 
 ```sh

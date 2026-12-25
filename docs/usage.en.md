@@ -120,6 +120,8 @@ For a historical view, use `python -m runledger stats --root PROJECT_DIR --limit
 
 Add `--inputs` to check each task's inputs against their recorded fingerprints and permissions. For example, `python -m runledger verify ID --root examples/basic --inputs --json` returns separate `files` and `inputs` checks. If an older record lacks input data, the status is `unverifiable` and `unavailable_inputs` lists the affected tasks.
 
+A successful run with inconsistent task, plan or declared-output metadata is also `unverifiable`. The JSON `record_issues` field identifies the inconsistencies. Use `audit` to check the wider ledger.
+
 To install the command in your virtual environment, run
 
 ```sh

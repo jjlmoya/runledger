@@ -94,6 +94,7 @@ const translations = {
   "Filtrar por estado": "Filter by status", "Todos los estados": "All statuses",
   "Siguiente": "Next", "Página anterior": "Previous", "Página": "Page", "Sin resultados para este estado.": "No runs match this status.",
   "Las selecciones se conservan al cambiar de página del historial.": "Selections are kept when you change history pages.",
+  "El registro contiene datos incoherentes.": "The run record contains inconsistent data.",
   "Verificar archivos": "Verify files",
   "Actualizar": "Refresh",
   "Actualizar automáticamente": "Auto-refresh",
@@ -730,6 +731,10 @@ async function requestVerification() {
     }
     if (result.unavailable_inputs.length) {
       target.append(element("p", "log-note", tr("Sin datos de entradas · ") + result.unavailable_inputs.join(", ")));
+    }
+    if (result.record_issues?.length) {
+      target.append(element("p", "log-note", tr("El registro contiene datos incoherentes.") + " " +
+        result.record_issues.map((issue) => issue.task ? issue.task + " · " + issue.code : issue.code).join(", ")));
     }
   } catch (error) {
     if (request === verifyRequest) target.replaceChildren(element("p", "log-note", error.message));

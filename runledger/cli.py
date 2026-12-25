@@ -737,6 +737,8 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"  Entrada {item['task']}: {item['path']}: {item['status']}")
                 for name in result.get("unavailable_inputs", []):
                     print(f"  Entradas de {name}: sin datos suficientes")
+                for issue in result.get("record_issues", []):
+                    print(f"  Registro: {issue['code']}" + (f" ({issue['task']})" if "task" in issue else ""))
             return 0 if result["status"] == "verified" else 1
         _json(show_run(args.id, args.root))
         return 0

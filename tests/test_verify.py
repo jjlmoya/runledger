@@ -7,6 +7,7 @@ from pathlib import Path
 
 from runledger.engine import run_workflow
 from runledger.model import load_workflow
+from runledger.storage import write_json
 from runledger.verify import verify_run
 
 
@@ -53,6 +54,36 @@ class VerifyTests(unittest.TestCase):
     def test_run_without_outputs_is_reported(self):
         result = self.run_tasks({"noop": {"argv": [sys.executable, "-c", "pass"]}})
         self.assertEqual(verify_run(result["id"], self.root)["status"], "no_outputs")
+
+    def test_inconsistent_success_records_cannot_verify(self):
+        result = self.run_tasks({
+            "build": {"argv": [sys.executable, "-c", "open('out', 'w').write('ok')"], "outputs": ["out"]},
+            "finish": {"argv": [sys.executable, "-c", "pass"], "depends_on": ["build"]},
+        })
+        path = self.root / ".runledger" / "runs" / result["id"] / "record.json"
+        damaged = json.loads(json.dumps(result))
+        damaged["tasks"][0]["outputs"] = {}
+        damaged["tasks"][0]["output_modes"] = {}
+        write_json(path, damaged)
+        report = verify_run(result["id"], self.root)
+        self.assertEqual(report["status"], "unverifiable")
+        self.assertIn({"code": "output_mismatch", "task": "build"}, report["record_issues"])
+        damaged = json.loads(json.dumps(result))
+        damaged["tasks"].pop()
+        write_json(path, damaged)
+        report = verify_run(result["id"], self.root)
+        self.assertEqual(report["status"], "unverifiable")
+        self.assertIn({"code": "plan_mismatch"}, report["record_issues"])
+        damaged = json.loads(json.dumps(result))
+        damaged["tasks"][1]["status"] = "failed"
+        write_json(path, damaged)
+        report = verify_run(result["id"], self.root)
+        self.assertEqual(report["status"], "unverifiable")
+        self.assertIn({"code": "invalid_task_status", "task": "finish"}, report["record_issues"])
+        damaged = json.loads(json.dumps(result))
+        damaged["tasks"].append(damaged["tasks"][0])
+        write_json(path, damaged)
+        self.assertIn({"code": "invalid_tasks"}, verify_run(result["id"], self.root)["record_issues"])
 
     def test_optional_input_verification_detects_changes_and_missing_files(self):
         source = self.root / "source"

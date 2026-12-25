@@ -9,7 +9,7 @@ from typing import Any
 from .fingerprint import digest_file
 from .model import Workflow, WorkflowError
 from .patterns import expand_patterns, valid_pattern
-from .storage import show_run
+from .storage import declared_outputs_match, show_run
 
 
 def _check_file(workflow: Workflow, task: str, name: str, expected: str,
@@ -39,6 +39,21 @@ def verify_run(identifier: str, root: str | Path = ".", *, inputs: bool = False)
     input_files = []
     unavailable = []
     glob_changes = []
+    record_issues = []
+    if record["status"] == "succeeded":
+        names = [task["name"] for task in record["tasks"]]
+        if not names or len(set(names)) != len(names):
+            record_issues.append({"code": "invalid_tasks"})
+        if "planned_tasks" in record:
+            planned = record["planned_tasks"]
+            if (not isinstance(planned, list) or not all(isinstance(name, str) for name in planned)
+                    or len(set(planned)) != len(planned) or set(planned) != set(names)):
+                record_issues.append({"code": "plan_mismatch"})
+        for task in record["tasks"]:
+            if task["status"] not in ("succeeded", "cached", "restored", "resumed"):
+                record_issues.append({"code": "invalid_task_status", "task": task["name"]})
+            elif not declared_outputs_match(task):
+                record_issues.append({"code": "output_mismatch", "task": task["name"]})
     for task in record["tasks"]:
         if task["status"] not in ("succeeded", "cached", "restored", "resumed"):
             continue
@@ -79,6 +94,8 @@ def verify_run(identifier: str, root: str | Path = ".", *, inputs: bool = False)
 
     if record["status"] != "succeeded":
         status = "incomplete"
+    elif record_issues:
+        status = "unverifiable"
     elif glob_changes or any(item["status"] != "match" for item in files + input_files):
         status = "changed"
     elif unavailable:
@@ -88,6 +105,8 @@ def verify_run(identifier: str, root: str | Path = ".", *, inputs: bool = False)
     else:
         status = "verified"
     result = {"run_id": record["id"], "status": status, "files": files}
+    if record_issues:
+        result["record_issues"] = record_issues
     if inputs:
         result.update(inputs=input_files, unavailable_inputs=unavailable)
         if glob_changes:
