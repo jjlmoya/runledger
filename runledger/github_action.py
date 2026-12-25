@@ -5,11 +5,18 @@ from __future__ import annotations
 import json
 import os
 import re
+import secrets
 import subprocess
 import sys
+import unicodedata
 from pathlib import Path
 
+from .logs import task_log_paths
+from .model import WorkflowError
 from .report import render_report
+
+_STREAM_LIMIT = 16 * 1024
+_TOTAL_LIMIT = 64 * 1024
 
 
 def _boolean(name: str, default: str = "false") -> bool:
@@ -17,6 +24,42 @@ def _boolean(name: str, default: str = "false") -> bool:
     if value not in ("true", "false"):
         raise ValueError(f"{name} must be true or false")
     return value == "true"
+
+
+def show_failure_logs(result: dict, root: Path) -> None:
+    """Print bounded log tails with GitHub workflow commands disabled."""
+    token = secrets.token_hex(24)
+    remaining = _TOTAL_LIMIT
+    print(f"::stop-commands::{token}", flush=True)
+    try:
+        for task in result["tasks"]:
+            if task["status"] not in ("failed", "interrupted") or remaining <= 0:
+                continue
+            name = task["name"]
+            try:
+                _, streams = task_log_paths(result["id"], name, root)
+                for stream, path in streams:
+                    size = path.stat().st_size
+                    count = min(size, _STREAM_LIMIT, remaining)
+                    with path.open("rb") as source:
+                        source.seek(size - count)
+                        content = source.read(count)
+                    remaining -= len(content)
+                    if not content:
+                        continue
+                    print(f"{name} - {stream}" + (" (tail)" if size > count else ""), flush=True)
+                    decoded = content.decode("utf-8", errors="replace")
+                    safe = "".join(char if char in "\n\t" or not unicodedata.category(char).startswith("C")
+                                   else " " for char in decoded)
+                    for line in safe.splitlines():
+                        sys.stdout.buffer.write(("  | " + line + "\n").encode("utf-8"))
+                    sys.stdout.buffer.flush()
+            except (OSError, WorkflowError):
+                print(f"Could not read saved logs for {name}.")
+        if remaining <= 0:
+            print("Log output limit reached.")
+    finally:
+        print(f"::{token}::", flush=True)
 
 
 def main() -> int:
@@ -34,6 +77,7 @@ def main() -> int:
         jobs = int(jobs_text)
         no_cache, restore = _boolean("NO_CACHE"), _boolean("RESTORE")
         keep_going, summary = _boolean("KEEP_GOING"), _boolean("SUMMARY", "true")
+        show_logs = _boolean("SHOW_LOGS")
         if no_cache and restore:
             raise ValueError("no-cache and restore cannot be combined")
         args = [sys.executable, *(["-I"] if sys.flags.isolated else []),
@@ -62,6 +106,12 @@ def main() -> int:
             with open(output, "a", encoding="utf-8") as stream:
                 stream.write(f"run-id={run_id}\nstatus={status}\n")
         print(f"Runledger run {run_id}: {status}")
+        if status != "succeeded":
+            failed = [task["name"] for task in result["tasks"] if task["status"] in ("failed", "interrupted")]
+            if failed:
+                print("Failed tasks: " + ", ".join(failed))
+            if show_logs:
+                show_failure_logs(result, path.parent)
         summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
         if summary and summary_path:
             with open(summary_path, "a", encoding="utf-8") as stream:

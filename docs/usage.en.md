@@ -131,7 +131,9 @@ jobs:
           jobs: '2'
 ```
 
-Pin the action to a full commit SHA for reproducible builds. The action accepts `workflow`, space-separated `targets`, `jobs`, `no-cache`, `restore`, `keep-going` and `summary`. Boolean inputs use `true` or `false`. The `run-id` and `status` outputs identify the recorded run. A failed workflow fails the action step. The summary omits command arguments, environment values and console output, but includes task names and file paths. Review those before sharing.
+Pin the action to a full commit SHA for reproducible builds. The action accepts `workflow`, space-separated `targets`, `jobs`, `no-cache`, `restore`, `keep-going`, `summary` and `show-logs`. Boolean inputs use `true` or `false`. The `run-id` and `status` outputs identify the recorded run. A failed workflow fails the action step. The summary omits command arguments, environment values and console output, but includes task names and file paths. Review those before sharing.
+
+Set `show-logs: 'true'` to print the tails of failed tasks' saved output in the job log. Each stream is limited to 16 KiB and the combined output to 64 KiB. Logs may contain secrets. Enable this option only when the job log is an appropriate place for that output.
 
 Run history is stored in the checkout's `.runledger` directory. GitHub-hosted runners are ephemeral, so reuse across jobs requires explicitly saving and restoring the state. Only use `pass_env` for variables you intend to expose to tasks.
 

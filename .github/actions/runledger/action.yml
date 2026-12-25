@@ -22,6 +22,9 @@ inputs:
   summary:
     description: Add an English Markdown report to the job summary
     default: 'true'
+  show-logs:
+    description: Print bounded logs for failed tasks, which may contain secrets
+    default: 'false'
 outputs:
   run-id:
     description: Recorded run ID
@@ -47,4 +50,5 @@ runs:
         RUNLEDGER_ACTION_RESTORE: ${{ inputs.restore }}
         RUNLEDGER_ACTION_KEEP_GOING: ${{ inputs.keep-going }}
         RUNLEDGER_ACTION_SUMMARY: ${{ inputs.summary }}
+        RUNLEDGER_ACTION_SHOW_LOGS: ${{ inputs.show-logs }}
       run: python -I -m runledger.github_action

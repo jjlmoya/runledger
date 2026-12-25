@@ -117,6 +117,8 @@ La acción compuesta incluida instala Runledger, ejecuta el flujo y añade un in
 
 La acción acepta `workflow`, `targets`, `jobs`, `no-cache`, `restore`, `keep-going` y `summary`. Devuelve `run-id` y `status`. Un flujo fallido hace fallar el paso. El resumen incluye nombres y rutas, pero omite argumentos, valores de entorno y salida de consola. Los ejecutores alojados son temporales y requieren guardar el estado explícitamente para reutilizarlo entre trabajos.
 
+Con `show-logs: 'true'` se muestran las últimas salidas de las tareas fallidas, hasta 16 KiB por flujo de salida y 64 KiB en total. Los registros pueden contener secretos. Activa esta opción solo si el registro del trabajo puede contener esa información.
+
 ## Definir un flujo
 
 La instalación también puede realizarse con `python -m pip install .` desde el repositorio.

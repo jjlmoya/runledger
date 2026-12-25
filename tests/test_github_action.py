@@ -27,6 +27,7 @@ class GitHubActionTests(unittest.TestCase):
             "RUNLEDGER_ACTION_JOBS": "1", "RUNLEDGER_ACTION_NO_CACHE": "false",
             "RUNLEDGER_ACTION_RESTORE": "false", "RUNLEDGER_ACTION_KEEP_GOING": "false",
             "RUNLEDGER_ACTION_SUMMARY": "true", "GITHUB_OUTPUT": str(self.output),
+            "RUNLEDGER_ACTION_SHOW_LOGS": "false",
             "GITHUB_STEP_SUMMARY": str(self.summary), "PYTHONIOENCODING": "utf-8",
         })
         env.update(overrides)
@@ -59,6 +60,21 @@ class GitHubActionTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 2)
                 self.assertFalse(self.output.exists())
                 self.assertFalse((self.root / ".runledger").exists())
+
+    def test_failed_logs_are_opt_in_bounded_and_disable_workflow_commands(self):
+        script = "print('x' * 20000); print('::error::private-log 😀'); raise SystemExit(2)"
+        self.workflow.write_text(json.dumps({"tasks": {"build": {"argv": [sys.executable, "-c", script]}}}))
+        hidden = self.action()
+        self.assertNotIn("private-log", hidden.stdout)
+        shown = self.action(RUNLEDGER_ACTION_SHOW_LOGS="true")
+        self.assertEqual(shown.returncode, 1)
+        self.assertIn("private-log 😀", shown.stdout)
+        self.assertIn("stdout (tail)", shown.stdout)
+        self.assertLess(len(shown.stdout), 18000)
+        stop = shown.stdout.split("::stop-commands::", 1)[1].splitlines()[0]
+        self.assertIn(f"::{stop}::", shown.stdout)
+        self.assertLess(shown.stdout.index("::stop-commands::"), shown.stdout.index("::error::private-log"))
+        self.assertLess(shown.stdout.index("::error::private-log"), shown.stdout.index(f"::{stop}::"))
 
 
 if __name__ == "__main__":
