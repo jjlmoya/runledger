@@ -67,6 +67,12 @@ Choose a successful fresh run and select a worker count under **Estimate schedul
 
 The estimate depends on past measurements. Actual times can change with machine load and inputs.
 
+## Share a report anyone can open
+
+Download an HTML report from the history panel to share task timings, output fingerprints and the recorded timeline. The file opens in a browser and works offline. Commands, environment values and console logs are excluded.
+
+![Standalone Runledger HTML report with a task timeline and fingerprint table](docs/screenshots/report.jpg)
+
 ## Track performance over time
 
 Load **Historical timings** in the dashboard to see median and p95 durations for the whole workflow, its critical path, and individual tasks. Runledger keeps cached and fresh runs in separate groups so you can compare like with like.

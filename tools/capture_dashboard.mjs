@@ -145,6 +145,13 @@ try {
   const stats = (await client.send("Page.captureScreenshot", {
     format: "jpeg", quality: 90, captureBeyondViewport: true, clip: bounds,
   })).data;
+  const runId = await evaluate("selectedRun");
+  await client.send("Page.navigate", {url: dashboard + "/api/report.html?run=" + runId + "&language=en"});
+  await until(() => evaluate("document.querySelector('h1')?.textContent === 'Runledger execution report'"), "HTML report");
+  await sleep(400);
+  const report = (await client.send("Page.captureScreenshot", {
+    format: "jpeg", quality: 90, captureBeyondViewport: true, clip: {x: 0, y: 0, width: 1422, height: 900, scale: 1},
+  })).data;
   await mkdir(output, {recursive: true});
   await writeFile(join(output, "overview.jpg"), Buffer.from(overview, "base64"));
   await writeFile(join(output, "cache.jpg"), Buffer.from(cache, "base64"));
@@ -152,6 +159,7 @@ try {
   await writeFile(join(output, "estimate.jpg"), Buffer.from(estimate, "base64"));
   await writeFile(join(output, "timings.jpg"), Buffer.from(stats, "base64"));
   await writeFile(join(output, "reproducibility.jpg"), Buffer.from(reproducibility, "base64"));
+  await writeFile(join(output, "report.jpg"), Buffer.from(report, "base64"));
   console.log("Captured dashboard screenshots in " + output);
   console.log("Demo duration: fresh " + freshDuration + ", cached " + cachedDuration);
 } finally {
