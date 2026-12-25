@@ -256,6 +256,12 @@ def inspect_bundle(source: str | Path, *, expected_sha256: str | None = None) ->
     return {**verification, "summary": summary}
 
 
+def report_bundle(source: str | Path, *, expected_sha256: str | None = None) -> dict[str, Any]:
+    """Return the recorded Markdown report after verifying the entire bundle."""
+    verification, _, contents = _read_verified_bundle(source, expected_sha256)
+    return {**verification, "report": contents["report.md"].decode("utf-8")}
+
+
 def unpack_bundle(source: str | Path, destination: str | Path, *, expected_sha256: str | None = None,
                   preserve_modes: bool = False) -> dict[str, Any]:
     """Verify a bundle and write only its output files into a new directory."""

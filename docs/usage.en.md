@@ -392,6 +392,14 @@ runledger bundle diff before.zip after.zip --before-sha256 BEFORE_DIGEST --after
 
 Each digest is optional. A mismatch or malformed digest returns exit code 1. Obtain the expected values through a trusted channel.
 
+To read the original Markdown report without extracting the archive or accessing the project, run
+
+```sh
+runledger bundle report run.zip --sha256 DIGEST
+```
+
+The command verifies the entire bundle before writing the recorded report to standard output. Add `--json` for the report and verification metadata in a JSON object. The report retains the language chosen at export.
+
 Verification works without the project and without extracting the ZIP. It checks hashes, structure and journal consistency. Packages allow up to 16 MiB per file and 64 MiB in total. The destination must be a new file. Hashes detect accidental changes and do not establish who created the package.
 
 ## Cancel a running workflow

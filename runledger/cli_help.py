@@ -33,6 +33,7 @@ _ENGLISH = {
     "Verificar un paquete sin extraerlo": "Verify a bundle without extracting it",
     "Archivo ZIP": "ZIP file",
     "Consultar el resumen de un paquete verificado": "Inspect a verified bundle summary",
+    "Leer el informe de un paquete verificado": "Read a verified bundle's report",
     "Comparar dos paquetes verificados": "Compare two verified bundles",
     "Paquete anterior": "Earlier bundle",
     "Paquete posterior": "Later bundle",

@@ -10,7 +10,7 @@ import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
-from runledger.bundle import export_bundle, inspect_bundle, unpack_bundle, verify_bundle
+from runledger.bundle import export_bundle, inspect_bundle, report_bundle, unpack_bundle, verify_bundle
 from runledger.compare import compare_bundles
 from runledger.engine import run_workflow
 from runledger.model import WorkflowError, load_workflow
@@ -243,6 +243,31 @@ class BundleTests(unittest.TestCase):
         self.assertEqual(cli.returncode, 1)
         self.assertEqual(json.loads(cli.stdout)["status"], "invalid")
         self.assertEqual(cli.stderr, b"")
+
+    def test_report_reads_verified_markdown_without_extracting(self):
+        archive, changed = self.root / "report.zip", self.root / "changed.zip"
+        exported = export_bundle(self.record["id"], archive, self.root, language="en")
+        with zipfile.ZipFile(archive) as source:
+            expected = source.read("report.md")
+        (self.root / ".runledger").rename(self.root / "hidden")
+        result = report_bundle(archive, expected_sha256=exported["sha256"])
+        self.assertEqual(result["report"].encode(), expected)
+        cli = subprocess.run([sys.executable, "-m", "runledger", "bundle", "report", str(archive),
+                              "--sha256", exported["sha256"]], capture_output=True, timeout=10)
+        self.assertEqual((cli.returncode, cli.stdout, cli.stderr), (0, expected, b""))
+        cli_json = subprocess.run([sys.executable, "-m", "runledger", "bundle", "report", str(archive), "--json"],
+                                  capture_output=True, timeout=10, check=True)
+        self.assertEqual(json.loads(cli_json.stdout), result)
+        self.rewrite(archive, changed, {"report.md": b"edited report\n"}, update_manifest=True)
+        with self.assertRaises(WorkflowError):
+            report_bundle(changed, expected_sha256=exported["sha256"])
+        bad = subprocess.run([sys.executable, "-m", "runledger", "bundle", "report", str(changed),
+                              "--sha256", exported["sha256"], "--json"], capture_output=True, timeout=10)
+        self.assertEqual((bad.returncode, bad.stderr), (1, b""))
+        self.assertEqual(json.loads(bad.stdout)["status"], "invalid")
+        self.rewrite(archive, changed, {"report.md": b"\xff"}, update_manifest=True)
+        with self.assertRaises(WorkflowError):
+            report_bundle(changed)
 
     def test_inspection_and_comparison_check_trusted_archive_digests(self):
         original, changed = self.root / "original.zip", self.root / "changed.zip"

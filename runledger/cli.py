@@ -12,7 +12,7 @@ from importlib.resources import files
 from . import __version__
 from .audit import audit_state
 from .attempts import display_attempts
-from .bundle import export_bundle, inspect_bundle, unpack_bundle, verify_bundle
+from .bundle import export_bundle, inspect_bundle, report_bundle, unpack_bundle, verify_bundle
 from .cache import validate_forced_tasks
 from .compare import compare_bundles, compare_runs
 from .control import cancel_run
@@ -67,6 +67,10 @@ def _parser() -> argparse.ArgumentParser:
     inspect.add_argument("source", help=help_text("Archivo ZIP"))
     inspect.add_argument("--sha256", help=help_text("Comprobar la huella SHA-256 esperada del paquete"))
     inspect.add_argument("--json", action="store_true")
+    report = bundles.add_parser("report", help=help_text("Leer el informe de un paquete verificado"))
+    report.add_argument("source", help=help_text("Archivo ZIP"))
+    report.add_argument("--sha256", help=help_text("Comprobar la huella SHA-256 esperada del paquete"))
+    report.add_argument("--json", action="store_true")
     unpack = bundles.add_parser("unpack", help=help_text("Extraer artefactos verificados en un directorio nuevo"))
     unpack.add_argument("source", help=help_text("Archivo ZIP"))
     unpack.add_argument("destination", help=help_text("Directorio de destino nuevo"))
@@ -260,6 +264,20 @@ def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
         if args.command == "bundle":
+            if args.bundle_command == "report":
+                try:
+                    result = report_bundle(args.source, expected_sha256=args.sha256)
+                except WorkflowError as exc:
+                    if args.json:
+                        _json({"status": "invalid", "error": str(exc)})
+                    else:
+                        print(f"Paquete no válido: {exc}", file=sys.stderr)
+                    return 1
+                if args.json:
+                    _json(result)
+                else:
+                    write_bytes(result["report"].encode("utf-8"))
+                return 0
             if args.bundle_command == "unpack":
                 result = unpack_bundle(args.source, args.destination, expected_sha256=args.sha256,
                                        preserve_modes=args.preserve_modes)

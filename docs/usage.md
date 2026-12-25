@@ -366,6 +366,14 @@ runledger bundle diff antes.zip despues.zip --before-sha256 HUELLA_ANTES --after
 
 Cada huella es opcional. Una huella incorrecta o mal formada devuelve el código de salida 1.
 
+Para leer el informe Markdown original sin extraer el archivo ni acceder al proyecto, ejecuta
+
+```sh
+runledger bundle report ejecucion.zip --sha256 HUELLA
+```
+
+El comando verifica el paquete completo antes de escribir el informe en la salida estándar. Añade `--json` para obtener el informe y los metadatos de verificación en un objeto JSON. El informe conserva el idioma elegido al exportar.
+
 La verificación funciona sin el proyecto y sin extraer el ZIP. Comprueba las huellas, la estructura y la coherencia del historial. Los paquetes admiten hasta 16 MiB por archivo y 64 MiB en total. El destino debe ser un archivo nuevo. Las huellas detectan cambios accidentales y no acreditan quién creó el paquete.
 
 ## Cancelar una ejecución activa
