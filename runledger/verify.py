@@ -7,8 +7,9 @@ import re
 from typing import Any
 
 from .fingerprint import digest_file
-from .model import Workflow, WorkflowError
+from .model import Workflow, WorkflowError, load_workflow
 from .patterns import expand_patterns, valid_pattern
+from .reproducibility import check_reproducibility
 from .storage import declared_outputs_match, show_run
 
 
@@ -32,9 +33,18 @@ def _check_file(workflow: Workflow, task: str, name: str, expected: str,
     return item
 
 
-def verify_run(identifier: str, root: str | Path = ".", *, inputs: bool = False) -> dict[str, Any]:
+def verify_run(identifier: str, root: str | Path = ".", *, inputs: bool = False,
+               workflow_file: str | Path | None = None) -> dict[str, Any]:
     record = show_run(identifier, root)
     workflow = Workflow(Path(root).resolve(), {})
+    reproducibility = None
+    if workflow_file is not None:
+        current = load_workflow(workflow_file)
+        if current.root != workflow.root:
+            raise WorkflowError("El flujo debe estar en el directorio raíz de la ejecución")
+        inputs = True
+        reproducibility = (check_reproducibility(record, current) if record["status"] == "succeeded" else
+                           {"status": "unverifiable", "reason": "incomplete_run", "tasks": []})
     files = []
     input_files = []
     unavailable = []
@@ -96,15 +106,18 @@ def verify_run(identifier: str, root: str | Path = ".", *, inputs: bool = False)
         status = "incomplete"
     elif record_issues:
         status = "unverifiable"
-    elif glob_changes or any(item["status"] != "match" for item in files + input_files):
+    elif (glob_changes or any(item["status"] != "match" for item in files + input_files)
+          or (reproducibility and reproducibility["status"] == "changed")):
         status = "changed"
-    elif unavailable:
+    elif unavailable or (reproducibility and reproducibility["status"] == "unverifiable"):
         status = "unverifiable"
     elif not files:
         status = "no_outputs"
     else:
         status = "verified"
     result = {"run_id": record["id"], "status": status, "files": files}
+    if reproducibility is not None:
+        result["reproducibility"] = reproducibility
     if record_issues:
         result["record_issues"] = record_issues
     if inputs:

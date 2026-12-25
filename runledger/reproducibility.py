@@ -1,0 +1,65 @@
+"""Check whether a recorded run still has the same execution fingerprint."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+from .fingerprint import digest_json, snapshot_provenance, task_environment, task_snapshot
+from .model import Workflow, WorkflowError
+
+
+def check_reproducibility(record: dict[str, Any], workflow: Workflow) -> dict[str, Any]:
+    """Compare current definitions and environment using recorded dependency results.
+
+    No commands are executed. A changed dependency invalidates its consumers even
+    when the recorded output happens to remain on disk.
+    """
+    planned = record.get("planned_tasks")
+    targets = record.get("targets")
+    if (not isinstance(planned, list) or not planned or any(not isinstance(n, str) for n in planned)
+            or len(set(planned)) != len(planned) or not isinstance(targets, list)
+            or any(not isinstance(n, str) for n in targets)):
+        return {"status": "unverifiable", "reason": "missing_plan", "tasks": []}
+    try:
+        current_plan = workflow.plan(targets or None)
+    except WorkflowError:
+        return {"status": "changed", "reason": "plan_changed", "tasks": []}
+    if current_plan != planned:
+        return {"status": "changed", "reason": "plan_changed", "tasks": [], "current_plan": current_plan}
+    recorded = {task["name"]: task for task in record["tasks"]}
+    checks = []
+    accepted: dict[str, dict[str, Any]] = {}
+    changed = set()
+    for name in planned:
+        task = workflow.tasks[name]
+        previous = recorded.get(name)
+        check: dict[str, Any] = {"name": name}
+        checks.append(check)
+        if any(dep in changed for dep in task.depends_on):
+            check.update(status="changed", reason="dependency_changed")
+            changed.add(name)
+            continue
+        if (previous is None or previous.get("status") not in ("succeeded", "cached", "restored", "resumed")
+                or not isinstance(previous.get("fingerprint"), str)
+                or not isinstance(previous.get("provenance"), dict)
+                or any(dep not in accepted for dep in task.depends_on)):
+            check.update(status="unverifiable", reason="missing_recorded_result")
+            continue
+        try:
+            snapshot = task_snapshot(workflow, task, accepted, task_environment(task))
+            current = snapshot_provenance(task, snapshot)
+            if digest_json(snapshot) == previous["fingerprint"]:
+                check.update(status="match")
+                accepted[name] = previous
+                continue
+            old = previous["provenance"]
+            fields = sorted({"environment" if key.startswith("environment_") else key
+                             for key in old.keys() | current.keys() if old.get(key) != current.get(key)})
+            check.update(status="changed", reason="fingerprint_changed", fields=fields or ["fingerprint"])
+            changed.add(name)
+        except (OSError, WorkflowError, KeyError):
+            check.update(status="unverifiable", reason="snapshot_unavailable")
+    status = ("changed" if changed else "unverifiable" if any(c["status"] == "unverifiable" for c in checks)
+              else "verified")
+    return {"status": status, "tasks": checks}

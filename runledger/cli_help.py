@@ -77,6 +77,7 @@ _ENGLISH = {
     "Identificador de la segunda ejecución": "Second run ID",
     "Exportar la comparación en Markdown": "Export the comparison as Markdown",
     "Comprobar también las entradas registradas": "Also check recorded inputs",
+    "Comprobar también el flujo y el entorno actuales": "Also check the current workflow and environment",
     "Seleccionar tareas afectadas por esta ruta; se puede repetir": "Select tasks affected by this path; repeat as needed",
     "Seleccionar tareas según cambios locales de Git": "Select tasks affected by local Git changes",
     "Seleccionar tareas según cambios respecto a una referencia Git": "Select tasks affected by changes since a Git reference",

@@ -28,6 +28,7 @@ On each run, it checks the declared inputs and outputs. For cache-enabled tasks,
 - **Pick up where you left off.** Inspect stdout and stderr in the dashboard or terminal, resume verified tasks, and restore saved artifacts.
 - **Stop a running workflow safely.** Request cancellation from another terminal and resume completed tasks later.
 - **Understand each decision.** Compare runs, verify current files, audit history, and export Markdown reports.
+- **Check reproducibility before rerunning.** Verify the current workflow, environment and files against a saved run without executing commands.
 - **Find the slowest dependency chain.** The dashboard highlights the critical path and shows its measured duration.
 - **See the impact of a change.** Use `impact --git` to see which tasks depend on local changes, or `run --git` to execute the affected tasks.
 - **Keep a workflow running during development.** Use `watch` to rerun affected tasks when declared source files change.

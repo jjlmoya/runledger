@@ -118,6 +118,8 @@ Para resumir el historial usa `python -m runledger stats --root DIRECTORIO --lim
 
 Añade `--inputs` para comprobar también las entradas de cada tarea frente a sus huellas y permisos registrados. Por ejemplo, `python -m runledger verify ID --root examples/basic --inputs --json` devuelve las comprobaciones separadas en `files` y `inputs`. Si faltan datos de entradas en un registro antiguo, el estado será `unverifiable` y `unavailable_inputs` indicará las tareas afectadas.
 
+Para comprobar la reproducibilidad, pasa `--workflow examples/basic/workflow.json` junto a `--root examples/basic`. Se comprueban también las entradas, el plan seleccionado, los comandos, las huellas de los ejecutables y el entorno actual frente al registro. Los cambios en una dependencia invalidan sus consumidores. El resultado `reproducibility` indica los campos afectados sin mostrar valores del entorno ni argumentos de comandos. No se ejecutan tareas. La comprobación se limita al proyecto y entorno locales y no garantiza resultados idénticos de servicios externos.
+
 Una ejecución correcta con metadatos incoherentes de tareas, plan o salidas declaradas también se marca como `unverifiable`. El campo JSON `record_issues` identifica las incoherencias. Usa `audit` para comprobar el historial completo.
 
 Para instalar el comando en un entorno virtual

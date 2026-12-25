@@ -1,0 +1,106 @@
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from runledger.engine import run_workflow
+from runledger.model import WorkflowError, load_workflow
+from runledger.storage import write_json
+from runledger.verify import verify_run
+
+
+class ReproducibilityTests(unittest.TestCase):
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.root = Path(scratch.name).resolve()
+        self.manifest = self.root / "workflow.json"
+        self.tasks = {
+            "build": {"argv": [sys.executable, "-c", "open('out','w').write('ok')"],
+                      "inputs": ["source"], "outputs": ["out"], "pass_env": ["RUNLEDGER_TEST_SECRET"]},
+            "report": {"argv": [sys.executable, "-c", "open('report','w').write('ok')"],
+                       "depends_on": ["build"], "inputs": ["out"], "outputs": ["report"]},
+        }
+        (self.root / "source").write_text("input")
+        self.write_manifest()
+        env = patch.dict(os.environ, {"RUNLEDGER_TEST_SECRET": "secret-before"})
+        env.start()
+        self.addCleanup(env.stop)
+        self.run = run_workflow(load_workflow(self.manifest))
+
+    def write_manifest(self):
+        self.manifest.write_text(json.dumps({"tasks": self.tasks}))
+
+    def verify(self):
+        return verify_run(self.run["id"], self.root, workflow_file=self.manifest)
+
+    def test_matches_and_cli_does_not_execute(self):
+        result = self.verify()
+        self.assertEqual(result["status"], "verified")
+        self.assertEqual([t["status"] for t in result["reproducibility"]["tasks"]], ["match", "match"])
+        (self.root / "out").write_text("unchanged by verification")
+        cli = subprocess.run([sys.executable, "-m", "runledger", "verify", self.run["id"], "--root", str(self.root),
+                              "--workflow", str(self.manifest), "--json"], capture_output=True, timeout=10)
+        self.assertEqual(cli.returncode, 1)
+        self.assertEqual(json.loads(cli.stdout)["status"], "changed")
+        self.assertEqual((self.root / "out").read_text(), "unchanged by verification")
+
+    def test_changed_command_invalidates_downstream_without_running_it(self):
+        self.tasks["build"]["argv"][-1] = "raise Exception('must not execute')"
+        self.write_manifest()
+        result = self.verify()
+        checks = result["reproducibility"]["tasks"]
+        self.assertEqual(result["status"], "changed")
+        self.assertIn("argv", checks[0]["fields"])
+        self.assertEqual(checks[1]["reason"], "dependency_changed")
+
+    def test_environment_changes_do_not_disclose_values(self):
+        with patch.dict(os.environ, {"RUNLEDGER_TEST_SECRET": "secret-after"}):
+            result = self.verify()
+        self.assertEqual(result["status"], "changed")
+        self.assertIn("environment", result["reproducibility"]["tasks"][0]["fields"])
+        self.assertNotIn("secret-after", json.dumps(result))
+        self.assertNotIn("secret-before", json.dumps(result))
+        with patch.dict(os.environ, {}, clear=True):
+            result = self.verify()
+        self.assertEqual(result["status"], "unverifiable")
+
+    def test_plan_changes_and_legacy_records(self):
+        self.tasks["extra"] = {"argv": [sys.executable, "-c", "pass"]}
+        self.write_manifest()
+        self.assertEqual(self.verify()["reproducibility"]["reason"], "plan_changed")
+        del self.tasks["extra"]
+        self.write_manifest()
+        del self.run["planned_tasks"]
+        write_json(self.root / ".runledger" / "runs" / self.run["id"] / "record.json", self.run)
+        self.assertEqual(self.verify()["status"], "unverifiable")
+
+    def test_targeted_run_ignores_unrelated_tasks(self):
+        run = run_workflow(load_workflow(self.manifest), ["build"])
+        self.tasks["extra"] = {"argv": [sys.executable, "-c", "pass"]}
+        self.write_manifest()
+        result = verify_run(run["id"], self.root, workflow_file=self.manifest)
+        self.assertEqual(result["status"], "verified")
+        self.assertEqual([task["name"] for task in result["reproducibility"]["tasks"]], ["build"])
+
+    def test_missing_input_cannot_be_verified(self):
+        (self.root / "source").unlink()
+        result = self.verify()
+        self.assertEqual(result["status"], "changed")
+        self.assertEqual(result["reproducibility"]["tasks"][0]["status"], "unverifiable")
+
+    def test_rejects_workflow_from_another_root(self):
+        other = self.root / "other"
+        other.mkdir()
+        manifest = other / "workflow.json"
+        manifest.write_text(self.manifest.read_text())
+        with self.assertRaises(WorkflowError):
+            verify_run(self.run["id"], self.root, workflow_file=manifest)
+
+
+if __name__ == "__main__":
+    unittest.main()

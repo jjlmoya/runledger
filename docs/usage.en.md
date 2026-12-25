@@ -120,6 +120,8 @@ For a historical view, use `python -m runledger stats --root PROJECT_DIR --limit
 
 Add `--inputs` to check each task's inputs against their recorded fingerprints and permissions. For example, `python -m runledger verify ID --root examples/basic --inputs --json` returns separate `files` and `inputs` checks. If an older record lacks input data, the status is `unverifiable` and `unavailable_inputs` lists the affected tasks.
 
+For a fuller reproducibility check, pass `--workflow examples/basic/workflow.json` alongside `--root examples/basic`. This also checks inputs, the selected task plan, commands, executable fingerprints and the current task environment against the recorded run. Changed dependencies invalidate their consumers. The `reproducibility` result lists affected fields without printing environment values or command arguments. No tasks are executed. This check is local to the original project and environment and cannot guarantee identical results from external services.
+
 A successful run with inconsistent task, plan or declared-output metadata is also `unverifiable`. The JSON `record_issues` field identifies the inconsistencies. Use `audit` to check the wider ledger.
 
 To install the command in your virtual environment, run

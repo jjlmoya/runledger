@@ -60,6 +60,7 @@ Las prioridades pueden cambiar cuando las pruebas o el uso del ejemplo revelen u
 - [x] Comprobar huellas SHA-256 de confianza al inspeccionar y comparar paquetes portátiles.
 - [x] Leer el informe Markdown de un paquete verificado sin extraerlo.
 - [x] Filtrar y paginar el historial por estado y tarea desde la terminal.
+- [x] Comprobar la reproducibilidad de una ejecución frente al flujo y entorno actuales sin ejecutar tareas.
 
 ## Criterios
 

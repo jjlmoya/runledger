@@ -244,6 +244,7 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--root", default=".", help=help_text("Directorio del proyecto"))
     sub.add_argument("--json", action="store_true")
     sub.add_argument("--inputs", action="store_true", help=help_text("Comprobar también las entradas registradas"))
+    sub.add_argument("--workflow", metavar="PATH", help=help_text("Comprobar también el flujo y el entorno actuales"))
     return parser
 
 
@@ -754,7 +755,7 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"  {task['name']}: {task['change']}" + (f" ({fields})" if fields else ""))
             return 0
         if args.command == "verify":
-            result = verify_run(args.id, args.root, inputs=args.inputs)
+            result = verify_run(args.id, args.root, inputs=args.inputs, workflow_file=args.workflow)
             if args.json:
                 _json(result)
             else:
@@ -767,6 +768,11 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"  Entradas de {name}: sin datos suficientes")
                 for issue in result.get("record_issues", []):
                     print(f"  Registro: {issue['code']}" + (f" ({issue['task']})" if "task" in issue else ""))
+                if "reproducibility" in result:
+                    check = result["reproducibility"]
+                    print(f"  Reproducibilidad: {check['status']}" + (f" ({check['reason']})" if "reason" in check else ""))
+                    for task in check["tasks"]:
+                        print(f"    {task['name']}: {task['status']}" + (f" ({task['reason']})" if "reason" in task else ""))
             return 0 if result["status"] == "verified" else 1
         _json(show_run(args.id, args.root))
         return 0
