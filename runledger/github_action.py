@@ -73,6 +73,9 @@ def main() -> int:
         targets = os.environ.get("RUNLEDGER_ACTION_TARGETS", "").split()
         if any(not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", target) for target in targets):
             raise ValueError("targets must be valid task names")
+        force = os.environ.get("RUNLEDGER_ACTION_FORCE", "").split()
+        if any(not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", name) for name in force):
+            raise ValueError("force must contain valid task names")
         jobs_text = os.environ.get("RUNLEDGER_ACTION_JOBS", "1")
         if not re.fullmatch(r"[0-9]+", jobs_text) or int(jobs_text) < 1:
             raise ValueError("jobs must be positive")
@@ -98,6 +101,8 @@ def main() -> int:
                 raise ValueError("bundle-path must name a new file in an existing directory")
         if no_cache and restore:
             raise ValueError("no-cache and restore cannot be combined")
+        if no_cache and force:
+            raise ValueError("no-cache and force cannot be combined")
         args = [sys.executable, *(["-I"] if sys.flags.isolated else []),
                 "-m", "runledger", "run", str(path), *targets, "--json", "--jobs", str(jobs)]
         if base:
@@ -108,6 +113,8 @@ def main() -> int:
             args.append("--restore")
         if keep_going:
             args.append("--keep-going")
+        for name in force:
+            args.append("--force=" + name)
         process = subprocess.run(args, capture_output=True, encoding="utf-8", check=False)
         try:
             result = json.loads(process.stdout)

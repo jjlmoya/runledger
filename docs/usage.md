@@ -139,6 +139,8 @@ La acción compuesta incluida instala Runledger, ejecuta el flujo y añade un in
 
 La acción acepta `workflow`, `targets`, `jobs`, `no-cache`, `restore`, `keep-going` y `summary`. Devuelve `run-id` y `status`. Un flujo fallido hace fallar el paso. El resumen incluye nombres y rutas, pero omite argumentos, valores de entorno y salida de consola. Los ejecutores alojados son temporales y requieren guardar el estado explícitamente para reutilizarlo entre trabajos.
 
+Indica en `force` nombres de tareas separados por espacios para repetirlas y conservar otros resultados válidos de la caché. Las tareas deben pertenecer al plan seleccionado. `force` no se puede combinar con `no-cache`.
+
 Con `show-logs: 'true'` se muestran las últimas salidas de las tareas fallidas, hasta 16 KiB por flujo de salida y 64 KiB en total. Los registros pueden contener secretos. Activa esta opción solo si el registro del trabajo puede contener esa información.
 
 Indica `bundle-path` con una ruta ZIP nueva en un directorio existente para exportar evidencia portátil, incluso si falla la ejecución. La salida `bundle-path` contiene la ruta absoluta cuando se exporta correctamente. El paquete omite los registros de consola. Para conservarlo, usa un paso de carga de artefactos con `if: always() && steps.ledger.outputs.bundle-path != ''`. Una ejecución omitida no genera paquete. Nunca se sobrescriben archivos existentes.

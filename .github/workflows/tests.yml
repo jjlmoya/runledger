@@ -58,6 +58,17 @@ jobs:
           test "$RUN_STATUS" = succeeded
           [[ "$RUN_ID" =~ ^[0-9a-f]{32}$ ]]
           python -m runledger bundle verify "$BUNDLE_PATH" --sha256 "$BUNDLE_SHA256"
+      - uses: ./.github/actions/runledger
+        id: forced
+        with:
+          workflow: examples/basic/workflow.json
+          targets: report
+          force: summarize
+      - name: Check selective execution
+        env:
+          RUN_ID: ${{ steps.forced.outputs.run-id }}
+        run: |
+          python -c 'import os; from runledger.storage import show_run; r = show_run(os.environ["RUN_ID"], "examples/basic"); assert r["options"]["force"] == ["summarize"]; assert r["tasks"][0]["cache"]["reason"] == "forced"'
   test:
     runs-on: ${{ matrix.os == 'macos' && (inputs.macos_runner || 'macos-15-intel') || matrix.os }}
     strategy:

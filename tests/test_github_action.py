@@ -8,6 +8,8 @@ import unittest
 import zipfile
 from pathlib import Path
 
+from runledger.storage import show_run
+
 
 class GitHubActionTests(unittest.TestCase):
     def setUp(self):
@@ -31,6 +33,7 @@ class GitHubActionTests(unittest.TestCase):
             "RUNLEDGER_ACTION_SUMMARY": "true", "GITHUB_OUTPUT": str(self.output),
             "RUNLEDGER_ACTION_SHOW_LOGS": "false",
             "RUNLEDGER_ACTION_BUNDLE_PATH": "",
+            "RUNLEDGER_ACTION_FORCE": "",
             "RUNLEDGER_ACTION_REVIEW_WORKFLOW": "false",
             "GITHUB_STEP_SUMMARY": str(self.summary), "PYTHONIOENCODING": "utf-8",
         })
@@ -79,8 +82,26 @@ class GitHubActionTests(unittest.TestCase):
         self.assertIn(f"bundle-path={bundle}", self.output.read_text())
         self.assertIn(f"bundle-sha256={hashlib.sha256(bundle.read_bytes()).hexdigest()}\n", self.output.read_text())
 
+    def test_force_reruns_only_named_tasks(self):
+        self.workflow.write_text(json.dumps({"tasks": {
+            "build": {"argv": [sys.executable, "-c", "open('out','w').write('ok')"], "outputs": ["out"], "cache": True},
+            "other": {"argv": [sys.executable, "-c", "open('report','w').write('ok')"], "depends_on": ["build"],
+                      "outputs": ["report"], "cache": True},
+        }}), encoding="utf-8")
+        self.assertEqual(self.action(RUNLEDGER_ACTION_TARGETS="other").returncode, 0)
+        self.output.unlink()
+        result = self.action(RUNLEDGER_ACTION_TARGETS="other", RUNLEDGER_ACTION_FORCE="build")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        run_id = dict(line.split("=", 1) for line in self.output.read_text().splitlines())["run-id"]
+        record = show_run(run_id, self.root)
+        self.assertEqual(record["options"]["force"], ["build"])
+        self.assertEqual(record["tasks"][0]["cache"]["reason"], "forced")
+        self.assertEqual([task["status"] for task in record["tasks"]], ["succeeded", "cached"])
+
     def test_invalid_inputs_do_not_execute(self):
         for options in ({"RUNLEDGER_ACTION_JOBS": "0"}, {"RUNLEDGER_ACTION_TARGETS": "build;echo"},
+                        {"RUNLEDGER_ACTION_FORCE": "build;echo"},
+                        {"RUNLEDGER_ACTION_FORCE": "build", "RUNLEDGER_ACTION_NO_CACHE": "true"},
                         {"RUNLEDGER_ACTION_NO_CACHE": "true", "RUNLEDGER_ACTION_RESTORE": "true"},
                         {"RUNLEDGER_ACTION_SUMMARY": "yes"}):
             with self.subTest(options=options):
