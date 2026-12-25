@@ -130,6 +130,8 @@ tr.selected { background: #f2f8f0; }
 .compare-form button:disabled { opacity: .55; cursor: default; }
 .compare-result:not(:empty) { margin-top: 18px; }
 .compare-summary { font-size: 15px; font-weight: 650; margin-bottom: 10px; }
+.timing-deltas { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.timing-deltas span { background: #eaf3e7; color: #355b42; border-radius: 8px; padding: 6px 9px; font-size: 12px; }
 .compare-result .table-wrap { margin-top: 12px; }
 .compare-table { white-space: normal; }
 .compare-table td { vertical-align: top; }

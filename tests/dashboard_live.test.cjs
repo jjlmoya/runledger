@@ -93,6 +93,31 @@ test("critical path is shown and highlights only its tasks", () => {
   assert.equal(f.element("critical-path").hidden, true);
 });
 
+test("comparison displays measured timing changes and omits unavailable deltas", () => {
+  const f = fixture();
+  class Element {
+    constructor() {this.childNodes = []; this.textContent = "";}
+    append(...items) {this.childNodes.push(...items);}
+    replaceChildren(...items) {this.childNodes = items;}
+  }
+  f.document.createElement = () => new Element();
+  f.document.createTextNode = (text) => text;
+  const target = new Element();
+  f.context.target = target;
+  f.element("compare-result").replaceChildren = (...items) => target.replaceChildren(...items);
+  f.element("compare-result").append = (...items) => target.append(...items);
+  f.evaluate(`renderComparison({before: "a", after: "b", workflow: {available: true}, run_fields: [],
+    tasks: [{name: "build", change: "unchanged", fields: [], paths: {}}],
+    timing: {wall_delta_seconds: 1.5, critical_path_delta_seconds: null,
+      tasks: [{name: "build", delta_seconds: -0.2}]}})`);
+  const summary = target.childNodes.find((item) => item.className === "timing-deltas");
+  assert.equal(summary.childNodes.length, 1);
+  assert.match(summary.childNodes[0].textContent, /Wall time change · \+1.50 s/);
+  const wrap = target.childNodes.find((item) => item.className === "table-wrap");
+  const table = wrap.childNodes[0], row = table.childNodes[1].childNodes[0];
+  assert.match(row.childNodes[4].childNodes[0].textContent, /Duration change · −200 ms/);
+});
+
 test("live logs preserve scroll position and follow the end only when already there", async () => {
   const f = fixture();
   class Element {

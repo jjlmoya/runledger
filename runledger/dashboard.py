@@ -25,7 +25,7 @@ from .attempts import display_attempts
 from .model import Workflow, WorkflowError, load_workflow
 from .report import render_comparison
 from .storage import history, storage_path
-from .timing import analyze_timing
+from .timing import analyze_timing, run_timing
 from .verify import verify_run
 
 _MAX_DASHBOARD_LOG_BYTES = 64 * 1024
@@ -293,6 +293,12 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 markdown = render_comparison(result, language=query.get("language", ["es"])[0])
                 self.send_body(HTTPStatus.OK, markdown.encode("utf-8"), "text/markdown; charset=utf-8")
             else:
+                try:
+                    result["timing"] = run_timing(
+                        result["after"], self.server.root, baseline=result["before"]
+                    )["comparison"]
+                except (WorkflowError, OSError):
+                    result["timing"] = None
                 self.send_json(HTTPStatus.OK, result)
             return
         assets = {"/": ("index.html", "text/html; charset=utf-8"),

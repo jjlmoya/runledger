@@ -219,7 +219,10 @@ const translations = {
   "Ejecución completada y guardada en el historial.": "Run completed and saved to history.",
   "tiempo límite total": "total timeout", "recursos": "resources",
   "Ejecutando…": "Running…",
-  "Ruta crítica": "Critical path"
+  "Ruta crítica": "Critical path",
+  "Cambio de tiempo total": "Wall time change",
+  "Cambio de ruta crítica": "Critical path change",
+  "Cambio de duración": "Duration change"
 };
 
 let locale = "en";
@@ -646,6 +649,18 @@ function renderComparison(result) {
     target.append(element("p", "log-note", tr("Datos de ejecución que cambiaron ") +
       result.run_fields.map((field) => tr(fieldLabels[field] || field)).join(", ")));
   }
+  const timing = result.timing;
+  const timings = new Map((timing?.tasks || []).map((task) => [task.name, task]));
+  const deltaLabel = (seconds) => seconds === null || seconds === undefined ? "—"
+    : (seconds > 0 ? "+" : seconds < 0 ? "−" : "") + duration(Math.abs(seconds));
+  if (timing) {
+    const summary = element("div", "timing-deltas");
+    for (const [label, delta] of [["Cambio de tiempo total", timing.wall_delta_seconds],
+      ["Cambio de ruta crítica", timing.critical_path_delta_seconds]]) {
+      if (delta !== null) summary.append(element("span", "", tr(label) + " · " + deltaLabel(delta)));
+    }
+    if (summary.childNodes.length) target.append(summary);
+  }
   const wrap = element("div", "table-wrap");
   const table = element("table", "compare-table");
   const head = element("thead"), headings = element("tr");
@@ -667,6 +682,10 @@ function renderComparison(result) {
     }
     if (task.provenance_unavailable) {
       detail.append(element("div", "compare-paths", tr("Procedencia incompleta")));
+    }
+    const delta = timings.get(task.name)?.delta_seconds;
+    if (delta !== null && delta !== undefined) {
+      detail.append(element("div", "compare-paths", tr("Cambio de duración") + " · " + deltaLabel(delta)));
     }
     row.append(element("td", "compare-task", task.name),
       element("td", "", tr(changeLabels[task.change] || task.change)), before, after, detail);

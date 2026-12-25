@@ -387,6 +387,8 @@ In the dashboard, **Change impact** accepts paths or detects changes with Git. I
 
 To share a comparison, add `--markdown` or choose **Download comparison as Markdown** in the dashboard after comparing. The report includes changed paths and fields and omits command and environment values.
 
+The dashboard comparison also shows wall-time and critical-path changes when available, plus duration changes for matching tasks. Positive values indicate a longer later run. Use `timing --baseline` for the full timing comparison in JSON.
+
 ```sh
 python -m runledger diff BEFORE_ID AFTER_ID --root PROJECT_DIR --markdown > comparison.md
 ```

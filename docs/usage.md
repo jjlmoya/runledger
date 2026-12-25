@@ -364,6 +364,8 @@ En un proyecto configurado también puedes comparar con una referencia Git desde
 
 Para compartir la comparación, añade `--markdown` o pulsa **Descargar comparación en Markdown** en el panel después de comparar. El informe incluye rutas y campos modificados, y omite los valores de comandos y variables de entorno.
 
+El panel también muestra las diferencias de tiempo total, ruta crítica y duración de las tareas coincidentes cuando hay datos. Los valores positivos indican que la ejecución posterior tardó más.
+
 ```sh
 python -m runledger diff ID_ANTERIOR ID_NUEVO --root DIRECTORIO --markdown > comparacion.md
 ```

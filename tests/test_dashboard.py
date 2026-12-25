@@ -368,6 +368,9 @@ class ProjectDashboardTests(unittest.TestCase):
         self.assertEqual(result["tasks"][0]["paths"]["inputs"], ["source"])
         self.assertNotIn("secret-before", json.dumps(result))
         self.assertNotIn("secret-after", json.dumps(result))
+        self.assertEqual(result["timing"]["baseline_id"], first["id"])
+        self.assertTrue(result["timing"]["baseline_complete"])
+        self.assertIsNotNone(result["timing"]["tasks"][0]["delta_seconds"])
         connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=10)
         try:
             connection.request("GET", "/api/diff.md?" + query)
