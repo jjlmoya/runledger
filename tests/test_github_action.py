@@ -62,7 +62,9 @@ class GitHubActionTests(unittest.TestCase):
                 self.assertFalse((self.root / ".runledger").exists())
 
     def test_failed_logs_are_opt_in_bounded_and_disable_workflow_commands(self):
-        script = "print('x' * 20000); print('::error::private-log 😀'); raise SystemExit(2)"
+        script = ("import sys; print('x' * 20000, flush=True); "
+                  "sys.stdout.buffer.write(('::error::private-log ' + chr(0x1f600) + chr(10)).encode('utf-8')); "
+                  "raise SystemExit(2)")
         self.workflow.write_text(json.dumps({"tasks": {"build": {"argv": [sys.executable, "-c", script]}}}))
         hidden = self.action()
         self.assertNotIn("private-log", hidden.stdout)

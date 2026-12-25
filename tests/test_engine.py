@@ -208,11 +208,11 @@ class EngineTests(unittest.TestCase):
         self.assertIn("inputs", task["snapshot_changes"])
 
     def test_retry_can_recover_from_timeout(self):
-        script = ("from pathlib import Path; import time; p=Path('started'); "
-                  "first=not p.exists(); p.touch(); time.sleep(5) if first else None")
-        workflow = self.workflow({"slow": {"argv": [sys.executable, "-c", script],
+        workflow = self.workflow({"slow": {"argv": [sys.executable, "-c", "pass"],
                                            "timeout": 1, "retries": 1}})
-        task = run_workflow(workflow)["tasks"][0]
+        with patch("runledger.execution.run_process", side_effect=[subprocess.TimeoutExpired("task", 1), 0]) as process:
+            task = run_workflow(workflow)["tasks"][0]
+        self.assertEqual(process.call_count, 2)
         self.assertEqual(task["status"], "succeeded")
         self.assertEqual([a["status"] for a in task["attempts"]], ["timeout", "succeeded"])
 
