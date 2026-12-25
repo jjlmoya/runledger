@@ -360,6 +360,8 @@ To inspect which tasks would resume without executing commands, use `python -m r
 
 Records live in `.runledger/runs/` inside the workflow directory. Each record includes status, fingerprints and paths to standard output and error files. Each run records the workflow file fingerprint and the options used. Each task includes its arguments, input fingerprints and permissions, dependencies, platform and environment fingerprint. Environment variables are recorded by name and a combined fingerprint, without their values.
 
+Before a task uses a dependency and after its command finishes, Runledger checks that the dependency's recorded output files still match their fingerprints and permissions. If they changed or disappeared, the task fails and its result is not cached. Declare file inputs as well to track files outside the dependency's outputs.
+
 Arguments are stored in local provenance. Avoid putting secrets in them and review logs before sharing. Timeout messages omit command arguments.
 
 To read `stdout` and `stderr` for a task, use the run ID and task name.

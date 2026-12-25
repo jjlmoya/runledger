@@ -100,6 +100,36 @@ class EngineTests(unittest.TestCase):
         self.assertFalse(list((self.root / ".runledger" / "cache").glob("*.json")))
         self.assertEqual((self.root / "out").read_text(), "result")
 
+    def test_dependency_output_changed_before_consumer_is_rejected(self):
+        workflow = self.workflow({
+            "build": {"argv": [sys.executable, "-c", "from pathlib import Path; Path('out').write_text('original')"],
+                      "outputs": ["out"]},
+            "mutate": {"argv": [sys.executable, "-c", "from pathlib import Path; Path('out').write_text('changed')"],
+                       "depends_on": ["build"]},
+            "consume": {"argv": [sys.executable, "-c", "open('ran', 'w').close()"],
+                        "depends_on": ["build", "mutate"]},
+        })
+        for jobs in (1, 2):
+            with self.subTest(jobs=jobs):
+                result = run_workflow(workflow, jobs=jobs)
+                task = result["tasks"][-1]
+                self.assertEqual(result["status"], "failed")
+                self.assertEqual(task["snapshot_changes"], ["dependencies"])
+                self.assertIn("build", task["error"])
+                self.assertFalse((self.root / "ran").exists())
+
+    def test_dependency_output_changed_during_consumer_is_not_cached(self):
+        workflow = self.workflow({
+            "build": {"argv": [sys.executable, "-c", "from pathlib import Path; Path('out').write_text('original')"],
+                      "outputs": ["out"]},
+            "consume": {"argv": [sys.executable, "-c", "from pathlib import Path; Path('out').write_text('changed'); Path('result').write_text('x')"],
+                        "depends_on": ["build"], "outputs": ["result"], "cache": True},
+        })
+        result = run_workflow(workflow)
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["tasks"][-1]["snapshot_changes"], ["dependencies"])
+        self.assertFalse(list((self.root / ".runledger" / "cache").glob("*.json")))
+
     def test_timeout_is_recorded(self):
         workflow = self.workflow({
             "slow": {"argv": [sys.executable, "-c", "import time; time.sleep(2)", "secret-argument"], "timeout": 0.1},

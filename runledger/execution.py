@@ -35,6 +35,23 @@ def execute_task(
     try:
         if cancelled is not None and cancelled.is_set():
             raise RunCancelled()
+
+        def check_dependencies() -> None:
+            for dependency in task.depends_on:
+                record = previous[dependency]
+                outputs = record["outputs"]
+                try:
+                    names = tuple(outputs)
+                    matches = (hash_files(workflow, names) == outputs
+                               and (record.get("output_modes") is None
+                                    or file_modes(workflow, names) == record["output_modes"]))
+                except (OSError, WorkflowError):
+                    matches = False
+                if not matches:
+                    result["snapshot_changes"] = ["dependencies"]
+                    raise WorkflowError(f"Las salidas de la dependencia cambiaron: {dependency}")
+
+        check_dependencies()
         env = task_environment(task)
         snapshot = task_snapshot(workflow, task, previous, env)
         fingerprint = digest_json(snapshot)
@@ -59,6 +76,7 @@ def execute_task(
         }
 
         def check_snapshot() -> None:
+            check_dependencies()
             current = task_snapshot(workflow, task, previous, env)
             if current != snapshot:
                 result["snapshot_changes"] = sorted(
@@ -67,6 +85,7 @@ def execute_task(
                 raise WorkflowError("Las entradas o el ejecutable cambiaron durante la tarea")
 
         if matches(resume_candidate, workflow, task, fingerprint):
+            check_dependencies()
             result.update(status="resumed", outputs=resume_candidate["task"]["outputs"],
                           output_modes=resume_candidate["task"]["output_modes"],
                           resumed_from=resume_candidate["run_id"],
@@ -91,6 +110,7 @@ def execute_task(
             )
         result["cache"] = decision.summary()
         if decision.reason in ("hit", "restored") and decision.record is not None:
+            check_dependencies()
             result.update(status="cached" if decision.reason == "hit" else "restored",
                           outputs=decision.record["outputs"], output_modes=file_modes(workflow, task.outputs),
                           cached_from=decision.record["run_id"])
