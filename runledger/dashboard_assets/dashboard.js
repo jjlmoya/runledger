@@ -24,6 +24,8 @@ let comparisonRequest = 0;
 let impactRequest = 0;
 let verifyRequest = 0;
 let stateRequest = 0;
+let historyOffset = 0;
+let historyPage = {offset: 0, size: 30, has_more: false};
 let autoTimer = null;
 let refreshVisibleLogs = null;
 let logView = null;
@@ -88,6 +90,8 @@ const translations = {
   "Detalle de tarea": "Task details",
   "REGISTRO": "RECORD",
   "Historial": "History",
+  "Filtrar por estado": "Filter by status", "Todos los estados": "All statuses",
+  "Siguiente": "Next", "Página anterior": "Previous", "Página": "Page", "Sin resultados para este estado.": "No runs match this status.",
   "Verificar archivos": "Verify files",
   "Actualizar": "Refresh",
   "Actualizar automáticamente": "Auto-refresh",
@@ -648,14 +652,22 @@ function showTaskLogs(run, task, detail, attempt = undefined) {
   fetchLogs();
 }
 
+function renderHistoryPage() {
+  byId("history-prev").disabled = historyPage.offset === 0;
+  byId("history-next").disabled = !historyPage.has_more;
+  byId("history-page").textContent = tr("Página") + " " + (Math.floor(historyPage.offset / historyPage.size) + 1);
+}
+
 function renderHistory(run) {
+  renderHistoryPage();
   byId("verify-button").disabled = !run || run.status === "running";
   const body = byId("history");
   body.replaceChildren();
   byId("run-count").textContent = runs.length + (runs.length === 1 ? tr(" registro") : tr(" registros"));
   if (!runs.length) {
     const row = element("tr");
-    const cell = element("td", "empty", tr("Todavía no hay ejecuciones. Ejecuta un flujo con Runledger y actualiza el historial."));
+    const cell = element("td", "empty", byId("history-status").value ? tr("Sin resultados para este estado.") :
+      tr("Todavía no hay ejecuciones. Ejecuta un flujo con Runledger y actualiza el historial."));
     cell.colSpan = 5;
     row.append(cell);
     body.append(row);
@@ -888,10 +900,19 @@ function notice(message) {
 
 async function load(preferred = null, automatic = false) {
   const request = ++stateRequest;
-  const response = await fetch("/api/state");
+  const query = new URLSearchParams();
+  if (byId("history-status").value) query.set("status", byId("history-status").value);
+  if (historyOffset) query.set("offset", String(historyOffset));
+  const response = await fetch("/api/state" + (query.toString() ? "?" + query : ""));
   if (!response.ok) throw new Error(tr("No se pudo cargar el historial."));
   const state = await response.json();
   if (request !== stateRequest || (automatic && !byId("auto-refresh").checked)) return;
+  if (historyOffset && !state.runs.length) {
+    historyOffset = 0;
+    return load(preferred, automatic);
+  }
+  historyPage = state.history_page || {offset: historyOffset, size: 30, has_more: false};
+  renderHistoryPage();
   const oldRuns = runs;
   const oldSelected = currentRun();
   if (automatic && JSON.stringify(oldRuns) === JSON.stringify(state.runs)) {
@@ -965,6 +986,21 @@ function scheduleAutoRefresh() {
 
 byId("auto-refresh").addEventListener("change", scheduleAutoRefresh);
 document.addEventListener("visibilitychange", scheduleAutoRefresh);
+
+async function changeHistoryPage(offset) {
+  const previous = historyOffset;
+  historyOffset = offset;
+  try {
+    await load();
+  } catch (error) {
+    historyOffset = previous;
+    notice(error.message);
+  }
+}
+
+byId("history-status").addEventListener("change", () => changeHistoryPage(0));
+byId("history-prev").addEventListener("click", () => changeHistoryPage(Math.max(0, historyPage.offset - historyPage.size)));
+byId("history-next").addEventListener("click", () => { if (historyPage.has_more) changeHistoryPage(historyPage.offset + historyPage.size); });
 
 byId("verify-button").addEventListener("click", requestVerification);
 byId("timeline-button").addEventListener("click", requestTimeline);

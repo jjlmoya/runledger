@@ -216,6 +216,27 @@ test("polling pauses when hidden or disabled and ignores an in-flight response",
   assert.equal(f.evaluate("runs.length"), 0);
 });
 
+test("history navigation requests filtered pages and resets an empty page", async () => {
+  const f = fixture(), requests = [];
+  f.element("history-status").value = "failed";
+  f.context.fetch = async (url) => {
+    requests.push(url);
+    const offset = Number(new URLSearchParams(url.split("?")[1]).get("offset") || 0);
+    return {ok: true, json: async () => ({runs: offset === 60 ? [] : [{id: String(offset), status: "failed", tasks: []}],
+      history_page: {offset, size: 30, has_more: offset === 0}, can_run: false})};
+  };
+  await f.evaluate("load()");
+  assert.equal(f.element("history-next").disabled, false);
+  await f.evaluate("changeHistoryPage(30)");
+  assert.equal(f.element("history-prev").disabled, false);
+  assert.equal(f.element("history-next").disabled, true);
+  assert.equal(f.element("history-page").textContent, "Page 2");
+  await f.evaluate("changeHistoryPage(60)");
+  assert.deepEqual(requests, ["/api/state?status=failed", "/api/state?status=failed&offset=30",
+    "/api/state?status=failed&offset=60", "/api/state?status=failed"]);
+  assert.equal(f.element("history-prev").disabled, true);
+});
+
 test("language selection translates labels and persists the preference", () => {
   const f = fixture();
   const label = {dataset: {i18n: "Panel de ejecuciones"}, textContent: ""};

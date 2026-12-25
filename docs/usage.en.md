@@ -40,7 +40,7 @@ python -m runledger dashboard --workflow examples/basic/workflow.json
 
 When you use `--root` and `--workflow` together, they must refer to the same project directory. The project dashboard remains read-only.
 
-The dashboard shows the 30 most recent runs. Select **Refresh** to include runs started from the terminal. The server listens only on the local interface and cannot execute commands in project mode.
+The dashboard shows runs newest first, up to 30 per page. Use the status filter and page controls to browse older runs. Comparisons use runs on the current page. Active runs and history pruning can change page contents between refreshes. Select **Refresh** to include runs started from the terminal. The server listens only on the local interface and cannot execute commands in project mode.
 
 Enable **Auto-refresh** to check history and the selected running task's output every three seconds while the tab is visible. The selection is preserved when available. Logs follow the end of the output if you are already at the bottom and retain your position when you are reading earlier lines. Disable auto-refresh to stop polling. You can also refresh output manually in the logs section.
 

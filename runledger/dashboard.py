@@ -24,7 +24,7 @@ from .logs import attempt_log_ranges, task_log_paths
 from .attempts import display_attempts
 from .model import Workflow, WorkflowError, load_workflow
 from .report import render_comparison
-from .storage import history, storage_path
+from .storage import query_history, storage_path
 from .stats import run_stats
 from .timing import analyze_timing
 from .timeline import run_timeline
@@ -190,16 +190,26 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return
         route = urlsplit(self.path)
         if route.path == "/api/state":
-            if route.query:
-                self.send_json(HTTPStatus.NOT_FOUND, {"error": "Recurso desconocido"})
+            try:
+                query = (parse_qs(route.query, keep_blank_values=True, strict_parsing=True, max_num_fields=2)
+                         if route.query else {})
+                if (set(query) - {"status", "offset"} or any(len(values) != 1 for values in query.values())
+                        or ("status" in query and query["status"][0] not in ("running", "succeeded", "failed", "interrupted"))
+                        or ("offset" in query and not re.fullmatch(r"[0-9]{1,9}", query["offset"][0]))):
+                    raise ValueError
+                status = query.get("status", [None])[0]
+                offset = int(query.get("offset", ["0"])[0])
+            except ValueError:
+                self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Solicitud inválida"})
                 return
             with self.server.run_lock:
                 try:
-                    records = history(self.server.root)[:30]
+                    records = query_history(self.server.root, statuses=[status] if status else None, limit=31, offset=offset)
                 except (OSError, WorkflowError) as exc:
                     self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
                     return
-            self.send_json(HTTPStatus.OK, {"runs": [public_run(record) for record in records],
+            self.send_json(HTTPStatus.OK, {"runs": [public_run(record) for record in records[:30]],
+                                         "history_page": {"offset": offset, "size": 30, "has_more": len(records) > 30},
                                          "token": self.server.token, "can_run": self.server.is_demo,
                                          "can_analyze": self.server.workflow_path is not None,
                                          "project": self.server.root.name or "Proyecto"})

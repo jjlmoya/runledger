@@ -36,11 +36,11 @@ On each run, it checks the declared inputs and outputs. For cache-enabled tasks,
 
 ## See the difference on the next run
 
-In this demo, a fresh pass ran four tasks in 619 ms. A cached pass verified and reused all four results in 12 ms.
+In this demo, a fresh pass ran four tasks in 605 ms. A cached pass verified and reused all four results in 13 ms.
 
 ![Runledger dashboard after all four task results were reused from cache](docs/screenshots/cache.jpg)
 
-*Local demo: 4 results reused in 12 ms. Savings depend on how long your own commands take.*
+*Local demo: 4 results reused in 13 ms. Savings depend on how long your own commands take.*
 
 ## See tasks overlap
 

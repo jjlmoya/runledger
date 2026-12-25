@@ -14,6 +14,7 @@ from runledger.engine import run_workflow
 from runledger.model import WorkflowError, load_workflow
 from runledger.compare import compare_runs
 from runledger.report import render_comparison
+from runledger.storage import storage_path, write_json
 
 
 class DashboardTests(unittest.TestCase):
@@ -293,6 +294,28 @@ class ProjectDashboardTests(unittest.TestCase):
         self.assertEqual(self.request("GET", "/api/impact?path=data.csv")[0], 400)
         self.assertEqual(state["runs"], [])
         self.assertFalse((self.root / ".runledger").exists())
+
+    def test_history_pages_and_status_filter_are_read_only(self):
+        runs = storage_path(self.root) / "runs"
+        for index in range(35):
+            identifier = f"{index:032x}"
+            directory = runs / identifier
+            directory.mkdir(parents=True)
+            write_json(directory / "record.json", {"id": identifier, "status": "failed" if index < 33 else "interrupted",
+                       "started_at": f"2026-01-01T00:00:{index:02d}+00:00", "tasks": []})
+        status, first = self.request("GET", "/api/state?status=failed")
+        self.assertEqual(status, 200)
+        self.assertEqual(first["history_page"], {"offset": 0, "size": 30, "has_more": True})
+        self.assertEqual(len(first["runs"]), 30)
+        self.assertTrue(all(run["status"] == "failed" for run in first["runs"]))
+        status, second = self.request("GET", "/api/state?status=failed&offset=30")
+        self.assertEqual(status, 200)
+        self.assertEqual(len(second["runs"]), 3)
+        self.assertFalse(second["history_page"]["has_more"])
+        self.assertFalse({r["id"] for r in first["runs"]} & {r["id"] for r in second["runs"]})
+        for path in ("/api/state?status=bad", "/api/state?offset=-1", "/api/state?offset=1&offset=2",
+                     "/api/state?extra=1", "/api/state?status="):
+            self.assertEqual(self.request("GET", path)[0], 400)
 
     def test_configured_workflow_impact_is_read_only_and_reloads(self):
         manifest = self.root / "workflow.json"

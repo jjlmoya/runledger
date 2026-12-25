@@ -105,6 +105,11 @@ h2 { font-size: 23px; letter-spacing: -.9px; line-height: 1.15; margin-bottom: 0
 .log-note:empty { display: none; }
 .history-panel .panel-heading { margin-bottom: 15px; }
 .history-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.history-navigation, .history-pages, .history-navigation label { display: flex; align-items: center; gap: 8px; }
+.history-navigation { justify-content: space-between; flex-wrap: wrap; margin-bottom: 12px; color: var(--muted); font-size: 12px; }
+.history-navigation select { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; background: white; color: var(--ink); }
+.history-pages .log-note { margin: 0; }
+.history-pages button:disabled { opacity: .5; cursor: default; }
 .auto-refresh { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 12px; cursor: pointer; }
 .auto-refresh input { accent-color: var(--green); }
 #auto-status:empty { display: none; }

@@ -86,13 +86,19 @@ try {
   await client.send("Emulation.setDeviceMetricsOverride", {width: 1422, height: 1275, deviceScaleFactor: 1, mobile: false});
   await client.send("Page.navigate", {url: dashboard});
   await until(() => evaluate("document.querySelector('#metric-tasks')?.textContent === '4' && !document.querySelector('#critical-path')?.hidden"), "demo data");
+  await evaluate("(() => { const filter = document.querySelector('#history-status'); filter.value = 'failed'; filter.dispatchEvent(new Event('change')); })()");
+  await until(() => evaluate("document.querySelector('#history .empty')?.textContent.includes('No runs match')"), "history filter");
+  await evaluate("(() => { const filter = document.querySelector('#history-status'); filter.value = ''; filter.dispatchEvent(new Event('change')); })()");
+  await until(() => evaluate("document.querySelectorAll('#history .run-link').length === 3"), "unfiltered history");
   await evaluate("document.fonts.ready.then(() => true)");
   await sleep(400);
+  const freshDuration = await evaluate("document.querySelector('#metric-time').textContent");
   const capture = async () => (await client.send("Page.captureScreenshot", {format: "jpeg", quality: 90})).data;
   const overview = await capture();
   await evaluate("document.querySelectorAll('#history .run-link')[1].click()");
   await until(() => evaluate("document.querySelector('#metric-cache')?.textContent === '4'"), "cached run");
   await sleep(400);
+  const cachedDuration = await evaluate("document.querySelector('#metric-time').textContent");
   const cache = await capture();
   await evaluate("document.querySelectorAll('#history .run-link')[0].click(); document.querySelector('#timeline-button').click()");
   await until(() => evaluate("document.querySelectorAll('.timeline-row').length === 4"), "task timeline");
@@ -123,6 +129,7 @@ try {
   await writeFile(join(output, "timeline.jpg"), Buffer.from(timeline, "base64"));
   await writeFile(join(output, "timings.jpg"), Buffer.from(stats, "base64"));
   console.log("Captured dashboard screenshots in " + output);
+  console.log("Demo duration: fresh " + freshDuration + ", cached " + cachedDuration);
 } finally {
   client?.close();
   browser?.kill();
