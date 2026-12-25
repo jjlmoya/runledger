@@ -7,18 +7,22 @@ const vm = require("node:vm");
 const source = readFileSync(join(__dirname, "../runledger/dashboard_assets/dashboard.js"), "utf8");
 
 function fixture() {
-  const elements = new Map(), timers = new Map(), calls = [];
+  const elements = new Map(), timers = new Map(), calls = [], listeners = new Map(), storage = new Map();
   let timerId = 0;
   const element = (id) => {
     if (!elements.has(id)) elements.set(id, {
       checked: false, value: "", textContent: "", dataset: {},
-      addEventListener() {}, contains() { return false; }, querySelectorAll() { return []; },
+      addEventListener(type, callback) { listeners.set(id + ":" + type, callback); },
+      setAttribute() {}, querySelector() { return element(id + ":child"); },
+      contains() { return false; }, querySelectorAll() { return []; },
       replaceChildren() {},
     });
     return elements.get(id);
   };
-  const document = {getElementById: element, addEventListener() {}, hidden: false, activeElement: null};
-  const context = vm.createContext({document, calls, console, URLSearchParams,
+  const document = {getElementById: element, documentElement: {}, querySelectorAll() { return []; },
+    addEventListener() {}, hidden: false, activeElement: null};
+  const localStorage = {getItem: (key) => storage.get(key), setItem: (key, value) => storage.set(key, value)};
+  const context = vm.createContext({document, calls, console, URLSearchParams, localStorage,
     fetch: () => new Promise(() => {}),
     setTimeout: (callback, delay) => {const id = ++timerId; timers.set(id, {callback, delay}); return id;},
     clearTimeout: (id) => timers.delete(id),
@@ -32,7 +36,7 @@ function fixture() {
     renderCompareChoices = () => calls.push("compare"); resetVerification = () => calls.push("verify");
     resetComparison = () => calls.push("resetCompare");`);
   const respond = (runs) => {context.fetch = async () => ({ok: true, json: async () => ({runs, can_run: false})});};
-  return {context, document, element, timers, calls, evaluate, respond};
+  return {context, document, element, timers, calls, evaluate, respond, listeners, storage};
 }
 
 test("automatic refresh preserves selection and avoids rebuilding unchanged details", async () => {
@@ -118,4 +122,31 @@ test("polling pauses when hidden or disabled and ignores an in-flight response",
   resolve({ok: true, json: async () => ({runs: [{id: "late"}]})});
   await pending;
   assert.equal(f.evaluate("runs.length"), 0);
+});
+
+test("language selection translates labels and persists the preference", () => {
+  const f = fixture();
+  const label = {dataset: {i18n: "Panel de ejecuciones"}, textContent: ""};
+  f.document.querySelectorAll = (selector) => selector === "[data-i18n]" ? [label] : [];
+  f.evaluate("applyLocale()");
+  assert.equal(f.document.documentElement.lang, "en");
+  assert.equal(label.textContent, "Run dashboard");
+  f.listeners.get("language:change")({target: {value: "es"}});
+  assert.equal(f.document.documentElement.lang, "es");
+  assert.equal(label.textContent, "Panel de ejecuciones");
+  assert.equal(f.storage.get("runledger-language"), "es");
+  f.listeners.get("language:change")({target: {value: "en"}});
+  assert.equal(label.textContent, "Run dashboard");
+  assert.equal(f.evaluate('tr("En caché")'), "Cached");
+});
+
+test("all static translation keys have English labels", () => {
+  const f = fixture();
+  const html = readFileSync(join(__dirname, "../runledger/dashboard_assets/index.html"), "utf8");
+  const keys = [...html.matchAll(/data-i18n(?:-aria|-placeholder)?="([^"]+)"/g)].map((match) => match[1]);
+  assert.ok(keys.length > 35);
+  for (const key of keys) {
+    f.context.key = key;
+    assert.equal(f.evaluate("typeof translations[key]"), "string", key);
+  }
 });

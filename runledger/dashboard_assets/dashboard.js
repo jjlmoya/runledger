@@ -15,6 +15,8 @@ const reasonLabels = {
 let runs = [];
 let token = "";
 let isDemo = true;
+let stateLoaded = false;
+let runningDemo = false;
 let selectedRun = null;
 let selectedTask = null;
 let logRequest = 0;
@@ -37,8 +39,207 @@ const fieldLabels = {
   executable: "ejecutable", platform: "plataforma", timeout: "tiempo límite",
   retries: "reintentos", retry_delay: "pausa entre reintentos", retry_codes: "códigos de reintento",
   fingerprint_format: "formato de huella", targets: "tareas solicitadas", jobs: "paralelismo",
+  total_timeout: "tiempo límite total", resources: "recursos",
   options: "opciones", selection: "selección por cambios"
 };
+
+const translations = {
+  "Runledger · Panel local": "Runledger · Local dashboard",
+  "Espacio de trabajo": "Workspace",
+  "En local": "Local",
+  "Idioma": "Language",
+  "PROYECTO DE DEMOSTRACIÓN": "DEMO PROJECT",
+  "Panel de ejecuciones": "Run dashboard",
+  "Explora el flujo de tareas y el historial de resultados.": "Explore the task workflow and its execution history.",
+  "Ejecutar flujo": "Run workflow",
+  "Ignorar caché": "Ignore cache",
+  "Resumen de la ejecución seleccionada": "Selected run summary",
+  "Estado": "Status",
+  "Ejecución seleccionada": "Selected run",
+  "Tareas": "Tasks",
+  "En el flujo": "In workflow",
+  "Caché": "Cache",
+  "Resultados reutilizados": "Reused results",
+  "Duración": "Duration",
+  "Tiempo total": "Total time",
+  "FLUJO": "WORKFLOW",
+  "Dependencias": "Dependencies",
+  "Selecciona una tarea para ver sus detalles.": "Select a task to see its details.",
+  "Ejecutada": "Executed",
+  "Fallida": "Failed",
+  "INSPECCIÓN": "INSPECTION",
+  "Detalle de tarea": "Task details",
+  "REGISTRO": "RECORD",
+  "Historial": "History",
+  "Verificar archivos": "Verify files",
+  "Actualizar": "Refresh",
+  "Actualizar automáticamente": "Auto-refresh",
+  "Ejecución": "Run",
+  "Inicio": "Start",
+  "CAMBIOS": "CHANGES",
+  "Comparar ejecuciones": "Compare runs",
+  "Elige dos ejecuciones para ver qué tareas, archivos o datos de ejecución cambiaron.": "Choose two runs to see which tasks, files or run settings changed.",
+  "Anterior": "Before",
+  "Posterior": "After",
+  "Comparar": "Compare",
+  "PLANIFICACIÓN": "PLANNING",
+  "Impacto de cambios": "Change impact",
+  "Consulta qué tareas podrían verse afectadas por archivos modificados, sin ejecutar el flujo.": "See which tasks could be affected by changed files without running the workflow.",
+  "Rutas relativas, una por línea": "Relative paths, one per line",
+  "Consultar impacto": "Check impact",
+  "Detectar con Git": "Detect with Git",
+  "Referencia Git": "Git reference",
+  "Comparar con referencia": "Compare with reference",
+  "src/datos.csv": "src/data.csv",
+  "main o un identificador de commit": "main or a commit ID",
+  "Runledger · Datos de demostración locales": "Runledger · Local demo data",
+  "Correcta": "Succeeded",
+  "En caché": "Cached",
+  "Restaurada": "Restored",
+  "Reanudada": "Resumed",
+  "En curso": "Running",
+  "Interrumpida": "Interrupted",
+  "Omitida": "Skipped",
+  "Leer datos": "Read data",
+  "Agregar": "Aggregate",
+  "Validar calidad": "Check quality",
+  "Publicar informe": "Publish report",
+  "Resultado reutilizado": "Result reused",
+  "Caché ignorada": "Cache ignored",
+  "Sin resultado previo": "No previous result",
+  "Caché desactivada": "Cache disabled",
+  "Salida restaurada": "Output restored",
+  "Añadida": "Added",
+  "Eliminada": "Removed",
+  "Cambió": "Changed",
+  "Sin cambios": "Unchanged",
+  "Sin datos suficientes": "Insufficient data",
+  "estado": "status",
+  "huella": "fingerprint",
+  "salidas": "outputs",
+  "permisos de salida": "output permissions",
+  "bloqueos": "blocks",
+  "entradas": "inputs",
+  "permisos de entrada": "input permissions",
+  "dependencias": "dependencies",
+  "entorno": "environment",
+  "comando": "command",
+  "ejecutable": "executable",
+  "plataforma": "platform",
+  "tiempo límite": "timeout",
+  "reintentos": "retries",
+  "pausa entre reintentos": "retry delay",
+  "códigos de reintento": "retry codes",
+  "formato de huella": "fingerprint format",
+  "tareas solicitadas": "requested tasks",
+  "paralelismo": "parallelism",
+  "opciones": "options",
+  "selección por cambios": "change selection",
+  "Selecciona una ejecución del historial para ver el flujo.": "Select a run from history to see its workflow.",
+  "Algunas dependencias no quedaron registradas en esta ejecución.": "Some dependencies were not recorded for this run.",
+  "ETAPA ": "STAGE ",
+  "Selecciona una tarea del grafo.": "Select a task in the graph.",
+  "Sin registro": "Not recorded",
+  "Ninguna": "None",
+  "Bloqueada por": "Blocked by",
+  "Archivos de salida": "Output files",
+  "Ninguno": "None",
+  "Intentos": "Attempts",
+  "Correcto": "Succeeded",
+  "Fallido": "Failed",
+  "Tiempo agotado": "Timed out",
+  "Interrumpido": "Interrupted",
+  " · código ": " · code ",
+  "Salida guardada de la tarea": "Saved task output",
+  "Salida de tarea": "Task output",
+  "Intento ": "Attempt ",
+  "Todos": "All",
+  "Actualizar salida": "Refresh output",
+  "Cargando registros…": "Loading logs…",
+  "No se pudieron cargar los registros.": "Could not load logs.",
+  "La tarea sigue en curso.": "The task is still running.",
+  "La tarea terminó. Actualiza el historial para ver su estado final.": "The task finished. Refresh history to see its final status.",
+  "Resultado reutilizado de caché; no hay salida nueva.": "Result reused from cache. There is no new output.",
+  "Los registros todavía no están disponibles.": "Logs are not available yet.",
+  "No hay salida guardada para esta tarea en esta ejecución.": "No output was saved for this task in this run.",
+  "Errores": "Errors",
+  "Salida estándar": "Standard output",
+  "(Sin salida)": "(No output)",
+  "Se muestran los últimos 64 KB de la selección.": "Showing the last 64 KB of the selection.",
+  " registro": " record",
+  " registros": " records",
+  "Todavía no hay ejecuciones. Ejecuta un flujo con Runledger y actualiza el historial.": "No runs yet. Run a workflow with Runledger and refresh history.",
+  "Ver ejecución ": "View run ",
+  "Comprobando entradas y salidas…": "Checking inputs and outputs…",
+  "No se pudo verificar la ejecución.": "Could not verify the run.",
+  "Archivos verificados": "Files verified",
+  "Hay archivos que ya no coinciden": "Some files no longer match",
+  "La ejecución está incompleta": "The run is incomplete",
+  "Sin salidas registradas": "No recorded outputs",
+  "Faltan datos para verificar": "Insufficient data to verify",
+  "Ejecución ": "Run ",
+  "Coincide": "Matches",
+  "Ausente": "Missing",
+  "No se pudo leer": "Could not read",
+  "Entradas": "Inputs",
+  "Salidas": "Outputs",
+  "Sin datos de entradas · ": "No input data · ",
+  "Se necesitan al menos dos ejecuciones.": "At least two runs are needed.",
+  " tareas cambiaron · ": " tasks changed · ",
+  " añadidas · ": " added · ",
+  " eliminadas": " removed",
+  "No hay datos suficientes para comparar el archivo del flujo.": "Insufficient data to compare workflow files.",
+  "El archivo del flujo cambió.": "The workflow file changed.",
+  "Datos de ejecución que cambiaron ": "Changed run settings ",
+  "Tarea": "Task",
+  "Cambio": "Change",
+  "Detalle": "Details",
+  "Procedencia incompleta": "Incomplete provenance",
+  "Descargar comparación en Markdown": "Download comparison as Markdown",
+  "Indica una referencia Git.": "Enter a Git reference.",
+  "Indica al menos una ruta.": "Enter at least one path.",
+  "Consultando impacto…": "Checking impact…",
+  "No se pudo consultar el impacto.": "Could not check impact.",
+  " tareas potencialmente afectadas": " potentially affected tasks",
+  "El archivo del flujo cambió. Se incluyen todas las tareas seleccionadas.": "The workflow file changed. All selected tasks are included.",
+  "entrada ": "input ",
+  "salida ": "output ",
+  "depende de ": "depends on ",
+  "flujo modificado": "workflow changed",
+  "Sin declaración en el flujo · ": "Not declared in workflow · ",
+  "No se pudo cargar el historial.": "Could not load history.",
+  "PROYECTO LOCAL · ": "LOCAL PROJECT · ",
+  "Consulta las ejecuciones y dependencias de tu proyecto en modo de solo lectura.": "View project runs and dependencies in read-only mode.",
+  "Runledger · Proyecto local de solo lectura": "Runledger · Read-only local project",
+  "El historial se actualiza cada 3 segundos mientras esta pestaña está visible.": "History refreshes every 3 seconds while this tab is visible.",
+  "No se pudo actualizar. Se volverá a intentar.": "Refresh failed. Retrying shortly.",
+  "Comparando ejecuciones…": "Comparing runs…",
+  "No se pudieron comparar las ejecuciones.": "Could not compare runs.",
+  "La ejecución falló.": "The run failed.",
+  "Ejecución completada y guardada en el historial.": "Run completed and saved to history.",
+  "tiempo límite total": "total timeout", "recursos": "resources",
+  "Ejecutando…": "Running…"
+};
+
+let locale = "en";
+try {
+  const saved = localStorage.getItem("runledger-language");
+  if (saved === "en" || saved === "es") locale = saved;
+} catch (_) {}
+function tr(value) {
+  return locale === "en" ? (translations[value] ?? value) : value;
+}
+function applyLocale() {
+  document.documentElement.lang = locale;
+  for (const item of document.querySelectorAll("[data-i18n]")) item.textContent = tr(item.dataset.i18n);
+  for (const [selector, attribute, key] of [
+    ["[data-i18n-aria]", "aria-label", "i18nAria"],
+    ["[data-i18n-placeholder]", "placeholder", "i18nPlaceholder"]
+  ]) {
+    for (const item of document.querySelectorAll(selector)) item.setAttribute(attribute, tr(item.dataset[key]));
+  }
+  byId("language").value = locale;
+}
 
 function element(tag, className, value) {
   const item = document.createElement(tag);
@@ -54,7 +255,7 @@ function statusClass(status) {
 }
 
 function badge(status) {
-  return element("span", "badge " + statusClass(status), labels[status] || status);
+  return element("span", "badge " + statusClass(status), tr(labels[status] || status));
 }
 
 function duration(seconds) {
@@ -71,7 +272,7 @@ function runDuration(run) {
 
 function dateLabel(value) {
   if (!value || Number.isNaN(Date.parse(value))) return "—";
-  return new Intl.DateTimeFormat("es", {
+  return new Intl.DateTimeFormat(locale, {
     day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit"
   }).format(new Date(value));
 }
@@ -88,7 +289,7 @@ function selectRun(id) {
 }
 
 function renderMetrics(run) {
-  byId("metric-status").textContent = run ? labels[run.status] || run.status : "—";
+  byId("metric-status").textContent = run ? tr(labels[run.status] || run.status) : "—";
   byId("metric-tasks").textContent = run ? run.tasks.length : "—";
   byId("metric-cache").textContent = run ? run.tasks.filter((task) => statusClass(task.status) === "cached").length : "—";
   byId("metric-time").textContent = run ? duration(runDuration(run)) : "—";
@@ -126,7 +327,7 @@ function renderGraph(run) {
   stages.replaceChildren();
   byId("graph-run").textContent = run ? run.id.slice(0, 8) : "—";
   if (!run) {
-    stages.append(element("p", "empty", "Selecciona una ejecución del historial para ver el flujo."));
+    stages.append(element("p", "empty", tr("Selecciona una ejecución del historial para ver el flujo.")));
     return;
   }
   const depths = new Map();
@@ -137,20 +338,20 @@ function renderGraph(run) {
     (groups[depth] ||= []).push(task);
   }
   byId("graph-description").textContent = run.tasks.some((task) => task.dependencies === null)
-    ? "Algunas dependencias no quedaron registradas en esta ejecución."
-    : "Selecciona una tarea para ver sus detalles.";
+    ? tr("Algunas dependencias no quedaron registradas en esta ejecución.")
+    : tr("Selecciona una tarea para ver sus detalles.");
   if (!run.tasks.some((task) => task.name === selectedTask)) selectedTask = run.tasks.at(-1)?.name;
   groups.forEach((group, index) => {
     const stage = element("div", "stage");
-    stage.append(element("span", "stage-label", "ETAPA " + String(index + 1).padStart(2, "0")));
+    stage.append(element("span", "stage-label", tr("ETAPA ") + String(index + 1).padStart(2, "0")));
     for (const task of group) {
       const button = element("button", "node");
       button.type = "button";
       button.dataset.name = task.name;
       button.setAttribute("aria-pressed", String(task.name === selectedTask));
-      button.append(element("span", "node-name", (isDemo && taskLabels[task.name]) || task.name));
+      button.append(element("span", "node-name", isDemo && taskLabels[task.name] ? tr(taskLabels[task.name]) : task.name));
       const status = element("span", "node-status");
-      status.append(element("i", "dot " + statusClass(task.status)), document.createTextNode(labels[task.status] || task.status));
+      status.append(element("i", "dot " + statusClass(task.status)), document.createTextNode(tr(labels[task.status] || task.status)));
       button.append(status);
       button.addEventListener("click", () => {
         selectedTask = task.name;
@@ -171,31 +372,31 @@ function renderDetail(run) {
   detail.replaceChildren();
   const task = run?.tasks.find((item) => item.name === selectedTask);
   if (!task) {
-    detail.append(element("p", "empty", "Selecciona una tarea del grafo."));
+    detail.append(element("p", "empty", tr("Selecciona una tarea del grafo.")));
     return;
   }
   detail.append(element("div", "detail-name", task.name), badge(task.status));
   const list = element("dl", "detail-list");
   for (const [label, value] of [
-    ["Duración", duration(task.elapsed_seconds)],
-    ["Caché", reasonLabels[task.cache_reason] || task.cache_reason || "—"],
-    ["Dependencias", task.dependencies === null ? "Sin registro" : task.dependencies.length ? task.dependencies.join(", ") : "Ninguna"],
-    ["Bloqueada por", task.blocked_by?.join(", ") || "—"],
-    ["Archivos de salida", task.outputs.join(", ") || "Ninguno"]
+    [tr("Duración"), duration(task.elapsed_seconds)],
+    [tr("Caché"), tr(reasonLabels[task.cache_reason] || task.cache_reason || "—")],
+    [tr("Dependencias"), task.dependencies === null ? tr("Sin registro") : task.dependencies.length ? task.dependencies.join(", ") : tr("Ninguna")],
+    [tr("Bloqueada por"), task.blocked_by?.join(", ") || "—"],
+    [tr("Archivos de salida"), task.outputs.join(", ") || tr("Ninguno")]
   ]) {
     const row = element("div");
-    row.append(element("dt", "", label), element("dd", "", value));
+    row.append(element("dt", "", tr(label)), element("dd", "", value));
     list.append(row);
   }
   detail.append(list);
   if (task.attempts?.length) {
     const section = element("section", "task-attempts");
-    section.append(element("h3", "task-logs-title", "Intentos"));
-    const attemptLabels = {succeeded: "Correcto", failed: "Fallido", timeout: "Tiempo agotado", interrupted: "Interrumpido"};
+    section.append(element("h3", "task-logs-title", tr("Intentos")));
+    const attemptLabels = {succeeded: tr("Correcto"), failed: tr("Fallido"), timeout: tr("Tiempo agotado"), interrupted: tr("Interrumpido")};
     const items = element("ol", "attempt-list");
     for (const attempt of task.attempts) {
-      const code = attempt.returncode === null ? "" : ` · código ${attempt.returncode}`;
-      items.append(element("li", "", `${attempt.number}. ${attemptLabels[attempt.status] || attempt.status}${code} · ${duration(attempt.elapsed_seconds)}`));
+      const code = attempt.returncode === null ? "" : tr(" · código ") + attempt.returncode;
+      items.append(element("li", "", `${attempt.number}. ${tr(attemptLabels[attempt.status] || attempt.status)}${code} · ${duration(attempt.elapsed_seconds)}`));
     }
     section.append(items);
     detail.append(section);
@@ -222,14 +423,14 @@ function showTaskLogs(run, task, detail, attempt = undefined) {
     logView.positions.clear();
   }
   const panel = element("section", "task-logs");
-  panel.setAttribute("aria-label", "Salida guardada de la tarea");
+  panel.setAttribute("aria-label", tr("Salida guardada de la tarea"));
   function header() {
     const heading = element("div", "log-controls");
-    heading.append(element("h3", "task-logs-title", "Salida de tarea"));
+    heading.append(element("h3", "task-logs-title", tr("Salida de tarea")));
     if (task.attempts?.length) {
-      const label = element("label", "log-select-label", "Intento ");
+      const label = element("label", "log-select-label", tr("Intento "));
       const select = element("select");
-      const all = element("option", "", "Todos");
+      const all = element("option", "", tr("Todos"));
       all.value = "";
       select.append(all);
       for (const item of task.attempts) {
@@ -247,7 +448,7 @@ function showTaskLogs(run, task, detail, attempt = undefined) {
       heading.append(label);
     }
     if (task.status === "running") {
-      const refresh = element("button", "secondary", "Actualizar salida");
+      const refresh = element("button", "secondary", tr("Actualizar salida"));
       refresh.type = "button";
       refresh.addEventListener("click", () => fetchLogs());
       heading.append(refresh);
@@ -256,7 +457,7 @@ function showTaskLogs(run, task, detail, attempt = undefined) {
   }
   const content = element("div", "log-content");
   const feedback = element("p", "log-note");
-  content.append(element("p", "log-empty", "Cargando registros…"));
+  content.append(element("p", "log-empty", tr("Cargando registros…")));
   panel.append(header(), feedback, content);
   detail.append(panel);
   const params = new URLSearchParams({run: run.id, task: task.name});
@@ -269,30 +470,30 @@ function showTaskLogs(run, task, detail, attempt = undefined) {
     try {
       const response = await fetch("/api/logs?" + params.toString());
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "No se pudieron cargar los registros.");
+      if (!response.ok) throw new Error(result.error || tr("No se pudieron cargar los registros."));
       if (!panel.isConnected || request !== logRequest || (automatic && !byId("auto-refresh").checked)) return;
-      feedback.textContent = result.status === "running" ? "La tarea sigue en curso."
-        : task.status === "running" ? "La tarea terminó. Actualiza el historial para ver su estado final." : "";
+      feedback.textContent = result.status === "running" ? tr("La tarea sigue en curso.")
+        : task.status === "running" ? tr("La tarea terminó. Actualiza el historial para ver su estado final.") : "";
       const signature = JSON.stringify(result);
       if (signature === previous) return;
       previous = signature;
       rememberLogScroll(panel);
       content.replaceChildren();
       if (!result.streams.length) {
-        const message = task.status === "cached" ? "Resultado reutilizado de caché; no hay salida nueva."
-          : result.status === "running" ? "Los registros todavía no están disponibles."
-          : "No hay salida guardada para esta tarea en esta ejecución.";
+        const message = task.status === "cached" ? tr("Resultado reutilizado de caché; no hay salida nueva.")
+          : result.status === "running" ? tr("Los registros todavía no están disponibles.")
+          : tr("No hay salida guardada para esta tarea en esta ejecución.");
         content.append(element("p", "log-empty", message));
       }
       for (const stream of result.streams) {
         const block = element("section", "log-stream");
-        block.append(element("h4", "", stream.name === "stderr" ? "Errores" : "Salida estándar"));
+        block.append(element("h4", "", stream.name === "stderr" ? tr("Errores") : tr("Salida estándar")));
         const output = element("pre");
         output.dataset.stream = stream.name;
         output.setAttribute("aria-label", stream.name === "stderr" ? "stderr" : "stdout");
-        output.textContent = stream.text || "(Sin salida)";
+        output.textContent = stream.text || tr("(Sin salida)");
         block.append(output);
-        if (stream.truncated) block.append(element("p", "log-note", "Se muestran los últimos 64 KB de la selección."));
+        if (stream.truncated) block.append(element("p", "log-note", tr("Se muestran los últimos 64 KB de la selección.")));
         content.append(block);
         const position = logView?.key === key ? logView.positions.get(stream.name) : null;
         if (position) {
@@ -314,10 +515,10 @@ function renderHistory(run) {
   byId("verify-button").disabled = !run || run.status === "running";
   const body = byId("history");
   body.replaceChildren();
-  byId("run-count").textContent = runs.length + (runs.length === 1 ? " registro" : " registros");
+  byId("run-count").textContent = runs.length + (runs.length === 1 ? tr(" registro") : tr(" registros"));
   if (!runs.length) {
     const row = element("tr");
-    const cell = element("td", "empty", "Todavía no hay ejecuciones. Ejecuta un flujo con Runledger y actualiza el historial.");
+    const cell = element("td", "empty", tr("Todavía no hay ejecuciones. Ejecuta un flujo con Runledger y actualiza el historial."));
     cell.colSpan = 5;
     row.append(cell);
     body.append(row);
@@ -328,7 +529,7 @@ function renderHistory(run) {
     const id = element("td");
     const button = element("button", "run-link", item.id.slice(0, 8));
     button.type = "button";
-    button.setAttribute("aria-label", "Ver ejecución " + item.id.slice(0, 8));
+    button.setAttribute("aria-label", tr("Ver ejecución ") + item.id.slice(0, 8));
     button.setAttribute("aria-current", item.id === run?.id ? "true" : "false");
     button.addEventListener("click", () => {
       selectRun(item.id);
@@ -354,30 +555,30 @@ async function requestVerification() {
   if (!run || run.status === "running") return;
   const request = ++verifyRequest;
   const target = byId("verify-result");
-  target.replaceChildren(element("p", "log-note", "Comprobando entradas y salidas…"));
+  target.replaceChildren(element("p", "log-note", tr("Comprobando entradas y salidas…")));
   byId("verify-button").disabled = true;
   try {
     const response = await fetch("/api/verify?" + new URLSearchParams({run: run.id}).toString());
     const result = await response.json();
-    if (!response.ok) throw new Error(result.error || "No se pudo verificar la ejecución.");
+    if (!response.ok) throw new Error(result.error || tr("No se pudo verificar la ejecución."));
     if (request !== verifyRequest) return;
-    const statuses = {verified: "Archivos verificados", changed: "Hay archivos que ya no coinciden",
-      incomplete: "La ejecución está incompleta", no_outputs: "Sin salidas registradas",
-      unverifiable: "Faltan datos para verificar"};
-    target.replaceChildren(element("p", "compare-summary", statuses[result.status] || result.status),
-      element("p", "log-note", "Ejecución " + run.id.slice(0, 8)));
-    const fileStatuses = {match: "Coincide", changed: "Cambió", missing: "Ausente", unreadable: "No se pudo leer"};
-    for (const [label, files] of [["Entradas", result.inputs], ["Salidas", result.files]]) {
+    const statuses = {verified: tr("Archivos verificados"), changed: tr("Hay archivos que ya no coinciden"),
+      incomplete: tr("La ejecución está incompleta"), no_outputs: tr("Sin salidas registradas"),
+      unverifiable: tr("Faltan datos para verificar")};
+    target.replaceChildren(element("p", "compare-summary", tr(statuses[result.status] || result.status)),
+      element("p", "log-note", tr("Ejecución ") + run.id.slice(0, 8)));
+    const fileStatuses = {match: tr("Coincide"), changed: tr("Cambió"), missing: tr("Ausente"), unreadable: tr("No se pudo leer")};
+    for (const [label, files] of [[tr("Entradas"), result.inputs], [tr("Salidas"), result.files]]) {
       if (!files.length) continue;
-      target.append(element("h3", "", label));
+      target.append(element("h3", "", tr(label)));
       const list = element("ul", "impact-list");
       for (const file of files) {
-        list.append(element("li", "", `${file.task} · ${file.path} · ${fileStatuses[file.status] || file.status}`));
+        list.append(element("li", "", `${file.task} · ${file.path} · ${tr(fileStatuses[file.status] || file.status)}`));
       }
       target.append(list);
     }
     if (result.unavailable_inputs.length) {
-      target.append(element("p", "log-note", "Sin datos de entradas · " + result.unavailable_inputs.join(", ")));
+      target.append(element("p", "log-note", tr("Sin datos de entradas · ") + result.unavailable_inputs.join(", ")));
     }
   } catch (error) {
     if (request === verifyRequest) target.replaceChildren(element("p", "log-note", error.message));
@@ -417,7 +618,7 @@ function renderCompareChoices(preserveResult = false) {
   if (!preserveResult || previousBefore !== before.value || previousAfter !== after.value) resetComparison();
   if (runs.length < 2) {
     byId("compare-result").replaceChildren();
-    byId("compare-result").append(element("p", "log-empty", "Se necesitan al menos dos ejecuciones."));
+    byId("compare-result").append(element("p", "log-empty", tr("Se necesitan al menos dos ejecuciones.")));
   }
 }
 
@@ -428,21 +629,21 @@ function renderComparison(result) {
   const added = result.tasks.filter((task) => task.change === "added").length;
   const removed = result.tasks.filter((task) => task.change === "removed").length;
   target.append(element("p", "compare-summary",
-    changed + " tareas cambiaron · " + added + " añadidas · " + removed + " eliminadas"));
+    changed + tr(" tareas cambiaron · ") + added + tr(" añadidas · ") + removed + tr(" eliminadas")));
   if (!result.workflow.available) {
-    target.append(element("p", "log-note", "No hay datos suficientes para comparar el archivo del flujo."));
+    target.append(element("p", "log-note", tr("No hay datos suficientes para comparar el archivo del flujo.")));
   } else if (result.workflow.changed) {
-    target.append(element("p", "log-note", "El archivo del flujo cambió."));
+    target.append(element("p", "log-note", tr("El archivo del flujo cambió.")));
   }
   if (result.run_fields.length) {
-    target.append(element("p", "log-note", "Datos de ejecución que cambiaron " +
-      result.run_fields.map((field) => fieldLabels[field] || field).join(", ")));
+    target.append(element("p", "log-note", tr("Datos de ejecución que cambiaron ") +
+      result.run_fields.map((field) => tr(fieldLabels[field] || field)).join(", ")));
   }
   const wrap = element("div", "table-wrap");
   const table = element("table", "compare-table");
   const head = element("thead"), headings = element("tr");
-  for (const title of ["Tarea", "Cambio", "Anterior", "Posterior", "Detalle"]) {
-    headings.append(element("th", "", title));
+  for (const title of [tr("Tarea"), tr("Cambio"), tr("Anterior"), tr("Posterior"), tr("Detalle")]) {
+    headings.append(element("th", "", tr(title)));
   }
   head.append(headings);
   const body = element("tbody");
@@ -452,22 +653,22 @@ function renderComparison(result) {
     before.append(task.before_status ? badge(task.before_status) : document.createTextNode("—"));
     after.append(task.after_status ? badge(task.after_status) : document.createTextNode("—"));
     if (task.fields.length) {
-      detail.append(element("div", "", task.fields.map((field) => fieldLabels[field] || field).join(", ")));
+      detail.append(element("div", "", task.fields.map((field) => tr(fieldLabels[field] || field)).join(", ")));
     }
     for (const [field, paths] of Object.entries(task.paths)) {
-      detail.append(element("div", "compare-paths", (fieldLabels[field] || field) + " · " + paths.join(", ")));
+      detail.append(element("div", "compare-paths", (tr(fieldLabels[field] || field)) + " · " + paths.join(", ")));
     }
     if (task.provenance_unavailable) {
-      detail.append(element("div", "compare-paths", "Procedencia incompleta"));
+      detail.append(element("div", "compare-paths", tr("Procedencia incompleta")));
     }
     row.append(element("td", "compare-task", task.name),
-      element("td", "", changeLabels[task.change] || task.change), before, after, detail);
+      element("td", "", tr(changeLabels[task.change] || task.change)), before, after, detail);
     body.append(row);
   }
   table.append(head, body);
   wrap.append(table);
   target.append(wrap);
-  const download = element("a", "comparison-download", "Descargar comparación en Markdown");
+  const download = element("a", "comparison-download", tr("Descargar comparación en Markdown"));
   download.href = "/api/diff.md?" + new URLSearchParams({before: result.before, after: result.after}).toString();
   download.download = "runledger-comparison.md";
   target.append(download);
@@ -486,11 +687,11 @@ async function requestImpact(mode = "paths") {
   const paths = byId("impact-paths").value.split(/\r?\n/).filter((path) => path.length > 0);
   const base = byId("impact-base").value.trim();
   if (mode === "base" && !base) {
-    target.replaceChildren(element("p", "log-empty", "Indica una referencia Git."));
+    target.replaceChildren(element("p", "log-empty", tr("Indica una referencia Git.")));
     return;
   }
   if (mode === "paths" && !paths.length) {
-    target.replaceChildren(element("p", "log-empty", "Indica al menos una ruta."));
+    target.replaceChildren(element("p", "log-empty", tr("Indica al menos una ruta.")));
     return;
   }
   const query = new URLSearchParams();
@@ -498,29 +699,29 @@ async function requestImpact(mode = "paths") {
   else if (mode === "base") query.set("base", base);
   else for (const path of paths) query.append("path", path);
   const request = ++impactRequest;
-  target.replaceChildren(element("p", "log-empty", "Consultando impacto…"));
+  target.replaceChildren(element("p", "log-empty", tr("Consultando impacto…")));
   try {
     const response = await fetch("/api/impact?" + query.toString());
     const result = await response.json();
-    if (!response.ok) throw new Error(result.error || "No se pudo consultar el impacto.");
+    if (!response.ok) throw new Error(result.error || tr("No se pudo consultar el impacto."));
     if (request !== impactRequest) return;
-    target.replaceChildren(element("p", "compare-summary", result.tasks.length + " tareas potencialmente afectadas"));
+    target.replaceChildren(element("p", "compare-summary", result.tasks.length + tr(" tareas potencialmente afectadas")));
     if (result.workflow_changed) {
-      target.append(element("p", "log-note", "El archivo del flujo cambió. Se incluyen todas las tareas seleccionadas."));
+      target.append(element("p", "log-note", tr("El archivo del flujo cambió. Se incluyen todas las tareas seleccionadas.")));
     }
     const list = element("ul", "impact-list");
     for (const task of result.tasks) {
       const reasons = [
-        ...task.inputs.map((path) => "entrada " + path),
-        ...task.outputs.map((path) => "salida " + path),
-        ...task.dependencies.map((name) => "depende de " + name)
+        ...task.inputs.map((path) => tr("entrada ") + path),
+        ...task.outputs.map((path) => tr("salida ") + path),
+        ...task.dependencies.map((name) => tr("depende de ") + name)
       ];
-      if (result.workflow_changed) reasons.push("flujo modificado");
+      if (result.workflow_changed) reasons.push(tr("flujo modificado"));
       list.append(element("li", "", task.name + " · " + reasons.join(", ")));
     }
     if (result.tasks.length) target.append(list);
     if (result.unmatched.length) {
-      target.append(element("p", "log-note", "Sin declaración en el flujo · " + result.unmatched.join(", ")));
+      target.append(element("p", "log-note", tr("Sin declaración en el flujo · ") + result.unmatched.join(", ")));
     }
   } catch (error) {
     if (request === impactRequest) target.replaceChildren(element("p", "log-empty", error.message));
@@ -534,7 +735,7 @@ function notice(message) {
 async function load(preferred = null, automatic = false) {
   const request = ++stateRequest;
   const response = await fetch("/api/state");
-  if (!response.ok) throw new Error("No se pudo cargar el historial.");
+  if (!response.ok) throw new Error(tr("No se pudo cargar el historial."));
   const state = await response.json();
   if (request !== stateRequest || (automatic && !byId("auto-refresh").checked)) return;
   const oldRuns = runs;
@@ -547,6 +748,7 @@ async function load(preferred = null, automatic = false) {
     }
     return;
   }
+  stateLoaded = true;
   runs = state.runs;
   token = state.token || "";
   isDemo = state.can_run !== false;
@@ -555,11 +757,12 @@ async function load(preferred = null, automatic = false) {
   byId("impact-base-group").hidden = isDemo;
   if (isDemo && !byId("impact-paths").value) byId("impact-paths").value = "measurements.csv";
   byId("run-actions").hidden = !isDemo;
-  byId("project-context").textContent = isDemo ? "PROYECTO DE DEMOSTRACIÓN" : "PROYECTO LOCAL · " + state.project;
+  byId("project-context").dataset.project = state.project || "";
+  byId("project-context").textContent = isDemo ? tr("PROYECTO DE DEMOSTRACIÓN") : tr("PROYECTO LOCAL · ") + state.project;
   byId("project-subtitle").textContent = isDemo
-    ? "Explora el flujo de tareas y el historial de resultados."
-    : "Consulta las ejecuciones y dependencias de tu proyecto en modo de solo lectura.";
-  byId("footer").textContent = isDemo ? "Runledger · Datos de demostración locales" : "Runledger · Proyecto local de solo lectura";
+    ? tr("Explora el flujo de tareas y el historial de resultados.")
+    : tr("Consulta las ejecuciones y dependencias de tu proyecto en modo de solo lectura.");
+  byId("footer").textContent = isDemo ? tr("Runledger · Datos de demostración locales") : tr("Runledger · Proyecto local de solo lectura");
   const wanted = preferred || selectedRun;
   selectedRun = runs.some((run) => run.id === wanted) ? wanted : runs[0]?.id;
   const selectedChanged = JSON.stringify(oldSelected) !== JSON.stringify(currentRun());
@@ -590,14 +793,14 @@ async function load(preferred = null, automatic = false) {
 function scheduleAutoRefresh() {
   clearTimeout(autoTimer);
   const enabled = byId("auto-refresh").checked;
-  byId("auto-status").textContent = enabled ? "El historial se actualiza cada 3 segundos mientras esta pestaña está visible." : "";
+  byId("auto-status").textContent = enabled ? tr("El historial se actualiza cada 3 segundos mientras esta pestaña está visible.") : "";
   if (!enabled || document.hidden) return;
   autoTimer = setTimeout(async () => {
     try {
       await load(null, true);
       await refreshVisibleLogs?.();
     } catch (error) {
-      if (byId("auto-refresh").checked) byId("auto-status").textContent = "No se pudo actualizar. Se volverá a intentar.";
+      if (byId("auto-refresh").checked) byId("auto-status").textContent = tr("No se pudo actualizar. Se volverá a intentar.");
       autoTimer = setTimeout(scheduleAutoRefresh, 3000);
       return;
     }
@@ -629,12 +832,12 @@ byId("compare-form").addEventListener("submit", async (event) => {
   if (!before || !after || before === after) return;
   const request = ++comparisonRequest;
   const target = byId("compare-result");
-  target.replaceChildren(element("p", "log-empty", "Comparando ejecuciones…"));
+  target.replaceChildren(element("p", "log-empty", tr("Comparando ejecuciones…")));
   byId("compare-button").disabled = true;
   try {
     const response = await fetch("/api/diff?" + new URLSearchParams({before, after}).toString());
     const result = await response.json();
-    if (!response.ok) throw new Error(result.error || "No se pudieron comparar las ejecuciones.");
+    if (!response.ok) throw new Error(result.error || tr("No se pudieron comparar las ejecuciones."));
     if (request === comparisonRequest) renderComparison(result);
   } catch (error) {
     if (request === comparisonRequest) target.replaceChildren(element("p", "log-empty", error.message));
@@ -645,8 +848,9 @@ byId("compare-form").addEventListener("submit", async (event) => {
 
 byId("run-button").addEventListener("click", async () => {
   const button = byId("run-button");
+  runningDemo = true;
   button.disabled = true;
-  button.querySelector("span").textContent = "Ejecutando…";
+  button.querySelector("span").textContent = tr("Ejecutando…");
   notice("");
   try {
     const response = await fetch("/api/run", {
@@ -655,15 +859,16 @@ byId("run-button").addEventListener("click", async () => {
       body: JSON.stringify({fresh: byId("fresh").checked})
     });
     const result = await response.json();
-    if (!response.ok || result.status !== "succeeded") throw new Error(result.error || "La ejecución falló.");
+    if (!response.ok || result.status !== "succeeded") throw new Error(result.error || tr("La ejecución falló."));
     selectedTask = null;
     await load(result.id);
-    notice("Ejecución completada y guardada en el historial.");
+    notice(tr("Ejecución completada y guardada en el historial."));
   } catch (error) {
     notice(error.message);
   } finally {
+    runningDemo = false;
     button.disabled = false;
-    button.querySelector("span").textContent = "Ejecutar flujo";
+    button.querySelector("span").textContent = tr("Ejecutar flujo");
   }
 });
 
@@ -680,6 +885,25 @@ byId("refresh").addEventListener("click", async () => {
   }
 });
 
+byId("language").addEventListener("change", (event) => {
+  locale = event.target.value === "es" ? "es" : "en";
+  try { localStorage.setItem("runledger-language", locale); } catch (_) {}
+  applyLocale();
+  resetVerification();
+  resetComparison();
+  resetImpact();
+  notice("");
+  renderCompareChoices(true);
+  render();
+  scheduleAutoRefresh();
+  if (stateLoaded) {
+    byId("project-context").textContent = isDemo ? tr("PROYECTO DE DEMOSTRACIÓN") : tr("PROYECTO LOCAL · ") + (byId("project-context").dataset.project || "");
+    byId("project-subtitle").textContent = isDemo ? tr("Explora el flujo de tareas y el historial de resultados.") : tr("Consulta las ejecuciones y dependencias de tu proyecto en modo de solo lectura.");
+    byId("footer").textContent = isDemo ? tr("Runledger · Datos de demostración locales") : tr("Runledger · Proyecto local de solo lectura");
+  }
+  byId("run-button").querySelector("span").textContent = tr(runningDemo ? "Ejecutando…" : "Ejecutar flujo");
+});
+applyLocale();
 byId("run-button").disabled = true;
 load().then(() => { byId("run-button").disabled = false; }).catch((error) => notice(error.message));
 new ResizeObserver(() => requestAnimationFrame(drawEdges)).observe(byId("graph"));

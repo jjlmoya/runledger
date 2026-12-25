@@ -15,7 +15,7 @@ def read_data():
         rows = [{"service": row["service"], "latency": float(row["latency_ms"])}
                 for row in csv.DictReader(source)]
     (BUILD / "data.json").write_text(json.dumps(rows, indent=2), encoding="utf-8")
-    print(f"Mediciones leidas: {len(rows)}.")
+    print(f"Measurements read: {len(rows)}.")
 
 
 def aggregate():
@@ -26,26 +26,26 @@ def aggregate():
     summary = {name: {"count": len(values), "mean_ms": round(statistics.mean(values), 2)}
                for name, values in sorted(groups.items())}
     (BUILD / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
-    print(f"Resumen calculado para {len(summary)} servicios.")
+    print(f"Summary calculated for {len(summary)} services.")
 
 
 def check_quality():
     rows = json.loads((BUILD / "data.json").read_text(encoding="utf-8"))
     quality = {"samples": len(rows), "valid": all(row["latency"] >= 0 for row in rows)}
     if not quality["valid"]:
-        raise ValueError("Hay mediciones negativas")
+        raise ValueError("Negative measurements found")
     (BUILD / "quality.json").write_text(json.dumps(quality, indent=2), encoding="utf-8")
-    print(f"Calidad validada: {quality['samples']} mediciones.")
+    print(f"Quality validated: {quality['samples']} measurements.")
 
 
 def publish_report():
     summary = json.loads((BUILD / "summary.json").read_text(encoding="utf-8"))
     quality = json.loads((BUILD / "quality.json").read_text(encoding="utf-8"))
-    lines = ["# Informe de latencia", "", f"Muestras válidas: {quality['samples']}", "",
-             "| Servicio | Media (ms) |", "| --- | --- |"]
+    lines = ["# Latency report", "", f"Valid samples: {quality['samples']}", "",
+             "| Service | Mean (ms) |", "| --- | --- |"]
     lines.extend(f"| {name} | {values['mean_ms']} |" for name, values in summary.items())
     (BUILD / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    print("Informe escrito: build/report.md.")
+    print("Report written: build/report.md.")
 
 
 if __name__ == "__main__":

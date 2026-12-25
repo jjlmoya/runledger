@@ -89,7 +89,7 @@ class DashboardTests(unittest.TestCase):
         status, body = self.request("GET", "/api/logs?" + query)
         self.assertEqual(status, 200)
         result = json.loads(body)
-        self.assertEqual(result["streams"][0]["text"].splitlines(), ["Mediciones leidas: 9."])
+        self.assertEqual(result["streams"][0]["text"].splitlines(), ["Measurements read: 9."])
 
     def test_log_endpoint_selects_and_bounds_retry_attempts(self):
         with tempfile.TemporaryDirectory() as scratch:
