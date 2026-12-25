@@ -280,6 +280,7 @@ def parse_workflow(raw_bytes: bytes, filename: str | Path) -> Workflow:
 
     workflow = Workflow(path.parent, tasks, path.name, hashlib.sha256(raw_bytes).hexdigest())
     owners: dict[str, str] = {}
+    output_paths: list[tuple[Path, str, int, str]] = []
     for task in tasks.values():
         for field, names in (("inputs", task.inputs), ("outputs", task.outputs)):
             for index, item in enumerate(names):
@@ -288,13 +289,26 @@ def parse_workflow(raw_bytes: bytes, filename: str | Path) -> Workflow:
                 except WorkflowError as exc:
                     exc.location = _pointer("tasks", task.name, field, str(index))
                     raise
-        for item in task.outputs:
-            resolved = _path_key(workflow.path(item))
+        for index, item in enumerate(task.outputs):
+            output_path = workflow.path(item)
+            resolved = _path_key(output_path)
             if resolved in owners:
                 raise WorkflowError(f"Salida compartida por {owners[resolved]} y {task.name}: {item}",
                                     code="duplicate_output", location=_pointer("tasks", task.name, "outputs"),
                                     english=f"Output shared by {owners[resolved]} and {task.name}: {item}")
             owners[resolved] = task.name
+            output_paths.append((output_path, task.name, index, item))
+    for output_path, task_name, index, item in output_paths:
+        for parent in output_path.parents:
+            owner = owners.get(_path_key(parent))
+            if owner is not None:
+                raise WorkflowError(
+                    f"La salida {item} de {task_name} está dentro de un archivo de salida de {owner}",
+                    code="output_path_conflict", location=_pointer("tasks", task_name, "outputs", str(index)),
+                    english=f"Output {item} of {task_name} is inside an output file declared by {owner}",
+                )
+            if parent == workflow.root:
+                break
     workflow.plan()
     for task in tasks.values():
         produced_inputs = [(item, owners.get(_path_key(workflow.path(item)))) for item in task.inputs]

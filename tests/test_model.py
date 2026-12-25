@@ -96,6 +96,23 @@ class WorkflowTests(unittest.TestCase):
         workflow = self.load({"build": {"argv": ["build"], "outputs": ["new/nested/result"]}})
         self.assertEqual(workflow.path("new/nested/result"), self.root.resolve() / "new/nested/result")
 
+    def test_rejects_output_files_that_are_parents_of_other_outputs(self):
+        for tasks, location in (
+            ({"a": {"argv": ["a"], "outputs": ["build"]},
+              "b": {"argv": ["b"], "outputs": ["build/result"]}}, "/tasks/b/outputs/0"),
+            ({"b": {"argv": ["b"], "outputs": ["build/result"]},
+              "a": {"argv": ["a"], "outputs": ["build"]}}, "/tasks/b/outputs/0"),
+            ({"a": {"argv": ["a"], "outputs": ["build/result", "build"]}}, "/tasks/a/outputs/0"),
+        ):
+            with self.subTest(tasks=tasks), self.assertRaises(WorkflowError) as caught:
+                self.load(tasks)
+            self.assertEqual(caught.exception.code, "output_path_conflict")
+            self.assertEqual(caught.exception.location, location)
+        with patch("runledger.model.sys.platform", "darwin"):
+            with self.assertRaises(WorkflowError) as caught:
+                self.load({"a": {"argv": ["a"], "outputs": ["Build", "build/result"]}})
+            self.assertEqual(caught.exception.code, "output_path_conflict")
+
     def test_dangling_link_outside_project_is_rejected(self):
         with tempfile.TemporaryDirectory() as external:
             symlink(self.root / "dangling", Path(external) / "missing", target_is_directory=True)

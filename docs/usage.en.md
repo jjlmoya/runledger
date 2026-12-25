@@ -235,6 +235,7 @@ You can also install with `python -m pip install .` from the repository. The JSO
 
 - `depends_on` lists prerequisite tasks. An input produced by another task requires a direct or transitive dependency on its producer.
 - `inputs` and `outputs` contain file paths relative to the workflow directory. Paths outside the project and paths in Runledger's internal state are rejected.
+- Output files must have distinct paths. An output file cannot also be a parent directory of another output file.
 - `input_globs` adds sets of files, for example `["data/**/*.csv"]`. Patterns are root-relative and case-sensitive. `*` matches within one path segment and `**` matches zero or more directories. Matches are rediscovered on each run, so additions and removals invalidate the cache. Empty matches are allowed. Symlink directories, `.git` and `.runledger` directories are skipped. Matched files must resolve inside the project. Outputs matched by a pattern require a dependency on their producer, including outputs that do not exist yet. Use `verify ID --inputs` to check for changed matches.
 - `input_excludes` removes matches from `input_globs`, for example `["data/tmp/**", "**/*.bak.csv"]`. It requires `input_globs` and uses the same pattern rules. Files listed explicitly in `inputs` remain tracked even if an exclusion matches them.
 - `cache` defaults to false and requires at least one output when enabled. Existing output hashes are checked before reuse. Missing or changed outputs cause the task to run again.
