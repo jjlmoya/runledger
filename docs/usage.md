@@ -201,7 +201,7 @@ El archivo JSON contiene un objeto `tasks`. Cada tarea requiere una lista `argv`
 - `retry_delay` indica la pausa fija entre intentos en segundos, de 0 a 3600. El valor predeterminado es 0. La pausa se puede interrumpir al cancelar una ejecución. Runledger vuelve a comprobar las entradas antes de lanzar el siguiente intento. La pausa cuenta para la duración total de la tarea y queda fuera de su `timeout`.
 - `retry_codes` limita los reintentos a los códigos de salida indicados. Sin esta opción se reintenta cualquier código distinto de cero. Una lista vacía permite reintentar únicamente los tiempos límite agotados. Los códigos deben ser enteros distintos y no nulos. Los tiempos límite se reintentan mientras queden intentos disponibles.
 
-La opción `run --jobs 2` permite ejecutar hasta dos tareas independientes a la vez. El valor predeterminado es 1. Si una tarea falla, no se inician más tareas y se espera a las que ya estaban en ejecución. Declara las dependencias de cualquier archivo compartido y evita efectos externos simultáneos. Al interrumpir o agotar el tiempo, Runledger termina el grupo de procesos de la tarea en POSIX. En Windows termina el proceso directo. Los procesos que se separen del grupo o los secundarios de Windows pueden seguir ejecutándose.
+La opción `run --jobs 2` permite ejecutar hasta dos tareas independientes a la vez. El valor predeterminado es 1. Si una tarea falla, no se inician más tareas y se espera a las que ya estaban en ejecución. Declara las dependencias de cualquier archivo compartido y evita efectos externos simultáneos. Al interrumpir o agotar el tiempo, Runledger termina el grupo de procesos de la tarea en POSIX. En Windows intenta terminar el árbol de procesos con la utilidad del sistema `taskkill` y, si hace falta, termina el proceso directo. Los procesos separados o que no se puedan terminar pueden seguir ejecutándose.
 
 Añade `--keep-going` para completar las ramas independientes después de un fallo. Las tareas que dependen de una tarea fallida u omitida quedan como `skipped` y registran sus dependencias bloqueantes. La ejecución termina con código 1 si alguna tarea falla. La opción funciona también con `--jobs 1`.
 
@@ -413,7 +413,7 @@ Desde otra terminal, consulta el identificador con `python -m runledger history 
 python -m runledger cancel ID --root DIRECTORIO
 ```
 
-La solicitud solo se acepta para la ejecución que posee el bloqueo del proyecto. Runledger deja de iniciar tareas, interrumpe los procesos activos y guarda la ejecución como `interrupted`. El comando de ejecución termina con código 130. En POSIX se termina el grupo de procesos y en Windows el proceso directo. Los procesos separados del grupo y los secundarios de Windows pueden seguir ejecutándose. Una solicitud que llega al finalizar puede no alcanzar a detener el flujo.
+La solicitud solo se acepta para la ejecución que posee el bloqueo del proyecto. Runledger deja de iniciar tareas, interrumpe los procesos activos y guarda la ejecución como `interrupted`. El comando de ejecución termina con código 130. En POSIX se termina el grupo de procesos y en Windows se intenta terminar el árbol. Los procesos separados o que no se puedan terminar pueden seguir ejecutándose. Una solicitud que llega al finalizar puede no alcanzar a detener el flujo.
 
 Puedes reanudar las tareas completadas con `run FLUJO --resume ID`. La solicitud queda registrada en el directorio de la ejecución.
 

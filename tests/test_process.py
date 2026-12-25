@@ -14,7 +14,7 @@ from unittest.mock import Mock, call, patch
 from runledger.model import WorkflowError
 from runledger.dashboard import public_task_logs
 from runledger.logs import task_log_paths
-from runledger.process import _stop_process, run_process
+from runledger.process import _stop_process, _stop_windows_tree, run_process
 from runledger.storage import history
 
 
@@ -29,6 +29,20 @@ class ProcessTests(unittest.TestCase):
         while not marker.exists() and time.monotonic() < deadline:
             time.sleep(0.01)
         self.assertTrue(marker.exists())
+
+    def test_windows_tree_termination_uses_system_tool_and_tolerates_failure(self):
+        process = Mock(pid=123)
+        process.poll.return_value = None
+        with patch.dict(os.environ, {"SystemRoot": str(self.root)}, clear=True):
+            with patch("runledger.process.subprocess.run", side_effect=OSError()) as run:
+                _stop_windows_tree(process)
+        self.assertEqual(run.call_args.args[0], [str(self.root / "System32" / "taskkill.exe"),
+                                                "/PID", "123", "/T", "/F"])
+        self.assertEqual(run.call_args.kwargs["timeout"], 5)
+        process.poll.return_value = 0
+        with patch("runledger.process.subprocess.run") as run:
+            _stop_windows_tree(process)
+        run.assert_not_called()
 
     def test_running_task_logs_are_available_as_snapshots(self):
         script = (

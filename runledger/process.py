@@ -16,6 +16,22 @@ from .executable import resolve_executable
 
 
 
+def _stop_windows_tree(process: subprocess.Popen) -> None:
+    """Ask Windows to terminate the process tree while the root is still alive."""
+    system_root = os.environ.get("SystemRoot") or os.environ.get("SYSTEMROOT")
+    if not system_root or process.poll() is not None:
+        return
+    taskkill = Path(system_root) / "System32" / "taskkill.exe"
+    if not taskkill.is_absolute():
+        return
+    try:
+        subprocess.run([str(taskkill), "/PID", str(process.pid), "/T", "/F"],
+                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                       timeout=5, check=False, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, subprocess.TimeoutExpired):
+        pass  # The direct-child fallback below still applies.
+
+
 def _stop_process(process: subprocess.Popen, *, group: bool) -> None:
     if group:
         try:
@@ -42,13 +58,19 @@ def _stop_process(process: subprocess.Popen, *, group: bool) -> None:
             except ProcessLookupError:
                 pass
         process.wait()
-    elif process.poll() is None:
-        process.terminate()
-        try:
-            process.wait(timeout=1)
-        except subprocess.TimeoutExpired:
-            process.kill()
-            process.wait()
+    else:
+        if os.name == "nt":
+            _stop_windows_tree(process)
+        if process.poll() is None:
+            try:
+                process.terminate()
+            except ProcessLookupError:
+                pass
+            try:
+                process.wait(timeout=1)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
 
 
 def run_process(argv: tuple[str, ...], *, cwd: Path, env: dict[str, str],

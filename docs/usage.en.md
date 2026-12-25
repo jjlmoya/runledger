@@ -225,7 +225,7 @@ You can also install with `python -m pip install .` from the repository. The JSO
 - `retry_delay` sets a fixed delay between attempts in seconds, from 0 to 3600. The default is 0. Cancellation can interrupt the delay. Runledger checks inputs again before starting the next attempt. The delay counts toward the task's total duration and falls outside its per-attempt `timeout`.
 - `retry_codes` restricts retries to the listed exit codes. Without it, any nonzero code can be retried. An empty list allows retries only for timeouts. Codes must be distinct, nonzero integers. Timeouts are retried while attempts remain.
 
-Use `run --jobs 2` to run up to two independent tasks at once. The default is 1. If a task fails, Runledger stops starting new tasks and waits for those already running. Declare dependencies for shared files and avoid concurrent external side effects. On interruption or timeout, Runledger terminates the task's process group on POSIX. On Windows it terminates the direct process. Detached processes and Windows child processes may continue running.
+Use `run --jobs 2` to run up to two independent tasks at once. The default is 1. If a task fails, Runledger stops starting new tasks and waits for those already running. Declare dependencies for shared files and avoid concurrent external side effects. On interruption or timeout, Runledger terminates the task's process group on POSIX. On Windows it attempts to terminate the process tree using the system `taskkill` utility and falls back to the direct process if necessary. Detached processes or processes that cannot be terminated may continue running.
 
 Add `--keep-going` to finish independent branches after a failure. Tasks depending on a failed or skipped task are marked `skipped` and record their blocking dependencies. The run exits with code 1 if any task fails. This option also works with `--jobs 1`.
 
@@ -454,7 +454,7 @@ From another terminal, find the run ID with `python -m runledger history --root 
 python -m runledger cancel ID --root PROJECT_DIR
 ```
 
-The request is accepted only for the run holding the project lock. Runledger stops starting tasks, interrupts active processes and records the run as `interrupted`. The run command exits with code 130. POSIX process groups are terminated and Windows terminates the direct process. Detached processes and Windows child processes may continue running. A request arriving as the run finishes may be too late to stop it.
+The request is accepted only for the run holding the project lock. Runledger stops starting tasks, interrupts active processes and records the run as `interrupted`. The run command exits with code 130. POSIX process groups are terminated and Windows attempts to terminate the process tree. Detached processes or processes that cannot be terminated may continue running. A request arriving as the run finishes may be too late to stop it.
 
 Resume completed tasks with `run WORKFLOW --resume ID`. The request is recorded in the run directory.
 
