@@ -94,6 +94,17 @@ try {
   await until(() => evaluate("document.querySelector('#metric-cache')?.textContent === '4'"), "cached run");
   await sleep(400);
   const cache = await capture();
+  await evaluate("document.querySelectorAll('#history .run-link')[0].click(); document.querySelector('#timeline-button').click()");
+  await until(() => evaluate("document.querySelectorAll('.timeline-row').length === 4"), "task timeline");
+  await client.send("Emulation.setDeviceMetricsOverride", {width: 1422, height: 900, deviceScaleFactor: 1, mobile: false});
+  await sleep(400);
+  const timelineBounds = await evaluate(`(() => {
+    const r = document.querySelector('.timeline-panel').getBoundingClientRect();
+    return {x: 0, y: Math.max(0, r.top + scrollY - 16), width: 1422, height: Math.ceil(r.height + 32), scale: 1};
+  })()`);
+  const timeline = (await client.send("Page.captureScreenshot", {
+    format: "jpeg", quality: 90, captureBeyondViewport: true, clip: timelineBounds,
+  })).data;
   await evaluate("document.querySelector('#stats-refresh').click()");
   await until(() => evaluate("document.querySelectorAll('.stats-card').length >= 1"), "historical timings");
   await client.send("Emulation.setDeviceMetricsOverride", {width: 1422, height: 900, deviceScaleFactor: 1, mobile: false});
@@ -109,6 +120,7 @@ try {
   await mkdir(output, {recursive: true});
   await writeFile(join(output, "overview.jpg"), Buffer.from(overview, "base64"));
   await writeFile(join(output, "cache.jpg"), Buffer.from(cache, "base64"));
+  await writeFile(join(output, "timeline.jpg"), Buffer.from(timeline, "base64"));
   await writeFile(join(output, "timings.jpg"), Buffer.from(stats, "base64"));
   console.log("Captured dashboard screenshots in " + output);
 } finally {

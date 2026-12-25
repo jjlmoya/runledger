@@ -28,6 +28,10 @@ let autoTimer = null;
 let refreshVisibleLogs = null;
 let logView = null;
 let lastStats = null;
+let timelineRequest = 0;
+let timelineKey = null;
+let lastTimeline = null;
+let timelineLoading = false;
 
 const changeLabels = {
   added: "Añadida", removed: "Eliminada", changed: "Cambió",
@@ -45,6 +49,11 @@ const fieldLabels = {
 };
 
 const translations = {
+  "Línea temporal": "Task timeline", "Ver línea temporal": "View timeline",
+  "Consulta el solapamiento de tareas de la ejecución seleccionada.": "Explore task overlap for the selected run.",
+  "Cargando línea temporal…": "Loading timeline…", "No se pudo consultar la línea temporal.": "Timeline unavailable.",
+  "Pico de tareas": "Peak tasks", "Tiempo ocupado": "Busy time", "Tiempo inactivo": "Idle time",
+  "Historial de tareas incompleto": "Incomplete task history", "Sin intervalo": "No interval",
   "RENDIMIENTO": "PERFORMANCE", "Tiempos históricos": "Historical timings",
   "Consultar tiempos": "Load timings", "Actualizar tiempos": "Refresh timings",
   "Resume las últimas 50 ejecuciones por flujo y condiciones de caché.": "Summarizes the latest 50 runs by workflow and cache conditions.",
@@ -323,6 +332,85 @@ function currentRun() {
   return runs.find((run) => run.id === selectedRun) || runs[0];
 }
 
+function renderTimeline(result) {
+  const target = byId("timeline-result");
+  target.replaceChildren();
+  const metrics = element("div", "timing-deltas");
+  if (result.complete) {
+    for (const [label, value] of [["Pico de tareas", result.peak_tasks], ["Tiempo ocupado", duration(result.busy_seconds)],
+      ["Tiempo inactivo", duration(result.idle_seconds)]]) metrics.append(element("span", "", tr(label) + " · " + value));
+    target.append(metrics);
+  } else target.append(element("p", "log-note", tr("Historial de tareas incompleto")));
+  for (const task of result.tasks) {
+    const row = element("div", "timeline-row");
+    const button = element("button", "timeline-task", isDemo && taskLabels[task.name] ? tr(taskLabels[task.name]) : task.name);
+    button.type = "button";
+    button.dataset.name = task.name;
+    button.setAttribute("aria-pressed", String(task.name === selectedTask));
+    button.addEventListener("click", () => {
+      selectedTask = task.name;
+      renderGraph(currentRun());
+      renderDetail(currentRun());
+      for (const node of target.querySelectorAll(".timeline-task")) node.setAttribute("aria-pressed", String(node.dataset.name === selectedTask));
+    });
+    const track = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    track.setAttribute("class", "timeline-track");
+    track.setAttribute("viewBox", "0 0 1000 18");
+    track.setAttribute("preserveAspectRatio", "none");
+    track.setAttribute("aria-hidden", "true");
+    const rect = (className, x, width) => {
+      const shape = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+      for (const [key, value] of Object.entries({class: className, x, y: 1, width, height: 16, rx: 5})) shape.setAttribute(key, value);
+      return shape;
+    };
+    track.append(rect("track", 0, 1000));
+    const start = task.start_seconds, end = task.end_seconds, wall = result.wall_seconds;
+    if (start !== null && end !== null && wall > 0) {
+      const x = Math.min(999, Math.max(0, start / wall * 1000));
+      const width = Math.min(1000 - x, Math.max(1, (end - start) / wall * 1000));
+      track.append(rect("interval " + statusClass(task.status), x, width));
+    }
+    const span = start !== null && end !== null ? duration(start) + " – " + duration(end) : tr("Sin intervalo");
+    row.append(button, track, element("span", "timeline-span", span));
+    target.append(row);
+  }
+}
+
+function syncTimeline(run) {
+  const key = run ? run.id + ":" + run.status : null;
+  if (key !== timelineKey) {
+    timelineKey = key;
+    timelineRequest++;
+    timelineLoading = false;
+    lastTimeline = null;
+    byId("timeline-result").replaceChildren();
+  } else if (lastTimeline) renderTimeline(lastTimeline);
+  byId("timeline-button").disabled = !run || run.status === "running" || timelineLoading;
+}
+
+async function requestTimeline() {
+  const run = currentRun();
+  if (!run || run.status === "running") return;
+  const request = ++timelineRequest;
+  const target = byId("timeline-result"), button = byId("timeline-button");
+  timelineLoading = true;
+  lastTimeline = null;
+  button.disabled = true;
+  target.replaceChildren(element("p", "log-note", tr("Cargando línea temporal…")));
+  try {
+    const response = await fetch("/api/timeline?" + new URLSearchParams({run: run.id}).toString());
+    if (!response.ok) throw new Error();
+    const result = await response.json();
+    if (request !== timelineRequest) return;
+    lastTimeline = result;
+    renderTimeline(result);
+  } catch (_) {
+    if (request === timelineRequest) target.replaceChildren(element("p", "log-note", tr("No se pudo consultar la línea temporal.")));
+  } finally {
+    if (request === timelineRequest) { timelineLoading = false; button.disabled = false; }
+  }
+}
+
 function selectRun(id) {
   selectedRun = id;
   selectedTask = null;
@@ -404,6 +492,7 @@ function renderGraph(run) {
       button.addEventListener("click", () => {
         selectedTask = task.name;
         for (const node of stages.querySelectorAll(".node")) node.setAttribute("aria-pressed", String(node.dataset.name === selectedTask));
+        for (const node of byId("timeline-result").querySelectorAll(".timeline-task")) node.setAttribute("aria-pressed", String(node.dataset.name === selectedTask));
         renderDetail(run);
       });
       stage.append(button);
@@ -742,6 +831,7 @@ function render() {
   const run = currentRun();
   renderMetrics(run);
   renderGraph(run);
+  syncTimeline(run);
   renderDetail(run);
   renderHistory(run);
 }
@@ -846,6 +936,7 @@ async function load(preferred = null, automatic = false) {
       const run = currentRun();
       renderMetrics(run);
       renderGraph(run);
+      syncTimeline(run);
       renderDetail(run);
     }
     renderHistory(currentRun());
@@ -876,6 +967,7 @@ byId("auto-refresh").addEventListener("change", scheduleAutoRefresh);
 document.addEventListener("visibilitychange", scheduleAutoRefresh);
 
 byId("verify-button").addEventListener("click", requestVerification);
+byId("timeline-button").addEventListener("click", requestTimeline);
 byId("impact-form").addEventListener("submit", (event) => {
   event.preventDefault();
   requestImpact();

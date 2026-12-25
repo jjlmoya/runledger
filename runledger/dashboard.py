@@ -27,6 +27,7 @@ from .report import render_comparison
 from .storage import history, storage_path
 from .stats import run_stats
 from .timing import analyze_timing
+from .timeline import run_timeline
 from .verify import verify_run
 
 _MAX_DASHBOARD_LOG_BYTES = 64 * 1024
@@ -262,6 +263,17 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 return
             except OSError:
                 self.send_json(HTTPStatus.BAD_REQUEST, {"error": "No se pudieron leer los registros"})
+                return
+            self.send_json(HTTPStatus.OK, result)
+            return
+        if route.path == "/api/timeline":
+            try:
+                query = parse_qs(route.query, keep_blank_values=True, strict_parsing=True, max_num_fields=1)
+                if set(query) != {"run"} or len(query["run"]) != 1 or not re.fullmatch(r"[0-9a-f]{32}", query["run"][0]):
+                    raise ValueError
+                result = run_timeline(query["run"][0], self.server.root)
+            except (ValueError, WorkflowError, OSError):
+                self.send_json(HTTPStatus.BAD_REQUEST, {"error": "No se pudo consultar la línea temporal"})
                 return
             self.send_json(HTTPStatus.OK, result)
             return

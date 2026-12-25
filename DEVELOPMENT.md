@@ -20,7 +20,7 @@ Para regenerar las capturas del README, instala Chrome y usa Node.js 22 o poster
 RUNLEDGER_PYTHON=python3.11 node tools/capture_dashboard.mjs
 ```
 
-Puedes indicar la ruta de Chrome mediante `CHROME_BIN` y pasar un directorio de salida como primer argumento. El script captura la vista general, la caché y los tiempos históricos. Revisa las imágenes y actualiza las cifras de la demo en el README después de capturarlas. Las duraciones varían según el equipo.
+Puedes indicar la ruta de Chrome mediante `CHROME_BIN` y pasar un directorio de salida como primer argumento. El script captura la vista general, la caché, la línea temporal y los tiempos históricos. Revisa las imágenes y actualiza las cifras de la demo en el README después de capturarlas. Las duraciones varían según el equipo.
 
 GitHub Actions ejecuta las pruebas en cambios a main y en solicitudes de incorporación. También admite ejecución manual. La matriz incluye Linux, macOS y Windows y requiere ejecutores disponibles. Un cambio nuevo cancela las pruebas pendientes de la misma rama o solicitud para concentrar los recursos en la versión más reciente.
 

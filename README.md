@@ -41,6 +41,12 @@ In this demo, a fresh pass ran four tasks in 619 ms. A cached pass verified and 
 
 *Local demo: 4 results reused in 12 ms. Savings depend on how long your own commands take.*
 
+## See tasks overlap
+
+Open **Task timeline** to see when tasks ran together, how much time the workflow was busy, and its peak concurrency. Select a task in the timeline to inspect its details.
+
+![Task timeline showing overlapping aggregate and quality checks in a real demo run](docs/screenshots/timeline.jpg)
+
 ## Track performance over time
 
 Load **Historical timings** in the dashboard to see median and p95 durations for the whole workflow, its critical path, and individual tasks. Runledger keeps cached and fresh runs in separate groups so you can compare like with like.

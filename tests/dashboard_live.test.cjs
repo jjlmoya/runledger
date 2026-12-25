@@ -40,6 +40,43 @@ function fixture() {
   return {context, document, element, timers, calls, evaluate, respond, listeners, storage};
 }
 
+test("timeline draws scaled intervals and ignores responses for a previous selection", async () => {
+  const f = fixture();
+  class Element {
+    constructor() {this.children = []; this.attributes = {}; this.dataset = {}; this.listeners = {};}
+    append(...items) {this.children.push(...items);}
+    replaceChildren(...items) {this.children = items;}
+    setAttribute(key, value) {this.attributes[key] = value;}
+    addEventListener(type, callback) {this.listeners[type] = callback;}
+    querySelectorAll() {return [];}
+  }
+  const target = new Element();
+  f.element("timeline-result").append = (...items) => target.append(...items);
+  f.element("timeline-result").replaceChildren = (...items) => target.replaceChildren(...items);
+  f.document.createElement = () => new Element();
+  f.document.createElementNS = () => new Element();
+  f.evaluate(`runs = [{id: "first", status: "succeeded"}, {id: "second", status: "succeeded"}];
+    selectedRun = "first"; isDemo = false; syncTimeline(currentRun());`);
+  let resolve;
+  f.context.fetch = () => new Promise((done) => {resolve = done;});
+  const pending = f.evaluate("requestTimeline()");
+  f.evaluate('selectedRun = "second"; syncTimeline(currentRun())');
+  const data = {complete: true, peak_tasks: 2, busy_seconds: 4, idle_seconds: 1, wall_seconds: 5,
+    tasks: [{name: "a", start_seconds: 1, end_seconds: 3, status: "succeeded"},
+      {name: "b", start_seconds: 2, end_seconds: 4, status: "cached"}]};
+  resolve({ok: true, json: async () => data});
+  await pending;
+  assert.equal(f.evaluate("lastTimeline"), null);
+  assert.equal(f.element("timeline-button").disabled, false);
+  f.context.fetch = async () => ({ok: true, json: async () => data});
+  await f.evaluate("requestTimeline()");
+  const rows = target.children.filter((node) => node.className === "timeline-row");
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].children[1].children[1].attributes.x, 200);
+  assert.equal(rows[0].children[1].children[1].attributes.width, 400);
+  assert.equal(rows[1].children[1].children[1].attributes.class, "interval cached");
+});
+
 test("automatic refresh preserves selection and avoids rebuilding unchanged details", async () => {
   const f = fixture();
   const first = {id: "first", status: "succeeded", tasks: []};
