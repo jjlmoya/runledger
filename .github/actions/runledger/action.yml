@@ -44,6 +44,9 @@ outputs:
   bundle-path:
     description: Absolute path to the exported bundle when available
     value: ${{ steps.run.outputs.bundle-path }}
+  bundle-sha256:
+    description: SHA-256 digest of the exported bundle when available
+    value: ${{ steps.run.outputs.bundle-sha256 }}
 runs:
   using: composite
   steps:

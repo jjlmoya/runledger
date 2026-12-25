@@ -150,10 +150,10 @@ def main() -> int:
                 stream.write(render_report(run_id, path.parent, language="en"))
                 stream.write(review)
         if bundle_path:
-            export_bundle(run_id, bundle_path, path.parent, language="en")
+            bundle = export_bundle(run_id, bundle_path, path.parent, language="en")
             if output:
                 with open(output, "a", encoding="utf-8") as stream:
-                    stream.write(f"bundle-path={bundle_path}\n")
+                    stream.write(f"bundle-path={bundle_path}\nbundle-sha256={bundle['sha256']}\n")
             print("Runledger evidence bundle exported.")
         return process.returncode
     except OSError:

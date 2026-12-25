@@ -143,6 +143,8 @@ Con `show-logs: 'true'` se muestran las últimas salidas de las tareas fallidas,
 
 Indica `bundle-path` con una ruta ZIP nueva en un directorio existente para exportar evidencia portátil, incluso si falla la ejecución. La salida `bundle-path` contiene la ruta absoluta cuando se exporta correctamente. El paquete omite los registros de consola. Para conservarlo, usa un paso de carga de artefactos con `if: always() && steps.ledger.outputs.bundle-path != ''`. Una ejecución omitida no genera paquete. Nunca se sobrescriben archivos existentes.
 
+Cuando se exporta un paquete, `bundle-sha256` contiene su huella SHA-256. Úsala con `runledger bundle verify RUTA --sha256 HUELLA` para verificar el archivo descargado. Conserva la huella en un canal de confianza separado del artefacto.
+
 ## Definir un flujo
 
 La instalación también puede realizarse con `python -m pip install .` desde el repositorio.

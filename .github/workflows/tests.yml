@@ -53,10 +53,11 @@ jobs:
           RUN_ID: ${{ steps.runledger.outputs.run-id }}
           RUN_STATUS: ${{ steps.runledger.outputs.status }}
           BUNDLE_PATH: ${{ steps.runledger.outputs.bundle-path }}
+          BUNDLE_SHA256: ${{ steps.runledger.outputs.bundle-sha256 }}
         run: |
           test "$RUN_STATUS" = succeeded
           [[ "$RUN_ID" =~ ^[0-9a-f]{32}$ ]]
-          python -m runledger bundle verify "$BUNDLE_PATH"
+          python -m runledger bundle verify "$BUNDLE_PATH" --sha256 "$BUNDLE_SHA256"
   test:
     runs-on: ${{ matrix.os == 'macos' && (inputs.macos_runner || 'macos-15-intel') || matrix.os }}
     strategy:

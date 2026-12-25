@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import subprocess
@@ -59,6 +60,7 @@ class GitHubActionTests(unittest.TestCase):
         result = self.action(RUNLEDGER_ACTION_BUNDLE_PATH=str(bundle))
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn(f"bundle-path={bundle}", self.output.read_text())
+        self.assertIn(f"bundle-sha256={hashlib.sha256(bundle.read_bytes()).hexdigest()}\n", self.output.read_text())
         with zipfile.ZipFile(bundle) as archive:
             self.assertIn("summary.json", archive.namelist())
             self.assertFalse(any(name.startswith("logs/") for name in archive.namelist()))
@@ -75,6 +77,7 @@ class GitHubActionTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertTrue(bundle.is_file())
         self.assertIn(f"bundle-path={bundle}", self.output.read_text())
+        self.assertIn(f"bundle-sha256={hashlib.sha256(bundle.read_bytes()).hexdigest()}\n", self.output.read_text())
 
     def test_invalid_inputs_do_not_execute(self):
         for options in ({"RUNLEDGER_ACTION_JOBS": "0"}, {"RUNLEDGER_ACTION_TARGETS": "build;echo"},
