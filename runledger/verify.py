@@ -8,6 +8,7 @@ from typing import Any
 
 from .fingerprint import digest_file
 from .model import Workflow, WorkflowError
+from .patterns import expand_patterns, valid_pattern
 from .storage import show_run
 
 
@@ -37,6 +38,7 @@ def verify_run(identifier: str, root: str | Path = ".", *, inputs: bool = False)
     files = []
     input_files = []
     unavailable = []
+    glob_changes = []
     for task in record["tasks"]:
         if task["status"] not in ("succeeded", "cached", "restored", "resumed"):
             continue
@@ -55,10 +57,27 @@ def verify_run(identifier: str, root: str | Path = ".", *, inputs: bool = False)
                 continue
             for name, expected in hashes.items():
                 input_files.append(_check_file(workflow, task["name"], name, expected, modes))
+            if "input_globs" in provenance or "glob_inputs" in provenance:
+                patterns, recorded = provenance.get("input_globs"), provenance.get("glob_inputs")
+                if (not isinstance(patterns, list) or not all(isinstance(p, str) and valid_pattern(p) for p in patterns)
+                        or not isinstance(recorded, list) or not all(isinstance(p, str) and p in hashes for p in recorded)):
+                    unavailable.append(task["name"])
+                    continue
+                try:
+                    current = set(expand_patterns(workflow, patterns))
+                except (OSError, WorkflowError):
+                    unavailable.append(task["name"])
+                    continue
+                if current != set(recorded):
+                    added = sorted(current - set(recorded))
+                    glob_changes.append({"task": task["name"], "added": added,
+                                         "removed": sorted(set(recorded) - current)})
+                    input_files.extend({"task": task["name"], "path": path, "status": "added",
+                                        "expected": None, "actual": None} for path in added)
 
     if record["status"] != "succeeded":
         status = "incomplete"
-    elif any(item["status"] != "match" for item in files + input_files):
+    elif glob_changes or any(item["status"] != "match" for item in files + input_files):
         status = "changed"
     elif unavailable:
         status = "unverifiable"
@@ -69,4 +88,6 @@ def verify_run(identifier: str, root: str | Path = ".", *, inputs: bool = False)
     result = {"run_id": record["id"], "status": status, "files": files}
     if inputs:
         result.update(inputs=input_files, unavailable_inputs=unavailable)
+        if glob_changes:
+            result["input_glob_changes"] = glob_changes
     return result

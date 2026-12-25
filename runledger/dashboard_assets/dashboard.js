@@ -615,7 +615,7 @@ async function requestVerification() {
       unverifiable: tr("Faltan datos para verificar")};
     target.replaceChildren(element("p", "compare-summary", tr(statuses[result.status] || result.status)),
       element("p", "log-note", tr("Ejecución ") + run.id.slice(0, 8)));
-    const fileStatuses = {match: tr("Coincide"), changed: tr("Cambió"), missing: tr("Ausente"), unreadable: tr("No se pudo leer")};
+    const fileStatuses = {match: tr("Coincide"), changed: tr("Cambió"), missing: tr("Ausente"), added: tr("Añadida"), unreadable: tr("No se pudo leer")};
     for (const [label, files] of [[tr("Entradas"), result.inputs], [tr("Salidas"), result.files]]) {
       if (!files.length) continue;
       target.append(element("h3", "", tr(label)));

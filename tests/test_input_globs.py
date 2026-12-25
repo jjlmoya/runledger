@@ -1,0 +1,118 @@
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+from link_support import symlink
+from runledger.doctor import inspect_prerequisites
+from runledger.engine import run_workflow
+from runledger.impact import analyze_impact
+from runledger.model import WorkflowError, load_workflow
+from runledger.patterns import expand_patterns, matches_pattern
+from runledger.preview import preview_workflow
+from runledger.verify import verify_run
+
+
+class InputGlobTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name).resolve()
+
+    def workflow(self, tasks):
+        path = self.root / "workflow.json"
+        path.write_text(json.dumps({"tasks": tasks}), encoding="utf-8")
+        return load_workflow(path)
+
+    def test_patterns_are_root_relative_and_double_star_matches_zero_directories(self):
+        self.assertTrue(matches_pattern("data/**/*.csv", "data/a.csv"))
+        self.assertTrue(matches_pattern("data/**/*.csv", "data/nested/b.csv"))
+        self.assertFalse(matches_pattern("data/*.csv", "data/nested/b.csv"))
+        self.assertFalse(matches_pattern("*.csv", "data/a.csv"))
+        self.assertFalse(matches_pattern("*.csv", "A.CSV"))
+        for pattern in ("../*.csv", "/tmp/*", ".runledger/*", ".git/**", "a\\b", "a/**b", "C:/x"):
+            with self.subTest(pattern=pattern), self.assertRaises(WorkflowError):
+                self.workflow({"a": {"argv": [sys.executable], "input_globs": [pattern]}})
+
+    def test_add_remove_preview_verify_and_impact(self):
+        data = self.root / "data"
+        data.mkdir()
+        (data / "a.csv").write_text("a", encoding="utf-8")
+        workflow = self.workflow({"build": {
+            "argv": [sys.executable, "-c", "from pathlib import Path; Path('out').write_text('ok')"],
+            "input_globs": ["data/**/*.csv"], "outputs": ["out"], "cache": True,
+        }})
+        first = run_workflow(workflow)
+        self.assertEqual(first["status"], "succeeded", first)
+        self.assertEqual(run_workflow(workflow)["tasks"][0]["status"], "cached")
+        (data / "nested").mkdir()
+        (data / "nested/b.csv").write_text("b", encoding="utf-8")
+        verification = verify_run(first["id"], self.root, inputs=True)
+        self.assertEqual(verification["status"], "changed")
+        self.assertEqual(verification["input_glob_changes"][0]["added"], ["data/nested/b.csv"])
+        self.assertIn("added", [item["status"] for item in verification["inputs"]])
+        self.assertEqual(preview_workflow(workflow)[0]["status"], "execute")
+        impact = analyze_impact(workflow, ["data/nested/b.csv", "data/deleted.csv"])
+        self.assertEqual(impact["tasks"][0]["inputs"], ["data/nested/b.csv", "data/deleted.csv"])
+        second = run_workflow(workflow)
+        self.assertEqual(second["tasks"][0]["status"], "succeeded")
+        (data / "a.csv").unlink()
+        self.assertEqual(verify_run(second["id"], self.root, inputs=True)["input_glob_changes"][0]["removed"], ["data/a.csv"])
+        self.assertEqual(run_workflow(workflow)["tasks"][0]["status"], "succeeded")
+
+    def test_generated_inputs_require_dependency_and_doctor_recognizes_them(self):
+        tasks = {"produce": {"argv": [sys.executable, "-c", "from pathlib import Path; Path('data').mkdir(exist_ok=True); Path('data/a.csv').write_text('a')"],
+                             "outputs": ["data/a.csv"]},
+                 "consume": {"argv": [sys.executable, "-c", "pass"], "input_globs": ["data/*.csv"]}}
+        with self.assertRaisesRegex(WorkflowError, "depender"):
+            self.workflow(tasks)
+        tasks["consume"]["depends_on"] = ["produce"]
+        workflow = self.workflow(tasks)
+        doctor = inspect_prerequisites(workflow)
+        self.assertEqual(doctor["status"], "ready")
+        self.assertEqual(doctor["tasks"][1]["inputs"][0]["status"], "generated")
+        self.assertEqual(run_workflow(workflow, jobs=2)["status"], "succeeded")
+        tasks["produce"]["input_globs"] = ["data/*.csv"]
+        with self.assertRaisesRegex(WorkflowError, "depender"):
+            self.workflow(tasks)
+
+    def test_empty_matches_and_symlink_safety(self):
+        workflow = self.workflow({"a": {"argv": [sys.executable], "input_globs": ["data/*.csv"]}})
+        self.assertEqual(expand_patterns(workflow, ["data/*.csv"]), ())
+        (self.root / "data" / "nested").mkdir(parents=True)
+        (self.root / "data/nested/ignored.csv").write_text("ignored")
+        self.assertEqual(expand_patterns(workflow, ["data/*.csv"]), ())
+        symlink(self.root / "data/link.csv", self.root.parent / "outside.csv")
+        with self.assertRaises(WorkflowError):
+            expand_patterns(workflow, ["data/*.csv"])
+
+    def test_new_matching_file_during_execution_prevents_caching(self):
+        workflow = self.workflow({"a": {
+            "argv": [sys.executable, "-c", "from pathlib import Path; Path('new.csv').write_text('x'); Path('out').write_text('ok')"],
+            "input_globs": ["*.csv"], "outputs": ["out"], "cache": True,
+        }})
+        result = run_workflow(workflow)
+        self.assertEqual(result["status"], "failed")
+        self.assertIn("glob_inputs", result["tasks"][0]["snapshot_changes"])
+        self.assertFalse(list((self.root / ".runledger/cache").glob("*.json")))
+
+    def test_glob_alias_cannot_read_another_tasks_output_without_dependency(self):
+        (self.root / "out").write_text("existing", encoding="utf-8")
+        symlink(self.root / "alias.csv", self.root / "out")
+        workflow = self.workflow({
+            "producer": {"argv": [sys.executable, "-c", "pass"], "outputs": ["out"]},
+            "consumer": {"argv": [sys.executable, "-c", "pass"], "input_globs": ["*.csv"]},
+        })
+        result = run_workflow(workflow, ["consumer"])
+        self.assertEqual(result["status"], "failed")
+        self.assertIn("depender de producer", result["tasks"][0]["error"])
+
+    def test_internal_state_and_symlink_directories_are_not_scanned(self):
+        workflow = self.workflow({"a": {"argv": [sys.executable], "input_globs": ["**/*.csv"]}})
+        for directory in (".git", ".runledger", "real"):
+            (self.root / directory).mkdir()
+            (self.root / directory / "file.csv").write_text("x", encoding="utf-8")
+        symlink(self.root / "alias", self.root / "real", target_is_directory=True)
+        self.assertEqual(expand_patterns(workflow, ["**/*.csv"]), ("real/file.csv",))
+        self.assertFalse(matches_pattern("**/*.csv", ".runledger/file.csv"))

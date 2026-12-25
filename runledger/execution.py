@@ -60,6 +60,8 @@ def execute_task(
             "argv": list(task.argv),
             "inputs": snapshot["inputs"],
             "input_modes": snapshot["input_modes"],
+            **({"input_globs": list(task.input_globs), "glob_inputs": list(snapshot["glob_inputs"])}
+               if task.input_globs else {}),
             "dependencies": snapshot["dependencies"],
             "environment_keys": sorted(env),
             "environment_sha256": digest_json(env),

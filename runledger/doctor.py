@@ -8,6 +8,7 @@ from typing import Any
 from .executable import resolve_executable
 from .fingerprint import task_environment
 from .model import Workflow, WorkflowError
+from .patterns import expand_patterns, matches_pattern
 
 
 def inspect_prerequisites(workflow: Workflow, targets: list[str] | None = None) -> dict[str, Any]:
@@ -43,7 +44,15 @@ def inspect_prerequisites(workflow: Workflow, targets: list[str] | None = None) 
         except (OSError, WorkflowError):
             issue("executable_unavailable")
 
-        for declared in task.inputs:
+        declared_inputs = list(task.inputs)
+        if task.input_globs:
+            try:
+                declared_inputs.extend(expand_patterns(workflow, task.input_globs))
+            except (OSError, WorkflowError):
+                issue("input_glob_unavailable")
+            declared_inputs.extend(path for owner in order for path in workflow.tasks[owner].outputs
+                                   if any(matches_pattern(pattern, path) for pattern in task.input_globs))
+        for declared in dict.fromkeys(declared_inputs):
             path = workflow.path(declared)
             producer = producers.get(path)
             item = {"path": declared, "status": "present" if path.is_file() else "missing"}

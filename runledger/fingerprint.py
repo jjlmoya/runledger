@@ -9,8 +9,9 @@ import platform
 from pathlib import Path
 from typing import Any
 
-from .model import Task, Workflow, WorkflowError
+from .model import Task, Workflow, WorkflowError, _path_key
 from .executable import resolve_executable
+from .patterns import expand_patterns
 
 
 def digest_file(path: Path) -> str:
@@ -74,6 +75,16 @@ def executable_snapshot(root: Path, argv0: str, env: dict[str, str]) -> dict[str
 def task_snapshot(
     workflow: Workflow, task: Task, previous: dict[str, dict[str, Any]], env: dict[str, str]
 ) -> dict[str, Any]:
+    glob_inputs = expand_patterns(workflow, task.input_globs)
+    if glob_inputs:
+        owners = {_path_key(workflow.path(output)): owner.name
+                  for owner in workflow.tasks.values() for output in owner.outputs}
+        ancestors = set(workflow.plan(list(task.depends_on))) if task.depends_on else set()
+        for path in glob_inputs:
+            owner = owners.get(_path_key(workflow.path(path)))
+            if owner and owner not in ancestors:
+                raise WorkflowError(f"{task.name} debe depender de {owner} para leer {path}")
+    inputs = tuple(dict.fromkeys((*task.inputs, *glob_inputs)))
     return {
         "format": 4,
         "root": str(workflow.root),
@@ -82,8 +93,9 @@ def task_snapshot(
         "argv": task.argv,
         "env": env,
         "executable": executable_snapshot(workflow.root, task.argv[0], env),
-        "inputs": hash_files(workflow, task.inputs),
-        "input_modes": file_modes(workflow, task.inputs),
+        "inputs": hash_files(workflow, inputs),
+        "input_modes": file_modes(workflow, inputs),
+        **({"input_globs": task.input_globs, "glob_inputs": glob_inputs} if task.input_globs else {}),
         "outputs": task.outputs,
         "timeout": task.timeout,
         **({"resources": task.resources} if task.resources else {}),
