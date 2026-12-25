@@ -533,12 +533,15 @@ Para exportar un resumen de una ejecución en Markdown
 ```sh
 python -m runledger report ID --root DIRECTORIO > informe.md
 python -m runledger report ID --root DIRECTORIO --language en > report-en.md
+python -m runledger report ID --root DIRECTORIO --html --language en > informe.html
 python -m runledger diff ANTES DESPUÉS --root DIRECTORIO --markdown --language en
 python -m runledger bundle export ID paquete.zip --root DIRECTORIO --language en
 python -m runledger bundle diff antes.zip después.zip --markdown --language en
 ```
 
 El informe incluye estados, decisiones de caché, dependencias, rutas declaradas y huellas guardadas. Omite los argumentos de los comandos, las variables de entorno y las salidas de consola. Revisa las rutas antes de compartir el archivo. El informe refleja el registro histórico. Usa `verify ID` para contrastarlo con los archivos actuales.
+
+Usa **Descargar informe HTML** en el panel o `report --html` para obtener un archivo autónomo con tiempos, línea temporal cuando esté disponible y huellas de salida. No requiere recursos externos ni scripts. Revisa los nombres de tareas y rutas antes de compartirlo.
 
 Los registros pueden contener información sensible en las rutas locales, los argumentos o la salida de los comandos. Evita pasar secretos como argumentos.
 

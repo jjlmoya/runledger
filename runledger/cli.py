@@ -23,6 +23,7 @@ from .engine import run_workflow
 from .events import make_event, run_journal
 from .explain import explain_workflow
 from .graph import render_dot
+from .html_report import render_html_report
 from .cli_help import help_text
 from .impact import analyze_impact, git_changed_paths, select_affected
 from .logs import attempt_log_ranges, follow_task_log, task_log_paths
@@ -235,10 +236,11 @@ def _parser() -> argparse.ArgumentParser:
     log_mode = sub.add_mutually_exclusive_group()
     log_mode.add_argument("--follow", action="store_true", help=help_text("Seguir una salida en curso; requiere --stream stdout o stderr"))
     log_mode.add_argument("--attempt", type=int, help=help_text("Leer la salida guardada de un intento concreto"))
-    sub = commands.add_parser("report", help=help_text("Exportar un informe Markdown de una ejecución"))
+    sub = commands.add_parser("report", help=help_text("Exportar un informe de una ejecución"))
     sub.add_argument("id", help=help_text("Identificador completo o prefijo único"))
     sub.add_argument("--root", default=".", help=help_text("Directorio del proyecto"))
-    sub.add_argument("--language", choices=("es", "en"), default="es", help=help_text("Idioma del informe Markdown"))
+    sub.add_argument("--language", choices=("es", "en"), default="es", help=help_text("Idioma del informe"))
+    sub.add_argument("--html", action="store_true", help=help_text("Exportar un informe HTML autónomo"))
     sub = commands.add_parser("timing", help=help_text("Analizar duraciones y ruta crítica de una ejecución"))
     sub.add_argument("id", help=help_text("Identificador completo o prefijo único"))
     sub.add_argument("--root", default=".", help=help_text("Directorio del proyecto"))
@@ -727,7 +729,8 @@ def main(argv: list[str] | None = None) -> int:
                       f"{result['counts']['objects']} artefactos")
             return 0 if result["status"] == "ok" else 1
         if args.command == "report":
-            report = render_report(args.id, args.root, language=args.language)
+            renderer = render_html_report if args.html else render_report
+            report = renderer(args.id, args.root, language=args.language)
             if hasattr(sys.stdout, "buffer"):
                 sys.stdout.buffer.write(report.encode("utf-8"))
             else:

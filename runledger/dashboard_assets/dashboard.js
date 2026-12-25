@@ -75,6 +75,7 @@ const translations = {
   "Tiempo estimado": "Estimated time", "Estimación no disponible": "Estimate unavailable",
   "Tiempo secuencial": "Serial time", "Aceleración": "Speedup", "Ruta crítica": "Critical path",
   "Carga por recurso": "Resource workload",
+  "Descargar informe HTML": "Download HTML report",
   "different_workflow": "Workflow definition changed", "incomplete_measurements": "Incomplete measurements",
   "missing_fresh_tasks": "Selected tasks were missing or reused", "different_dependencies": "Dependencies changed",
   "RENDIMIENTO": "PERFORMANCE", "Tiempos históricos": "Historical timings",
@@ -769,6 +770,9 @@ function renderHistory(run) {
   byId("verify-button").disabled = !run || run.status === "running";
   byId("repro-button").hidden = !canAnalyze;
   byId("repro-button").disabled = !canAnalyze || !run || run.status === "running";
+  const report = byId("report-html");
+  report.hidden = !run || run.status === "running";
+  if (!report.hidden) report.href = "/api/report.html?" + new URLSearchParams({run: run.id, language: locale}).toString();
   const body = byId("history");
   body.replaceChildren();
   byId("run-count").textContent = runs.length + (runs.length === 1 ? tr(" registro") : tr(" registros"));

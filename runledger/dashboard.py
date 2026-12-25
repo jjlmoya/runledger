@@ -20,6 +20,7 @@ import webbrowser
 from .compare import compare_runs
 from .engine import run_workflow
 from .impact import analyze_impact, git_changed_paths
+from .html_report import render_html_report
 from .logs import attempt_log_ranges, task_log_paths
 from .attempts import display_attempts
 from .model import Workflow, WorkflowError, load_workflow
@@ -162,14 +163,14 @@ class DashboardHandler(BaseHTTPRequestHandler):
     def log_message(self, format: str, *args: Any) -> None:
         pass
 
-    def send_body(self, status: HTTPStatus, body: bytes, content_type: str) -> None:
+    def send_body(self, status: HTTPStatus, body: bytes, content_type: str, *, policy: str | None = None) -> None:
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
-        self.send_header("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; base-uri 'none'")
+        self.send_header("Content-Security-Policy", policy or "default-src 'self'; frame-ancestors 'none'; base-uri 'none'")
         self.end_headers()
         self.wfile.write(body)
 
@@ -306,6 +307,19 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 self.send_json(HTTPStatus.BAD_REQUEST, {"error": "No se pudo calcular la estimación"})
                 return
             self.send_json(HTTPStatus.OK, result)
+            return
+        if route.path == "/api/report.html":
+            try:
+                query = parse_qs(route.query, keep_blank_values=True, strict_parsing=True, max_num_fields=2)
+                if (set(query) != {"run", "language"} or any(len(values) != 1 for values in query.values())
+                        or not re.fullmatch(r"[0-9a-f]{32}", query["run"][0]) or query["language"][0] not in ("en", "es")):
+                    raise ValueError
+                report = render_html_report(query["run"][0], self.server.root, language=query["language"][0])
+            except (ValueError, WorkflowError, OSError):
+                self.send_json(HTTPStatus.BAD_REQUEST, {"error": "No se pudo exportar el informe"})
+                return
+            self.send_body(HTTPStatus.OK, report.encode("utf-8"), "text/html; charset=utf-8",
+                           policy="default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
             return
         if route.path == "/api/verify":
             try:

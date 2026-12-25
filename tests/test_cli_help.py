@@ -17,8 +17,8 @@ class CliHelpTests(unittest.TestCase):
     def test_default_and_spanish_help(self):
         self.assertIn("Run and record local workflows.", self.help())
         self.assertIn("Run a local workflow", self.help())
-        self.assertIn("Markdown report language", self.help("report"))
-        self.assertIn("Idioma del informe Markdown", self.help("report", language="es"))
+        self.assertIn("Report language", self.help("report"))
+        self.assertIn("Idioma del informe", self.help("report", language="es"))
         self.assertIn("Ejecuta y registra flujos locales.", self.help(language="es"))
 
     def test_nested_help_in_both_languages(self):

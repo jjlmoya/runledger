@@ -121,6 +121,20 @@ class DashboardTests(unittest.TestCase):
             self.assertEqual(self.request("GET", "/api/estimate" + suffix)[0], 400)
         self.assertEqual(len(self.state()["runs"]), len(runs))
 
+    def test_html_report_endpoint_is_read_only_and_validates_parameters(self):
+        run = self.state()["runs"][0]
+        status, body = self.request("GET", "/api/report.html?" + urlencode({"run": run["id"], "language": "en"}))
+        self.assertEqual(status, 200)
+        self.assertIn(b"Runledger execution report", body)
+        self.assertIn(run["id"].encode(), body)
+        self.assertNotIn(b"argv", body)
+        self.assertNotIn(str(self.workflow.root).encode(), body)
+        self.assertIn(b'download="runledger-report.html"', self.request("GET", "/")[1])
+        for path in ("/api/report.html", "/api/report.html?run=abc&language=en",
+                     "/api/report.html?run=" + run["id"] + "&language=fr",
+                     "/api/report.html?run=" + run["id"] + "&language=en&language=es"):
+            self.assertEqual(self.request("GET", path)[0], 400)
+
     def test_stats_endpoint_returns_grouped_timings(self):
         status, body = self.request("GET", "/api/stats")
         self.assertEqual(status, 200)

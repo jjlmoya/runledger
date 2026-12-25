@@ -575,12 +575,15 @@ To export a run summary as Markdown, use
 ```sh
 python -m runledger report ID --root PROJECT_DIR > report.md
 python -m runledger report ID --root PROJECT_DIR --language en > report-en.md
+python -m runledger report ID --root PROJECT_DIR --html --language en > report.html
 python -m runledger diff BEFORE AFTER --root PROJECT_DIR --markdown --language en
 python -m runledger bundle export ID run.zip --root PROJECT_DIR --language en
 python -m runledger bundle diff before.zip after.zip --markdown --language en
 ```
 
 Markdown defaults to Spanish in the CLI. Dashboard downloads use the selected language. The language option changes headings and labels while preserving recorded values and identifiers.
+
+Use **Download HTML report** in the dashboard or `report --html` for a self-contained browser report with task timings, a recorded timeline when available, and output fingerprints. It uses no external assets or scripts. The HTML report omits commands, environment values and console logs. Review task names and output paths before sharing.
 
 The report includes statuses, cache decisions, dependencies, declared paths and saved fingerprints. It omits command arguments, environment variables and console output. Review paths before sharing the file. The report reflects the historical record. Use `verify ID` to check current files.
 

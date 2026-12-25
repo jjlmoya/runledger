@@ -5,12 +5,14 @@ import sys
 import tempfile
 import unittest
 import zipfile
+from html.parser import HTMLParser
 from pathlib import Path
 
 from runledger.engine import run_workflow
 from runledger.bundle import export_bundle, verify_bundle
 from runledger.compare import compare_runs
 from runledger.fingerprint import digest_file
+from runledger.html_report import render_html_record, render_html_report
 from runledger.model import load_workflow
 from runledger.report import render_comparison, render_report
 
@@ -53,6 +55,41 @@ class ReportTests(unittest.TestCase):
                                  "--root", str(self.root)], capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout, report)
+
+    def test_html_report_is_portable_and_excludes_sensitive_data(self):
+        report = render_html_report(self.record["id"], self.root, language="en")
+        self.assertIn("<!doctype html>", report)
+        self.assertIn("Runledger execution report", report)
+        self.assertIn("<svg", report)
+        self.assertIn(self.record["tasks"][0]["fingerprint"], report)
+        self.assertIn(digest_file(self.root / "final"), report)
+        for secret in ("argument-secret", "env-secret", "stdout-secret", "TOKEN", str(self.root)):
+            self.assertNotIn(secret, report)
+        env = {**os.environ, "PYTHONIOENCODING": "cp1252"}
+        result = subprocess.run([sys.executable, "-m", "runledger", "report", self.record["id"],
+                                 "--root", str(self.root), "--html", "--language", "en"],
+                                env=env, capture_output=True, check=True)
+        self.assertEqual(result.stdout.decode("utf-8"), report)
+
+    def test_html_report_escapes_record_values_and_handles_missing_timeline(self):
+        attack = '</span><script>alert("x")</script>'
+        record = {"id": attack, "status": attack, "tasks": [{"name": attack, "status": attack,
+                  "outputs": {attack: "not-a-digest"}, "argv": ["private-command"]}]}
+        report = render_html_record(record, language="es")
+        class Tags(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.tags = []
+            def handle_starttag(self, tag, attrs):
+                self.tags.append(tag)
+        parser = Tags()
+        parser.feed(report)
+        self.assertNotIn("script", parser.tags)
+        self.assertIn("&lt;script&gt;", report)
+        self.assertIn("Línea temporal no disponible", report)
+        self.assertNotIn("private-command", report)
+        with self.assertRaises(ValueError):
+            render_html_record(record, language="fr")
 
     def test_report_is_utf8_even_with_a_legacy_stdout_encoding(self):
         env = os.environ.copy()
