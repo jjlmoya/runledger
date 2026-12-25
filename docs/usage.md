@@ -110,6 +110,8 @@ La comparación incluye los cambios en tiempo total, suma de tareas, ruta críti
 
 Añade `--max-regression 2` a la comparación para permitir hasta dos segundos adicionales de tiempo total. El código de salida es 0 dentro del presupuesto, 1 si se supera y 2 si faltan datos comparables o los argumentos no son válidos. El JSON incluye el objeto `budget`. Ambas ejecuciones deben tener mediciones completas y los mismos nombres de tarea. Conviene comparar ejecuciones con condiciones similares de caché y equipo.
 
+Para resumir el historial usa `python -m runledger stats --root DIRECTORIO --limit 50 --json`. Agrupa ejecuciones correctas con mediciones completas según el flujo, los estados de las tareas, los trabajadores y las opciones de caché. Cada grupo incluye mínimo, mediana, percentil 95 por rango más próximo y máximo del tiempo total, la ruta crítica y cada tarea. El límite cuenta los registros recientes examinados, incluidos los omitidos. Consulta el número de muestras al interpretar percentiles.
+
 Añade `--inputs` para comprobar también las entradas de cada tarea frente a sus huellas y permisos registrados. Por ejemplo, `python -m runledger verify ID --root examples/basic --inputs --json` devuelve las comprobaciones separadas en `files` y `inputs`. Si faltan datos de entradas en un registro antiguo, el estado será `unverifiable` y `unavailable_inputs` indicará las tareas afectadas.
 
 Para instalar el comando en un entorno virtual

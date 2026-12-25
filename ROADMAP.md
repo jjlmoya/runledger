@@ -55,6 +55,7 @@ Las prioridades pueden cambiar cuando las pruebas o el uso del ejemplo revelen u
 - [x] Comparar duraciones de tareas y rutas críticas con una ejecución de referencia.
 - [x] Comprobar un presupuesto de regresión de tiempo total desde la CLI para integraciones CI.
 - [x] Seleccionar tareas afectadas desde la acción de GitHub mediante una referencia Git.
+- [x] Resumir distribuciones históricas de duración sin mezclar condiciones de caché distintas.
 
 ## Criterios
 

@@ -75,6 +75,8 @@ _ENGLISH = {
     "Validar un flujo sin ejecutarlo": "Validate a workflow without running it",
     "Prever o eliminar artefactos sin referencias": "Preview or remove unreferenced artifacts",
     "Listar ejecuciones guardadas": "List recorded runs",
+    "Resumir tiempos de ejecuciones comparables": "Summarize timings of comparable runs",
+    "Máximo de ejecuciones recientes a examinar": "Maximum recent runs to examine",
     "Consultar una ejecución guardada": "Inspect a recorded run",
     "Comprobar archivos frente a una ejecución": "Verify files against a recorded run",
 }

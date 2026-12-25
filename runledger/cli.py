@@ -30,6 +30,7 @@ from .report import render_comparison, render_report
 from .resume import load_candidates
 from .scaffold import initialize_project
 from .schedule import plan_schedule
+from .stats import run_stats
 from .timing import run_timing
 from .verify import verify_run
 from .validation import validate_workflow
@@ -123,6 +124,10 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--json", action="store_true")
     sub = commands.add_parser("history", help=help_text("Listar ejecuciones guardadas"))
     sub.add_argument("--root", default=".", help=help_text("Directorio del proyecto"))
+    sub.add_argument("--json", action="store_true")
+    sub = commands.add_parser("stats", help=help_text("Resumir tiempos de ejecuciones comparables"))
+    sub.add_argument("--root", default=".")
+    sub.add_argument("--limit", type=int, default=50, help=help_text("Máximo de ejecuciones recientes a examinar"))
     sub.add_argument("--json", action="store_true")
     sub = commands.add_parser("show", help=help_text("Consultar una ejecución guardada"))
     sub.add_argument("id", help=help_text("Identificador completo o prefijo único"))
@@ -485,6 +490,22 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"Presupuesto de regresión: {budget['status']} ({budget['max_regression_seconds']:g} s)")
             if "budget" in result:
                 return {"within_budget": 0, "regressed": 1, "unavailable": 2}[result["budget"]["status"]]
+            return 0
+        if args.command == "stats":
+            result = run_stats(args.root, limit=args.limit)
+            if args.json:
+                _json(result)
+            else:
+                print(f"Ejecuciones examinadas: {result['examined']}")
+                for group in result["groups"]:
+                    wall = group["wall_seconds"]
+                    print(f"{group['workflow']['file']} · {group['workflow']['sha256'][:8]} · "
+                          f"{group['count']} muestras · mediana {wall['median']:g} s · p95 {wall['p95']:g} s")
+                    for name, durations in group["tasks"].items():
+                        print(f"  {name} ({group['task_statuses'][name]}): "
+                              f"mediana {durations['median']:g} s · p95 {durations['p95']:g} s")
+                for reason, count in result["skipped"].items():
+                    print(f"Omitidas: {count} ({reason})")
             return 0
         if args.command == "history":
             records = history(args.root)
