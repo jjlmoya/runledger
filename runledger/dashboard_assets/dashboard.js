@@ -27,6 +27,7 @@ let stateRequest = 0;
 let autoTimer = null;
 let refreshVisibleLogs = null;
 let logView = null;
+let lastStats = null;
 
 const changeLabels = {
   added: "Añadida", removed: "Eliminada", changed: "Cambió",
@@ -44,6 +45,12 @@ const fieldLabels = {
 };
 
 const translations = {
+  "RENDIMIENTO": "PERFORMANCE", "Tiempos históricos": "Historical timings",
+  "Consultar tiempos": "Load timings", "Actualizar tiempos": "Refresh timings",
+  "Resume las últimas 50 ejecuciones por flujo y condiciones de caché.": "Summarizes the latest 50 runs by workflow and cache conditions.",
+  "Cargando tiempos…": "Loading timings…", "Sin mediciones comparables.": "No comparable measurements.",
+  "No se pudieron cargar los tiempos.": "Could not load timings.", "muestras": "samples",
+  "Mediana": "Median", "Omitidas": "Skipped", "Trabajadores": "Workers", "reutilizadas": "reused",
   "Runledger · Panel local": "Runledger · Local dashboard",
   "Espacio de trabajo": "Workspace",
   "En local": "Local",
@@ -267,6 +274,35 @@ function duration(seconds) {
   if (seconds < 1) return Math.round(seconds * 1000) + " ms";
   if (seconds < 60) return seconds.toFixed(2) + " s";
   return Math.floor(seconds / 60) + " min " + Math.round(seconds % 60) + " s";
+}
+
+function renderStats(result) {
+  const target = byId("stats-result");
+  target.replaceChildren();
+  if (!result.groups.length) target.append(element("p", "log-empty", tr("Sin mediciones comparables.")));
+  for (const group of result.groups) {
+    const card = element("article", "stats-card");
+    card.append(element("h3", "stats-title", group.workflow.file + " · " + group.workflow.sha256.slice(0, 8)));
+    const reused = Object.values(group.task_statuses).filter((status) => ["cached", "restored", "resumed"].includes(status)).length;
+    card.append(element("p", "log-note", `${group.count} ${tr("muestras")} · ${tr("Trabajadores")} ${group.jobs} · ${reused} ${tr("reutilizadas")}`));
+    const metrics = element("div", "timing-deltas");
+    for (const [label, values] of [["Tiempo total", group.wall_seconds], ["Ruta crítica", group.critical_path_seconds]]) {
+      metrics.append(element("span", "", `${tr(label)} · ${tr("Mediana")} ${duration(values.median)} · p95 ${duration(values.p95)}`));
+    }
+    card.append(metrics);
+    const details = element("details", "stats-details");
+    details.append(element("summary", "", tr("Tareas")));
+    const list = element("ul", "impact-list");
+    for (const [name, values] of Object.entries(group.tasks)) {
+      list.append(element("li", "", `${name} · ${tr(labels[group.task_statuses[name]] || group.task_statuses[name])} · ` +
+        `${tr("Mediana")} ${duration(values.median)} · p95 ${duration(values.p95)}`));
+    }
+    details.append(list);
+    card.append(details);
+    target.append(card);
+  }
+  const skipped = Object.values(result.skipped).reduce((sum, count) => sum + count, 0);
+  if (skipped) target.append(element("p", "log-note", `${tr("Omitidas")} · ${skipped}`));
 }
 
 function runDuration(run) {
@@ -911,10 +947,32 @@ byId("refresh").addEventListener("click", async () => {
   }
 });
 
+byId("stats-refresh").addEventListener("click", async () => {
+  const button = byId("stats-refresh"), target = byId("stats-result");
+  button.disabled = true;
+  target.replaceChildren(element("p", "log-empty", tr("Cargando tiempos…")));
+  try {
+    const response = await fetch("/api/stats");
+    if (!response.ok) throw new Error();
+    lastStats = await response.json();
+    renderStats(lastStats);
+    button.textContent = tr("Actualizar tiempos");
+  } catch (_) {
+    lastStats = null;
+    target.replaceChildren(element("p", "log-empty", tr("No se pudieron cargar los tiempos.")));
+  } finally {
+    button.disabled = false;
+  }
+});
+
 byId("language").addEventListener("change", (event) => {
   locale = event.target.value === "es" ? "es" : "en";
   try { localStorage.setItem("runledger-language", locale); } catch (_) {}
   applyLocale();
+  if (lastStats) {
+    renderStats(lastStats);
+    byId("stats-refresh").textContent = tr("Actualizar tiempos");
+  }
   resetVerification();
   resetComparison();
   resetImpact();

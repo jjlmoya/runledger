@@ -25,6 +25,7 @@ from .attempts import display_attempts
 from .model import Workflow, WorkflowError, load_workflow
 from .report import render_comparison
 from .storage import history, storage_path
+from .stats import run_stats
 from .timing import analyze_timing
 from .verify import verify_run
 
@@ -201,6 +202,18 @@ class DashboardHandler(BaseHTTPRequestHandler):
                                          "token": self.server.token, "can_run": self.server.is_demo,
                                          "can_analyze": self.server.workflow_path is not None,
                                          "project": self.server.root.name or "Proyecto"})
+            return
+        if route.path == "/api/stats":
+            if route.query:
+                self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Solicitud inválida"})
+                return
+            with self.server.run_lock:
+                try:
+                    result = run_stats(self.server.root)
+                except (OSError, WorkflowError) as exc:
+                    self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                    return
+            self.send_json(HTTPStatus.OK, result)
             return
         if route.path == "/api/impact":
             if self.server.workflow_path is None:

@@ -123,6 +123,8 @@ python -m runledger --help
 
 La ayuda aparece en inglés por defecto. Define `RUNLEDGER_HELP_LANGUAGE=es` en el entorno para mostrar las descripciones en español.
 
+El panel ofrece **Tiempos históricos**. Pulsa **Consultar tiempos** para ver percentiles agrupados del tiempo total y la ruta crítica. Despliega **Tareas** para consultar cada tarea. Actualiza el panel después de nuevas ejecuciones.
+
 ## GitHub Actions
 
 El parámetro opcional `base` selecciona tareas afectadas desde una referencia Git. Usa `fetch-depth: 0` en el checkout si la referencia no está disponible. Si ninguna tarea resulta afectada, `status` vale `no_tasks` y `run-id` queda vacío. La selección solo considera entradas, salidas y el archivo del flujo declarados. Ejecuta el flujo completo si otros archivos pueden influir en él.

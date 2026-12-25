@@ -123,6 +123,11 @@ tr.selected { background: #f2f8f0; }
 .run-link { color: #236449; background: none; border: 0; padding: 3px 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 650; }
 .run-link:hover { text-decoration: underline; }
 .comparison-panel { margin-top: 18px; }
+.stats-panel { margin-top: 18px; }
+.stats-result:not(:empty) { display: grid; gap: 10px; }
+.stats-card { border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+.stats-title { margin: 0 0 5px; font-size: 15px; overflow-wrap: anywhere; }
+.stats-details summary { color: var(--green); cursor: pointer; font-size: 13px; font-weight: 650; }
 .compare-form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
 .compare-form label { display: grid; gap: 5px; color: var(--muted); font-size: 12px; font-weight: 650; }
 .compare-form select { min-width: 180px; max-width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: white; }

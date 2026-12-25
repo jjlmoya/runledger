@@ -125,6 +125,8 @@ python -m runledger --help
 
 Set `RUNLEDGER_HELP_LANGUAGE=es` in your environment to show Spanish help descriptions. This setting affects help text only.
 
+The dashboard also offers **Historical timings**. Select **Load timings** to view grouped wall-time and critical-path percentiles, then expand **Tasks** for per-task measurements. Refresh the panel after new runs to update the snapshot.
+
 ## GitHub Actions
 
 Use the bundled composite action after checking out your project. It installs Runledger, runs the workflow and adds an English report to the job summary.

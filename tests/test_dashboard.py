@@ -87,6 +87,18 @@ class DashboardTests(unittest.TestCase):
         self.assertIsNone(task["attempts"][1]["elapsed_seconds"])
         self.assertNotIn("hidden", json.dumps(task))
 
+    def test_stats_endpoint_returns_grouped_timings(self):
+        status, body = self.request("GET", "/api/stats")
+        self.assertEqual(status, 200)
+        result = json.loads(body)
+        self.assertGreaterEqual(result["examined"], 3)
+        self.assertTrue(result["groups"])
+        self.assertIn("p95", result["groups"][0]["wall_seconds"])
+        self.assertNotIn(str(self.workflow.root), body.decode())
+        self.assertNotIn("argv", body.decode())
+        self.assertEqual(self.request("GET", "/api/stats?limit=999")[0], 400)
+        self.assertIn(b"stats-refresh", self.request("GET", "/")[1])
+
     def test_demo_task_logs_are_visible_in_the_dashboard(self):
         run = next(run for run in self.state()["runs"] if run["tasks"][0]["status"] == "succeeded")
         query = urlencode({"run": run["id"], "task": "read_data", "stream": "stdout"})
