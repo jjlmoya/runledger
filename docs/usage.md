@@ -95,6 +95,14 @@ La estimación respeta las dependencias y los recursos y usa las duraciones regi
 
 El resultado incluye la duración secuencial, la aceleración estimada, la ruta crítica y el tiempo total de uso de cada recurso exclusivo. Estas cifras ayudan a explicar los límites del paralelismo y excluyen el coste de planificación.
 
+Para comparar números de trabajadores con la misma referencia, usa
+
+```sh
+python -m runledger plan examples/basic/workflow.json report --estimate-from RUN_ID --scale-to 6 --json
+```
+
+La comparación incluye de 1 a 6 trabajadores y muestra la duración estimada, la aceleración y los segundos ahorrados respecto al número anterior. El primer valor no tiene ahorro anterior. El límite debe estar entre 1 y 64. Usa `--scale-to` con `--estimate-from` y sin `--jobs` ni `--schedule`. Se aplican los mismos requisitos de la referencia. Las estimaciones pueden variar de forma no monótona porque el planificador prioriza las tareas según el orden del flujo.
+
 Para exportar las tareas seleccionadas y sus dependencias en formato Graphviz DOT, ejecuta
 
 ```sh

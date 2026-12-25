@@ -3,6 +3,7 @@
 import os
 
 _ENGLISH = {
+    "Comparar de 1 a N trabajadores": "Compare worker counts from 1 to N",
     "Extraer artefactos verificados en un directorio nuevo": "Extract verified artifacts into a new directory",
     "Directorio de destino nuevo": "New destination directory",
     "Conservar permisos de salida registrados": "Preserve recorded output permissions",

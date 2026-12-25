@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 from runledger.model import WorkflowError, load_workflow
-from runledger.schedule import estimate_schedule, plan_schedule
+from runledger.schedule import estimate_scaling, estimate_schedule, plan_schedule
 from runledger.engine import run_workflow
 
 
@@ -182,6 +182,45 @@ class ScheduleTests(unittest.TestCase):
         conflict = subprocess.run([sys.executable, "-m", "runledger", "plan", str(self.manifest),
                                    "--estimate-from", record["id"], "--schedule"], capture_output=True)
         self.assertEqual(conflict.returncode, 2)
+
+    def test_scaling_compares_workers_and_preserves_unavailable_results(self):
+        order = self.workflow.plan()
+        durations = {"a": 5, "b": 2, "c": 3, "finish": 4}
+        record = {"id": "baseline", "status": "succeeded", "workflow": {
+            "file": self.workflow.source_name, "sha256": self.workflow.source_sha256},
+            "planned_tasks": order, "task_dependencies": {
+                name: list(self.workflow.tasks[name].depends_on) for name in order},
+            "tasks": [{"name": name, "status": "succeeded", "elapsed_seconds": durations[name]} for name in order]}
+        scaling = estimate_scaling(self.workflow, record, max_jobs=4)
+        self.assertEqual(scaling["status"], "estimated")
+        self.assertEqual([point["estimated_seconds"] for point in scaling["points"]], [14, 9, 9, 9])
+        self.assertEqual([point["saved_seconds"] for point in scaling["points"]], [None, 5, 0, 0])
+        for point in scaling["points"]:
+            estimate = estimate_schedule(self.workflow, record, jobs=point["jobs"])
+            self.assertEqual(point["speedup"], estimate["speedup"])
+        for invalid in (0, 65, True, 1.5):
+            with self.subTest(invalid=invalid), self.assertRaises(WorkflowError):
+                estimate_scaling(self.workflow, record, max_jobs=invalid)
+        record["workflow"]["sha256"] = "0" * 64
+        self.assertEqual(estimate_scaling(self.workflow, record, max_jobs=4), {
+            "baseline_id": "baseline", "status": "unavailable", "reason": "different_workflow", "points": []})
+
+    def test_scaling_cli_requires_a_baseline_and_excludes_other_modes(self):
+        def cli(*args):
+            return subprocess.run([sys.executable, "-m", "runledger", "plan", str(self.manifest), *args],
+                                  capture_output=True)
+        self.manifest.write_text(json.dumps({"tasks": {"a": {"argv": [sys.executable, "-c", "pass"]}}}))
+        workflow = load_workflow(self.manifest)
+        record = run_workflow(workflow, use_cache=False)
+        result = cli("--estimate-from", record["id"], "--scale-to", "3", "--json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout), estimate_scaling(workflow, record, max_jobs=3))
+        for args in (("--scale-to", "2"), ("--estimate-from", record["id"], "--scale-to", "0"),
+                     ("--estimate-from", record["id"], "--scale-to", "2", "--jobs", "1"),
+                     ("--estimate-from", record["id"], "--scale-to", "2", "--schedule"),
+                     ("--estimate-from", record["id"], "--scale-to", "2", "--dot")):
+            with self.subTest(args=args):
+                self.assertEqual(cli(*args).returncode, 2)
 
     def test_zero_duration_estimate_has_no_speedup(self):
         order = self.workflow.plan()

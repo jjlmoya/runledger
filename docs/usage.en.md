@@ -93,6 +93,14 @@ The estimate simulates dependency and resource constraints using recorded task d
 
 The result includes the serial duration, estimated speedup, dependency critical path and total time assigned to each exclusive resource. These figures help explain why adding workers may have limited benefit. They exclude scheduling overhead.
 
+To compare worker counts against the same baseline, use
+
+```sh
+python -m runledger plan examples/basic/workflow.json report --estimate-from RUN_ID --scale-to 6 --json
+```
+
+This compares 1 through 6 workers and reports the estimated time, speedup and seconds saved relative to the preceding count. The first count has no preceding saving. The limit must be between 1 and 64. Use `--scale-to` with `--estimate-from` and without `--jobs` or `--schedule`. The same baseline requirements apply. Estimates can vary non-monotonically because the scheduler prioritizes tasks in workflow order.
+
 To export the selected tasks and their dependencies as Graphviz DOT, run
 
 ```sh

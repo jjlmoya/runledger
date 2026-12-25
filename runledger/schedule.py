@@ -118,3 +118,26 @@ def estimate_schedule(workflow: Workflow, record: dict[str, Any], targets: list[
             "serial_seconds": round(serial, 6), "speedup": round(serial / now, 6) if now > 0 else None,
             "critical_path_seconds": round(critical_seconds, 6), "critical_path": critical_path,
             "resource_seconds": {name: round(seconds, 6) for name, seconds in sorted(resources.items())}}
+
+
+def estimate_scaling(workflow: Workflow, record: dict[str, Any], targets: list[str] | None = None,
+                     *, max_jobs: int) -> dict[str, Any]:
+    """Compare the same baseline across worker counts without executing tasks."""
+    if type(max_jobs) is not int or not 1 <= max_jobs <= 64:
+        raise WorkflowError("El máximo de trabajadores debe ser un entero entre 1 y 64")
+    points = []
+    for jobs in range(1, max_jobs + 1):
+        estimate = estimate_schedule(workflow, record, targets, jobs=jobs)
+        if estimate["status"] != "estimated":
+            return {"baseline_id": record["id"], "status": "unavailable",
+                    "reason": estimate["reason"], "points": []}
+        if jobs == 1:
+            summary = {"baseline_id": record["id"], "status": "estimated", "reason": None,
+                       "serial_seconds": estimate["serial_seconds"],
+                       "critical_path_seconds": estimate["critical_path_seconds"],
+                       "resource_seconds": estimate["resource_seconds"]}
+        previous = points[-1]["estimated_seconds"] if points else None
+        seconds = estimate["estimated_seconds"]
+        points.append({"jobs": jobs, "estimated_seconds": seconds, "speedup": estimate["speedup"],
+                       "saved_seconds": round(previous - seconds, 6) if previous is not None else None})
+    return {**summary, "points": points}

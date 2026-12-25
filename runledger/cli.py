@@ -37,7 +37,7 @@ from .recovery import recover_run
 from .retention import prune_runs
 from .resume import load_candidates
 from .scaffold import initialize_project
-from .schedule import estimate_schedule, plan_schedule
+from .schedule import estimate_scaling, estimate_schedule, plan_schedule
 from .stats import run_stats
 from .timing import run_timing
 from .timeline import render_timeline, run_timeline
@@ -112,6 +112,7 @@ def _parser() -> argparse.ArgumentParser:
             output.add_argument("--dot", action="store_true", help=help_text("Exportar el grafo en formato Graphviz DOT"))
             sub.add_argument("--schedule", action="store_true", help=help_text("Agrupar tareas en rondas paralelas compatibles"))
             sub.add_argument("--estimate-from", help=help_text("Estimar tiempos desde una ejecución anterior"))
+            sub.add_argument("--scale-to", type=int, help=help_text("Comparar de 1 a N trabajadores"))
             sub.add_argument("--jobs", type=int, help=help_text("Máximo de tareas por ronda"))
         if command == "run":
             output.add_argument("--events", action="store_true", help=help_text("Emitir eventos JSON por línea en tiempo real"))
@@ -582,10 +583,25 @@ def main(argv: list[str] | None = None) -> int:
             workflow = load_workflow(args.workflow)
             if args.command == "plan":
                 if args.dot:
-                    if args.schedule or args.estimate_from is not None or args.jobs is not None:
-                        raise WorkflowError("No se puede combinar --dot con --schedule, --estimate-from o --jobs")
+                    if args.schedule or args.estimate_from is not None or args.jobs is not None or args.scale_to is not None:
+                        raise WorkflowError("No se puede combinar --dot con --schedule, --estimate-from, --scale-to o --jobs")
                     write_bytes(render_dot(workflow, args.targets).encode("utf-8"))
                     return 0
+                if args.scale_to is not None:
+                    if args.estimate_from is None or args.schedule or args.jobs is not None:
+                        raise WorkflowError("Usa --scale-to con --estimate-from y sin --schedule ni --jobs")
+                    scaling = estimate_scaling(workflow, show_run(args.estimate_from, workflow.root),
+                                               args.targets, max_jobs=args.scale_to)
+                    if args.json:
+                        _json(scaling)
+                    elif scaling["status"] == "estimated":
+                        for point in scaling["points"]:
+                            speedup = f"{point['speedup']}x" if point["speedup"] is not None else "—"
+                            saved = f"{point['saved_seconds']} s" if point["saved_seconds"] is not None else "—"
+                            print(f"{point['jobs']} trabajadores: {point['estimated_seconds']} s | {speedup} | ahorro {saved}")
+                    else:
+                        print(f"Estimación no disponible: {scaling['reason']}")
+                    return 0 if scaling["status"] == "estimated" else 1
                 if args.estimate_from is not None:
                     if args.schedule:
                         raise WorkflowError("No se puede combinar --estimate-from con --schedule")
