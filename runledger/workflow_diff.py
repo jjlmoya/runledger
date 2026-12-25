@@ -34,5 +34,5 @@ def compare_workflows(before: Workflow, after: Workflow) -> dict[str, Any]:
     before_plan, after_plan = before.plan(), after.plan()
     return {"before_sha256": before.source_sha256, "after_sha256": after.source_sha256,
             "tasks": changes, "plan_before": before_plan, "plan_after": after_plan,
-            "plan_changed": before_plan != after_plan,
+            "plan_changed": before_plan != after_plan, "changed": bool(changes) or before_plan != after_plan,
             "affected_before": _affected(before, changed), "affected_after": _affected(after, changed)}

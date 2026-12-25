@@ -76,6 +76,7 @@ _ENGLISH = {
     "Prever o eliminar artefactos sin referencias": "Preview or remove unreferenced artifacts",
     "Listar ejecuciones guardadas": "List recorded runs",
     "Comparar dos definiciones de flujo": "Compare two workflow definitions",
+    "Indicar cambios de definición mediante el código de salida": "Return a nonzero exit code for definition changes",
     "Archivo del flujo anterior": "Previous workflow file",
     "Archivo del flujo posterior": "Later workflow file",
     "Resumir tiempos de ejecuciones comparables": "Summarize timings of comparable runs",

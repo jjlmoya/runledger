@@ -41,6 +41,9 @@ _ENGLISH = {
     "Restauración": "Restore", "Continuar tras fallos": "Keep going", "Sí": "Yes", "No": "No",
     "Reanudación": "Resume",
     "Duraciones en segundos": "Durations in seconds",
+    "Comparación de definiciones de Runledger": "Runledger workflow definition comparison",
+    "Plan anterior": "Previous plan", "Plan posterior": "Later plan",
+    "Afectadas antes": "Affected before", "Afectadas después": "Affected after",
 }
 
 
@@ -229,4 +232,24 @@ def render_stats(result: dict[str, Any], *, language: str = "es") -> str:
         for name, status, values in rows:
             lines.append(f"| {_cell(name)} | {_cell(status)} | " + " | ".join(_duration(values.get(key))
                          for key in ("min", "median", "p95", "max")) + " |")
+    return "\n".join(lines) + "\n"
+
+
+def render_workflow_diff(result: dict[str, Any], *, language: str = "es") -> str:
+    """Render definition changes without including commands or environment values."""
+    t = _translator(language)
+    lines = [f"# {t('Comparación de definiciones de Runledger')}", "",
+             f"- {t('Anterior')} SHA-256: {_digest(result['before_sha256'])}",
+             f"- {t('Posterior')} SHA-256: {_digest(result['after_sha256'])}", "",
+             f"| {t('Tarea')} | {t('Cambio')} | {t('Campos modificados')} |", "| --- | --- | --- |"]
+    for task in result["tasks"]:
+        fields = ", ".join(_cell(field) for field in task["fields"]) or "—"
+        lines.append(f"| {_cell(task['name'])} | {_cell(task['change'])} | {fields} |")
+    if not result["tasks"]:
+        lines.append(f"| {t('Sin cambios')} | — | — |")
+    for label, key in (("Plan anterior", "plan_before"), ("Plan posterior", "plan_after"),
+                       ("Afectadas antes", "affected_before"), ("Afectadas después", "affected_after")):
+        if label.startswith("Plan") and not result["plan_changed"]:
+            continue
+        lines.extend(["", f"- {t(label)}: " + (", ".join(_cell(name) for name in result[key]) or t("Ninguno"))])
     return "\n".join(lines) + "\n"

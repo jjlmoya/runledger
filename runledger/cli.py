@@ -26,7 +26,7 @@ from .storage import history, show_run
 from .model import WorkflowError, load_workflow
 from .maintenance import prune_artifacts
 from .preview import preview_workflow
-from .report import render_comparison, render_report, render_stats
+from .report import render_comparison, render_report, render_stats, render_workflow_diff
 from .resume import load_candidates
 from .scaffold import initialize_project
 from .schedule import plan_schedule
@@ -119,7 +119,11 @@ def _parser() -> argparse.ArgumentParser:
     sub = commands.add_parser("workflow-diff", help=help_text("Comparar dos definiciones de flujo"))
     sub.add_argument("before", help=help_text("Archivo del flujo anterior"))
     sub.add_argument("after", help=help_text("Archivo del flujo posterior"))
-    sub.add_argument("--json", action="store_true")
+    formats = sub.add_mutually_exclusive_group()
+    formats.add_argument("--json", action="store_true")
+    formats.add_argument("--markdown", action="store_true", help=help_text("Exportar la comparación en Markdown"))
+    sub.add_argument("--language", choices=("es", "en"), default="es", help=help_text("Idioma del informe Markdown"))
+    sub.add_argument("--check", action="store_true", help=help_text("Indicar cambios de definición mediante el código de salida"))
     sub = commands.add_parser("prune", help=help_text("Prever o eliminar artefactos sin referencias"))
     sub.add_argument("--root", default=".", help=help_text("Directorio del proyecto"))
     sub.add_argument("--apply", action="store_true", help=help_text("Eliminar los artefactos sin referencias"))
@@ -352,6 +356,8 @@ def main(argv: list[str] | None = None) -> int:
             result = compare_workflows(load_workflow(args.before), load_workflow(args.after))
             if args.json:
                 _json(result)
+            elif args.markdown:
+                write_bytes(render_workflow_diff(result, language=args.language).encode("utf-8"))
             else:
                 for task in result["tasks"]:
                     print(f"{task['name']}: {task['change']} ({', '.join(task['fields'])})")
@@ -362,7 +368,7 @@ def main(argv: list[str] | None = None) -> int:
                     print("Plan después: " + ", ".join(result["plan_after"]))
                 print("Afectadas antes: " + (", ".join(result["affected_before"]) or "—"))
                 print("Afectadas después: " + (", ".join(result["affected_after"]) or "—"))
-            return 0
+            return 1 if args.check and result["changed"] else 0
         if args.command == "validate":
             result = validate_workflow(args.workflow)
             if args.json:

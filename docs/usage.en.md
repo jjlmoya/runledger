@@ -274,6 +274,8 @@ python -m runledger workflow-diff before.json after.json --json
 
 The result lists added, removed and changed tasks, changed field names, execution plans, and downstream tasks affected in each definition. Command arguments and environment values are omitted. Formatting changes can alter the file hash without changing tasks.
 
+Use `--markdown --language en` to export a review report. Add `--check` to exit with 1 when tasks or their plan change and 0 when definitions are equivalent. Invalid workflows exit with 2.
+
 ```sh
 python -m runledger validate examples/basic/workflow.json --json
 ```

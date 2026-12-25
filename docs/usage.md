@@ -248,6 +248,8 @@ python -m runledger workflow-diff antes.json despues.json --json
 
 El resultado muestra tareas añadidas, eliminadas y modificadas, nombres de campos cambiados, planes y tareas dependientes afectadas en cada definición. Omite argumentos y valores del entorno. El formato del archivo puede cambiar su huella sin modificar las tareas.
 
+Usa `--markdown` para exportar un informe. Con `--check` el código de salida es 1 si cambian las tareas o el plan y 0 si las definiciones son equivalentes. Un flujo inválido devuelve 2.
+
 ```sh
 python -m runledger validate examples/basic/workflow.json --json
 ```
