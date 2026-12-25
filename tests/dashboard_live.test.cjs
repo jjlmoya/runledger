@@ -30,7 +30,7 @@ function fixture() {
   });
   const evaluate = (code) => vm.runInContext(code, context);
   evaluate(source);
-  evaluate(`const originalGraph = renderGraph;
+  evaluate(`const originalGraph = renderGraph, originalCompareChoices = renderCompareChoices;
     render = () => calls.push("render");
     renderMetrics = () => calls.push("metrics"); renderGraph = () => calls.push("graph");
     renderDetail = () => calls.push("detail"); renderHistory = () => calls.push("history");
@@ -235,6 +235,31 @@ test("history navigation requests filtered pages and resets an empty page", asyn
   assert.deepEqual(requests, ["/api/state?status=failed", "/api/state?status=failed&offset=30",
     "/api/state?status=failed&offset=60", "/api/state?status=failed"]);
   assert.equal(f.element("history-prev").disabled, true);
+});
+
+test("comparison retains selected runs when browsing another history page", () => {
+  const f = fixture();
+  f.document.createElement = () => ({value: "", textContent: ""});
+  for (const id of ["compare-before", "compare-after"]) {
+    const select = f.element(id);
+    select.options = [];
+    select.append = (option) => select.options.push(option);
+    select.replaceChildren = () => { select.options = []; select.value = ""; };
+  }
+  f.evaluate(`renderCompareChoices = originalCompareChoices;
+    runs = [{id: "new", started_at: ""}, {id: "old", started_at: ""}]; renderCompareChoices();`);
+  assert.equal(f.element("compare-before").value, "old");
+  assert.equal(f.element("compare-after").value, "new");
+  f.evaluate(`runs = [{id: "older", started_at: ""}]; renderCompareChoices(true);`);
+  assert.deepEqual(f.element("compare-before").options.map((option) => option.value), ["older", "old", "new"]);
+  assert.equal(f.element("compare-before").value, "old");
+  assert.equal(f.element("compare-after").value, "new");
+  f.element("compare-after").value = "older";
+  f.evaluate("updateCompareButton()");
+  f.evaluate(`runs = []; renderCompareChoices(true);`);
+  assert.equal(f.element("compare-before").value, "old");
+  assert.equal(f.element("compare-after").value, "older");
+  assert.equal(f.element("compare-button").disabled, false);
 });
 
 test("language selection translates labels and persists the preference", () => {

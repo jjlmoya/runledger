@@ -88,6 +88,8 @@ try {
   await until(() => evaluate("document.querySelector('#metric-tasks')?.textContent === '4' && !document.querySelector('#critical-path')?.hidden"), "demo data");
   await evaluate("(() => { const filter = document.querySelector('#history-status'); filter.value = 'failed'; filter.dispatchEvent(new Event('change')); })()");
   await until(() => evaluate("document.querySelector('#history .empty')?.textContent.includes('No runs match')"), "history filter");
+  await evaluate("document.querySelector('#compare-form').requestSubmit()");
+  await until(() => evaluate("document.querySelector('#compare-result .compare-table') !== null"), "cross-page comparison");
   await evaluate("(() => { const filter = document.querySelector('#history-status'); filter.value = ''; filter.dispatchEvent(new Event('change')); })()");
   await until(() => evaluate("document.querySelectorAll('#history .run-link').length === 3"), "unfiltered history");
   await evaluate("document.fonts.ready.then(() => true)");

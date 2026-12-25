@@ -26,6 +26,7 @@ let verifyRequest = 0;
 let stateRequest = 0;
 let historyOffset = 0;
 let historyPage = {offset: 0, size: 30, has_more: false};
+let compareChoices = new Map();
 let autoTimer = null;
 let refreshVisibleLogs = null;
 let logView = null;
@@ -92,6 +93,7 @@ const translations = {
   "Historial": "History",
   "Filtrar por estado": "Filter by status", "Todos los estados": "All statuses",
   "Siguiente": "Next", "Página anterior": "Previous", "Página": "Page", "Sin resultados para este estado.": "No runs match this status.",
+  "Las selecciones se conservan al cambiar de página del historial.": "Selections are kept when you change history pages.",
   "Verificar archivos": "Verify files",
   "Actualizar": "Refresh",
   "Actualizar automáticamente": "Auto-refresh",
@@ -739,7 +741,7 @@ async function requestVerification() {
 function updateCompareButton() {
   const before = byId("compare-before").value;
   const after = byId("compare-after").value;
-  byId("compare-button").disabled = runs.length < 2 || !before || !after || before === after;
+  byId("compare-button").disabled = !before || !after || before === after;
 }
 
 function resetComparison() {
@@ -751,21 +753,31 @@ function resetComparison() {
 function renderCompareChoices(preserveResult = false) {
   const before = byId("compare-before"), after = byId("compare-after");
   const previousBefore = before.value, previousAfter = after.value;
+  const choices = new Map(runs.map((run) => [run.id, run]));
+  for (const id of [previousBefore, previousAfter]) {
+    if (!choices.has(id) && compareChoices.has(id)) choices.set(id, compareChoices.get(id));
+  }
+  compareChoices = choices;
+  const available = Array.from(choices.values());
   for (const select of [before, after]) {
     select.replaceChildren();
-    select.disabled = runs.length < 2;
-    for (const run of runs) {
+    select.disabled = available.length < 2;
+    for (const run of available) {
       const option = element("option", "", run.id.slice(0, 8) + " · " + dateLabel(run.started_at));
       option.value = run.id;
       select.append(option);
     }
   }
-  if (runs.length >= 2) {
-    before.value = runs.some((run) => run.id === previousBefore) ? previousBefore : runs[1].id;
-    after.value = runs.some((run) => run.id === previousAfter) ? previousAfter : runs[0].id;
+  if (available.length) {
+    before.value = choices.has(previousBefore) ? previousBefore : (available[1] || available[0]).id;
+    after.value = choices.has(previousAfter) ? previousAfter : available[0].id;
+    if (before.value === after.value && available.length >= 2) {
+      if (!choices.has(previousAfter)) after.value = available.find((run) => run.id !== before.value).id;
+      else if (!choices.has(previousBefore)) before.value = available.find((run) => run.id !== after.value).id;
+    }
   }
   if (!preserveResult || previousBefore !== before.value || previousAfter !== after.value) resetComparison();
-  if (runs.length < 2) {
+  if (available.length < 2) {
     byId("compare-result").replaceChildren();
     byId("compare-result").append(element("p", "log-empty", tr("Se necesitan al menos dos ejecuciones.")));
   }
