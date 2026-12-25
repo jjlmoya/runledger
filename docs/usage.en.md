@@ -59,7 +59,7 @@ python -m runledger init my-project
 python -m runledger run my-project/workflow.json report --explain
 ```
 
-This creates `workflow.json`, `tasks.py` and `sales.csv`. It also creates `.gitignore` if one does not exist. If any of the three starter files already exists, initialization stops without overwriting it. The workflow uses `python` from the active environment. Change `sales.csv` and run again to see cache invalidation.
+This creates `workflow.json`, `tasks.py` and `sales.csv`, plus a README with instructions and a `.gitignore` when those files do not exist. Existing README and ignore files are preserved. If any of the three starter files already exists, initialization stops without overwriting it. The workflow uses `python` from the active environment. Change `sales.csv` and run again to see cache invalidation.
 
 From the repository directory, try
 

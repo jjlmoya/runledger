@@ -25,9 +25,12 @@ class ScaffoldTests(unittest.TestCase):
         cli = subprocess.run([sys.executable, "-m", "runledger", "init", str(project), "--json"],
                              capture_output=True, check=True, timeout=10)
         result = json.loads(cli.stdout)
-        self.assertEqual(set(result["files"]), {"workflow.json", "tasks.py", "sales.csv", ".gitignore"})
+        self.assertEqual(set(result["files"]), {"workflow.json", "tasks.py", "sales.csv", ".gitignore", "README.md"})
         self.assertEqual(result["preserved"], [])
         self.assertIn(".runledger/", (project / ".gitignore").read_text())
+        readme = (project / "README.md").read_text(encoding="utf-8")
+        for expected in ("runledger run workflow.json report", "build/report.md", "sales.csv", "runledger dashboard"):
+            self.assertIn(expected, readme)
         environment = self.root / "venv"
         venv.EnvBuilder(with_pip=False).create(environment)
         binary = environment / ("Scripts" if os.name == "nt" else "bin")
@@ -61,6 +64,19 @@ class ScaffoldTests(unittest.TestCase):
             initialize_project(self.root)
         self.assertFalse((self.root / "workflow.json").exists())
         self.assertTrue((self.root / "tasks.py").is_symlink())
+
+    def test_preserves_existing_readme_and_dangling_readme_link(self):
+        readme = self.root / "README.md"
+        readme.write_text("existing\n", encoding="utf-8")
+        result = initialize_project(self.root)
+        self.assertIn("README.md", result["preserved"])
+        self.assertEqual(readme.read_text(encoding="utf-8"), "existing\n")
+        other = self.root / "other"
+        other.mkdir()
+        symlink(other / "README.md", other / "missing")
+        result = initialize_project(other)
+        self.assertIn("README.md", result["preserved"])
+        self.assertTrue((other / "README.md").is_symlink())
 
     def test_rolls_back_own_files_if_a_conflict_appears_during_creation(self):
         original_open = Path.open

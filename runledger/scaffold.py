@@ -56,6 +56,38 @@ _WORKFLOW = {
     }
 }
 
+_README = '''# Sales report workflow
+
+This example turns `sales.csv` into a product summary and a Markdown report.
+Runledger records each task and reuses results when the declared files and
+commands still match.
+
+## Run it
+
+With Runledger installed and your Python environment active, run these commands
+from this directory. The tasks also need `python` on your PATH.
+
+```sh
+runledger doctor workflow.json
+runledger run workflow.json report --explain
+runledger run workflow.json report --explain
+```
+
+The first run creates `build/summary.json` and `build/report.md`. The second
+should report cached tasks. Edit a value in `sales.csv` and run again to see
+both tasks update.
+
+## Inspect the results
+
+```sh
+runledger history --root .
+runledger dashboard --root .
+```
+
+The project dashboard is read-only. Use Ctrl+C to stop the server. Edit
+`workflow.json` to change the commands, declared files, or dependencies.
+'''
+
 
 def initialize_project(directory: str | Path = ".") -> dict[str, Any]:
     root = Path(directory).resolve()
@@ -68,12 +100,13 @@ def initialize_project(directory: str | Path = ".") -> dict[str, Any]:
     conflicts = [name for name in files if (root / name).exists() or (root / name).is_symlink()]
     if conflicts:
         raise WorkflowError("Ya existen archivos del ejemplo: " + ", ".join(conflicts))
-    ignore = root / ".gitignore"
     preserved = []
-    if ignore.exists() or ignore.is_symlink():
-        preserved.append(".gitignore")
-    else:
-        files[".gitignore"] = ".runledger/\nbuild/\n__pycache__/\n"
+    for name, content in ((".gitignore", ".runledger/\nbuild/\n__pycache__/\n"), ("README.md", _README)):
+        path = root / name
+        if path.exists() or path.is_symlink():
+            preserved.append(name)
+        else:
+            files[name] = content
     created: list[tuple[Path, os.stat_result]] = []
     try:
         for name, content in files.items():
