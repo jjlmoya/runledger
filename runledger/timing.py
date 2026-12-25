@@ -22,6 +22,9 @@ def _seconds(value: Any) -> float | None:
 
 
 def _wall_seconds(record: dict[str, Any]) -> float | None:
+    # Recovery time is not the time at which the abandoned process stopped.
+    if record.get("recovery") == {"reason": "abandoned_run"}:
+        return None
     try:
         start = datetime.fromisoformat(record["started_at"])
         end = datetime.fromisoformat(record["finished_at"])

@@ -30,6 +30,7 @@ from .model import WorkflowError, load_workflow
 from .maintenance import prune_artifacts
 from .preview import preview_workflow
 from .report import render_comparison, render_report, render_stats, render_workflow_diff
+from .recovery import recover_run
 from .retention import prune_runs
 from .resume import load_candidates
 from .scaffold import initialize_project
@@ -175,6 +176,11 @@ def _parser() -> argparse.ArgumentParser:
     sub = commands.add_parser("unlock", help=help_text("Inspeccionar o retirar un bloqueo abandonado"))
     sub.add_argument("--root", default=".", help=help_text("Directorio del proyecto"))
     sub.add_argument("--apply", action="store_true", help=help_text("Retirar un bloqueo local abandonado confirmado"))
+    sub.add_argument("--json", action="store_true")
+    sub = commands.add_parser("recover", help=help_text("Prever o recuperar una ejecución abandonada"))
+    sub.add_argument("id", help=help_text("Identificador completo o prefijo único"))
+    sub.add_argument("--root", default=".", help=help_text("Directorio del proyecto"))
+    sub.add_argument("--apply", action="store_true", help=help_text("Finalizar la ejecución abandonada"))
     sub.add_argument("--json", action="store_true")
     sub = commands.add_parser("history", help=help_text("Listar ejecuciones guardadas"))
     sub.add_argument("--root", default=".", help=help_text("Directorio del proyecto"))
@@ -597,6 +603,15 @@ def main(argv: list[str] | None = None) -> int:
                 for digest in result["files"]:
                     print(f"  {digest}")
                 print(f"{len(result['files'])} artefactos, {result['bytes']} bytes")
+            return 0
+        if args.command == "recover":
+            result = recover_run(args.id, args.root, apply=args.apply)
+            if args.json:
+                _json(result)
+            else:
+                print(result["run_id"], result["status"])
+                for name in result["tasks"]:
+                    print(f"  {name}")
             return 0
         if args.command == "unlock":
             result = inspect_lock(args.root, apply=args.apply)

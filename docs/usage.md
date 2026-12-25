@@ -523,6 +523,8 @@ Solo se permite una ejecución activa por directorio. Tras una terminación abru
 
 Los bloqueos antiguos, de otros equipos o ilegibles y aquellos cuyo proceso no se puede comprobar se conservan. La identificación del equipo usa su nombre de host, por lo que los directorios compartidos y contenedores con nombres idénticos requieren revisión manual. El desbloqueo no repara registros interrumpidos. Ejecuta `audit` después. Un `unlock.lock` abandonado también requiere revisión manual antes de retirarlo.
 
+Después de confirmar que los procesos secundarios también terminaron, consulta la recuperación con `runledger recover ID --root DIRECTORIO`. Añade `--apply` para marcar la ejecución como `interrupted` y completar su historial de eventos validado. El comando rechaza historiales dañados y se puede repetir si la recuperación se interrumpió. Ejecuta `audit` después. Las tareas completadas siguen disponibles para `run --resume ID`. La hora de terminación original es desconocida, por lo que el tiempo total y la línea temporal no están disponibles para esa ejecución.
+
 ## Desarrollo
 
 ```sh

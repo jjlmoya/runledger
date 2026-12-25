@@ -61,6 +61,8 @@ _ENGLISH = {
     "Comprobar la integridad del historial y los artefactos": "Check history and artifact integrity",
     "Inspeccionar o retirar un bloqueo abandonado": "Inspect or remove an abandoned lock",
     "Retirar un bloqueo local abandonado confirmado": "Remove a confirmed abandoned local lock",
+    "Prever o recuperar una ejecución abandonada": "Preview or recover an abandoned run",
+    "Finalizar la ejecución abandonada": "Finalize the abandoned run",
     "Solicitar la cancelación de una ejecución activa": "Request cancellation of an active run",
     "Leer los eventos guardados de una ejecución": "Read a run's saved events",
     "Leer los registros de salida de una tarea": "Read a task's output logs",

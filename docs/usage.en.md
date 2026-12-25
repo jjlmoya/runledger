@@ -554,6 +554,8 @@ Only one run may be active per directory. An abrupt termination can leave `.runl
 
 Locks from older versions, other hosts, unreadable files and processes whose state cannot be determined are left in place. Host matching uses the machine hostname, so shared directories and containers with identical hostnames require manual investigation. Unlocking does not repair an interrupted record. Run `audit` afterward to inspect the ledger. An abandoned `unlock.lock` also requires manual inspection before removal.
 
+After confirming that any child processes have also stopped, preview recovery with `runledger recover ID --root PROJECT_DIR`. Add `--apply` to mark the abandoned run `interrupted` and complete its validated event history. The command refuses damaged journals and can be rerun if recovery was interrupted. Run `audit` afterward. Completed tasks remain available to `run --resume ID`. Recovery cannot determine the original stop time, so wall-time measurements and the timeline are unavailable for that run.
+
 The lock starts with the process ID and run ID, followed by an ownership token. If a lock was replaced while a run was exiting, the previous owner leaves the replacement in place.
 
 ## Development
