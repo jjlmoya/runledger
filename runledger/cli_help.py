@@ -3,6 +3,9 @@
 import os
 
 _ENGLISH = {
+    "Prever o eliminar ejecuciones antiguas": "Preview or remove old runs",
+    "Número mínimo de ejecuciones recientes a conservar": "Minimum number of recent runs to keep",
+    "Eliminar las ejecuciones seleccionadas": "Delete the selected runs",
     "Explicar cambios frente a una ejecución guardada": "Explain changes against a recorded run",
     "Ejecución de referencia": "Baseline run ID or unique prefix",
     "Repetir una tarea aunque tenga caché; se puede repetir": "Run a task even if cached; repeat as needed",

@@ -1,0 +1,114 @@
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from runledger.audit import audit_state
+from runledger.engine import run_workflow
+from runledger.model import WorkflowError, load_workflow
+from runledger.retention import prune_runs
+from runledger.storage import write_json
+
+
+class RetentionTests(unittest.TestCase):
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.root = Path(scratch.name).resolve()
+        manifest = self.root / "workflow.json"
+        manifest.write_text(json.dumps({"tasks": {
+            "build": {"argv": [sys.executable, "-c", "open('out', 'w').write('ok')"],
+                      "outputs": ["out"], "cache": True},
+            "plain": {"argv": [sys.executable, "-c", "pass"]},
+        }}), encoding="utf-8")
+        self.workflow = load_workflow(manifest)
+        self.runs = self.root / ".runledger" / "runs"
+
+    def run_task(self, name):
+        result = run_workflow(self.workflow, [name])
+        self.assertEqual(result["status"], "succeeded")
+        return result["id"]
+
+    def test_preview_apply_and_preserve_cache_origins(self):
+        old = self.run_task("plain")
+        origin = self.run_task("build")
+        cached = self.run_task("build")
+        preview = prune_runs(self.root, keep=1)
+        self.assertEqual(preview["removed"], [old])
+        self.assertEqual(set(preview["retained"]), {origin, cached})
+        self.assertTrue((self.runs / old).exists())
+        result = prune_runs(self.root, keep=1, apply=True)
+        self.assertEqual(result["removed"], [old])
+        self.assertFalse((self.runs / old).exists())
+        self.assertTrue((self.runs / origin).exists())
+        self.assertEqual(audit_state(self.root)["status"], "ok")
+        self.assertEqual(run_workflow(self.workflow, ["build"])["tasks"][0]["status"], "cached")
+
+    def test_invalid_reference_and_unknown_files_prevent_deletion(self):
+        old = self.run_task("plain")
+        self.run_task("build")
+        cached = self.run_task("build")
+        record_path = self.runs / cached / "record.json"
+        original = json.loads(record_path.read_text(encoding="utf-8"))
+        damaged = json.loads(record_path.read_text(encoding="utf-8"))
+        damaged["tasks"][0]["cached_from"] = "f" * 32
+        write_json(record_path, damaged)
+        with self.assertRaisesRegex(WorkflowError, "Referencia"):
+            prune_runs(self.root, keep=1, apply=True)
+        self.assertTrue((self.runs / old).exists())
+        write_json(record_path, original)
+        (self.runs / old / "notes.txt").write_text("keep", encoding="utf-8")
+        with self.assertRaisesRegex(WorkflowError, "desconocidos"):
+            prune_runs(self.root, keep=1, apply=True)
+        self.assertTrue((self.runs / old / "notes.txt").exists())
+
+    def test_failed_staging_rolls_back_moved_runs(self):
+        identifiers = [self.run_task("plain") for _ in range(3)]
+        replace = os.replace
+        calls = 0
+
+        def fail_second(source, destination):
+            nonlocal calls
+            calls += 1
+            if calls == 2:
+                raise OSError("simulated failure")
+            return replace(source, destination)
+
+        with patch("runledger.retention.os.replace", side_effect=fail_second), self.assertRaisesRegex(WorkflowError, "revirtieron"):
+            prune_runs(self.root, keep=1, apply=True)
+        self.assertTrue(all((self.runs / identifier).is_dir() for identifier in identifiers))
+        self.assertEqual(audit_state(self.root)["status"], "ok")
+
+    def test_retains_transitive_resume_references(self):
+        manifest = self.root / "workflow.json"
+        config = json.loads(manifest.read_text(encoding="utf-8"))
+        config["tasks"]["finish"] = {"argv": [sys.executable, "-c", "raise SystemExit(1)"], "depends_on": ["build"]}
+        manifest.write_text(json.dumps(config), encoding="utf-8")
+        workflow = load_workflow(manifest)
+        old = self.run_task("plain")
+        first = run_workflow(workflow, ["finish"])
+        second = run_workflow(workflow, ["finish"], resume=first["id"])
+        third = run_workflow(workflow, ["finish"], resume=second["id"])
+        self.assertEqual(third["tasks"][0]["status"], "resumed")
+        result = prune_runs(self.root, keep=1, apply=True)
+        self.assertEqual(result["removed"], [old])
+        self.assertEqual(set(result["retained"]), {first["id"], second["id"], third["id"]})
+        self.assertEqual(audit_state(self.root)["status"], "ok")
+
+    def test_cli_and_invalid_keep(self):
+        self.assertEqual(prune_runs(self.root, keep=1)["removed"], [])
+        self.assertFalse(self.runs.parent.exists())
+        for keep in (0, -1, True):
+            with self.assertRaises(WorkflowError):
+                prune_runs(self.root, keep=keep)
+        self.run_task("plain")
+        self.run_task("plain")
+        cli = subprocess.run([sys.executable, "-m", "runledger", "prune-runs", "--root", str(self.root),
+                              "--keep", "1", "--json"], check=True, capture_output=True, text=True, timeout=10)
+        result = json.loads(cli.stdout)
+        self.assertFalse(result["applied"])
+        self.assertEqual(len(result["removed"]), 1)

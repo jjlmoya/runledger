@@ -211,6 +211,18 @@ La reutilización comprueba que la huella, las salidas y los permisos guardados 
 
 Para comprobar la integridad del estado local usa `python -m runledger audit --root DIRECTORIO`. Revisa la estructura del historial, los archivos de salida estándar y error, las referencias de caché y las huellas de los artefactos almacenados. Añade `--json` para obtener los recuentos y las incidencias de forma estructurada. El comando devuelve 1 si encuentra incidencias y 2 si no puede acceder al estado o hay otra ejecución activa. Durante la comprobación reserva el bloqueo del proyecto y no modifica los registros. Para contrastar los archivos actuales del proyecto con una ejecución concreta, usa `verify ID`.
 
+### Eliminar ejecuciones antiguas
+
+Consulta primero las ejecuciones seleccionadas con
+
+```sh
+python -m runledger prune-runs --root DIRECTORIO --keep 20
+```
+
+Añade `--apply` para borrar los directorios seleccionados y sus registros de salida. Se conservan las 20 ejecuciones más recientes, los orígenes de caché y las ejecuciones referenciadas por tareas conservadas en caché, restauradas o reanudadas. El total puede superar 20. Runledger comprueba antes la integridad del historial y rechaza directorios con archivos desconocidos. Las salidas del proyecto y los artefactos permanecen en disco. Usa `prune` por separado para consultar los artefactos sin referencias.
+
+El borrado es permanente. Si el proceso se interrumpe durante la limpieza, revisa cualquier directorio `prune-runs-*` dentro de `.runledger` antes de eliminarlo. Puede contener ejecuciones preparadas para el borrado que se pueden devolver a `.runledger/runs/`.
+
 Para prever la reutilización de caché sin ejecutar comandos usa
 
 ```sh

@@ -235,6 +235,18 @@ Cache reuse checks that the fingerprint, outputs and permissions match the origi
 
 To check local state integrity, use `python -m runledger audit --root PROJECT_DIR`. It checks history structure, standard output and error files, cache references and stored artifact hashes. Add `--json` for counts and structured issues. The command returns 1 for issues and 2 if it cannot access the state or another run is active. It holds the project lock during the check and does not modify records. Use `verify ID` to compare current project files with a particular run.
 
+### Remove old run history
+
+Preview the runs selected for removal with
+
+```sh
+python -m runledger prune-runs --root PROJECT_DIR --keep 20
+```
+
+Add `--apply` to delete the selected run directories and their logs. The newest 20 runs are retained, along with cache origins and runs referenced by retained cached, restored or resumed tasks. The count can therefore exceed 20. Runledger checks ledger integrity first and refuses to remove directories containing unknown files. It leaves project outputs and stored artifacts in place. Use `prune` separately to preview unreferenced artifacts.
+
+Deletion is permanent. If the process crashes during cleanup, inspect any `prune-runs-*` directory under `.runledger` before removing it. It may contain staged run directories that can be moved back into `.runledger/runs/`.
+
 ## Preview cache decisions
 
 To preview cache reuse without running commands, use

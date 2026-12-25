@@ -29,6 +29,7 @@ from .model import WorkflowError, load_workflow
 from .maintenance import prune_artifacts
 from .preview import preview_workflow
 from .report import render_comparison, render_report, render_stats, render_workflow_diff
+from .retention import prune_runs
 from .resume import load_candidates
 from .scaffold import initialize_project
 from .schedule import plan_schedule
@@ -138,6 +139,11 @@ def _parser() -> argparse.ArgumentParser:
     sub = commands.add_parser("prune", help=help_text("Prever o eliminar artefactos sin referencias"))
     sub.add_argument("--root", default=".", help=help_text("Directorio del proyecto"))
     sub.add_argument("--apply", action="store_true", help=help_text("Eliminar los artefactos sin referencias"))
+    sub.add_argument("--json", action="store_true")
+    sub = commands.add_parser("prune-runs", help=help_text("Prever o eliminar ejecuciones antiguas"))
+    sub.add_argument("--root", default=".", help=help_text("Directorio del proyecto"))
+    sub.add_argument("--keep", type=int, required=True, help=help_text("Número mínimo de ejecuciones recientes a conservar"))
+    sub.add_argument("--apply", action="store_true", help=help_text("Eliminar las ejecuciones seleccionadas"))
     sub.add_argument("--json", action="store_true")
     sub = commands.add_parser("audit", help=help_text("Comprobar la integridad del historial y los artefactos"))
     sub.add_argument("--root", default=".", help=help_text("Directorio del proyecto"))
@@ -490,6 +496,16 @@ def main(argv: list[str] | None = None) -> int:
                     if "snapshot_changes" in task:
                         print("    Cambios: " + ", ".join(task["snapshot_changes"]))
             return 130 if result["status"] == "interrupted" else 0 if result["status"] == "succeeded" else 1
+        if args.command == "prune-runs":
+            result = prune_runs(args.root, keep=args.keep, apply=args.apply)
+            if args.json:
+                _json(result)
+            else:
+                print("Eliminadas" if result["applied"] else "Vista previa")
+                for identifier in result["removed"]:
+                    print(f"  {identifier}")
+                print(f"{len(result['removed'])} seleccionadas, {len(result['retained'])} conservadas")
+            return 0
         if args.command == "prune":
             result = prune_artifacts(args.root, apply=args.apply)
             if args.json:
