@@ -320,7 +320,7 @@ También puedes consultar una tarea en curso con `logs ID TAREA`. La consulta mu
 
 Para seguir una salida en la terminal hasta que termine la tarea, usa `python -m runledger logs ID TAREA --stream stdout --follow --root DIRECTORIO`. También puedes seguir `stderr`. Pulsa Ctrl+C para dejar de seguirla. Si el registro quedó abierto tras una interrupción, puedes detener la consulta manualmente.
 
-Para comparar dos ejecuciones usa `python -m runledger diff ID_ANTERIOR ID_NUEVO --root DIRECTORIO`. Añade `--json` para consultar los campos y las rutas que cambiaron. Los registros antiguos pueden carecer de procedencia y se señalan como desconocidos.
+Para comparar dos ejecuciones usa `python -m runledger diff ID_ANTERIOR ID_NUEVO --root DIRECTORIO`. Añade `--json` para consultar los campos y las rutas que cambiaron o `--markdown` para exportar un informe. Ambos formatos incluyen diferencias de duración para registros finalizados. Los valores positivos indican que la ejecución posterior tardó más. Las mediciones ausentes quedan sin calcular. Los registros antiguos pueden carecer de procedencia y se señalan como desconocidos. Las comparaciones de paquetes portátiles omiten los tiempos.
 
 ## Consultar el impacto de cambios
 

@@ -72,6 +72,34 @@ class CompareTests(unittest.TestCase):
         )
         self.assertNotEqual(invalid.returncode, 0)
 
+    def test_timing_is_shared_by_json_and_bilingual_markdown(self):
+        first = self.run_flow()
+        self.tasks["other"] = {"argv": [sys.executable, "-c", "pass"]}
+        self.save()
+        second = self.run_flow()
+        for record, seconds in ((first, 2.0), (second, 3.5)):
+            record["tasks"][0]["elapsed_seconds"] = seconds
+            write_json(self.root / ".runledger" / "runs" / record["id"] / "record.json", record)
+        result = compare_runs(first["id"], second["id"], self.root)
+        timing = {row["name"]: row for row in result["timing"]["tasks"]}
+        self.assertEqual(timing["build"]["delta_seconds"], 1.5)
+        self.assertIsNone(timing["other"]["delta_seconds"])
+        english = render_comparison(result, language="en")
+        self.assertIn("## Timing changes", english)
+        self.assertIn("| build | 2 | 3.5 | +1.5 |", english)
+        result["timing"]["tasks"][0]["name"] = "other|<script>"
+        self.assertIn(r"other\|&lt;script&gt;", render_comparison(result, language="en"))
+        self.assertIn("## Cambios de duración", render_comparison(result))
+        self.assertNotIn("secret-one", english)
+
+    def test_running_records_omit_timing_comparison(self):
+        first = self.run_flow()
+        first["status"] = "running"
+        write_json(self.root / ".runledger" / "runs" / first["id"] / "record.json", first)
+        result = compare_runs(first["id"], first["id"], self.root)
+        self.assertIsNone(result["timing"])
+        self.assertNotIn("Cambios de duración", render_comparison(result))
+
     def test_compare_verified_bundles_without_local_history(self):
         first = self.run_flow()
         (self.root / "source").write_text("two")

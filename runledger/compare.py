@@ -7,6 +7,7 @@ from typing import Any
 
 from .model import WorkflowError
 from .storage import show_run
+from .timing import analyze_timing, compare_timing
 
 _MISSING = object()
 
@@ -75,11 +76,15 @@ def compare_runs(before_id: str, after_id: str, root: str | Path = ".") -> dict[
     }
     if workflow["available"]:
         workflow["changed"] = before["workflow"] != after["workflow"]
+    try:
+        timing = compare_timing(analyze_timing(before), analyze_timing(after))
+    except WorkflowError:
+        timing = None
     return {
         "before": before["id"], "after": after["id"], "workflow": workflow,
         "run_fields": [field for field in ("status", "targets", "jobs", "options", "selection")
                        if before.get(field, _MISSING) != after.get(field, _MISSING)],
-        "tasks": tasks,
+        "tasks": tasks, "timing": timing,
     }
 
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import html
+import math
 import re
 import unicodedata
 from datetime import datetime
@@ -30,6 +31,10 @@ _ENGLISH = {
     "Campos de ejecución modificados": "Changed run fields", "Ninguno": "None",
     "Cambio": "Change", "Campos modificados": "Changed fields",
     "Procedencia incompleta": "Incomplete provenance",
+    "Cambios de duración": "Timing changes", "Tiempo total": "Wall time",
+    "Ruta crítica": "Critical path", "Duración de tareas": "Task durations",
+    "Segundos anteriores": "Before seconds", "Segundos posteriores": "After seconds",
+    "Diferencia en segundos": "Delta seconds",
 }
 
 
@@ -64,6 +69,17 @@ def _timestamp(value: Any) -> str:
 
 def _mapping(value: Any) -> dict:
     return value if isinstance(value, dict) else {}
+
+
+def _duration(value: Any, *, signed: bool = False) -> str:
+    if type(value) not in (int, float):
+        return "—"
+    try:
+        if math.isfinite(value):
+            return format(value, "+g" if signed else "g")
+    except OverflowError:
+        pass
+    return "—"
 
 
 def _files(lines: list[str], title: str, hashes: Any, modes: Any, t) -> None:
@@ -159,4 +175,19 @@ def render_comparison(result: dict[str, Any], *, language: str = "es") -> str:
             lines.append(f"- {_cell(field)} · " + ", ".join(_cell(path) for path in paths))
         if task.get("provenance_unavailable"):
             lines.append(f"- {t('Procedencia incompleta')}")
+    timing = result.get("timing")
+    if isinstance(timing, dict):
+        lines.extend(["", f"## {t('Cambios de duración')}", ""])
+        for label, key in (("Tiempo total", "wall_delta_seconds"),
+                           ("Duración de tareas", "task_delta_seconds"),
+                           ("Ruta crítica", "critical_path_delta_seconds")):
+            lines.append(f"- {t(label)} ({t('Diferencia en segundos')}): {_duration(timing.get(key), signed=True)}")
+        rows = timing.get("tasks")
+        if isinstance(rows, list) and rows:
+            lines.extend(["", f"| {t('Tarea')} | {t('Segundos anteriores')} | {t('Segundos posteriores')} | {t('Diferencia en segundos')} |",
+                          "| --- | --- | --- | --- |"])
+            for row in rows:
+                if isinstance(row, dict):
+                    lines.append(f"| {_cell(row.get('name'))} | {_duration(row.get('before_seconds'))} | "
+                                 f"{_duration(row.get('after_seconds'))} | {_duration(row.get('delta_seconds'), signed=True)} |")
     return "\n".join(lines) + "\n"
