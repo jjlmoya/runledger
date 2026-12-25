@@ -7,6 +7,9 @@ inputs:
   targets:
     description: Space-separated target task names
     default: ''
+  base:
+    description: Optional Git revision for running only tasks affected by changes
+    default: ''
   jobs:
     description: Maximum concurrent tasks
     default: '1'
@@ -45,6 +48,7 @@ runs:
       env:
         RUNLEDGER_ACTION_WORKFLOW: ${{ inputs.workflow }}
         RUNLEDGER_ACTION_TARGETS: ${{ inputs.targets }}
+        RUNLEDGER_ACTION_BASE: ${{ inputs.base }}
         RUNLEDGER_ACTION_JOBS: ${{ inputs.jobs }}
         RUNLEDGER_ACTION_NO_CACHE: ${{ inputs.no-cache }}
         RUNLEDGER_ACTION_RESTORE: ${{ inputs.restore }}

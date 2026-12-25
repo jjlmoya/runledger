@@ -82,6 +82,9 @@ def main() -> int:
             raise ValueError("no-cache and restore cannot be combined")
         args = [sys.executable, *(["-I"] if sys.flags.isolated else []),
                 "-m", "runledger", "run", str(path), *targets, "--json", "--jobs", str(jobs)]
+        base = os.environ.get("RUNLEDGER_ACTION_BASE", "")
+        if base:
+            args.append("--base=" + base)
         if no_cache:
             args.append("--no-cache")
         if restore:
@@ -95,6 +98,17 @@ def main() -> int:
             print("Runledger could not start the workflow. Check its configuration.", file=sys.stderr)
             return 2
         run_id, status = result.get("id"), result.get("status")
+        if status == "no_tasks" and run_id is None and process.returncode == 0:
+            output = os.environ.get("GITHUB_OUTPUT")
+            if output:
+                with open(output, "a", encoding="utf-8") as stream:
+                    stream.write("run-id=\nstatus=no_tasks\n")
+            print("Runledger: no tasks affected by the selected changes.")
+            summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+            if summary and summary_path:
+                with open(summary_path, "a", encoding="utf-8") as stream:
+                    stream.write("# Runledger workflow skipped\n\nNo tasks were affected by the selected changes.\n")
+            return 0
         if not isinstance(run_id, str) or not re.fullmatch(r"[0-9a-f]{32}", run_id):
             print("Runledger did not return a valid run ID.", file=sys.stderr)
             return 2

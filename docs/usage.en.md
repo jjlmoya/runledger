@@ -145,7 +145,9 @@ jobs:
           jobs: '2'
 ```
 
-Pin the action to a full commit SHA for reproducible builds. The action accepts `workflow`, space-separated `targets`, `jobs`, `no-cache`, `restore`, `keep-going`, `summary` and `show-logs`. Boolean inputs use `true` or `false`. The `run-id` and `status` outputs identify the recorded run. A failed workflow fails the action step. The summary omits command arguments, environment values and console output, but includes task names and file paths. Review those before sharing.
+Pin the action to a full commit SHA for reproducible builds. The action accepts `workflow`, space-separated `targets`, `base`, `jobs`, `no-cache`, `restore`, `keep-going`, `summary` and `show-logs`. Boolean inputs use `true` or `false`. The `run-id` and `status` outputs identify the recorded run. A failed workflow fails the action step. The summary omits command arguments, environment values and console output, but includes task names and file paths. Review those before sharing.
+
+Set `base` to a Git revision to run tasks affected by changes since that revision. Ensure the checkout contains the revision, for example with `fetch-depth: 0`. If no declared tasks are affected, the step succeeds with `status=no_tasks` and an empty `run-id`. Only declared inputs, outputs and the workflow file participate in change detection. Use a full run when other files can affect the workflow.
 
 Set `show-logs: 'true'` to print the tails of failed tasks' saved output in the job log. Each stream is limited to 16 KiB and the combined output to 64 KiB. Logs may contain secrets. Enable this option only when the job log is an appropriate place for that output.
 

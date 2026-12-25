@@ -61,6 +61,30 @@ class GitHubActionTests(unittest.TestCase):
                 self.assertFalse(self.output.exists())
                 self.assertFalse((self.root / ".runledger").exists())
 
+    def test_base_selects_changed_tasks_and_reports_skips(self):
+        source = self.root / "source.txt"
+        source.write_text("first")
+        workflow = json.loads(self.workflow.read_text())
+        workflow["tasks"]["build"]["inputs"] = ["source.txt"]
+        self.workflow.write_text(json.dumps(workflow))
+        def git(*args):
+            subprocess.run(["git", "-C", str(self.root), *args], check=True, capture_output=True)
+        git("init")
+        git("add", "flow.json", "source.txt")
+        git("-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-m", "baseline")
+        skipped = self.action(RUNLEDGER_ACTION_BASE="HEAD")
+        self.assertEqual(skipped.returncode, 0, skipped.stderr)
+        self.assertIn("status=no_tasks", self.output.read_text())
+        self.assertIn("run-id=\n", self.output.read_text())
+        self.assertIn("workflow skipped", self.summary.read_text())
+        self.assertFalse((self.root / ".runledger").exists())
+        source.write_text("second")
+        run = self.action(RUNLEDGER_ACTION_BASE="HEAD")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertIn("status=succeeded", self.output.read_text())
+        invalid = self.action(RUNLEDGER_ACTION_BASE="--invalid-revision")
+        self.assertEqual(invalid.returncode, 2)
+
     def test_failed_logs_are_opt_in_bounded_and_disable_workflow_commands(self):
         script = ("import sys; print('x' * 20000, flush=True); "
                   "sys.stdout.buffer.write(('::error::private-log ' + chr(0x1f600) + chr(10)).encode('utf-8')); "

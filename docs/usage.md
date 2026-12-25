@@ -123,6 +123,8 @@ La ayuda aparece en inglés por defecto. Define `RUNLEDGER_HELP_LANGUAGE=es` en 
 
 ## GitHub Actions
 
+El parámetro opcional `base` selecciona tareas afectadas desde una referencia Git. Usa `fetch-depth: 0` en el checkout si la referencia no está disponible. Si ninguna tarea resulta afectada, `status` vale `no_tasks` y `run-id` queda vacío. La selección solo considera entradas, salidas y el archivo del flujo declarados. Ejecuta el flujo completo si otros archivos pueden influir en él.
+
 La acción compuesta incluida instala Runledger, ejecuta el flujo y añade un informe en inglés al resumen del trabajo. Consulta el [ejemplo de configuración](usage.en.md#github-actions) y fija un SHA completo para reproducir la versión utilizada.
 
 La acción acepta `workflow`, `targets`, `jobs`, `no-cache`, `restore`, `keep-going` y `summary`. Devuelve `run-id` y `status`. Un flujo fallido hace fallar el paso. El resumen incluye nombres y rutas, pero omite argumentos, valores de entorno y salida de consola. Los ejecutores alojados son temporales y requieren guardar el estado explícitamente para reutilizarlo entre trabajos.

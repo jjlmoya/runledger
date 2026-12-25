@@ -29,6 +29,19 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/runledger
+        id: unchanged
+        with:
+          workflow: examples/basic/workflow.json
+          targets: report
+          base: HEAD
+      - name: Check skipped action outputs
+        env:
+          RUN_ID: ${{ steps.unchanged.outputs.run-id }}
+          RUN_STATUS: ${{ steps.unchanged.outputs.status }}
+        run: |
+          test "$RUN_STATUS" = no_tasks
+          test -z "$RUN_ID"
+      - uses: ./.github/actions/runledger
         id: runledger
         with:
           workflow: examples/basic/workflow.json
