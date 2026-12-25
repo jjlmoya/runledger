@@ -98,6 +98,8 @@ python -m runledger timing ID --root examples/basic --json
 
 El resultado incluye el tiempo total, la suma de las duraciones medidas y la ruta crítica. La ruta considera las dependencias y el tiempo de cada tarea, incluidas las comprobaciones de caché. Los recursos compartidos y el límite de tareas simultáneas pueden aumentar el tiempo total. Si faltan datos de dependencias o duraciones, se omite la ruta crítica.
 
+En las ejecuciones completadas con datos suficientes, el panel muestra también la ruta crítica sobre el grafo y resalta sus tareas en dorado.
+
 Añade `--inputs` para comprobar también las entradas de cada tarea frente a sus huellas y permisos registrados. Por ejemplo, `python -m runledger verify ID --root examples/basic --inputs --json` devuelve las comprobaciones separadas en `files` y `inputs`. Si faltan datos de entradas en un registro antiguo, el estado será `unverifiable` y `unavailable_inputs` indicará las tareas afectadas.
 
 Para instalar el comando en un entorno virtual

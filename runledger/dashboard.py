@@ -25,6 +25,7 @@ from .attempts import display_attempts
 from .model import Workflow, WorkflowError, load_workflow
 from .report import render_comparison
 from .storage import history, storage_path
+from .timing import analyze_timing
 from .verify import verify_run
 
 _MAX_DASHBOARD_LOG_BYTES = 64 * 1024
@@ -83,7 +84,17 @@ def public_run(record: dict[str, Any]) -> dict[str, Any]:
             "blocked_by": _names(task.get("blocked_by")),
             "attempts": display_attempts(task.get("attempts")),
         })
-    return {key: record.get(key) for key in ("id", "status", "started_at", "finished_at", "jobs")} | {"tasks": tasks}
+    critical = None
+    if record.get("status") == "succeeded":
+        try:
+            timing = analyze_timing(record)
+            if timing["complete"]:
+                critical = {"tasks": timing["critical_path"], "seconds": timing["critical_path_seconds"]}
+        except WorkflowError:
+            pass
+    return {key: record.get(key) for key in ("id", "status", "started_at", "finished_at", "jobs")} | {
+        "tasks": tasks, "critical_path": critical,
+    }
 
 
 def public_task_logs(

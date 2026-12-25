@@ -65,6 +65,8 @@ h2 { font-size: 23px; letter-spacing: -.9px; line-height: 1.15; margin-bottom: 0
 .stage-label { color: #6b796e; font-size: 9px; font-weight: 750; letter-spacing: 1.2px; margin-bottom: 1px; }
 .node { width: 100%; text-align: left; background: white; border: 1px solid #cdd9cd; border-radius: 10px; padding: 10px 10px 9px; color: var(--ink); box-shadow: 0 2px 4px #20362a0b; }
 .node:hover { border-color: #6c9576; }
+.critical-path { color: #705322; background: #fff6df; border: 1px solid #ead8a8; border-radius: 8px; padding: 8px 11px; margin: 0 0 12px; font-size: 12px; overflow-wrap: anywhere; }
+.node.critical-node { border-color: #b68b3c; }
 .node[aria-pressed="true"] { border-color: #397759; box-shadow: 0 0 0 2px #c7e6cd; }
 .node-name { display: block; font-size: 12px; font-weight: 700; overflow-wrap: anywhere; }
 .node-status { display: flex; align-items: center; gap: 6px; margin-top: 5px; color: var(--muted); font-size: 11px; }

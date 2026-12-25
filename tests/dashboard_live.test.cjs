@@ -30,7 +30,8 @@ function fixture() {
   });
   const evaluate = (code) => vm.runInContext(code, context);
   evaluate(source);
-  evaluate(`render = () => calls.push("render");
+  evaluate(`const originalGraph = renderGraph;
+    render = () => calls.push("render");
     renderMetrics = () => calls.push("metrics"); renderGraph = () => calls.push("graph");
     renderDetail = () => calls.push("detail"); renderHistory = () => calls.push("history");
     renderCompareChoices = () => calls.push("compare"); resetVerification = () => calls.push("verify");
@@ -61,6 +62,35 @@ test("automatic refresh preserves selection and avoids rebuilding unchanged deta
   f.calls.length = 0;
   await f.evaluate("load(null, true)");
   assert.ok(f.calls.includes("graph") && f.calls.includes("detail"));
+});
+
+test("critical path is shown and highlights only its tasks", () => {
+  const f = fixture();
+  class Element {
+    constructor() {this.children = []; this.dataset = {};}
+    append(...items) {this.children.push(...items);}
+    replaceChildren() {this.children = [];}
+    setAttribute() {}
+    addEventListener() {}
+  }
+  f.document.createElement = () => new Element();
+  f.document.createTextNode = (text) => text;
+  const stages = f.element("stages");
+  stages.children = [];
+  stages.append = (...items) => stages.children.push(...items);
+  stages.replaceChildren = () => {stages.children = [];};
+  f.evaluate(`originalGraph({id: "abc", tasks: [
+    {name: "a", status: "succeeded", dependencies: []},
+    {name: "b", status: "cached", dependencies: []},
+    {name: "end", status: "succeeded", dependencies: ["a"]}
+  ], critical_path: {tasks: ["a", "end"], seconds: 1.25}})`);
+  assert.equal(f.element("critical-path").hidden, false);
+  assert.match(f.element("critical-path").textContent, /Critical path · 1.25 s · a → end/);
+  const nodes = stages.children.flatMap((stage) => stage.children.slice(1));
+  assert.deepEqual(nodes.map((node) => [node.dataset.name, node.className]),
+    [["a", "node critical-node"], ["b", "node"], ["end", "node critical-node"]]);
+  f.evaluate("originalGraph(null)");
+  assert.equal(f.element("critical-path").hidden, true);
 });
 
 test("live logs preserve scroll position and follow the end only when already there", async () => {

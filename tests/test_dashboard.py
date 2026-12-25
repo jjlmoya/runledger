@@ -71,6 +71,10 @@ class DashboardTests(unittest.TestCase):
         self.assertNotIn("argv", json.dumps(state))
         self.assertNotIn(str(self.workflow.root), json.dumps(state))
         self.assertEqual(state["runs"][0]["tasks"][-1]["dependencies"], ["aggregate", "check_quality"])
+        critical = state["runs"][0]["critical_path"]
+        self.assertEqual(critical["tasks"][0], "read_data")
+        self.assertEqual(critical["tasks"][-1], "publish_report")
+        self.assertGreaterEqual(critical["seconds"], 0)
 
     def test_attempt_metadata_is_redacted(self):
         record = {"id": "example", "tasks": [{"name": "build", "status": "succeeded", "attempts": [

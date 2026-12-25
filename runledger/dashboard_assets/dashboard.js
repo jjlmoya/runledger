@@ -218,7 +218,8 @@ const translations = {
   "La ejecución falló.": "The run failed.",
   "Ejecución completada y guardada en el historial.": "Run completed and saved to history.",
   "tiempo límite total": "total timeout", "recursos": "resources",
-  "Ejecutando…": "Running…"
+  "Ejecutando…": "Running…",
+  "Ruta crítica": "Critical path"
 };
 
 let locale = "en";
@@ -326,6 +327,12 @@ function renderGraph(run) {
   const stages = byId("stages");
   stages.replaceChildren();
   byId("graph-run").textContent = run ? run.id.slice(0, 8) : "—";
+  const critical = byId("critical-path");
+  const path = run?.critical_path;
+  critical.hidden = !path;
+  critical.textContent = path ? tr("Ruta crítica") + " · " + path.seconds.toFixed(2) + " s · " +
+    path.tasks.map((name) => isDemo && taskLabels[name] ? tr(taskLabels[name]) : name).join(" → ") : "";
+  const criticalTasks = new Set(path?.tasks || []);
   if (!run) {
     stages.append(element("p", "empty", tr("Selecciona una ejecución del historial para ver el flujo.")));
     return;
@@ -345,7 +352,7 @@ function renderGraph(run) {
     const stage = element("div", "stage");
     stage.append(element("span", "stage-label", tr("ETAPA ") + String(index + 1).padStart(2, "0")));
     for (const task of group) {
-      const button = element("button", "node");
+      const button = element("button", criticalTasks.has(task.name) ? "node critical-node" : "node");
       button.type = "button";
       button.dataset.name = task.name;
       button.setAttribute("aria-pressed", String(task.name === selectedTask));
