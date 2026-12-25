@@ -171,7 +171,9 @@ Set `base` to a Git revision to run tasks affected by changes since that revisio
 
 Set `review-workflow: 'true'` with `base` and `summary: 'true'` to add a definition comparison to the job summary. The workflow file must exist at the base revision. The comparison omits command arguments and environment values.
 
-To enforce a wall-time budget, pass `timing-baseline` with a recorded run ID and `max-regression` with the allowed increase in seconds. For example, run the action once with `no-cache: 'true'`, then pass its `run-id` to a second step using the same workflow and options. The baseline must exist in the project's local history. The `timing-status` and `wall-delta-seconds` outputs report the result. A regression fails the step with exit code 1. Incomparable measurements fail with code 2. The budget cannot be combined with `base` change selection. Hosted runners need persistent or explicitly restored history to compare across jobs.
+To enforce a wall-time budget, pass `timing-baseline` with a recorded run ID and `max-regression` with the allowed increase in seconds. For example, run the action once with `no-cache: 'true'`, then pass its `run-id` to a second step using the same workflow and options. The baseline must exist in the project's local history. The `timing-status` and `wall-delta-seconds` outputs report the result. A regression fails the step with exit code 1. Incomparable measurements fail with code 2. The budget cannot be combined with `base` change selection.
+
+For separate jobs, export a baseline with `bundle-path`, transfer the ZIP as an artifact, and pass its downloaded path as `timing-baseline-bundle` instead of `timing-baseline`. Supply `timing-baseline-sha256` from a trusted source to verify the archive. The bundle contains task dependencies and execution options for comparison. Older bundles without that context cannot serve as timing baselines. Use comparable runner hardware and operating systems for meaningful results.
 
 Set `show-logs: 'true'` to print the tails of failed tasks' saved output in the job log. Each stream is limited to 16 KiB and the combined output to 64 KiB. Logs may contain secrets. Enable this option only when the job log is an appropriate place for that output.
 
@@ -405,6 +407,8 @@ The destination must not exist and its parent must exist. Extraction checks all 
 Export prints the ZIP's SHA-256 digest and includes it in `--json` output. Share the digest through a trusted channel, then verify the exact archive with `runledger bundle verify run.zip --sha256 DIGEST`. Without a trusted digest, the internal hashes detect corruption but cannot establish who created the package.
 
 `bundle inspect` verifies the package and shows its status and tasks. With `--json`, it also returns output fingerprints and summary metadata. It never displays console output. `bundle diff` compares two verified packages and accepts `--json` or `--markdown`. It compares statuses, fingerprints and recorded outputs. Detailed provenance and workflow configuration are excluded from bundles, so some differences are reported as unknown.
+
+Use `runledger bundle timing run.zip --sha256 DIGEST --json` to inspect timing data and execution conditions without extracting the archive. This requires a bundle with timing context. Older bundles remain verifiable and inspectable.
 
 Both commands can check trusted archive digests before showing results.
 

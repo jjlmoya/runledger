@@ -12,7 +12,7 @@ import sys
 import unicodedata
 from pathlib import Path
 
-from .bundle import export_bundle
+from .bundle import bundle_timing, export_bundle
 from .logs import task_log_paths
 from .model import WorkflowError, load_workflow
 from .report import render_report, render_workflow_diff
@@ -90,11 +90,17 @@ def main() -> int:
         review_workflow = _boolean("REVIEW_WORKFLOW")
         base = os.environ.get("RUNLEDGER_ACTION_BASE", "")
         timing_baseline = os.environ.get("RUNLEDGER_ACTION_TIMING_BASELINE", "")
+        timing_bundle = os.environ.get("RUNLEDGER_ACTION_TIMING_BASELINE_BUNDLE", "")
+        timing_digest = os.environ.get("RUNLEDGER_ACTION_TIMING_BASELINE_SHA256", "")
         limit_text = os.environ.get("RUNLEDGER_ACTION_MAX_REGRESSION", "")
         baseline_timing = limit = None
-        if bool(timing_baseline) != bool(limit_text):
-            raise ValueError("timing-baseline and max-regression must be provided together")
-        if timing_baseline:
+        if timing_baseline and timing_bundle:
+            raise ValueError("choose a local timing-baseline or a timing-baseline-bundle")
+        if timing_digest and not timing_bundle:
+            raise ValueError("timing-baseline-sha256 requires timing-baseline-bundle")
+        if bool(timing_baseline or timing_bundle) != bool(limit_text):
+            raise ValueError("a timing baseline and max-regression must be provided together")
+        if timing_baseline or timing_bundle:
             if base:
                 raise ValueError("timing-baseline cannot be combined with base")
             try:
@@ -103,11 +109,16 @@ def main() -> int:
                 raise ValueError("max-regression must be a finite nonnegative number") from exc
             if not math.isfinite(limit) or limit < 0:
                 raise ValueError("max-regression must be a finite nonnegative number")
-            baseline_record = show_run(timing_baseline, path.parent)
-            baseline_workflow = baseline_record.get("workflow")
-            if not isinstance(baseline_workflow, dict) or baseline_workflow.get("file") != path.name:
+            if timing_bundle:
+                portable = bundle_timing(timing_bundle, expected_sha256=timing_digest or None)
+                baseline_file, baseline_timing = portable["workflow_file"], portable["timing"]
+            else:
+                baseline_record = show_run(timing_baseline, path.parent)
+                baseline_workflow = baseline_record.get("workflow")
+                baseline_file = baseline_workflow.get("file") if isinstance(baseline_workflow, dict) else None
+                baseline_timing = analyze_timing(baseline_record)
+            if baseline_file != path.name:
                 raise ValueError("timing-baseline must belong to the same workflow file")
-            baseline_timing = analyze_timing(baseline_record)
             if not baseline_timing["complete"] or baseline_timing["wall_seconds"] is None:
                 raise ValueError("timing-baseline must have complete measurements")
         if review_workflow and (not base or not summary):

@@ -90,6 +90,7 @@ jobs:
           workflow: examples/basic/workflow.json
           targets: report
           no-cache: 'true'
+          bundle-path: ${{ runner.temp }}/runledger-timing-base.zip
       - uses: ./.github/actions/runledger
         id: timingcheck
         with:
@@ -105,6 +106,19 @@ jobs:
         run: |
           test "$TIMING_STATUS" = within_budget
           test -n "$WALL_DELTA"
+      - uses: ./.github/actions/runledger
+        id: portabletiming
+        with:
+          workflow: examples/basic/workflow.json
+          targets: report
+          no-cache: 'true'
+          timing-baseline-bundle: ${{ steps.timingbase.outputs.bundle-path }}
+          timing-baseline-sha256: ${{ steps.timingbase.outputs.bundle-sha256 }}
+          max-regression: '30'
+      - name: Check portable timing budget
+        env:
+          TIMING_STATUS: ${{ steps.portabletiming.outputs.timing-status }}
+        run: test "$TIMING_STATUS" = within_budget
   test:
     runs-on: ${{ matrix.os == 'macos' && (inputs.macos_runner || 'macos-15-intel') || matrix.os }}
     strategy:

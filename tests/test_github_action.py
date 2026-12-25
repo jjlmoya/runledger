@@ -8,6 +8,7 @@ import unittest
 import zipfile
 from pathlib import Path
 
+from runledger.bundle import export_bundle
 from runledger.storage import show_run
 
 
@@ -37,6 +38,7 @@ class GitHubActionTests(unittest.TestCase):
             "RUNLEDGER_ACTION_FORCE": "",
             "RUNLEDGER_ACTION_REVIEW_WORKFLOW": "false",
             "RUNLEDGER_ACTION_TIMING_BASELINE": "", "RUNLEDGER_ACTION_MAX_REGRESSION": "",
+            "RUNLEDGER_ACTION_TIMING_BASELINE_BUNDLE": "", "RUNLEDGER_ACTION_TIMING_BASELINE_SHA256": "",
             "GITHUB_STEP_SUMMARY": str(self.summary), "PYTHONIOENCODING": "utf-8",
         })
         env.update(overrides)
@@ -205,6 +207,32 @@ class GitHubActionTests(unittest.TestCase):
                 self.assertEqual(self.action(**options).returncode, 2)
                 self.assertFalse((self.root / ".runledger").exists())
                 self.assertFalse(self.output.exists())
+
+    def test_portable_timing_baseline_works_in_a_different_workspace(self):
+        first = self.action(RUNLEDGER_ACTION_NO_CACHE="true")
+        self.assertEqual(first.returncode, 0, first.stderr)
+        identifier = dict(line.split("=", 1) for line in self.output.read_text().splitlines())["run-id"]
+        archive = self.root / "baseline.zip"
+        exported = export_bundle(identifier, archive, self.root)
+        other = self.root / "other"
+        other.mkdir()
+        copied = other / self.workflow.name
+        copied.write_bytes(self.workflow.read_bytes())
+        self.workflow = copied
+        self.output.unlink()
+        options = {"RUNLEDGER_ACTION_TIMING_BASELINE_BUNDLE": str(archive),
+                   "RUNLEDGER_ACTION_TIMING_BASELINE_SHA256": exported["sha256"],
+                   "RUNLEDGER_ACTION_MAX_REGRESSION": "100", "RUNLEDGER_ACTION_NO_CACHE": "true"}
+        bad = self.action(**{**options, "RUNLEDGER_ACTION_TIMING_BASELINE_SHA256": "0" * 64})
+        self.assertEqual(bad.returncode, 2)
+        self.assertFalse((other / ".runledger").exists())
+        result = self.action(**options)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("timing-status=within_budget", self.output.read_text())
+        self.output.unlink()
+        conflict = self.action(**{**options, "RUNLEDGER_ACTION_TIMING_BASELINE": identifier})
+        self.assertEqual(conflict.returncode, 2)
+        self.assertFalse(self.output.exists())
 
     def test_failed_logs_are_opt_in_bounded_and_disable_workflow_commands(self):
         script = ("import sys; print('x' * 20000, flush=True); "

@@ -12,7 +12,7 @@ from importlib.resources import files
 from . import __version__
 from .audit import audit_state
 from .attempts import display_attempts
-from .bundle import export_bundle, inspect_bundle, report_bundle, unpack_bundle, verify_bundle
+from .bundle import bundle_timing, export_bundle, inspect_bundle, report_bundle, unpack_bundle, verify_bundle
 from .cache import validate_forced_tasks
 from .cache_retention import prune_cache
 from .compare import compare_bundles, compare_runs
@@ -74,6 +74,10 @@ def _parser() -> argparse.ArgumentParser:
     report.add_argument("source", help=help_text("Archivo ZIP"))
     report.add_argument("--sha256", help=help_text("Comprobar la huella SHA-256 esperada del paquete"))
     report.add_argument("--json", action="store_true")
+    timing = bundles.add_parser("timing", help=help_text("Consultar tiempos de un paquete verificado"))
+    timing.add_argument("source", help=help_text("Archivo ZIP"))
+    timing.add_argument("--sha256", help=help_text("Comprobar la huella SHA-256 esperada del paquete"))
+    timing.add_argument("--json", action="store_true")
     unpack = bundles.add_parser("unpack", help=help_text("Extraer artefactos verificados en un directorio nuevo"))
     unpack.add_argument("source", help=help_text("Archivo ZIP"))
     unpack.add_argument("destination", help=help_text("Directorio de destino nuevo"))
@@ -287,6 +291,23 @@ def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
         if args.command == "bundle":
+            if args.bundle_command == "timing":
+                try:
+                    result = bundle_timing(args.source, expected_sha256=args.sha256)
+                except WorkflowError as exc:
+                    if args.json:
+                        _json({"status": "invalid", "error": str(exc)})
+                    else:
+                        print(f"Tiempos no disponibles: {exc}", file=sys.stderr)
+                    return 1
+                if args.json:
+                    _json(result)
+                else:
+                    timing = result["timing"]
+                    print(f"{result['workflow_file']} · {timing['run_id']} · {timing['wall_seconds']} s")
+                    for task in timing["tasks"]:
+                        print(f"  {task['name']}: {task['seconds']} s")
+                return 0
             if args.bundle_command == "report":
                 try:
                     result = report_bundle(args.source, expected_sha256=args.sha256)

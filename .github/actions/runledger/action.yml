@@ -43,6 +43,12 @@ inputs:
   timing-baseline:
     description: Optional recorded run ID for a wall-time regression budget
     default: ''
+  timing-baseline-bundle:
+    description: Optional verified bundle ZIP containing a portable timing baseline
+    default: ''
+  timing-baseline-sha256:
+    description: Expected SHA-256 digest of the timing baseline bundle
+    default: ''
   max-regression:
     description: Maximum allowed wall-time increase in seconds, with timing-baseline
     default: ''
@@ -90,5 +96,7 @@ runs:
         RUNLEDGER_ACTION_BUNDLE_INCLUDE_ARTIFACTS: ${{ inputs.bundle-include-artifacts }}
         RUNLEDGER_ACTION_REVIEW_WORKFLOW: ${{ inputs.review-workflow }}
         RUNLEDGER_ACTION_TIMING_BASELINE: ${{ inputs.timing-baseline }}
+        RUNLEDGER_ACTION_TIMING_BASELINE_BUNDLE: ${{ inputs.timing-baseline-bundle }}
+        RUNLEDGER_ACTION_TIMING_BASELINE_SHA256: ${{ inputs.timing-baseline-sha256 }}
         RUNLEDGER_ACTION_MAX_REGRESSION: ${{ inputs.max-regression }}
       run: python -I -m runledger.github_action

@@ -37,6 +37,7 @@ _ENGLISH = {
     "Archivo ZIP": "ZIP file",
     "Consultar el resumen de un paquete verificado": "Inspect a verified bundle summary",
     "Leer el informe de un paquete verificado": "Read a verified bundle's report",
+    "Consultar tiempos de un paquete verificado": "Inspect timing from a verified bundle",
     "Comparar dos paquetes verificados": "Compare two verified bundles",
     "Paquete anterior": "Earlier bundle",
     "Paquete posterior": "Later bundle",

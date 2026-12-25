@@ -17,10 +17,12 @@ from typing import Any
 
 from .artifacts import ArtifactStore
 from .events import run_journal, validate_journal
+from .graph import valid_recorded_graph
 from .logs import task_log_paths
 from .model import Workflow, WorkflowError, _windows_component_valid
 from .report import render_report
 from .storage import show_run, storage_path, valid_record
+from .timing import _execution_conditions, analyze_timing
 
 _MAX_MEMBER = 16 * 1024 * 1024
 _MAX_TOTAL = 64 * 1024 * 1024
@@ -52,9 +54,10 @@ def _output_path(name: str) -> bool:
 
 
 def _check_summary(summary: Any, run_id: str) -> None:
-    if (not isinstance(summary, dict) or set(summary) != {
-            "schema_version", "id", "status", "started_at", "finished_at", "jobs", "planned_tasks", "tasks"}
-            or type(summary["schema_version"]) is not int or summary["schema_version"] != 1
+    required = {"schema_version", "id", "status", "started_at", "finished_at", "jobs", "planned_tasks", "tasks"}
+    if (not isinstance(summary, dict) or type(summary.get("schema_version")) is not int
+            or summary["schema_version"] not in (1, 2)
+            or set(summary) != (required | ({"timing_context"} if summary["schema_version"] == 2 else set()))
             or not valid_record(summary, run_id) or summary["status"] == "running"
             or type(summary["jobs"]) is not int or summary["jobs"] < 1):
         raise WorkflowError("Resumen del paquete no válido")
@@ -68,6 +71,20 @@ def _check_summary(summary: Any, run_id: str) -> None:
     if (not isinstance(planned, list) or not planned or any(not isinstance(n, str) or not _NAME.fullmatch(n) for n in planned)
             or len(set(planned)) != len(planned)):
         raise WorkflowError("Plan del paquete no válido")
+    context = summary.get("timing_context")
+    if context is not None:
+        if (not isinstance(context, dict) or set(context) != {"workflow_file", "dependencies", "options"}
+                or not isinstance(context["workflow_file"], str) or not context["workflow_file"]
+                or any(c in context["workflow_file"] for c in "/\\\0\r\n")
+                or not valid_recorded_graph(planned, context["dependencies"])):
+            raise WorkflowError("Contexto de tiempos del paquete no válido")
+        options = context["options"]
+        if (not isinstance(options, dict) or set(options) != {"use_cache", "restore", "keep_going", "resume", "force"}
+                or any(type(options[k]) is not bool for k in ("use_cache", "restore", "keep_going", "resume"))
+                or not isinstance(options["force"], list)
+                or any(not isinstance(n, str) or n not in planned for n in options["force"])
+                or len(set(options["force"])) != len(options["force"])):
+            raise WorkflowError("Opciones de tiempos del paquete no válidas")
     names = set()
     for task in summary["tasks"]:
         if (set(task) != {"name", "status", "fingerprint", "outputs", "output_modes", "elapsed_seconds", "returncode", "log_streams"}
@@ -94,7 +111,18 @@ def export_bundle(identifier: str, destination: str | Path, root: str | Path = "
     record = show_run(identifier, root)
     if record["status"] == "running":
         raise WorkflowError("Espera a que termine la ejecución")
-    summary = {"schema_version": 1, **{k: record[k] for k in ("id", "status", "started_at", "finished_at")},
+    conditions = _execution_conditions(record)
+    workflow = record.get("workflow")
+    graph = record.get("task_dependencies")
+    context = None
+    if (conditions is not None and isinstance(workflow, dict) and isinstance(workflow.get("file"), str)
+            and valid_recorded_graph(record.get("planned_tasks"), graph)):
+        context = {"workflow_file": workflow["file"], "dependencies": graph,
+                   "options": {"use_cache": conditions["use_cache"], "restore": conditions["restore"],
+                               "keep_going": conditions["keep_going"], "resume": conditions["resume"],
+                               "force": conditions.get("force", [])}}
+    summary = {"schema_version": 2, "timing_context": context,
+               **{k: record[k] for k in ("id", "status", "started_at", "finished_at")},
                "jobs": record.get("jobs", 1), "planned_tasks": record.get("planned_tasks", [t["name"] for t in record["tasks"]]),
                "tasks": [{**{k: task.get(k) for k in ("name", "status", "fingerprint", "outputs", "output_modes",
                                                       "elapsed_seconds", "returncode")},
@@ -254,6 +282,18 @@ def inspect_bundle(source: str | Path, *, expected_sha256: str | None = None) ->
     """Return the recorded summary only after validating the archive."""
     verification, summary, _ = _read_verified_bundle(source, expected_sha256)
     return {**verification, "summary": summary}
+
+
+def bundle_timing(source: str | Path, *, expected_sha256: str | None = None) -> dict[str, Any]:
+    """Return comparable timing data from a verified bundle without extracting it."""
+    _, summary, _ = _read_verified_bundle(source, expected_sha256)
+    context = summary.get("timing_context")
+    if context is None:
+        raise WorkflowError("El paquete no contiene contexto suficiente para comparar tiempos")
+    options = dict(context["options"])
+    options["resume"] = "recorded" if options["resume"] else None
+    record = {**summary, "options": options, "task_dependencies": context["dependencies"]}
+    return {"workflow_file": context["workflow_file"], "timing": analyze_timing(record)}
 
 
 def report_bundle(source: str | Path, *, expected_sha256: str | None = None) -> dict[str, Any]:

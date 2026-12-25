@@ -155,6 +155,10 @@ def wall_time_budget(before: dict[str, Any], after: dict[str, Any], limit: float
         reason = "incomplete_measurements"
     elif {task["name"] for task in before["tasks"]} != {task["name"] for task in after["tasks"]}:
         reason = "different_tasks"
+    elif {task["name"]: set(task["depends_on"]) for task in before["tasks"]} != {
+        task["name"]: set(task["depends_on"]) for task in after["tasks"]
+    }:
+        reason = "different_dependencies"
     elif before.get("execution_conditions") is None or after.get("execution_conditions") is None:
         reason = "missing_execution_conditions"
     elif before["execution_conditions"] != after["execution_conditions"]:

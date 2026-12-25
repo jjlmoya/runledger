@@ -117,6 +117,12 @@ class TimingTests(unittest.TestCase):
         del record["options"]
         self.assertEqual(wall_time_budget(before, analyze_timing(record), 0)["reason"], "missing_execution_conditions")
 
+    def test_wall_budget_rejects_changed_dependency_graph(self):
+        before = analyze_timing(self.record())
+        record = self.record()
+        record["task_dependencies"]["c"] = ["b"]
+        self.assertEqual(wall_time_budget(before, analyze_timing(record), 0)["reason"], "different_dependencies")
+
     def test_cli_wall_budget_exit_codes(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve()

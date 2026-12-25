@@ -145,7 +145,9 @@ El parámetro opcional `base` selecciona tareas afectadas desde una referencia G
 
 Activa `review-workflow: 'true'` con `base` y `summary: 'true'` para añadir la comparación de definiciones al resumen. El archivo debe existir en la referencia base. La comparación omite argumentos y valores del entorno.
 
-Para aplicar un presupuesto de tiempo total, indica `timing-baseline` con el ID de una ejecución guardada y `max-regression` con el aumento permitido en segundos. Puedes ejecutar primero la acción con `no-cache: 'true'` y pasar su `run-id` a un segundo paso con el mismo flujo y opciones. La referencia debe existir en el historial local del proyecto. Las salidas `timing-status` y `wall-delta-seconds` indican el resultado. Una regresión devuelve 1 y las mediciones no comparables devuelven 2. No combines el presupuesto con `base`. Para comparar entre trabajos alojados hay que conservar o restaurar el historial.
+Para aplicar un presupuesto de tiempo total, indica `timing-baseline` con el ID de una ejecución guardada y `max-regression` con el aumento permitido en segundos. Puedes ejecutar primero la acción con `no-cache: 'true'` y pasar su `run-id` a un segundo paso con el mismo flujo y opciones. La referencia debe existir en el historial local del proyecto. Las salidas `timing-status` y `wall-delta-seconds` indican el resultado. Una regresión devuelve 1 y las mediciones no comparables devuelven 2. No combines el presupuesto con `base`.
+
+Para trabajos separados, exporta la referencia con `bundle-path`, transfiere el ZIP como artefacto y pasa su ruta como `timing-baseline-bundle` en lugar de `timing-baseline`. Usa `timing-baseline-sha256` obtenido de un canal de confianza para verificar el archivo. El paquete contiene dependencias y opciones de ejecución para comparar. Los paquetes antiguos sin ese contexto no sirven como referencia temporal. Usa equipos y sistemas operativos comparables para interpretar los tiempos.
 
 La acción compuesta incluida instala Runledger, ejecuta el flujo y añade un informe en inglés al resumen del trabajo. Consulta el [ejemplo de configuración](usage.en.md#github-actions) y fija un SHA completo para reproducir la versión utilizada.
 
@@ -379,6 +381,8 @@ El destino no debe existir y su directorio padre debe existir. Antes de escribir
 La exportación muestra la huella SHA-256 del ZIP y la incluye en la salida `--json`. Comparte la huella por un canal de confianza y verifica el archivo exacto con `runledger bundle verify ejecucion.zip --sha256 HUELLA`. Sin una huella de confianza, las huellas internas detectan daños, pero no identifican al creador del paquete.
 
 `bundle inspect` verifica el paquete y muestra el estado y las tareas. Con `--json` devuelve también las huellas de salida y los metadatos del resumen. Nunca muestra la salida de consola. `bundle diff` compara dos paquetes verificados y admite `--json` o `--markdown`. Compara estados, huellas y salidas registradas. La procedencia detallada y la configuración del flujo no se incluyen en los paquetes, por lo que algunas diferencias se indican como desconocidas.
+
+Usa `runledger bundle timing ejecucion.zip --sha256 HUELLA --json` para consultar tiempos y condiciones de ejecución sin extraer el archivo. Requiere un paquete con contexto de tiempos. Los paquetes antiguos siguen siendo verificables y consultables.
 
 Ambos comandos pueden comprobar huellas obtenidas por un canal de confianza antes de mostrar resultados.
 

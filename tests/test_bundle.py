@@ -10,13 +10,44 @@ import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
-from runledger.bundle import export_bundle, inspect_bundle, report_bundle, unpack_bundle, verify_bundle
+from runledger.bundle import bundle_timing, export_bundle, inspect_bundle, report_bundle, unpack_bundle, verify_bundle
+from runledger.timing import analyze_timing
 from runledger.compare import compare_bundles
 from runledger.engine import run_workflow
 from runledger.model import WorkflowError, load_workflow
 
 
 class BundleTests(unittest.TestCase):
+    def test_portable_timing_matches_local_and_rejects_invalid_context(self):
+        archive = self.root / "run.zip"
+        exported = export_bundle(self.record["id"], archive, self.root)
+        result = bundle_timing(archive, expected_sha256=exported["sha256"])
+        self.assertEqual(result["workflow_file"], "workflow.json")
+        self.assertEqual(result["timing"], analyze_timing(self.record))
+        cli = subprocess.run([sys.executable, "-m", "runledger", "bundle", "timing", str(archive),
+                              "--sha256", exported["sha256"], "--json"], capture_output=True, check=True, timeout=10)
+        self.assertEqual(json.loads(cli.stdout), result)
+        with zipfile.ZipFile(archive) as source:
+            summary = json.loads(source.read("summary.json"))
+        changed = self.root / "changed.zip"
+        summary["timing_context"]["dependencies"] = {"build": ["missing"]}
+        self.rewrite(archive, changed, {"summary.json": json.dumps(summary).encode()}, update_manifest=True)
+        with self.assertRaises(WorkflowError):
+            bundle_timing(changed)
+
+    def test_legacy_bundle_verifies_without_portable_timing_context(self):
+        archive = self.root / "run.zip"
+        export_bundle(self.record["id"], archive, self.root)
+        with zipfile.ZipFile(archive) as source:
+            summary = json.loads(source.read("summary.json"))
+        summary["schema_version"] = 1
+        del summary["timing_context"]
+        legacy = self.root / "legacy.zip"
+        self.rewrite(archive, legacy, {"summary.json": json.dumps(summary).encode()}, update_manifest=True)
+        self.assertEqual(verify_bundle(legacy)["status"], "verified")
+        with self.assertRaisesRegex(WorkflowError, "contexto suficiente"):
+            bundle_timing(legacy)
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
