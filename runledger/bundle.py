@@ -311,10 +311,24 @@ def summary_timing(summary: dict[str, Any]) -> dict[str, Any] | None:
     return {"workflow_file": context["workflow_file"], "timing": analyze_timing(record)}
 
 
-def report_bundle(source: str | Path, *, expected_sha256: str | None = None) -> dict[str, Any]:
-    """Return the recorded Markdown report after verifying the entire bundle."""
-    verification, _, contents = _read_verified_bundle(source, expected_sha256)
-    return {**verification, "report": contents["report.md"].decode("utf-8")}
+def report_bundle(source: str | Path, *, expected_sha256: str | None = None, html: bool = False,
+                  language: str = "es") -> dict[str, Any]:
+    """Return a recorded Markdown report or render HTML from verified metadata."""
+    verification, summary, contents = _read_verified_bundle(source, expected_sha256)
+    if not html:
+        return {**verification, "report": contents["report.md"].decode("utf-8")}
+    from .html_report import render_html_record
+    from .timeline import analyze_timeline
+
+    timeline = None
+    context = summary.get("timing_context")
+    if "events.jsonl" in contents and isinstance(context, dict) and context.get("wall_time_known", True):
+        events = [json.loads(line) for line in contents["events.jsonl"].decode("utf-8").splitlines()]
+        try:
+            timeline = analyze_timeline(events, summary)
+        except WorkflowError:
+            pass
+    return {**verification, "report": render_html_record(summary, timeline, language=language)}
 
 
 def unpack_bundle(source: str | Path, destination: str | Path, *, expected_sha256: str | None = None,

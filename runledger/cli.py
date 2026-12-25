@@ -75,6 +75,8 @@ def _parser() -> argparse.ArgumentParser:
     report = bundles.add_parser("report", help=help_text("Leer el informe de un paquete verificado"))
     report.add_argument("source", help=help_text("Archivo ZIP"))
     report.add_argument("--sha256", help=help_text("Comprobar la huella SHA-256 esperada del paquete"))
+    report.add_argument("--html", action="store_true", help=help_text("Exportar un informe HTML autónomo"))
+    report.add_argument("--language", choices=("es", "en"), help=help_text("Idioma del informe"))
     report.add_argument("--json", action="store_true")
     timing = bundles.add_parser("timing", help=help_text("Consultar tiempos de un paquete verificado"))
     timing.add_argument("source", help=help_text("Archivo ZIP"))
@@ -337,8 +339,11 @@ def main(argv: list[str] | None = None) -> int:
                     return {"within_budget": 0, "regressed": 1, "unavailable": 2}[result["budget"]["status"]]
                 return 0
             if args.bundle_command == "report":
+                if args.language is not None and not args.html:
+                    raise WorkflowError("El idioma solo se puede elegir al generar HTML desde un paquete")
                 try:
-                    result = report_bundle(args.source, expected_sha256=args.sha256)
+                    result = report_bundle(args.source, expected_sha256=args.sha256, html=args.html,
+                                           language=args.language or "es")
                 except WorkflowError as exc:
                     if args.json:
                         _json({"status": "invalid", "error": str(exc)})

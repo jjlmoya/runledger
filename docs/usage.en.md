@@ -457,6 +457,14 @@ runledger bundle report run.zip --sha256 DIGEST
 
 The command verifies the entire bundle before writing the recorded report to standard output. Add `--json` for the report and verification metadata in a JSON object. The report retains the language chosen at export.
 
+To render a new self-contained HTML report from the verified bundle, run
+
+```sh
+runledger bundle report run.zip --html --language en --sha256 DIGEST > report.html
+```
+
+HTML uses the bundle's summary and event history when available. It excludes console logs and artifact contents even when the bundle includes them. The workflow fingerprint is omitted because it is not part of the portable summary.
+
 Verification works without the project and without extracting the ZIP. It checks hashes, structure and journal consistency. Packages allow up to 16 MiB per file and 64 MiB in total. The destination must be a new file. Hashes detect accidental changes and do not establish who created the package.
 
 ## Cancel a running workflow

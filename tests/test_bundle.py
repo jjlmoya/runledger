@@ -18,6 +18,24 @@ from runledger.model import WorkflowError, load_workflow
 
 
 class BundleTests(unittest.TestCase):
+    def test_html_report_is_rendered_from_verified_bundle_without_local_history(self):
+        archive = self.root / "run.zip"
+        exported = export_bundle(self.record["id"], archive, self.root, include_logs=True)
+        (self.root / ".runledger").rename(self.root / "hidden-history")
+        result = report_bundle(archive, expected_sha256=exported["sha256"], html=True, language="en")
+        report = result["report"]
+        self.assertIn("Runledger execution report", report)
+        self.assertIn("<svg", report)
+        self.assertIn(self.record["tasks"][0]["fingerprint"], report)
+        for secret in ("secret-console", "secret-argument", "secret-environment", str(self.root)):
+            self.assertNotIn(secret, report)
+        command = [sys.executable, "-m", "runledger", "bundle", "report", str(archive), "--html", "--language", "en"]
+        cli = subprocess.run([*command, "--sha256", exported["sha256"]], capture_output=True, check=True)
+        self.assertEqual(cli.stdout.decode("utf-8"), report)
+        invalid = subprocess.run([*command, "--sha256", "0" * 64, "--json"], capture_output=True)
+        self.assertEqual(invalid.returncode, 1)
+        self.assertEqual(json.loads(invalid.stdout)["status"], "invalid")
+
     def test_portable_timing_budget_checks_digests_and_comparability(self):
         manifest = self.root / "workflow.json"
         delay = self.root / "delay"

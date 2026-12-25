@@ -63,9 +63,12 @@ def render_html_record(record: dict[str, Any], timeline: dict[str, Any] | None =
              '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'">',
              f'<title>{label["title"]}</title><style>{_STYLE}</style></head><body><main>',
              f'<header><p class="eyebrow">Runledger</p><h1>{label["title"]}</h1><div class="meta">']
-    for key, value in (("run", record.get("id")), ("workflow", _digest(workflow.get("sha256"))),
-                       ("status", record.get("status")), ("start", _date(record.get("started_at"))),
-                       ("finish", _date(record.get("finished_at"))), ("workers", record.get("jobs"))):
+    metadata = [("run", record.get("id"))]
+    if workflow.get("sha256"):
+        metadata.append(("workflow", _digest(workflow["sha256"])))
+    metadata.extend((("status", record.get("status")), ("start", _date(record.get("started_at"))),
+                     ("finish", _date(record.get("finished_at"))), ("workers", record.get("jobs"))))
+    for key, value in metadata:
         css = "metric wide" if key in ("run", "workflow") else "metric"
         parts.append(f'<div class="{css}"><small>{label[key]}</small>{_escape(value)}</div>')
     parts.append(f'</div></header><section><h2>{label["timeline"]}</h2>')
