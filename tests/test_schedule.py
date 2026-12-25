@@ -72,6 +72,63 @@ class ScheduleTests(unittest.TestCase):
         with self.assertRaises(WorkflowError):
             plan_schedule(self.workflow, ["missing"])
 
+    def test_generated_estimates_respect_timing_and_resource_bounds(self):
+        for seed in range(40):
+            rng = random.Random(seed)
+            tasks, durations = {}, {}
+            for index in range(25):
+                name = f"t{index}"
+                tasks[name] = {
+                    "argv": [sys.executable, "-c", "pass"],
+                    "depends_on": [f"t{i}" for i in range(index) if rng.random() < 0.1],
+                    "resources": [r for r in ("db", "network", "browser") if rng.random() < 0.25],
+                }
+                durations[name] = rng.randrange(9)
+            self.manifest.write_text(json.dumps({"tasks": tasks}), encoding="utf-8")
+            workflow = load_workflow(self.manifest)
+            order = workflow.plan()
+            record = {
+                "id": "generated", "status": "succeeded",
+                "workflow": {"file": workflow.source_name, "sha256": workflow.source_sha256},
+                "planned_tasks": order,
+                "task_dependencies": {name: list(workflow.tasks[name].depends_on) for name in order},
+                "tasks": [{"name": name, "status": "succeeded", "elapsed_seconds": durations[name]} for name in order],
+            }
+            for targets in (None, ["t24"]):
+                selected = set(workflow.plan(targets))
+                for jobs in (1, 2, 4, 8):
+                    with self.subTest(seed=seed, targets=targets, jobs=jobs):
+                        estimate = estimate_schedule(workflow, record, targets, jobs=jobs)
+                        self.assertEqual(estimate["status"], "estimated")
+                        rows = estimate["tasks"]
+                        times = {row["name"]: (row["start_seconds"], row["finish_seconds"]) for row in rows}
+                        self.assertEqual(len(rows), len(selected))
+                        self.assertEqual(set(times), selected)
+                        for name, (start, finish) in times.items():
+                            self.assertEqual(finish - start, durations[name])
+                            for parent in workflow.tasks[name].depends_on:
+                                self.assertLessEqual(times[parent][1], start)
+                        boundaries = sorted({time for interval in times.values() for time in interval})
+                        for left, right in zip(boundaries, boundaries[1:]):
+                            active = [name for name, (start, finish) in times.items() if start <= left < finish]
+                            self.assertLessEqual(len(active), jobs)
+                            held = set()
+                            for name in active:
+                                self.assertFalse(held.intersection(workflow.tasks[name].resources))
+                                held.update(workflow.tasks[name].resources)
+                        self.assertEqual(estimate["estimated_seconds"], max(end for _, end in times.values()))
+                        self.assertEqual(estimate["serial_seconds"], sum(durations[name] for name in selected))
+                        self.assertLessEqual(estimate["critical_path_seconds"], estimate["estimated_seconds"])
+                        self.assertTrue(all(value <= estimate["estimated_seconds"]
+                                            for value in estimate["resource_seconds"].values()))
+                        path = estimate["critical_path"]
+                        self.assertTrue(set(path) <= selected)
+                        self.assertTrue(all(parent in workflow.tasks[child].depends_on
+                                            for parent, child in zip(path, path[1:])))
+                        self.assertEqual(sum(durations[name] for name in path), estimate["critical_path_seconds"])
+                        if jobs == 1:
+                            self.assertEqual(estimate["estimated_seconds"], estimate["serial_seconds"])
+
     def test_estimate_simulates_worker_and_resource_contention(self):
         order = self.workflow.plan()
         durations = {"a": 5, "b": 2, "c": 3, "finish": 4}
