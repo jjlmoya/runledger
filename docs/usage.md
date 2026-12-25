@@ -359,6 +359,8 @@ Para comparar dos ejecuciones usa `python -m runledger diff ID_ANTERIOR ID_NUEVO
 
 ## Consultar el impacto de cambios
 
+Los enlaces simbólicos ajenos al flujo que Git detecte y apunten fuera del proyecto aparecen entre las rutas sin coincidencias. Las rutas indicadas explícitamente deben seguir resolviéndose dentro del proyecto.
+
 Para ver qué tareas podrían verse afectadas por archivos modificados, indica sus rutas relativas al directorio del flujo.
 
 ```sh

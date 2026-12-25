@@ -339,8 +339,8 @@ def main(argv: list[str] | None = None) -> int:
             if not args.paths and not args.git and args.base is None:
                 raise WorkflowError("Indica rutas o usa --git o --base")
             workflow = load_workflow(args.workflow)
-            paths = args.paths + (git_changed_paths(workflow.root, args.base) if args.git or args.base is not None else [])
-            result = analyze_impact(workflow, paths, args.target)
+            git_paths = git_changed_paths(workflow.root, args.base) if args.git or args.base is not None else []
+            result = analyze_impact(workflow, args.paths, args.target, git_paths=git_paths)
             if args.json:
                 _json(result)
             else:

@@ -12,11 +12,31 @@ from .model import Workflow, WorkflowError, _path_key
 
 
 def analyze_impact(workflow: Workflow, paths: list[str],
-                   targets: list[str] | None = None) -> dict[str, Any]:
+                   targets: list[str] | None = None, *, git_paths: list[str] | None = None) -> dict[str, Any]:
     """Follow declared dependencies from changed inputs and outputs in plan order."""
     changed: dict[str, str] = {}
-    for path in paths:
-        changed.setdefault(_path_key(workflow.path(path)), path)
+    for path, from_git in [(p, False) for p in paths] + [(p, True) for p in (git_paths or [])]:
+        # Git can report unrelated symlinks pointing outside the project.
+        # Keep their names for the unmatched list without following them.
+        parts = path.split("/")
+        if (not path or "\\" in path or "\0" in path or any(part in ("", ".", "..") for part in parts)
+                or parts[0].casefold() == ".runledger" or re.match(r"^[A-Za-z]:", path)):
+            raise WorkflowError(f"Ruta de archivo no válida: {path!r}", code="unsafe_path")
+        try:
+            resolved = workflow.path(path)
+        except WorkflowError:
+            if not from_git:
+                raise
+            candidate = workflow.root / path
+            try:
+                outside = not candidate.resolve().is_relative_to(workflow.root)
+            except (OSError, RuntimeError):
+                outside = any(part.is_symlink() for part in (candidate, *candidate.parents)
+                              if part.is_relative_to(workflow.root))
+            if not outside:
+                raise
+            resolved = candidate
+        changed.setdefault(_path_key(resolved), path)
     matched: set[str] = set()
     source_key = _path_key(workflow.path(workflow.source_name)) if workflow.source_name else None
     workflow_changed = source_key is not None and source_key in changed
@@ -44,10 +64,8 @@ def select_affected(workflow: Workflow, targets: list[str] | None, paths: list[s
     """Resolve the same change selection for execution and read-only previews."""
     if not paths and not git and base is None:
         return None
-    changed = list(paths or [])
-    if git or base is not None:
-        changed.extend(git_changed_paths(workflow.root, base))
-    return {"impact": analyze_impact(workflow, changed, targets), "scope": targets or [],
+    changed = git_changed_paths(workflow.root, base) if git or base is not None else []
+    return {"impact": analyze_impact(workflow, paths or [], targets, git_paths=changed), "scope": targets or [],
             "git": git or base is not None, "base": base}
 
 

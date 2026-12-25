@@ -396,6 +396,8 @@ python -m runledger impact examples/basic/workflow.json --base origin/main
 
 The check follows declared dependencies and includes producers of changed outputs. Repeat `--target` to limit it to several final tasks. Paths unused by the selected workflow appear separately. The check runs no commands and creates no local state. It reports potential impact and does not check current file contents.
 
+Git changes to unrelated symlinks pointing outside the project appear as unmatched paths. Explicit paths must still resolve inside the project.
+
 If the workflow JSON file changes, the check includes all selected tasks as a precaution. Review cache decisions during a run to see which tasks actually need to execute.
 
 With `--git`, the check includes staged and unstaged changes and new, non-ignored files in the project. Renames include both the old and new paths. Runledger's local state is excluded. You can combine `--git` with explicit paths. This requires Git and an accessible repository.

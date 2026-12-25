@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 from link_support import symlink
-from runledger.impact import analyze_impact, git_changed_paths
+from runledger.impact import analyze_impact, git_changed_paths, select_affected
 from runledger.model import WorkflowError, load_workflow
 
 
@@ -107,6 +107,36 @@ class ImpactTests(unittest.TestCase):
     def test_git_outside_repository_reports_error(self):
         with self.assertRaises(WorkflowError):
             git_changed_paths(self.root)
+
+    @unittest.skipUnless(shutil.which("git"), "Git no está instalado")
+    def test_unrelated_external_symlink_does_not_block_git_selection(self):
+        project = self.root / "project"
+        project.mkdir()
+        link = project / "external"
+        symlink(link, self.root / "outside-one")
+        def git(*args):
+            subprocess.run(["git", "-C", str(self.root), *args], check=True, capture_output=True)
+        git("init", "-q")
+        git("add", "project/external")
+        git("-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false",
+            "-c", "core.hooksPath=" + str(self.root / "no-hooks"), "commit", "-qm", "initial")
+        link.unlink()
+        link.symlink_to(self.root / "outside-two")
+        (project / "source").write_text("changed", encoding="utf-8")
+        manifest = project / "workflow.json"
+        manifest.write_text(json.dumps({"tasks": {"build": {"argv": ["never-run"], "inputs": ["source"]}}}),
+                            encoding="utf-8")
+        workflow = load_workflow(manifest)
+        result = select_affected(workflow, None, None, git=True)["impact"]
+        self.assertIn("external", result["unmatched"])
+        self.assertEqual(result["tasks"][0]["inputs"], ["source"])
+        with self.assertRaises(WorkflowError):
+            analyze_impact(workflow, ["../outside-one"])
+        with self.assertRaises(WorkflowError):
+            analyze_impact(workflow, ["external"])
+        cli = subprocess.run([sys.executable, "-m", "runledger", "impact", str(manifest), "--git", "--json"],
+                             check=True, capture_output=True, text=True)
+        self.assertIn("external", json.loads(cli.stdout)["unmatched"])
 
     @unittest.skipUnless(shutil.which("git"), "Git no está instalado")
     def test_git_base_includes_commits_and_working_tree(self):
