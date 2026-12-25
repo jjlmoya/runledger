@@ -242,6 +242,7 @@ You can also install with `python -m pip install .` from the repository. The JSO
 ```
 
 - `depends_on` lists prerequisite tasks. An input produced by another task requires a direct or transitive dependency on its producer.
+- `cwd` selects an existing working directory relative to the workflow directory, such as `"services/api"`. It defaults to the workflow directory. Relative executable paths and relative `PATH` entries are resolved from this directory. Declared inputs, outputs and glob patterns remain relative to the workflow directory. Changing `cwd` or its resolved symlink target invalidates cached results.
 - `inputs` and `outputs` contain file paths relative to the workflow directory. Paths outside the project and paths in Runledger's internal state are rejected.
 - Output files must have distinct paths. An output file cannot also be a parent directory of another output file.
 - `input_globs` adds sets of files, for example `["data/**/*.csv"]`. Patterns are root-relative and case-sensitive. `*` matches within one path segment and `**` matches zero or more directories. Matches are rediscovered on each run, so additions and removals invalidate the cache. Empty matches are allowed. Symlink directories, `.git` and `.runledger` directories are skipped. Matched files must resolve inside the project. Outputs matched by a pattern require a dependency on their producer, including outputs that do not exist yet. Use `verify ID --inputs` to check for changed matches.
@@ -261,9 +262,9 @@ Use `run --jobs 2` to run up to two independent tasks at once. The default is 1.
 
 Add `--keep-going` to finish independent branches after a failure. Tasks depending on a failed or skipped task are marked `skipped` and record their blocking dependencies. The run exits with code 1 if any task fails. This option also works with `--jobs 1`.
 
-Runledger searches the task's `PATH` for the executable and uses the resolved path for both fingerprinting and execution. Relative paths are interpreted from the workflow directory. On Windows, `PATHEXT` can be set in `env`. For `.bat` and `.cmd` files, invoke the interpreter explicitly. Explicit resolution avoids the search differences described in the [subprocess documentation](https://docs.python.org/3/library/subprocess.html#popen-constructor).
+Runledger searches the task's `PATH` for the executable and uses the resolved path for both fingerprinting and execution. Relative executable paths and `PATH` entries are interpreted from the task's working directory. On Windows, `PATHEXT` can be set in `env`. For `.bat` and `.cmd` files, invoke the interpreter explicitly. Explicit resolution avoids the search differences described in the [subprocess documentation](https://docs.python.org/3/library/subprocess.html#popen-constructor).
 
-Commands run without a shell, with the workflow directory as their working directory. Run only trusted workflows. Tasks have your user's permissions and can modify files or access the network.
+Commands run without a shell. Run only trusted workflows. Tasks have your user's permissions and can modify files or access the network.
 
 ## Restore and audit artifacts
 

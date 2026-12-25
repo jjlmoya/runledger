@@ -75,6 +75,9 @@ def executable_snapshot(root: Path, argv0: str, env: dict[str, str]) -> dict[str
 def task_snapshot(
     workflow: Workflow, task: Task, previous: dict[str, dict[str, Any]], env: dict[str, str]
 ) -> dict[str, Any]:
+    cwd = workflow.working_directory(task)
+    if not cwd.is_dir():
+        raise WorkflowError(f"Directorio de trabajo ausente o no válido: {task.cwd}")
     glob_inputs = expand_patterns(workflow, task.input_globs, task.input_excludes)
     if glob_inputs:
         owners = {_path_key(workflow.path(output)): owner.name
@@ -92,7 +95,8 @@ def task_snapshot(
         "task": task.name,
         "argv": task.argv,
         "env": env,
-        "executable": executable_snapshot(workflow.root, task.argv[0], env),
+        "executable": executable_snapshot(cwd, task.argv[0], env),
+        **({"cwd": task.cwd, "resolved_cwd": cwd.relative_to(workflow.root).as_posix()} if task.cwd else {}),
         "inputs": hash_files(workflow, inputs),
         "input_modes": file_modes(workflow, inputs),
         **({"input_globs": task.input_globs, "glob_inputs": glob_inputs} if task.input_globs else {}),
@@ -125,6 +129,7 @@ def snapshot_provenance(task: Task, snapshot: dict[str, Any]) -> dict[str, Any]:
     """Store the inspectable parts of a snapshot without environment values."""
     return {
         "argv": list(task.argv),
+        **({"cwd": snapshot["cwd"], "resolved_cwd": snapshot["resolved_cwd"]} if task.cwd else {}),
         "inputs": snapshot["inputs"],
         "input_modes": snapshot["input_modes"],
         **({"input_globs": list(task.input_globs), "glob_inputs": list(snapshot["glob_inputs"])}

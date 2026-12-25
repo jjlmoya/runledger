@@ -218,6 +218,7 @@ El archivo JSON contiene un objeto `tasks`. Cada tarea requiere una lista `argv`
 ```
 
 - `depends_on` enumera las tareas previas. Una entrada producida por otra tarea requiere una dependencia directa o transitiva.
+- `cwd` selecciona un directorio de trabajo existente relativo al directorio del flujo, como `"services/api"`. Por defecto se usa el directorio del flujo. Las rutas relativas del ejecutable y de `PATH` se resuelven desde ese directorio. Las entradas, salidas y patrones siguen siendo relativos al directorio del flujo. Cambiar `cwd` o su destino simbólico invalida la caché.
 - `inputs` y `outputs` contienen rutas de archivos relativas al directorio del flujo. Las rutas fuera del proyecto y las del estado interno se rechazan.
 - Cada archivo de salida debe tener una ruta distinta. Un archivo de salida no puede ser el directorio superior de otro archivo de salida.
 - `input_globs` añade conjuntos de archivos, por ejemplo `["data/**/*.csv"]`. Los patrones son relativos a la raíz y distinguen mayúsculas. `*` coincide dentro de un segmento y `**` con cero o más directorios. Los archivos añadidos o eliminados invalidan la caché. Se permiten conjuntos vacíos. Se omiten directorios enlazados, `.git` y `.runledger`. Los archivos encontrados deben resolverse dentro del proyecto. Las salidas coincidentes requieren depender de su productor, aunque todavía no existan. Usa `verify ID --inputs` para comprobar cambios en el conjunto.
@@ -237,9 +238,9 @@ La opción `run --jobs 2` permite ejecutar hasta dos tareas independientes a la 
 
 Añade `--keep-going` para completar las ramas independientes después de un fallo. Las tareas que dependen de una tarea fallida u omitida quedan como `skipped` y registran sus dependencias bloqueantes. La ejecución termina con código 1 si alguna tarea falla. La opción funciona también con `--jobs 1`.
 
-Runledger busca el ejecutable en el `PATH` de la tarea y utiliza la ruta encontrada para calcular la huella y lanzar el proceso. Las rutas relativas se interpretan desde el directorio del flujo. En Windows, `PATHEXT` puede configurarse en `env`. Los archivos `.bat` y `.cmd` requieren invocar explícitamente su intérprete. La resolución explícita evita diferencias de búsqueda descritas en la [documentación de subprocess](https://docs.python.org/3/library/subprocess.html#popen-constructor).
+Runledger busca el ejecutable en el `PATH` de la tarea y utiliza la ruta encontrada para calcular la huella y lanzar el proceso. Las rutas relativas del ejecutable y de `PATH` se interpretan desde el directorio de trabajo de la tarea. En Windows, `PATHEXT` puede configurarse en `env`. Los archivos `.bat` y `.cmd` requieren invocar explícitamente su intérprete. La resolución explícita evita diferencias de búsqueda descritas en la [documentación de subprocess](https://docs.python.org/3/library/subprocess.html#popen-constructor).
 
-Los comandos se ejecutan sin intérprete de órdenes y con el directorio del flujo como directorio de trabajo. Ejecuta únicamente flujos de confianza. Las tareas tienen los permisos de tu usuario y pueden modificar archivos o acceder a la red.
+Los comandos se ejecutan sin intérprete de órdenes. Ejecuta únicamente flujos de confianza. Las tareas tienen los permisos de tu usuario y pueden modificar archivos o acceder a la red.
 
 Para recuperar salidas desde el almacén local usa `--restore`.
 

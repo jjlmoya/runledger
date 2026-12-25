@@ -12,6 +12,7 @@ _ENGLISH_MESSAGES = {
     "invalid_encoding": "The workflow must be UTF-8 encoded.",
     "invalid_structure": "The document must contain only a nonempty 'tasks' object.",
     "invalid_task_name": "Use a valid task name beginning with a letter or digit.",
+    "invalid_cwd": "The working directory must be a nonempty relative path.",
     "duplicate_task_name": "Task names must be distinct on the current filesystem.",
     "invalid_fields": "A task must be an object containing only supported fields.",
     "invalid_list": "Expected a list of nonempty strings.",

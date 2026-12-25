@@ -71,6 +71,7 @@ class Task:
     pass_env: tuple[str, ...] = ()
     input_globs: tuple[str, ...] = ()
     input_excludes: tuple[str, ...] = ()
+    cwd: str | None = None
 
 
 @dataclass(frozen=True)
@@ -79,6 +80,10 @@ class Workflow:
     tasks: dict[str, Task]
     source_name: str | None = None
     source_sha256: str | None = None
+
+    def working_directory(self, task: Task) -> Path:
+        """Resolve a task's working directory inside the project."""
+        return self.path(task.cwd) if task.cwd is not None else self.root
 
     def path(self, value: str) -> Path:
         """Resolve a declared file without allowing it to leave the project."""
@@ -194,7 +199,7 @@ def parse_workflow(raw_bytes: bytes, filename: str | Path) -> Workflow:
         raise WorkflowError("'tasks' debe ser un objeto no vacío", code="invalid_structure", location="/tasks")
 
     tasks: dict[str, Task] = {}
-    allowed = {"argv", "depends_on", "inputs", "input_globs", "input_excludes", "outputs", "env", "pass_env", "cache", "timeout", "retries", "retry_delay", "retry_codes", "total_timeout", "resources"}
+    allowed = {"argv", "depends_on", "inputs", "input_globs", "input_excludes", "outputs", "env", "pass_env", "cache", "timeout", "retries", "retry_delay", "retry_codes", "total_timeout", "resources", "cwd"}
     task_names: set[str] = set()
     for name, raw in raw_tasks.items():
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", name):
@@ -210,6 +215,12 @@ def parse_workflow(raw_bytes: bytes, filename: str | Path) -> Workflow:
         if not isinstance(raw, dict) or set(raw) - allowed:
             raise WorkflowError(f"Campos no válidos en la tarea {name}", code="invalid_fields", location=_pointer("tasks", name))
         argv = _strings(raw.get("argv"), f"{name}.argv", location=_pointer("tasks", name, "argv"), nonempty=True)
+        cwd = raw.get("cwd")
+        if cwd is not None and (not isinstance(cwd, str) or not cwd or "\0" in cwd):
+            raise WorkflowError(f"{name}.cwd debe ser una ruta relativa válida", code="invalid_cwd",
+                                location=_pointer("tasks", name, "cwd"))
+        if cwd == ".":
+            cwd = None
         depends = _strings(raw.get("depends_on", []), f"{name}.depends_on", location=_pointer("tasks", name, "depends_on"))
         inputs = _strings(raw.get("inputs", []), f"{name}.inputs", location=_pointer("tasks", name, "inputs"))
         input_globs = _strings(raw.get("input_globs", []), f"{name}.input_globs", location=_pointer("tasks", name, "input_globs"))
@@ -276,12 +287,18 @@ def parse_workflow(raw_bytes: bytes, filename: str | Path) -> Workflow:
             ) or len(set(codes)) != len(codes)):
                 raise WorkflowError(f"{name}.retry_codes debe contener códigos enteros distintos y no nulos", code="invalid_retry_codes", location=_pointer("tasks", name, "retry_codes"))
             codes = tuple(sorted(int(code) for code in codes))
-        tasks[name] = Task(name, argv, depends, inputs, outputs, env, cache, timeout, int(retries), retry_delay, codes, total_timeout, tuple(sorted(resources)), pass_env, input_globs, input_excludes)
+        tasks[name] = Task(name, argv, depends, inputs, outputs, env, cache, timeout, int(retries), retry_delay, codes, total_timeout, tuple(sorted(resources)), pass_env, input_globs, input_excludes, cwd)
 
     workflow = Workflow(path.parent, tasks, path.name, hashlib.sha256(raw_bytes).hexdigest())
     owners: dict[str, str] = {}
     output_paths: list[tuple[Path, str, int, str]] = []
     for task in tasks.values():
+        if task.cwd is not None:
+            try:
+                workflow.working_directory(task)
+            except WorkflowError as exc:
+                exc.location = _pointer("tasks", task.name, "cwd")
+                raise
         for field, names in (("inputs", task.inputs), ("outputs", task.outputs)):
             for index, item in enumerate(names):
                 try:

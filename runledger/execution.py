@@ -151,7 +151,7 @@ def execute_task(
 
                     try:
                         returncode = run_process(
-                            task.argv, cwd=workflow.root, env=env, stdout=stdout, stderr=stderr,
+                            task.argv, cwd=workflow.working_directory(task), env=env, stdout=stdout, stderr=stderr,
                             timeout=attempt_timeout, cancelled=cancelled,
                         )
                     except subprocess.TimeoutExpired:

@@ -28,6 +28,10 @@ _HINTS = {
                         "Elige una ruta de salida que no sea un directorio existente."),
     "output_parent_not_directory": ("Choose an output path whose existing parents are directories.",
                                     "Elige una ruta cuyos directorios superiores sean válidos."),
+    "working_directory_missing": ("Create the task's working directory before running it.",
+                                  "Crea el directorio de trabajo antes de ejecutar la tarea."),
+    "working_directory_not_directory": ("Point cwd to a directory inside the project.",
+                                       "Indica un directorio del proyecto en cwd."),
 }
 
 
@@ -60,8 +64,11 @@ def inspect_prerequisites(workflow: Workflow, targets: list[str] | None = None, 
         for key in task.pass_env:
             if key not in os.environ:
                 issue("environment_missing", variable=key)
+        cwd = workflow.working_directory(task)
+        if not cwd.is_dir():
+            issue("working_directory_not_directory" if cwd.exists() else "working_directory_missing", task.cwd)
         try:
-            executable = resolve_executable(workflow.root, task.argv[0], task_environment(task, require_all=False))
+            executable = resolve_executable(cwd, task.argv[0], task_environment(task, require_all=False))
             if executable is None:
                 issue("executable_missing")
             else:
