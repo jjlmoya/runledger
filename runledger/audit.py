@@ -60,6 +60,12 @@ def _audit(storage: Path) -> dict[str, Any]:
             return None
         return path if path.exists() else None
 
+    # A crash during staged deletion can leave references outside the normal
+    # ledger directories. Block further pruning until they have been reviewed.
+    for path in storage.iterdir():
+        if path.name.startswith(("prune-runs-", "prune-cache-")):
+            issue("unfinished_prune", path, "Hay una limpieza incompleta; revisa el directorio temporal.")
+
     runs = directory("runs")
     if runs:
         for path in sorted(runs.iterdir()):

@@ -14,6 +14,7 @@ from .audit import audit_state
 from .attempts import display_attempts
 from .bundle import export_bundle, inspect_bundle, report_bundle, unpack_bundle, verify_bundle
 from .cache import validate_forced_tasks
+from .cache_retention import prune_cache
 from .compare import compare_bundles, compare_runs
 from .control import cancel_run
 from .doctor import inspect_prerequisites
@@ -169,6 +170,11 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--root", default=".", help=help_text("Directorio del proyecto"))
     sub.add_argument("--keep", type=int, required=True, help=help_text("Número mínimo de ejecuciones recientes a conservar"))
     sub.add_argument("--apply", action="store_true", help=help_text("Eliminar las ejecuciones seleccionadas"))
+    sub.add_argument("--json", action="store_true")
+    sub = commands.add_parser("prune-cache", help=help_text("Prever o eliminar entradas antiguas de caché"))
+    sub.add_argument("--root", default=".", help=help_text("Directorio del proyecto"))
+    sub.add_argument("--keep", type=int, required=True, help=help_text("Número de entradas recientes de caché a conservar"))
+    sub.add_argument("--apply", action="store_true", help=help_text("Eliminar las entradas de caché seleccionadas"))
     sub.add_argument("--json", action="store_true")
     sub = commands.add_parser("audit", help=help_text("Comprobar la integridad del historial y los artefactos"))
     sub.add_argument("--root", default=".", help=help_text("Directorio del proyecto"))
@@ -585,6 +591,16 @@ def main(argv: list[str] | None = None) -> int:
                     if "snapshot_changes" in task:
                         print("    Cambios: " + ", ".join(task["snapshot_changes"]))
             return 130 if result["status"] == "interrupted" else 0 if result["status"] == "succeeded" else 1
+        if args.command == "prune-cache":
+            result = prune_cache(args.root, keep=args.keep, apply=args.apply)
+            if args.json:
+                _json(result)
+            else:
+                print("Eliminadas" if result["applied"] else "Vista previa")
+                for digest in result["removed"]:
+                    print(f"  {digest}")
+                print(f"{len(result['removed'])} seleccionadas, {len(result['retained'])} conservadas, {result['bytes']} bytes")
+            return 0
         if args.command == "prune-runs":
             result = prune_runs(args.root, keep=args.keep, apply=args.apply)
             if args.json:

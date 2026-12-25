@@ -61,6 +61,7 @@ Las prioridades pueden cambiar cuando las pruebas o el uso del ejemplo revelen u
 - [x] Leer el informe Markdown de un paquete verificado sin extraerlo.
 - [x] Filtrar y paginar el historial por estado y tarea desde la terminal.
 - [x] Comprobar la reproducibilidad de una ejecución frente al flujo y entorno actuales sin ejecutar tareas.
+- [x] Limitar las entradas de caché y detectar limpiezas de almacenamiento interrumpidas.
 
 ## Criterios
 

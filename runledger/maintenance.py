@@ -27,6 +27,8 @@ def _read_record(path: Path) -> dict[str, Any]:
 
 
 def _references(storage: Path) -> set[str]:
+    if any(path.name.startswith(("prune-runs-", "prune-cache-")) for path in storage.iterdir()):
+        raise WorkflowError("Hay una limpieza incompleta; revisa el directorio temporal antes de eliminar artefactos")
     referenced: set[str] = set()
     origins: dict[tuple[str, str], list[dict[str, Any]]] = {}
 

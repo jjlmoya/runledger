@@ -242,7 +242,9 @@ python -m runledger prune-runs --root DIRECTORIO --keep 20
 
 Añade `--apply` para borrar los directorios seleccionados y sus registros de salida. Se conservan las 20 ejecuciones más recientes, los orígenes de caché y las ejecuciones referenciadas por tareas conservadas en caché, restauradas o reanudadas. El total puede superar 20. Runledger comprueba antes la integridad del historial y rechaza directorios con archivos desconocidos. Las salidas del proyecto y los artefactos permanecen en disco. Usa `prune` por separado para consultar los artefactos sin referencias.
 
-El borrado es permanente. Si el proceso se interrumpe durante la limpieza, revisa cualquier directorio `prune-runs-*` dentro de `.runledger` antes de eliminarlo. Puede contener ejecuciones preparadas para el borrado que se pueden devolver a `.runledger/runs/`.
+Para liberar orígenes antiguos de caché, consulta `runledger prune-cache --root DIRECTORIO --keep 100` y añade `--apply` para eliminar las entradas seleccionadas. Se ordenan por la fecha de inicio de su ejecución de origen. `--keep 0` vacía la caché. Los registros y las salidas existentes se conservan. Después consulta `prune-runs` y `prune` para liberar el historial y los artefactos sin referencias. Cada paso requiere su propio `--apply` para borrar datos.
+
+El borrado es permanente. Si el proceso se interrumpe durante la limpieza, revisa cualquier directorio `prune-runs-*` o `prune-cache-*` dentro de `.runledger` antes de eliminarlo. Puede contener ejecuciones o entradas de caché que se pueden devolver a su ubicación original. `audit` informa de la limpieza incompleta y se bloquean nuevas limpiezas hasta resolverla.
 
 Para prever la reutilización de caché sin ejecutar comandos usa
 
