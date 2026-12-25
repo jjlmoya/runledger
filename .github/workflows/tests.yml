@@ -60,6 +60,7 @@ jobs:
           workflow: examples/basic/workflow.json
           targets: report
           bundle-path: ${{ runner.temp }}/runledger-smoke.zip
+          bundle-include-artifacts: 'true'
       - name: Check action outputs
         env:
           RUN_ID: ${{ steps.runledger.outputs.run-id }}
@@ -70,6 +71,8 @@ jobs:
           test "$RUN_STATUS" = succeeded
           [[ "$RUN_ID" =~ ^[0-9a-f]{32}$ ]]
           python -m runledger bundle verify "$BUNDLE_PATH" --sha256 "$BUNDLE_SHA256"
+          python -m runledger bundle unpack "$BUNDLE_PATH" "$RUNNER_TEMP/runledger-smoke-outputs" --sha256 "$BUNDLE_SHA256"
+          test -f "$RUNNER_TEMP/runledger-smoke-outputs/build/report.md"
       - uses: ./.github/actions/runledger
         id: forced
         with:

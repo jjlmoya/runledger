@@ -34,6 +34,9 @@ inputs:
   bundle-path:
     description: Optional new ZIP path for a portable evidence bundle without console logs
     default: ''
+  bundle-include-artifacts:
+    description: Include output file contents in the bundle, which may contain sensitive data
+    default: 'false'
   review-workflow:
     description: Include a workflow definition comparison against base in the job summary
     default: 'false'
@@ -72,5 +75,6 @@ runs:
         RUNLEDGER_ACTION_SUMMARY: ${{ inputs.summary }}
         RUNLEDGER_ACTION_SHOW_LOGS: ${{ inputs.show-logs }}
         RUNLEDGER_ACTION_BUNDLE_PATH: ${{ inputs.bundle-path }}
+        RUNLEDGER_ACTION_BUNDLE_INCLUDE_ARTIFACTS: ${{ inputs.bundle-include-artifacts }}
         RUNLEDGER_ACTION_REVIEW_WORKFLOW: ${{ inputs.review-workflow }}
       run: python -I -m runledger.github_action

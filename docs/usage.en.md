@@ -169,6 +169,8 @@ Set `show-logs: 'true'` to print the tails of failed tasks' saved output in the 
 
 Set `bundle-path` to a new ZIP file in an existing directory to export portable evidence after a run, including failed runs. The `bundle-path` output contains the absolute path when export succeeds. The bundle excludes console logs. Use an artifact upload step with `if: always() && steps.ledger.outputs.bundle-path != ''` to retain it after the job. A skipped run produces no bundle. Existing files are never overwritten.
 
+Set `bundle-include-artifacts: 'true'` with `bundle-path` to include output file contents. These files may contain sensitive data. The default is `false`. Downloaded outputs can be recovered with `runledger bundle unpack PATH NEW_DIRECTORY --sha256 DIGEST`.
+
 When a bundle is exported, `bundle-sha256` contains its SHA-256 digest. Pass it to `runledger bundle verify PATH --sha256 DIGEST` to check the downloaded artifact against the original digest. Keep the digest in a trusted channel separate from the artifact.
 
 Run history is stored in the checkout's `.runledger` directory. GitHub-hosted runners are ephemeral, so reuse across jobs requires explicitly saving and restoring the state. Only use `pass_env` for variables you intend to expose to tasks.

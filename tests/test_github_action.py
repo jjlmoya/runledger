@@ -33,6 +33,7 @@ class GitHubActionTests(unittest.TestCase):
             "RUNLEDGER_ACTION_SUMMARY": "true", "GITHUB_OUTPUT": str(self.output),
             "RUNLEDGER_ACTION_SHOW_LOGS": "false",
             "RUNLEDGER_ACTION_BUNDLE_PATH": "",
+            "RUNLEDGER_ACTION_BUNDLE_INCLUDE_ARTIFACTS": "false",
             "RUNLEDGER_ACTION_FORCE": "",
             "RUNLEDGER_ACTION_REVIEW_WORKFLOW": "false",
             "GITHUB_STEP_SUMMARY": str(self.summary), "PYTHONIOENCODING": "utf-8",
@@ -72,6 +73,20 @@ class GitHubActionTests(unittest.TestCase):
         self.assertEqual(invalid.returncode, 2)
         self.assertEqual(bundle.read_bytes(), original)
 
+    def test_bundle_artifacts_are_explicit_and_verifiable(self):
+        self.workflow.write_text(json.dumps({"tasks": {"build": {
+            "argv": [sys.executable, "-c", "open('out.txt','w').write('artifact-data')"],
+            "outputs": ["out.txt"], "cache": True,
+        }}}), encoding="utf-8")
+        bundle = self.root / "with-artifacts.zip"
+        result = self.action(RUNLEDGER_ACTION_BUNDLE_PATH=str(bundle), RUNLEDGER_ACTION_BUNDLE_INCLUDE_ARTIFACTS="true")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        with zipfile.ZipFile(bundle) as archive:
+            manifest = json.loads(archive.read("manifest.json"))
+            self.assertTrue(manifest["includes_artifacts"])
+            self.assertEqual(archive.read("artifacts/" + hashlib.sha256(b"artifact-data").hexdigest()), b"artifact-data")
+            self.assertFalse(any(name.startswith("logs/") for name in archive.namelist()))
+
     def test_failed_run_can_export_bundle(self):
         self.workflow.write_text(json.dumps({"tasks": {"build": {
             "argv": [sys.executable, "-c", "raise SystemExit(4)"]}}}))
@@ -100,6 +115,8 @@ class GitHubActionTests(unittest.TestCase):
 
     def test_invalid_inputs_do_not_execute(self):
         for options in ({"RUNLEDGER_ACTION_JOBS": "0"}, {"RUNLEDGER_ACTION_TARGETS": "build;echo"},
+                        {"RUNLEDGER_ACTION_BUNDLE_INCLUDE_ARTIFACTS": "true"},
+                        {"RUNLEDGER_ACTION_BUNDLE_INCLUDE_ARTIFACTS": "yes"},
                         {"RUNLEDGER_ACTION_FORCE": "build;echo"},
                         {"RUNLEDGER_ACTION_FORCE": "build", "RUNLEDGER_ACTION_NO_CACHE": "true"},
                         {"RUNLEDGER_ACTION_NO_CACHE": "true", "RUNLEDGER_ACTION_RESTORE": "true"},

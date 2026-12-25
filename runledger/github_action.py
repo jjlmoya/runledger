@@ -83,6 +83,7 @@ def main() -> int:
         no_cache, restore = _boolean("NO_CACHE"), _boolean("RESTORE")
         keep_going, summary = _boolean("KEEP_GOING"), _boolean("SUMMARY", "true")
         show_logs = _boolean("SHOW_LOGS")
+        include_artifacts = _boolean("BUNDLE_INCLUDE_ARTIFACTS")
         review_workflow = _boolean("REVIEW_WORKFLOW")
         base = os.environ.get("RUNLEDGER_ACTION_BASE", "")
         if review_workflow and (not base or not summary):
@@ -92,6 +93,8 @@ def main() -> int:
             comparison = compare_workflows(workflow_from_git(path, base), load_workflow(path))
             review = "\n" + render_workflow_diff(comparison, language="en")
         bundle_path = os.environ.get("RUNLEDGER_ACTION_BUNDLE_PATH", "")
+        if include_artifacts and not bundle_path:
+            raise ValueError("bundle-include-artifacts requires bundle-path")
         if bundle_path:
             bundle_path = str(Path(bundle_path).absolute())
             if any(char in bundle_path for char in "\r\n\0"):
@@ -157,7 +160,7 @@ def main() -> int:
                 stream.write(render_report(run_id, path.parent, language="en"))
                 stream.write(review)
         if bundle_path:
-            bundle = export_bundle(run_id, bundle_path, path.parent, language="en")
+            bundle = export_bundle(run_id, bundle_path, path.parent, language="en", include_artifacts=include_artifacts)
             if output:
                 with open(output, "a", encoding="utf-8") as stream:
                     stream.write(f"bundle-path={bundle_path}\nbundle-sha256={bundle['sha256']}\n")
