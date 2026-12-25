@@ -100,6 +100,26 @@ class AuditTests(unittest.TestCase):
         self.assertIn("invalid_outputs", codes)
         self.assertIn("orphan_cache", codes)
 
+    def test_checks_task_references_and_plan_without_event_journals(self):
+        first = self.run_example()
+        second = run_workflow(load_workflow(self.root / "workflow.json"))
+        paths = [self.storage / "runs" / run["id"] / "record.json" for run in (first, second)]
+        for run, path in zip((first, second), paths):
+            run.pop("events_file")
+            path.write_text(json.dumps(run))
+        second["tasks"][0]["cached_from"] = "0" * 32
+        paths[1].write_text(json.dumps(second))
+        self.assertIn("invalid_task_reference", {i["code"] for i in audit_state(self.root)["issues"]})
+        second["tasks"][0].update(status="resumed", resumed_from=first["id"])
+        first["tasks"][0].update(status="resumed", resumed_from=second["id"])
+        paths[0].write_text(json.dumps(first))
+        paths[1].write_text(json.dumps(second))
+        codes = [i["code"] for i in audit_state(self.root)["issues"]]
+        self.assertEqual(codes.count("cyclic_task_reference"), 2)
+        second["tasks"] = []
+        paths[1].write_text(json.dumps(second))
+        self.assertIn("inconsistent_plan", {i["code"] for i in audit_state(self.root)["issues"]})
+
     def test_does_not_follow_links_or_compete_with_active_run(self):
         record = self.run_example()
         log = self.storage / "runs" / record["id"] / "build.stdout"

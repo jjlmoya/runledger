@@ -59,7 +59,8 @@ class RetentionTests(unittest.TestCase):
         damaged = json.loads(record_path.read_text(encoding="utf-8"))
         damaged["tasks"][0]["cached_from"] = "f" * 32
         write_json(record_path, damaged)
-        with self.assertRaisesRegex(WorkflowError, "Referencia"):
+        self.assertIn("invalid_task_reference", {issue["code"] for issue in audit_state(self.root)["issues"]})
+        with self.assertRaisesRegex(WorkflowError, "audit"):
             prune_runs(self.root, keep=1, apply=True)
         self.assertTrue((self.runs / old).exists())
         write_json(record_path, original)

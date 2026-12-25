@@ -219,6 +219,8 @@ La reutilización comprueba que la huella, las salidas y los permisos guardados 
 
 Para comprobar la integridad del estado local usa `python -m runledger audit --root DIRECTORIO`. Revisa la estructura del historial, los archivos de salida estándar y error, las referencias de caché y las huellas de los artefactos almacenados. Añade `--json` para obtener los recuentos y las incidencias de forma estructurada. El comando devuelve 1 si encuentra incidencias y 2 si no puede acceder al estado o hay otra ejecución activa. Durante la comprobación reserva el bloqueo del proyecto y no modifica los registros. Para contrastar los archivos actuales del proyecto con una ejecución concreta, usa `verify ID`.
 
+La auditoría también comprueba las tareas planificadas y el origen de los resultados reutilizados, restaurados o reanudados. Las referencias ausentes, incoherentes o cíclicas impiden limpiar el historial.
+
 ### Buscar en el historial
 
 ```sh

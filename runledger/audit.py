@@ -32,6 +32,7 @@ def _audit(storage: Path) -> dict[str, Any]:
     issues: list[dict[str, str]] = []
     counts = {"runs": 0, "cache_entries": 0, "objects": 0}
     origins: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    records: dict[str, dict[str, Any]] = {}
     objects: set[str] = set()
     required: set[str] = set()
 
@@ -72,6 +73,7 @@ def _audit(storage: Path) -> dict[str, Any]:
             if not valid_record(record, path.name):
                 issue("invalid_run", path / "record.json", "La estructura del registro no es válida.")
                 continue
+            records[path.name] = record
             if record["status"] == "running":
                 issue("unfinished_run", path / "record.json", "La ejecución quedó abierta sin un proceso activo.")
             if "events_file" in record and record["status"] != "running":
@@ -126,6 +128,52 @@ def _audit(storage: Path) -> dict[str, Any]:
                     log = path / expected
                     if log.is_symlink() or not log.is_file():
                         issue("missing_log", log, "Falta el archivo de salida de la tarea.")
+
+            if "planned_tasks" in record:
+                planned = record["planned_tasks"]
+                if (not isinstance(planned, list) or not planned or any(
+                        not isinstance(name, str) or not _TASK_NAME.fullmatch(name) for name in planned)
+                        or len(set(planned)) != len(planned) or not names <= set(planned)
+                        or (record["status"] == "succeeded" and names != set(planned))):
+                    issue("inconsistent_plan", path / "record.json", "Las tareas no coinciden con el plan registrado.")
+
+    # Validate task-level reuse references independently of cache entries. A
+    # resumed run can refer to an earlier run even when no cache entry exists.
+    tasks_by_run = {identifier: {task["name"]: task for task in record["tasks"]}
+                    for identifier, record in records.items()}
+    edges = {}
+    for identifier, tasks in tasks_by_run.items():
+        path = storage / "runs" / identifier / "record.json"
+        for name, task in tasks.items():
+            if not _TASK_NAME.fullmatch(name):
+                continue
+            field = ("cached_from" if task["status"] in ("cached", "restored") else
+                     "resumed_from" if task["status"] == "resumed" else None)
+            if field is None:
+                continue
+            source = task.get(field)
+            origin = tasks_by_run.get(source, {}).get(name) if isinstance(source, str) else None
+            if (source == identifier or origin is None or origin["status"] not in ("succeeded", "cached", "restored", "resumed")
+                    or not task.get("fingerprint") or origin.get("fingerprint") != task.get("fingerprint")
+                    or origin["outputs"] != task["outputs"] or origin.get("output_modes") != task.get("output_modes")):
+                issue("invalid_task_reference", path, f"La referencia de la tarea {name} no coincide con su origen.")
+            else:
+                edges[(identifier, name)] = (source, name)
+
+    visited = set()
+    for node in edges:
+        chain = []
+        positions = {}
+        current = node
+        while current in edges and current not in visited and current not in positions:
+            positions[current] = len(chain)
+            chain.append(current)
+            current = edges[current]
+        if current in positions:
+            for identifier, name in chain[positions[current]:]:
+                issue("cyclic_task_reference", storage / "runs" / identifier / "record.json",
+                      f"La referencia de la tarea {name} forma un ciclo.")
+        visited.update(chain)
 
     cache = directory("cache")
     if cache:
