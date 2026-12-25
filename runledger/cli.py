@@ -37,6 +37,7 @@ from .stats import run_stats
 from .timing import run_timing
 from .timeline import render_timeline, run_timeline
 from .verify import verify_run
+from .watch import watch_workflow
 from .validation import validate_workflow
 from .workflow_diff import compare_workflows, workflow_from_git
 
@@ -93,6 +94,13 @@ def _parser() -> argparse.ArgumentParser:
             sub.add_argument("--keep-going", action="store_true", help=help_text("Continuar las tareas independientes tras un fallo"))
             sub.add_argument("--explain", action="store_true", help=help_text("Explicar las decisiones de caché"))
             _selection_arguments(sub)
+    sub = commands.add_parser("watch", help=help_text("Repetir tareas cuando cambian sus entradas"))
+    sub.add_argument("workflow", help=help_text("Archivo JSON del flujo"))
+    sub.add_argument("targets", nargs="*", help=help_text("Tareas finales, opcionales"))
+    sub.add_argument("--interval", type=float, default=0.5, help=help_text("Intervalo de consulta en segundos"))
+    sub.add_argument("--debounce", type=float, default=0.5, help=help_text("Espera tras el último cambio en segundos"))
+    sub.add_argument("--jobs", type=int, default=1, help=help_text("Máximo de tareas simultáneas"))
+    sub.add_argument("--json", action="store_true", help=help_text("Emitir eventos de seguimiento JSON por línea"))
     sub = commands.add_parser("doctor", help=help_text("Comprobar ejecutables y archivos sin ejecutar tareas"))
     sub.add_argument("workflow", help=help_text("Archivo JSON del flujo"))
     sub.add_argument("targets", nargs="*", help=help_text("Tareas finales, opcionales"))
@@ -397,6 +405,19 @@ def main(argv: list[str] | None = None) -> int:
                 print("Afectadas antes: " + (", ".join(result["affected_before"]) or "—"))
                 print("Afectadas después: " + (", ".join(result["affected_after"]) or "—"))
             return 1 if args.check and result["changed"] else 0
+        if args.command == "watch":
+            def watch_event(event: dict) -> None:
+                if args.json:
+                    _event(event)
+                elif event["event"] == "watch_run_started":
+                    print("Ejecutando flujo" + (" · " + ", ".join(event["paths"]) if event["paths"] else ""), flush=True)
+                elif event["event"] == "watch_run_finished":
+                    print(event["run_id"] + "  " + event["status"], flush=True)
+                else:
+                    print("runledger: " + event["error"], file=sys.stderr, flush=True)
+            watch_workflow(args.workflow, args.targets, interval=args.interval, debounce=args.debounce,
+                           jobs=args.jobs, on_event=watch_event)
+            return 0
         if args.command == "timeline":
             result = run_timeline(args.id, args.root)
             if args.json:

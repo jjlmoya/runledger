@@ -3,6 +3,10 @@
 import os
 
 _ENGLISH = {
+    "Repetir tareas cuando cambian sus entradas": "Rerun tasks when their inputs change",
+    "Intervalo de consulta en segundos": "Polling interval in seconds",
+    "Espera tras el último cambio en segundos": "Wait after the last change in seconds",
+    "Emitir eventos de seguimiento JSON por línea": "Stream one JSON object per watch event",
     "Consultar el solapamiento de tareas en una ejecución": "Inspect task overlap in a recorded run",
     "Prever o eliminar ejecuciones antiguas": "Preview or remove old runs",
     "Número mínimo de ejecuciones recientes a conservar": "Minimum number of recent runs to keep",

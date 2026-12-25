@@ -1,0 +1,101 @@
+"""Poll declared source inputs and rerun affected workflow targets."""
+
+from __future__ import annotations
+
+import math
+import time
+from pathlib import Path
+from threading import Event
+from typing import Any, Callable
+
+from .engine import run_workflow
+from .fingerprint import digest_file
+from .impact import analyze_impact
+from .model import Workflow, WorkflowError, _path_key, load_workflow
+from .patterns import expand_patterns
+
+
+def watch_snapshot(workflow: Workflow, targets: list[str] | None = None) -> dict[str, tuple | None]:
+    """Fingerprint external inputs and the manifest, excluding generated outputs."""
+    order = workflow.plan(targets)
+    outputs = {_path_key(workflow.path(path)) for task in workflow.tasks.values() for path in task.outputs}
+    names = {workflow.source_name} if workflow.source_name else set()
+    for name in order:
+        task = workflow.tasks[name]
+        names.update(task.inputs)
+        names.update(expand_patterns(workflow, task.input_globs, task.input_excludes))
+    snapshot = {}
+    for name in sorted(names):
+        path = workflow.path(name)
+        if name != workflow.source_name and _path_key(path) in outputs:
+            continue
+        snapshot[name] = (digest_file(path), path.stat().st_mode & 0o777) if path.is_file() else None
+    return snapshot
+
+
+def watch_workflow(filename: str | Path, targets: list[str] | None = None, *, interval: float = 0.5,
+                   debounce: float = 0.5, jobs: int = 1, stop: Event | None = None,
+                   on_event: Callable[[dict[str, Any]], None] | None = None) -> None:
+    """Run once, then rerun affected tasks after source changes settle."""
+    for value, label, positive in ((interval, "interval", True), (debounce, "debounce", False)):
+        if type(value) not in (int, float) or not math.isfinite(value) or value < 0 or (positive and value == 0):
+            raise WorkflowError(f"{label} debe ser un número finito {'positivo' if positive else 'no negativo'}")
+    if type(jobs) is not int or jobs < 1:
+        raise WorkflowError("jobs debe ser un entero positivo")
+    stop = stop if stop is not None else Event()
+    emit = on_event or (lambda event: None)
+    path = Path(filename).resolve()
+    workflow = load_workflow(path)
+    workflow.plan(targets)
+    baseline = observed = None
+    changed_at = 0.0
+    last_error = None
+    while not stop.is_set():
+        try:
+            manifest_hash = digest_file(path)
+            if workflow.source_sha256 != manifest_hash:
+                workflow = load_workflow(path)
+            snapshot = watch_snapshot(workflow, targets)
+            if (snapshot.get(workflow.source_name) or (None,))[0] != workflow.source_sha256:
+                # The manifest changed while it was being loaded.
+                if stop.wait(interval):
+                    break
+                continue
+        except (OSError, WorkflowError) as exc:
+            message = str(exc)
+            if message != last_error:
+                emit({"event": "watch_error", "error": message})
+                last_error = message
+            observed = None
+            if stop.wait(interval):
+                break
+            continue
+        now = time.monotonic()
+        if snapshot != observed:
+            observed, changed_at = snapshot, now
+        if baseline is None or (snapshot != baseline and now - changed_at >= debounce):
+            paths = [] if baseline is None else sorted(
+                name for name in baseline.keys() | snapshot.keys() if baseline.get(name) != snapshot.get(name)
+                or (name in baseline) != (name in snapshot))
+            selected = targets
+            try:
+                if baseline is not None:
+                    impact = analyze_impact(workflow, paths, targets)
+                    selected = [task["name"] for task in impact["tasks"]]
+                if baseline is None or selected:
+                    emit({"event": "watch_run_started", "paths": paths, "targets": selected or []})
+                    result = run_workflow(workflow, selected, jobs=jobs)
+                    emit({"event": "watch_run_finished", "run_id": result["id"], "status": result["status"]})
+            except (OSError, WorkflowError) as exc:
+                message = str(exc)
+                if message != last_error:
+                    emit({"event": "watch_error", "error": message})
+                    last_error = message
+                if stop.wait(interval):
+                    break
+                continue
+            # Keep the pre-run snapshot so changes during execution are observed next.
+            baseline = snapshot
+        last_error = None
+        if stop.wait(interval):
+            break

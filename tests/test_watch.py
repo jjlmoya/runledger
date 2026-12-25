@@ -1,0 +1,125 @@
+import json
+import queue
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from pathlib import Path
+
+from runledger.model import WorkflowError, load_workflow
+from runledger.storage import show_run
+from runledger.watch import watch_snapshot, watch_workflow
+
+
+class WatchTests(unittest.TestCase):
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.root = Path(scratch.name).resolve()
+        self.manifest = self.root / "workflow.json"
+        self.config = {"tasks": {
+            "build": {"argv": [sys.executable, "-c", "from pathlib import Path; Path('out').write_text('built')"],
+                      "input_globs": ["data/*.csv"], "input_excludes": ["data/draft.csv"], "outputs": ["out"], "cache": True},
+            "report": {"argv": [sys.executable, "-c", "from pathlib import Path; Path('report').write_text('done')"],
+                       "depends_on": ["build"], "inputs": ["out"], "outputs": ["report"], "cache": True},
+            "other": {"argv": [sys.executable, "-c", "pass"], "inputs": ["other.txt"]},
+        }}
+        self.manifest.write_text(json.dumps(self.config), encoding="utf-8")
+        (self.root / "data").mkdir()
+        (self.root / "data/a.csv").write_text("one", encoding="utf-8")
+        (self.root / "other.txt").write_text("other", encoding="utf-8")
+
+    def start_watch(self, targets=None):
+        self.stop = threading.Event()
+        self.events = queue.Queue()
+        self.errors = []
+
+        def watch():
+            try:
+                watch_workflow(self.manifest, targets, interval=0.03, debounce=0.06, stop=self.stop, on_event=self.events.put)
+            except BaseException as exc:
+                self.errors.append(exc)
+
+        self.thread = threading.Thread(target=watch)
+        self.thread.start()
+
+        def finish():
+            self.stop.set()
+            self.thread.join(timeout=8)
+            self.assertFalse(self.thread.is_alive())
+            self.assertEqual(self.errors, [])
+
+        self.addCleanup(finish)
+
+    def event(self, kind, timeout=8):
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            try:
+                event = self.events.get(timeout=max(0.01, deadline - time.monotonic()))
+            except queue.Empty:
+                break
+            if event["event"] == kind:
+                return event
+        self.fail(f"No event {kind}; errors {self.errors}")
+
+    def test_scoped_globs_debounce_and_generated_outputs(self):
+        self.start_watch(["report"])
+        first = self.event("watch_run_finished")
+        self.assertEqual(first["status"], "succeeded")
+        (self.root / "data/draft.csv").write_text("ignored", encoding="utf-8")
+        (self.root / "other.txt").write_text("ignored", encoding="utf-8")
+        time.sleep(0.2)
+        self.assertTrue(self.events.empty())
+        (self.root / "data/b.csv").write_text("two", encoding="utf-8")
+        (self.root / "data/a.csv").write_text("changed", encoding="utf-8")
+        started = self.event("watch_run_started")
+        self.assertEqual(started["paths"], ["data/a.csv", "data/b.csv"])
+        self.assertEqual(started["targets"], ["build", "report"])
+        finished = self.event("watch_run_finished")
+        self.assertEqual(show_run(finished["run_id"], self.root)["status"], "succeeded")
+        time.sleep(0.2)
+        self.assertTrue(self.events.empty())
+        snapshot = watch_snapshot(load_workflow(self.manifest), ["report"])
+        self.assertNotIn("out", snapshot)
+        self.assertNotIn("report", snapshot)
+
+    def test_invalid_manifest_recovers_and_reruns(self):
+        self.start_watch(["report"])
+        self.event("watch_run_finished")
+        self.manifest.write_text("{", encoding="utf-8")
+        self.event("watch_error")
+        self.config["tasks"]["build"]["timeout"] = 10
+        self.manifest.write_text(json.dumps(self.config), encoding="utf-8")
+        started = self.event("watch_run_started")
+        self.assertIn("workflow.json", started["paths"])
+        self.assertEqual(self.event("watch_run_finished")["status"], "succeeded")
+
+    def test_invalid_options_and_cli(self):
+        for options in ({"interval": 0}, {"interval": float("nan")}, {"debounce": -1}, {"jobs": 0}):
+            with self.subTest(options=options), self.assertRaises(WorkflowError):
+                watch_workflow(self.manifest, **options)
+        cli = subprocess.run([sys.executable, "-m", "runledger", "watch", str(self.manifest), "--interval", "0"],
+                             capture_output=True, timeout=10)
+        self.assertEqual(cli.returncode, 2)
+
+    def test_change_during_run_is_not_lost(self):
+        stop = threading.Event()
+        finished = []
+
+        def receive(event):
+            if event["event"] == "watch_run_started" and not event["paths"]:
+                (self.root / "data/a.csv").write_text("changed during run", encoding="utf-8")
+            if event["event"] == "watch_run_finished":
+                finished.append(event)
+                if len(finished) == 2:
+                    stop.set()
+
+        timer = threading.Timer(8, stop.set)
+        timer.start()
+        try:
+            watch_workflow(self.manifest, ["report"], interval=0.03, debounce=0, stop=stop, on_event=receive)
+        finally:
+            timer.cancel()
+        self.assertEqual(len(finished), 2)

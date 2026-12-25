@@ -30,6 +30,7 @@ On each run, it checks the declared inputs and outputs. For cache-enabled tasks,
 - **Understand each decision.** Compare runs, verify current files, audit history, and export Markdown reports.
 - **Find the slowest dependency chain.** The dashboard highlights the critical path and shows its measured duration.
 - **See the impact of a change.** Use `impact --git` to see which tasks depend on local changes, or `run --git` to execute the affected tasks.
+- **Keep a workflow running during development.** Use `watch` to rerun affected tasks when declared source files change.
 - **Keep independent work moving.** With `--keep-going`, branches that do not depend on a failed task can finish.
 - **Run workflows in GitHub Actions.** The [composite action](docs/usage.en.md#github-actions) adds a Markdown report to the job summary.
 

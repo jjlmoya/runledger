@@ -394,6 +394,19 @@ Para seguir una salida en la terminal hasta que termine la tarea, usa `python -m
 
 Para comparar dos ejecuciones usa `python -m runledger diff ID_ANTERIOR ID_NUEVO --root DIRECTORIO`. Añade `--json` para consultar los campos y las rutas que cambiaron o `--markdown` para exportar un informe. Ambos formatos incluyen diferencias de duración para registros finalizados. Los valores positivos indican que la ejecución posterior tardó más. Las mediciones ausentes quedan sin calcular. Los registros antiguos pueden carecer de procedencia y se señalan como desconocidos. Las comparaciones de paquetes portátiles omiten los tiempos.
 
+## Vigilar archivos de entrada
+
+Ejecuta el flujo seleccionado una vez y repite las tareas afectadas cuando cambien sus entradas de origen.
+
+```sh
+python -m runledger watch examples/inventory/workflow.json report --jobs 2
+python -m runledger watch examples/inventory/workflow.json report --interval 0.5 --debounce 1 --json
+```
+
+El seguimiento consulta el contenido y los permisos de los archivos, incluidos los añadidos o eliminados de los patrones de entrada. Respeta las exclusiones. Los cambios del flujo recargan su definición y seleccionan todas las tareas solicitadas. Las salidas generadas se ignoran para evitar repeticiones continuas. Declara los archivos de origen como entradas para que se detecten. La primera ejecución empieza de inmediato y los cambios posteriores esperan el intervalo de estabilización. Las ejecuciones fallidas quedan en el historial y el seguimiento continúa. Los cambios no válidos del flujo se notifican y se vuelven a comprobar cuando el archivo cambia. Pulsa Ctrl+C para terminar.
+
+`--json` emite un objeto por línea con `watch_run_started`, `watch_run_finished` o `watch_error` en `event`. Los eventos de inicio incluyen `paths` y `targets`. Los de finalización incluyen `run_id` y `status`.
+
 ## Consultar el impacto de cambios
 
 Los enlaces simbólicos ajenos al flujo que Git detecte y apunten fuera del proyecto aparecen entre las rutas sin coincidencias. Las rutas indicadas explícitamente deben seguir resolviéndose dentro del proyecto.
