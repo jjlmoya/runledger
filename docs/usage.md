@@ -111,6 +111,12 @@ python -m runledger --help
 
 La ayuda aparece en inglés por defecto. Define `RUNLEDGER_HELP_LANGUAGE=es` en el entorno para mostrar las descripciones en español.
 
+## GitHub Actions
+
+La acción compuesta incluida instala Runledger, ejecuta el flujo y añade un informe en inglés al resumen del trabajo. Consulta el [ejemplo de configuración](usage.en.md#github-actions) y fija un SHA completo para reproducir la versión utilizada.
+
+La acción acepta `workflow`, `targets`, `jobs`, `no-cache`, `restore`, `keep-going` y `summary`. Devuelve `run-id` y `status`. Un flujo fallido hace fallar el paso. El resumen incluye nombres y rutas, pero omite argumentos, valores de entorno y salida de consola. Los ejecutores alojados son temporales y requieren guardar el estado explícitamente para reutilizarlo entre trabajos.
+
 ## Definir un flujo
 
 La instalación también puede realizarse con `python -m pip install .` desde el repositorio.

@@ -109,6 +109,32 @@ python -m runledger --help
 
 Set `RUNLEDGER_HELP_LANGUAGE=es` in your environment to show Spanish help descriptions. This setting affects help text only.
 
+## GitHub Actions
+
+Use the bundled composite action after checking out your project. It installs Runledger, runs the workflow and adds an English report to the job summary.
+
+```yaml
+name: Run workflow
+on: [push]
+permissions:
+  contents: read
+jobs:
+  workflow:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jjlmoya/runledger/.github/actions/runledger@main
+        id: ledger
+        with:
+          workflow: workflow.json
+          targets: report
+          jobs: '2'
+```
+
+Pin the action to a full commit SHA for reproducible builds. The action accepts `workflow`, space-separated `targets`, `jobs`, `no-cache`, `restore`, `keep-going` and `summary`. Boolean inputs use `true` or `false`. The `run-id` and `status` outputs identify the recorded run. A failed workflow fails the action step. The summary omits command arguments, environment values and console output, but includes task names and file paths. Review those before sharing.
+
+Run history is stored in the checkout's `.runledger` directory. GitHub-hosted runners are ephemeral, so reuse across jobs requires explicitly saving and restoring the state. Only use `pass_env` for variables you intend to expose to tasks.
+
 ## Define a workflow
 
 You can also install with `python -m pip install .` from the repository. The JSON file contains a `tasks` object. Each task requires an `argv` list containing the program and its arguments.

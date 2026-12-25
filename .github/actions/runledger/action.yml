@@ -1,0 +1,50 @@
+name: Runledger
+description: Run a local workflow and publish a Markdown summary in GitHub Actions
+inputs:
+  workflow:
+    description: Path to the workflow JSON file
+    required: true
+  targets:
+    description: Space-separated target task names
+    default: ''
+  jobs:
+    description: Maximum concurrent tasks
+    default: '1'
+  no-cache:
+    description: Run tasks without reusing cached results
+    default: 'false'
+  restore:
+    description: Restore missing or changed outputs from the local artifact store
+    default: 'false'
+  keep-going:
+    description: Continue independent tasks after a failure
+    default: 'false'
+  summary:
+    description: Add an English Markdown report to the job summary
+    default: 'true'
+outputs:
+  run-id:
+    description: Recorded run ID
+    value: ${{ steps.run.outputs.run-id }}
+  status:
+    description: Recorded run status
+    value: ${{ steps.run.outputs.status }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v7
+      with:
+        python-version: '3.11'
+    - shell: bash
+      run: python -m pip install "$GITHUB_ACTION_PATH/../../.."
+    - id: run
+      shell: bash
+      env:
+        RUNLEDGER_ACTION_WORKFLOW: ${{ inputs.workflow }}
+        RUNLEDGER_ACTION_TARGETS: ${{ inputs.targets }}
+        RUNLEDGER_ACTION_JOBS: ${{ inputs.jobs }}
+        RUNLEDGER_ACTION_NO_CACHE: ${{ inputs.no-cache }}
+        RUNLEDGER_ACTION_RESTORE: ${{ inputs.restore }}
+        RUNLEDGER_ACTION_KEEP_GOING: ${{ inputs.keep-going }}
+        RUNLEDGER_ACTION_SUMMARY: ${{ inputs.summary }}
+      run: python -I -m runledger.github_action

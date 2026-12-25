@@ -22,6 +22,24 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  action-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/runledger
+        id: runledger
+        with:
+          workflow: examples/basic/workflow.json
+          targets: report
+      - name: Check action outputs
+        env:
+          RUN_ID: ${{ steps.runledger.outputs.run-id }}
+          RUN_STATUS: ${{ steps.runledger.outputs.status }}
+        run: |
+          test "$RUN_STATUS" = succeeded
+          [[ "$RUN_ID" =~ ^[0-9a-f]{32}$ ]]
   test:
     runs-on: ${{ matrix.os == 'macos' && (inputs.macos_runner || 'macos-15-intel') || matrix.os }}
     strategy:

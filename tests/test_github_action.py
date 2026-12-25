@@ -1,0 +1,65 @@
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+
+class GitHubActionTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name).resolve()
+        self.workflow = self.root / "flow.json"
+        self.output = self.root / "output"
+        self.summary = self.root / "summary"
+        self.workflow.write_text(json.dumps({"tasks": {
+            "build": {"argv": [sys.executable, "-c", "print('private-console')"],
+                      "env": {"TOKEN": "private-value"}},
+        }}), encoding="utf-8")
+
+    def action(self, **overrides):
+        env = os.environ.copy()
+        env.update({
+            "RUNLEDGER_ACTION_WORKFLOW": str(self.workflow), "RUNLEDGER_ACTION_TARGETS": "build",
+            "RUNLEDGER_ACTION_JOBS": "1", "RUNLEDGER_ACTION_NO_CACHE": "false",
+            "RUNLEDGER_ACTION_RESTORE": "false", "RUNLEDGER_ACTION_KEEP_GOING": "false",
+            "RUNLEDGER_ACTION_SUMMARY": "true", "GITHUB_OUTPUT": str(self.output),
+            "GITHUB_STEP_SUMMARY": str(self.summary), "PYTHONIOENCODING": "utf-8",
+        })
+        env.update(overrides)
+        return subprocess.run([sys.executable, "-m", "runledger.github_action"], env=env,
+                              capture_output=True, text=True, encoding="utf-8")
+
+    def test_success_exports_id_and_redacted_summary(self):
+        result = self.action()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("status=succeeded", self.output.read_text())
+        self.assertIn("# Runledger execution report", self.summary.read_text())
+        for secret in ("private-console", "private-value"):
+            self.assertNotIn(secret, result.stdout + result.stderr + self.summary.read_text())
+
+    def test_failure_is_reported_and_summary_can_be_disabled(self):
+        self.workflow.write_text(json.dumps({"tasks": {
+            "build": {"argv": [sys.executable, "-c", "raise SystemExit(4)"]},
+        }}))
+        result = self.action(RUNLEDGER_ACTION_SUMMARY="false")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("status=failed", self.output.read_text())
+        self.assertFalse(self.summary.exists())
+
+    def test_invalid_inputs_do_not_execute(self):
+        for options in ({"RUNLEDGER_ACTION_JOBS": "0"}, {"RUNLEDGER_ACTION_TARGETS": "build;echo"},
+                        {"RUNLEDGER_ACTION_NO_CACHE": "true", "RUNLEDGER_ACTION_RESTORE": "true"},
+                        {"RUNLEDGER_ACTION_SUMMARY": "yes"}):
+            with self.subTest(options=options):
+                result = self.action(**options)
+                self.assertEqual(result.returncode, 2)
+                self.assertFalse(self.output.exists())
+                self.assertFalse((self.root / ".runledger").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()
