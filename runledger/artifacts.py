@@ -108,6 +108,53 @@ def prepare_restore(store: ArtifactStore, workflow: Workflow, outputs: dict[str,
     return destinations
 
 
+def _publish_staged(staged: dict[str, Path], destinations: dict[str, Path]) -> None:
+    """Replace outputs, recovering originals if a later replacement fails."""
+    backups: dict[str, Path | None] = {}
+    published: dict[str, os.stat_result] = {}
+    try:
+        for name, destination in destinations.items():
+            backup = None
+            if destination.exists():
+                descriptor, filename = tempfile.mkstemp(prefix=".runledger-backup-", dir=destination.parent)
+                os.close(descriptor)
+                backup = Path(filename)
+                try:
+                    os.replace(destination, backup)
+                except BaseException:
+                    backup.unlink(missing_ok=True)
+                    raise
+            backups[name] = backup
+            identity = staged[name].stat()
+            os.replace(staged[name], destination)
+            published[name] = identity
+    except BaseException as exc:
+        recovery_errors = []
+        for name, backup in reversed(list(backups.items())):
+            destination = destinations[name]
+            try:
+                if name in published:
+                    current = destination.lstat()
+                    if (not os.path.samestat(published[name], current) or current.st_size != published[name].st_size
+                            or current.st_mtime_ns != published[name].st_mtime_ns):
+                        raise OSError("El destino cambió durante la restauración")
+                elif backup is not None and (destination.exists() or destination.is_symlink()):
+                    raise OSError("El destino cambió durante la restauración")
+                if backup is not None:
+                    os.replace(backup, destination)
+                elif name in published:
+                    destination.unlink()
+            except OSError:
+                recovery_errors.append(f"{name} (copia: {backup})" if backup else name)
+        if recovery_errors:
+            raise WorkflowError("No se pudo revertir la restauración: " + ", ".join(recovery_errors)) from exc
+        raise
+    else:
+        for backup in backups.values():
+            if backup is not None:
+                backup.unlink(missing_ok=True)
+
+
 def restore_outputs(store: ArtifactStore, workflow: Workflow, outputs: dict[str, str],
                     modes: dict[str, int] | None) -> bool:
     """Stage every verified object before replacing any destination."""
@@ -125,8 +172,7 @@ def restore_outputs(store: ArtifactStore, workflow: Workflow, outputs: dict[str,
         # Check paths again after copying, before publishing any staged files.
         if _restore_destinations(workflow, outputs) != destinations:
             raise WorkflowError("Los destinos cambiaron durante la restauración")
-        for name, destination in destinations.items():
-            os.replace(staged[name], destination)
+        _publish_staged(staged, destinations)
     finally:
         for temporary in staged.values():
             temporary.unlink(missing_ok=True)

@@ -225,7 +225,7 @@ python -m runledger run examples/basic/workflow.json report --restore --explain
 
 This option may overwrite modified output files. Runledger verifies artifacts before restoring them and rejects destinations containing symbolic links. If an artifact is missing or damaged, the task runs again. New results from cache-enabled tasks are stored in `.runledger/objects/`. Older records may require a run with `--no-cache` to populate the artifact store.
 
-Runledger stages all files before replacing any outputs. A staging failure leaves existing outputs untouched. A filesystem failure during the final replacements can still leave a partial restore.
+Runledger stages all files before replacing any outputs. A staging failure leaves existing outputs untouched. If a replacement fails, Runledger attempts to restore the previous files and remove newly created outputs. If recovery also fails, the error identifies any retained `.runledger-backup-*` files for manual recovery. A process or machine crash can still interrupt the operation.
 
 To list unreferenced artifacts, use `python -m runledger prune --root PROJECT_DIR`. Add `--apply` to delete them. Pruning preserves hashes referenced by the cache and history and stops if it cannot verify the records. Use `--json` for structured output.
 

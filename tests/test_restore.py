@@ -94,6 +94,52 @@ class RestoreTests(unittest.TestCase):
         for name in outputs:
             self.assertEqual((self.root / name).read_text(encoding="utf-8"), "saved " + name)
 
+    def test_replacement_failure_rolls_back_existing_and_new_outputs(self):
+        store = ArtifactStore(self.root / ".runledger")
+        outputs, modes = {}, {}
+        for name in ("new", "one", "two"):
+            source = self.root / (name + ".source")
+            source.write_text("saved " + name, encoding="utf-8")
+            outputs[name], modes[name] = digest_file(source), 0o644
+            store.put(source, outputs[name])
+        for name in ("one", "two"):
+            (self.root / name).write_text("current " + name, encoding="utf-8")
+        replace = os.replace
+        def fail_publish(source, destination):
+            if Path(source).name.startswith(".runledger-restore-") and Path(destination).name == "two":
+                raise OSError("replacement failed")
+            return replace(source, destination)
+        with patch("runledger.artifacts.os.replace", side_effect=fail_publish), self.assertRaises(OSError):
+            restore_outputs(store, self.workflow, outputs, modes)
+        self.assertFalse((self.root / "new").exists())
+        for name in ("one", "two"):
+            self.assertEqual((self.root / name).read_text(encoding="utf-8"), "current " + name)
+        self.assertEqual(list(self.root.glob(".runledger-*-*")), [])
+
+    def test_failed_rollback_preserves_backup_for_recovery(self):
+        store = ArtifactStore(self.root / ".runledger")
+        outputs, modes = {}, {}
+        for name in ("one", "two"):
+            source = self.root / (name + ".source")
+            source.write_text("saved " + name, encoding="utf-8")
+            outputs[name], modes[name] = digest_file(source), 0o644
+            store.put(source, outputs[name])
+            (self.root / name).write_text("current " + name, encoding="utf-8")
+        replace = os.replace
+        def fail_publish_and_rollback(source, destination):
+            source, destination = Path(source), Path(destination)
+            if ((source.name.startswith(".runledger-restore-") and destination.name == "two")
+                    or (source.name.startswith(".runledger-backup-") and destination.name == "one")):
+                raise OSError("replacement failed")
+            return replace(source, destination)
+        with patch("runledger.artifacts.os.replace", side_effect=fail_publish_and_rollback):
+            with self.assertRaisesRegex(WorkflowError, "No se pudo revertir"):
+                restore_outputs(store, self.workflow, outputs, modes)
+        backups = list(self.root.glob(".runledger-backup-*"))
+        self.assertEqual(len(backups), 1)
+        self.assertEqual(backups[0].read_text(encoding="utf-8"), "current one")
+        self.assertEqual((self.root / "two").read_text(encoding="utf-8"), "current two")
+
 
 if __name__ == "__main__":
     unittest.main()
