@@ -429,14 +429,15 @@ def main(argv: list[str] | None = None) -> int:
                 _json(result)
             else:
                 if args.language == "en":
-                    print("Environment ready" if result["status"] == "ready" else "Prerequisite issues found")
+                    lines = ["Environment ready" if result["status"] == "ready" else "Prerequisite issues found"]
                 else:
-                    print("Entorno preparado" if result["status"] == "ready" else "Se detectaron incidencias")
+                    lines = ["Entorno preparado" if result["status"] == "ready" else "Se detectaron incidencias"]
                 for issue in result["issues"]:
                     detail = issue.get("path", issue.get("variable"))
-                    print(f"  {issue['task']}: {issue['code']}" + (f" · {detail}" if detail else ""))
+                    lines.append(f"  {issue['task']}: {issue['code']}" + (f" · {detail}" if detail else ""))
                     if args.hints:
-                        print(f"    {issue['hint']}")
+                        lines.append(f"    {issue['hint']}")
+                write_bytes(("\n".join(lines) + "\n").encode("utf-8"))
             return 0 if result["status"] == "ready" else 1
         if args.command == "preview":
             if args.no_cache and (args.restore or args.resume):

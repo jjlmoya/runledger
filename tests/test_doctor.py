@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -85,6 +86,14 @@ class DoctorTests(unittest.TestCase):
         self.assertIn("Create the input file", text)
         with self.assertRaises(ValueError):
             inspect_prerequisites(workflow, language="fr")
+
+    def test_text_output_is_utf8_with_legacy_console_encoding(self):
+        self.workflow({"build": {"argv": [sys.executable], "inputs": ["café.txt"]}})
+        env = {**os.environ, "PYTHONIOENCODING": "cp1252"}
+        result = subprocess.run([sys.executable, "-m", "runledger", "doctor", str(self.manifest),
+                                 "--hints", "--language", "en"], env=env, capture_output=True)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("café.txt", result.stdout.decode("utf-8"))
 
 
 if __name__ == "__main__":
