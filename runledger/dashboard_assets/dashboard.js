@@ -15,6 +15,7 @@ const reasonLabels = {
 let runs = [];
 let token = "";
 let isDemo = true;
+let canAnalyze = false;
 let stateLoaded = false;
 let runningDemo = false;
 let selectedRun = null;
@@ -52,6 +53,11 @@ const fieldLabels = {
 };
 
 const translations = {
+  "Comprobar reproducibilidad": "Check reproducibility", "Comprobando reproducibilidad…": "Checking reproducibility…",
+  "Reproducibilidad": "Reproducibility", "Plan modificado": "Plan changed",
+  "Dependencia modificada": "Dependency changed", "Huella modificada": "Fingerprint changed",
+  "Datos insuficientes": "Insufficient data", "Coincide": "Matches", "Cambió": "Changed",
+  "Sin datos suficientes": "Insufficient data",
   "Línea temporal": "Task timeline", "Ver línea temporal": "View timeline",
   "Consulta el solapamiento de tareas de la ejecución seleccionada.": "Explore task overlap for the selected run.",
   "Cargando línea temporal…": "Loading timeline…", "No se pudo consultar la línea temporal.": "Timeline unavailable.",
@@ -664,6 +670,8 @@ function renderHistoryPage() {
 function renderHistory(run) {
   renderHistoryPage();
   byId("verify-button").disabled = !run || run.status === "running";
+  byId("repro-button").hidden = !canAnalyze;
+  byId("repro-button").disabled = !canAnalyze || !run || run.status === "running";
   const body = byId("history");
   body.replaceChildren();
   byId("run-count").textContent = runs.length + (runs.length === 1 ? tr(" registro") : tr(" registros"));
@@ -702,15 +710,18 @@ function resetVerification() {
   byId("verify-result").replaceChildren();
 }
 
-async function requestVerification() {
+async function requestVerification(reproducibility = false) {
   const run = currentRun();
-  if (!run || run.status === "running") return;
+  if (!run || run.status === "running" || (reproducibility && !canAnalyze)) return;
   const request = ++verifyRequest;
   const target = byId("verify-result");
-  target.replaceChildren(element("p", "log-note", tr("Comprobando entradas y salidas…")));
+  target.replaceChildren(element("p", "log-note", tr(reproducibility ? "Comprobando reproducibilidad…" : "Comprobando entradas y salidas…")));
   byId("verify-button").disabled = true;
+  byId("repro-button").disabled = true;
   try {
-    const response = await fetch("/api/verify?" + new URLSearchParams({run: run.id}).toString());
+    const query = {run: run.id};
+    if (reproducibility) query.workflow = "1";
+    const response = await fetch("/api/verify?" + new URLSearchParams(query).toString());
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || tr("No se pudo verificar la ejecución."));
     if (request !== verifyRequest) return;
@@ -719,6 +730,22 @@ async function requestVerification() {
       unverifiable: tr("Faltan datos para verificar")};
     target.replaceChildren(element("p", "compare-summary", tr(statuses[result.status] || result.status)),
       element("p", "log-note", tr("Ejecución ") + run.id.slice(0, 8)));
+    if (result.reproducibility) {
+      const check = result.reproducibility;
+      const reasons = {plan_changed: "Plan modificado", dependency_changed: "Dependencia modificada",
+        fingerprint_changed: "Huella modificada", missing_plan: "Datos insuficientes",
+        missing_recorded_result: "Datos insuficientes", snapshot_unavailable: "Datos insuficientes", incomplete_run: "Datos insuficientes"};
+      target.append(element("h3", "", tr("Reproducibilidad")));
+      if (check.reason) target.append(element("p", "log-note", tr(reasons[check.reason] || check.reason)));
+      const list = element("ul", "impact-list");
+      for (const task of check.tasks) {
+        const status = {match: "Coincide", changed: "Cambió", unverifiable: "Datos insuficientes"}[task.status] || task.status;
+        const detail = task.fields?.map((field) => tr(fieldLabels[field] || field)).join(", ") ||
+          (task.reason ? tr(reasons[task.reason] || task.reason) : "");
+        list.append(element("li", "", `${task.name} · ${tr(status)}${detail ? " · " + detail : ""}`));
+      }
+      if (check.tasks.length) target.append(list);
+    }
     const fileStatuses = {match: tr("Coincide"), changed: tr("Cambió"), missing: tr("Ausente"), added: tr("Añadida"), unreadable: tr("No se pudo leer")};
     for (const [label, files] of [[tr("Entradas"), result.inputs], [tr("Salidas"), result.files]]) {
       if (!files.length) continue;
@@ -739,7 +766,10 @@ async function requestVerification() {
   } catch (error) {
     if (request === verifyRequest) target.replaceChildren(element("p", "log-note", error.message));
   } finally {
-    if (request === verifyRequest) byId("verify-button").disabled = false;
+    if (request === verifyRequest) {
+      byId("verify-button").disabled = false;
+      byId("repro-button").disabled = !canAnalyze;
+    }
   }
 }
 
@@ -944,6 +974,7 @@ async function load(preferred = null, automatic = false) {
   runs = state.runs;
   token = state.token || "";
   isDemo = state.can_run !== false;
+  canAnalyze = Boolean(state.can_analyze);
   byId("impact-panel").hidden = !state.can_analyze;
   byId("impact-git").hidden = isDemo;
   byId("impact-base-group").hidden = isDemo;
@@ -1019,7 +1050,8 @@ byId("history-status").addEventListener("change", () => changeHistoryPage(0));
 byId("history-prev").addEventListener("click", () => changeHistoryPage(Math.max(0, historyPage.offset - historyPage.size)));
 byId("history-next").addEventListener("click", () => { if (historyPage.has_more) changeHistoryPage(historyPage.offset + historyPage.size); });
 
-byId("verify-button").addEventListener("click", requestVerification);
+byId("verify-button").addEventListener("click", () => requestVerification());
+byId("repro-button").addEventListener("click", () => requestVerification(true));
 byId("timeline-button").addEventListener("click", requestTimeline);
 byId("impact-form").addEventListener("submit", (event) => {
   event.preventDefault();

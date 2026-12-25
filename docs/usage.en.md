@@ -46,6 +46,8 @@ Enable **Auto-refresh** to check history and the selected running task's output 
 
 Select a run and choose **Verify files** to compare its recorded inputs and outputs with the current files. The dashboard identifies changed, missing and unreadable files. Verification is read-only and can take time for large files.
 
+When a workflow is configured, choose **Check reproducibility** to also compare the selected run against the current workflow and environment. The panel lists changed tasks and affected fields. It never executes project commands during this check.
+
 Select a task to inspect its standard output and standard error. The dashboard displays the last 64 KB of each stream when a log exceeds that size. Cached tasks do not produce new logs. Output may contain sensitive data, so review it before sharing.
 
 Under **Compare runs**, choose an earlier and a later run. The dashboard shows changed tasks, their statuses and affected paths. Command and environment values are excluded from the comparison.

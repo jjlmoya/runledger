@@ -40,6 +40,37 @@ function fixture() {
   return {context, document, element, timers, calls, evaluate, respond, listeners, storage};
 }
 
+test("reproducibility checks use the configured workflow and discard stale responses", async () => {
+  const f = fixture();
+  class Element {
+    constructor() {this.children = []; this.textContent = "";}
+    append(...items) {this.children.push(...items);}
+    replaceChildren(...items) {this.children = items;}
+  }
+  f.document.createElement = () => new Element();
+  const target = new Element();
+  f.element("verify-result").append = (...items) => target.append(...items);
+  f.element("verify-result").replaceChildren = (...items) => target.replaceChildren(...items);
+  f.evaluate('runs = [{id: "first", status: "succeeded"}]; selectedRun = "first"; canAnalyze = true;');
+  let resolve, url;
+  f.context.fetch = (path) => {url = path; return new Promise((done) => {resolve = done;});};
+  const pending = f.evaluate("requestVerification(true)");
+  assert.match(url, /workflow=1/);
+  f.evaluate("verifyRequest++");
+  resolve({ok: true, json: async () => ({status: "verified", inputs: [], files: [], unavailable_inputs: []})});
+  await pending;
+  assert.equal(target.children.length, 1);
+  f.context.fetch = async () => ({ok: true, json: async () => ({status: "changed", inputs: [], files: [],
+    unavailable_inputs: [], reproducibility: {status: "changed", tasks: [{name: "build", status: "changed",
+      reason: "fingerprint_changed", fields: ["argv"]}]}})});
+  await f.evaluate("requestVerification(true)");
+  assert.equal(target.children[2].textContent, "Reproducibility");
+  assert.match(target.children[3].children[0].textContent, /build · Changed · command/);
+  f.evaluate("canAnalyze = false");
+  f.context.fetch = () => {throw Error("must not fetch");};
+  await f.evaluate("requestVerification(true)");
+});
+
 test("timeline draws scaled intervals and ignores responses for a previous selection", async () => {
   const f = fixture();
   class Element {

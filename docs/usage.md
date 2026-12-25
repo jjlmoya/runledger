@@ -48,6 +48,8 @@ Activa **Actualizar automáticamente** para consultar el historial y la salida d
 
 Selecciona una ejecución en el historial y pulsa **Verificar archivos** para comparar sus entradas y salidas con los archivos actuales. El panel indica cuáles cambiaron, faltan o no pudieron leerse. La comprobación es de solo lectura y puede tardar según el tamaño de los archivos.
 
+Si hay un flujo configurado, pulsa **Comprobar reproducibilidad** para comparar también la ejecución con el flujo y el entorno actuales. El panel muestra las tareas y los campos afectados. Esta comprobación no ejecuta comandos del proyecto.
+
 Al seleccionar una tarea puedes consultar su salida estándar y de error desde el panel. Para mantener la respuesta ligera, si un registro supera 64 KB se muestran sus últimos 64 KB. Las tareas reutilizadas desde caché no generan registros nuevos. La salida puede contener datos sensibles; revísala antes de compartirla.
 
 En Comparar ejecuciones, elige una ejecución anterior y otra posterior. El panel muestra las tareas que cambiaron, sus estados y las rutas afectadas. Los valores del entorno y los comandos quedan fuera de la comparación.

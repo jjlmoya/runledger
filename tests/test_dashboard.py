@@ -190,6 +190,32 @@ class DashboardTests(unittest.TestCase):
             with self.subTest(path=invalid):
                 self.assertEqual(self.request("GET", invalid)[0], 400)
 
+    def test_reproducibility_endpoint_uses_configured_workflow_without_running(self):
+        run = self.state()["runs"][0]
+        route = "/api/verify?" + urlencode({"run": run["id"], "workflow": "1"})
+        status, body = self.request("GET", route)
+        self.assertEqual(status, 200)
+        result = json.loads(body)
+        self.assertEqual(result["reproducibility"]["status"], "verified")
+        self.assertNotIn(str(self.workflow.root), body.decode())
+        self.assertNotIn("argv", body.decode())
+        manifest = self.workflow.root / "workflow.json"
+        original = manifest.read_bytes()
+        try:
+            config = json.loads(original)
+            config["tasks"]["read_data"]["argv"] = ["never-execute"]
+            manifest.write_text(json.dumps(config), encoding="utf-8")
+            status, body = self.request("GET", route)
+            self.assertEqual(status, 200)
+            check = json.loads(body)["reproducibility"]
+            self.assertEqual(check["status"], "changed")
+            self.assertIn("argv", check["tasks"][0]["fields"])
+            self.assertEqual(check["tasks"][-1]["reason"], "dependency_changed")
+        finally:
+            manifest.write_bytes(original)
+        for suffix in ("&workflow=0", "&workflow=1&workflow=1", "&workflow=/tmp/file"):
+            self.assertEqual(self.request("GET", "/api/verify?run=" + run["id"] + suffix)[0], 400)
+
     def test_logs_endpoint_returns_bounded_streams_without_local_paths(self):
         run = next(run for run in self.state()["runs"] if run["tasks"][0]["status"] == "succeeded")
         log_path = self.workflow.root / ".runledger" / "runs" / run["id"] / "read_data.stdout"

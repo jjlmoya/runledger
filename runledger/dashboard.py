@@ -289,10 +289,14 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return
         if route.path == "/api/verify":
             try:
-                query = parse_qs(route.query, keep_blank_values=True, strict_parsing=True, max_num_fields=1)
-                if set(query) != {"run"} or len(query["run"]) != 1 or len(query["run"][0]) != 32:
+                query = parse_qs(route.query, keep_blank_values=True, strict_parsing=True, max_num_fields=2)
+                if ("run" not in query or set(query) - {"run", "workflow"}
+                        or any(len(values) != 1 for values in query.values())
+                        or not re.fullmatch(r"[0-9a-f]{32}", query["run"][0])
+                        or ("workflow" in query and (query["workflow"] != ["1"] or self.server.workflow_path is None))):
                     raise ValueError
-                result = verify_run(query["run"][0], self.server.root, inputs=True)
+                result = verify_run(query["run"][0], self.server.root, inputs=True,
+                                    workflow_file=self.server.workflow_path if "workflow" in query else None)
             except (ValueError, WorkflowError):
                 self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Ejecución o solicitud no válida"})
                 return
