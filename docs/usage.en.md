@@ -157,6 +157,8 @@ Pin the action to a full commit SHA for reproducible builds. The action accepts 
 
 Set `base` to a Git revision to run tasks affected by changes since that revision. Ensure the checkout contains the revision, for example with `fetch-depth: 0`. If no declared tasks are affected, the step succeeds with `status=no_tasks` and an empty `run-id`. Only declared inputs, outputs and the workflow file participate in change detection. Use a full run when other files can affect the workflow.
 
+Set `review-workflow: 'true'` with `base` and `summary: 'true'` to add a definition comparison to the job summary. The workflow file must exist at the base revision. The comparison omits command arguments and environment values.
+
 Set `show-logs: 'true'` to print the tails of failed tasks' saved output in the job log. Each stream is limited to 16 KiB and the combined output to 64 KiB. Logs may contain secrets. Enable this option only when the job log is an appropriate place for that output.
 
 Set `bundle-path` to a new ZIP file in an existing directory to export portable evidence after a run, including failed runs. The `bundle-path` output contains the absolute path when export succeeds. The bundle excludes console logs. Use an artifact upload step with `if: always() && steps.ledger.outputs.bundle-path != ''` to retain it after the job. A skipped run produces no bundle. Existing files are never overwritten.

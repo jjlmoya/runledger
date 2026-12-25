@@ -34,6 +34,7 @@ jobs:
           workflow: examples/basic/workflow.json
           targets: report
           base: HEAD
+          review-workflow: 'true'
       - name: Check skipped action outputs
         env:
           RUN_ID: ${{ steps.unchanged.outputs.run-id }}

@@ -30,6 +30,7 @@ class GitHubActionTests(unittest.TestCase):
             "RUNLEDGER_ACTION_SUMMARY": "true", "GITHUB_OUTPUT": str(self.output),
             "RUNLEDGER_ACTION_SHOW_LOGS": "false",
             "RUNLEDGER_ACTION_BUNDLE_PATH": "",
+            "RUNLEDGER_ACTION_REVIEW_WORKFLOW": "false",
             "GITHUB_STEP_SUMMARY": str(self.summary), "PYTHONIOENCODING": "utf-8",
         })
         env.update(overrides)
@@ -96,18 +97,31 @@ class GitHubActionTests(unittest.TestCase):
         git("init")
         git("add", "flow.json", "source.txt")
         git("-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-m", "baseline")
-        skipped = self.action(RUNLEDGER_ACTION_BASE="HEAD")
+        skipped = self.action(RUNLEDGER_ACTION_BASE="HEAD", RUNLEDGER_ACTION_REVIEW_WORKFLOW="true")
         self.assertEqual(skipped.returncode, 0, skipped.stderr)
         self.assertIn("status=no_tasks", self.output.read_text())
         self.assertIn("run-id=\n", self.output.read_text())
         self.assertIn("workflow skipped", self.summary.read_text())
+        self.assertIn("Runledger workflow definition comparison", self.summary.read_text())
         self.assertFalse((self.root / ".runledger").exists())
         source.write_text("second")
-        run = self.action(RUNLEDGER_ACTION_BASE="HEAD")
+        workflow["tasks"]["build"]["env"]["TOKEN"] = "private-after"
+        self.workflow.write_text(json.dumps(workflow))
+        run = self.action(RUNLEDGER_ACTION_BASE="HEAD", RUNLEDGER_ACTION_REVIEW_WORKFLOW="true")
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertIn("status=succeeded", self.output.read_text())
+        self.assertIn("| build | changed | env |", self.summary.read_text())
+        self.assertNotIn("private-after", self.summary.read_text())
         invalid = self.action(RUNLEDGER_ACTION_BASE="--invalid-revision")
         self.assertEqual(invalid.returncode, 2)
+
+    def test_workflow_review_requires_base_and_summary(self):
+        for options in ({"RUNLEDGER_ACTION_REVIEW_WORKFLOW": "true"},
+                        {"RUNLEDGER_ACTION_REVIEW_WORKFLOW": "true", "RUNLEDGER_ACTION_BASE": "HEAD",
+                         "RUNLEDGER_ACTION_SUMMARY": "false"}):
+            result = self.action(**options)
+            self.assertEqual(result.returncode, 2)
+            self.assertFalse((self.root / ".runledger").exists())
 
     def test_failed_logs_are_opt_in_bounded_and_disable_workflow_commands(self):
         script = ("import sys; print('x' * 20000, flush=True); "

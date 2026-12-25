@@ -13,8 +13,9 @@ from pathlib import Path
 
 from .bundle import export_bundle
 from .logs import task_log_paths
-from .model import WorkflowError
-from .report import render_report
+from .model import WorkflowError, load_workflow
+from .report import render_report, render_workflow_diff
+from .workflow_diff import compare_workflows, workflow_from_git
 
 _STREAM_LIMIT = 16 * 1024
 _TOTAL_LIMIT = 64 * 1024
@@ -79,6 +80,14 @@ def main() -> int:
         no_cache, restore = _boolean("NO_CACHE"), _boolean("RESTORE")
         keep_going, summary = _boolean("KEEP_GOING"), _boolean("SUMMARY", "true")
         show_logs = _boolean("SHOW_LOGS")
+        review_workflow = _boolean("REVIEW_WORKFLOW")
+        base = os.environ.get("RUNLEDGER_ACTION_BASE", "")
+        if review_workflow and (not base or not summary):
+            raise ValueError("review-workflow requires base and summary")
+        review = ""
+        if review_workflow:
+            comparison = compare_workflows(workflow_from_git(path, base), load_workflow(path))
+            review = "\n" + render_workflow_diff(comparison, language="en")
         bundle_path = os.environ.get("RUNLEDGER_ACTION_BUNDLE_PATH", "")
         if bundle_path:
             bundle_path = str(Path(bundle_path).absolute())
@@ -91,7 +100,6 @@ def main() -> int:
             raise ValueError("no-cache and restore cannot be combined")
         args = [sys.executable, *(["-I"] if sys.flags.isolated else []),
                 "-m", "runledger", "run", str(path), *targets, "--json", "--jobs", str(jobs)]
-        base = os.environ.get("RUNLEDGER_ACTION_BASE", "")
         if base:
             args.append("--base=" + base)
         if no_cache:
@@ -117,6 +125,7 @@ def main() -> int:
             if summary and summary_path:
                 with open(summary_path, "a", encoding="utf-8") as stream:
                     stream.write("# Runledger workflow skipped\n\nNo tasks were affected by the selected changes.\n")
+                    stream.write(review)
             return 0
         if not isinstance(run_id, str) or not re.fullmatch(r"[0-9a-f]{32}", run_id):
             print("Runledger did not return a valid run ID.", file=sys.stderr)
@@ -139,6 +148,7 @@ def main() -> int:
         if summary and summary_path:
             with open(summary_path, "a", encoding="utf-8") as stream:
                 stream.write(render_report(run_id, path.parent, language="en"))
+                stream.write(review)
         if bundle_path:
             export_bundle(run_id, bundle_path, path.parent, language="en")
             if output:
