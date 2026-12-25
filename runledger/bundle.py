@@ -250,9 +250,9 @@ def verify_bundle(source: str | Path, *, expected_sha256: str | None = None) -> 
     return verification
 
 
-def inspect_bundle(source: str | Path) -> dict[str, Any]:
+def inspect_bundle(source: str | Path, *, expected_sha256: str | None = None) -> dict[str, Any]:
     """Return the recorded summary only after validating the archive."""
-    verification, summary, _ = _read_verified_bundle(source)
+    verification, summary, _ = _read_verified_bundle(source, expected_sha256)
     return {**verification, "summary": summary}
 
 

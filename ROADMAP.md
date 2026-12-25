@@ -57,6 +57,7 @@ Las prioridades pueden cambiar cuando las pruebas o el uso del ejemplo revelen u
 - [x] Seleccionar tareas afectadas desde la acción de GitHub mediante una referencia Git.
 - [x] Resumir distribuciones históricas de duración sin mezclar condiciones de caché distintas.
 - [x] Comparar definiciones de flujo y mostrar el impacto de cambios en ambas versiones.
+- [x] Comprobar huellas SHA-256 de confianza al inspeccionar y comparar paquetes portátiles.
 
 ## Criterios
 

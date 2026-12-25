@@ -383,6 +383,15 @@ Export prints the ZIP's SHA-256 digest and includes it in `--json` output. Share
 
 `bundle inspect` verifies the package and shows its status and tasks. With `--json`, it also returns output fingerprints and summary metadata. It never displays console output. `bundle diff` compares two verified packages and accepts `--json` or `--markdown`. It compares statuses, fingerprints and recorded outputs. Detailed provenance and workflow configuration are excluded from bundles, so some differences are reported as unknown.
 
+Both commands can check trusted archive digests before showing results.
+
+```sh
+runledger bundle inspect run.zip --sha256 DIGEST --json
+runledger bundle diff before.zip after.zip --before-sha256 BEFORE_DIGEST --after-sha256 AFTER_DIGEST --markdown
+```
+
+Each digest is optional. A mismatch or malformed digest returns exit code 1. Obtain the expected values through a trusted channel.
+
 Verification works without the project and without extracting the ZIP. It checks hashes, structure and journal consistency. Packages allow up to 16 MiB per file and 64 MiB in total. The destination must be a new file. Hashes detect accidental changes and do not establish who created the package.
 
 ## Cancel a running workflow

@@ -88,12 +88,13 @@ def compare_runs(before_id: str, after_id: str, root: str | Path = ".") -> dict[
     }
 
 
-def compare_bundles(before_path: str | Path, after_path: str | Path) -> dict[str, Any]:
+def compare_bundles(before_path: str | Path, after_path: str | Path, *,
+                    before_sha256: str | None = None, after_sha256: str | None = None) -> dict[str, Any]:
     """Compare verified portable summaries without a local run ledger."""
     from .bundle import inspect_bundle
 
-    before = inspect_bundle(before_path)["summary"]
-    after = inspect_bundle(after_path)["summary"]
+    before = inspect_bundle(before_path, expected_sha256=before_sha256)["summary"]
+    after = inspect_bundle(after_path, expected_sha256=after_sha256)["summary"]
     left, right = _tasks(before), _tasks(after)
     tasks = []
     for name in sorted(left.keys() | right.keys()):

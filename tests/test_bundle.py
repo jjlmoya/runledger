@@ -11,6 +11,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from runledger.bundle import export_bundle, inspect_bundle, unpack_bundle, verify_bundle
+from runledger.compare import compare_bundles
 from runledger.engine import run_workflow
 from runledger.model import WorkflowError, load_workflow
 
@@ -242,6 +243,38 @@ class BundleTests(unittest.TestCase):
         self.assertEqual(cli.returncode, 1)
         self.assertEqual(json.loads(cli.stdout)["status"], "invalid")
         self.assertEqual(cli.stderr, b"")
+
+    def test_inspection_and_comparison_check_trusted_archive_digests(self):
+        original, changed = self.root / "original.zip", self.root / "changed.zip"
+        exported = export_bundle(self.record["id"], original, self.root)
+        digest = exported["sha256"]
+        self.rewrite(original, changed, {"report.md": b"edited report\n"}, update_manifest=True)
+        self.assertEqual(inspect_bundle(original, expected_sha256=digest)["status"], "verified")
+        self.assertEqual(inspect_bundle(changed)["status"], "verified")
+        compare_bundles(original, original, before_sha256=digest, after_sha256=digest)
+        with self.assertRaises(WorkflowError):
+            inspect_bundle(changed, expected_sha256=digest)
+        for before, after in ((changed, original), (original, changed)):
+            with self.subTest(before=before), self.assertRaises(WorkflowError):
+                compare_bundles(before, after, before_sha256=digest, after_sha256=digest)
+        cases = [
+            (["inspect", str(original), "--sha256", digest], 0),
+            (["inspect", str(changed), "--sha256", digest], 1),
+            (["diff", str(original), str(original), "--before-sha256", digest, "--after-sha256", digest], 0),
+            (["diff", str(changed), str(original), "--before-sha256", digest], 1),
+            (["diff", str(original), str(changed), "--after-sha256", digest], 1),
+            (["diff", str(original), str(original), "--after-sha256", "invalid"], 1),
+        ]
+        for args, code in cases:
+            with self.subTest(args=args):
+                result = subprocess.run([sys.executable, "-m", "runledger", "bundle", *args, "--json"],
+                                        capture_output=True, timeout=10)
+                self.assertEqual(result.returncode, code, result.stderr)
+                self.assertEqual(result.stderr, b"")
+                if code:
+                    self.assertEqual(json.loads(result.stdout)["status"], "invalid")
+                else:
+                    self.assertIsInstance(json.loads(result.stdout), dict)
 
     def test_rejects_unsafe_duplicate_and_symlink_members(self):
         original, changed = self.root / "original.zip", self.root / "changed.zip"

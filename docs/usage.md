@@ -357,6 +357,15 @@ La exportación muestra la huella SHA-256 del ZIP y la incluye en la salida `--j
 
 `bundle inspect` verifica el paquete y muestra el estado y las tareas. Con `--json` devuelve también las huellas de salida y los metadatos del resumen. Nunca muestra la salida de consola. `bundle diff` compara dos paquetes verificados y admite `--json` o `--markdown`. Compara estados, huellas y salidas registradas. La procedencia detallada y la configuración del flujo no se incluyen en los paquetes, por lo que algunas diferencias se indican como desconocidas.
 
+Ambos comandos pueden comprobar huellas obtenidas por un canal de confianza antes de mostrar resultados.
+
+```sh
+runledger bundle inspect ejecucion.zip --sha256 HUELLA --json
+runledger bundle diff antes.zip despues.zip --before-sha256 HUELLA_ANTES --after-sha256 HUELLA_DESPUES --markdown
+```
+
+Cada huella es opcional. Una huella incorrecta o mal formada devuelve el código de salida 1.
+
 La verificación funciona sin el proyecto y sin extraer el ZIP. Comprueba las huellas, la estructura y la coherencia del historial. Los paquetes admiten hasta 16 MiB por archivo y 64 MiB en total. El destino debe ser un archivo nuevo. Las huellas detectan cambios accidentales y no acreditan quién creó el paquete.
 
 ## Cancelar una ejecución activa

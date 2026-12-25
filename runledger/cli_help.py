@@ -19,6 +19,8 @@ _ENGLISH = {
     "Ejecución de referencia": "Baseline run ID or unique prefix",
     "Repetir una tarea aunque tenga caché; se puede repetir": "Run a task even if cached; repeat as needed",
     "Comprobar la huella SHA-256 esperada del paquete": "Check the expected SHA-256 digest of the package",
+    "Comprobar la huella SHA-256 del paquete anterior": "Check the SHA-256 digest of the earlier package",
+    "Comprobar la huella SHA-256 del paquete posterior": "Check the SHA-256 digest of the later package",
     "Ejecuta y registra flujos locales.": "Run and record local workflows.",
     "Crear un flujo de ejemplo sin sobrescribir archivos": "Create a starter workflow without overwriting files",
     "Directorio del proyecto": "Project directory",

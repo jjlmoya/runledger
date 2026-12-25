@@ -65,6 +65,7 @@ def _parser() -> argparse.ArgumentParser:
     verify.add_argument("--json", action="store_true")
     inspect = bundles.add_parser("inspect", help=help_text("Consultar el resumen de un paquete verificado"))
     inspect.add_argument("source", help=help_text("Archivo ZIP"))
+    inspect.add_argument("--sha256", help=help_text("Comprobar la huella SHA-256 esperada del paquete"))
     inspect.add_argument("--json", action="store_true")
     unpack = bundles.add_parser("unpack", help=help_text("Extraer artefactos verificados en un directorio nuevo"))
     unpack.add_argument("source", help=help_text("Archivo ZIP"))
@@ -75,6 +76,8 @@ def _parser() -> argparse.ArgumentParser:
     compare = bundles.add_parser("diff", help=help_text("Comparar dos paquetes verificados"))
     compare.add_argument("before", help=help_text("Paquete anterior"))
     compare.add_argument("after", help=help_text("Paquete posterior"))
+    compare.add_argument("--before-sha256", help=help_text("Comprobar la huella SHA-256 del paquete anterior"))
+    compare.add_argument("--after-sha256", help=help_text("Comprobar la huella SHA-256 del paquete posterior"))
     formats = compare.add_mutually_exclusive_group()
     formats.add_argument("--json", action="store_true")
     formats.add_argument("--markdown", action="store_true")
@@ -278,7 +281,8 @@ def main(argv: list[str] | None = None) -> int:
                 return 0
             if args.bundle_command == "diff":
                 try:
-                    result = compare_bundles(args.before, args.after)
+                    result = compare_bundles(args.before, args.after, before_sha256=args.before_sha256,
+                                             after_sha256=args.after_sha256)
                 except WorkflowError as exc:
                     if args.json:
                         _json({"status": "invalid", "error": str(exc)})
@@ -295,7 +299,7 @@ def main(argv: list[str] | None = None) -> int:
                         print(f"  {task['name']}: {task['change']} ({', '.join(task['fields'])})")
                 return 0
             try:
-                result = (inspect_bundle(args.source) if args.bundle_command == "inspect"
+                result = (inspect_bundle(args.source, expected_sha256=args.sha256) if args.bundle_command == "inspect"
                           else verify_bundle(args.source, expected_sha256=args.sha256))
             except WorkflowError as exc:
                 if args.json:
