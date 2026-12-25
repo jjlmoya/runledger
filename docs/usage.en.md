@@ -80,6 +80,15 @@ python -m runledger plan examples/basic/workflow.json report --schedule --jobs 2
 
 Each wave respects dependencies, the worker limit and exclusive resources. The plan assumes each wave finishes before the next starts. During execution, a task may start earlier as soon as its dependencies and resources are available. The plan does not estimate durations or cache decisions.
 
+To estimate elapsed time with a worker count using a previous run, use
+
+```sh
+python -m runledger run examples/basic/workflow.json report --no-cache
+python -m runledger plan examples/basic/workflow.json report --estimate-from RUN_ID --jobs 2 --json
+```
+
+The estimate simulates dependency and resource constraints using recorded task durations. Selected tasks must have run fresh in the baseline. Changed workflow definitions, missing tasks and cached results make the estimate unavailable. The command exits with 1 when no estimate is available. Machine load, input changes and external services can affect actual durations.
+
 To export the selected tasks and their dependencies as Graphviz DOT, run
 
 ```sh

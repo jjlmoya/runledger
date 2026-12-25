@@ -36,7 +36,7 @@ from .recovery import recover_run
 from .retention import prune_runs
 from .resume import load_candidates
 from .scaffold import initialize_project
-from .schedule import plan_schedule
+from .schedule import estimate_schedule, plan_schedule
 from .stats import run_stats
 from .timing import run_timing
 from .timeline import render_timeline, run_timeline
@@ -108,6 +108,7 @@ def _parser() -> argparse.ArgumentParser:
         if command == "plan":
             output.add_argument("--dot", action="store_true", help=help_text("Exportar el grafo en formato Graphviz DOT"))
             sub.add_argument("--schedule", action="store_true", help=help_text("Agrupar tareas en rondas paralelas compatibles"))
+            sub.add_argument("--estimate-from", help=help_text("Estimar tiempos desde una ejecución anterior"))
             sub.add_argument("--jobs", type=int, help=help_text("Máximo de tareas por ronda"))
         if command == "run":
             output.add_argument("--events", action="store_true", help=help_text("Emitir eventos JSON por línea en tiempo real"))
@@ -574,10 +575,24 @@ def main(argv: list[str] | None = None) -> int:
             workflow = load_workflow(args.workflow)
             if args.command == "plan":
                 if args.dot:
-                    if args.schedule or args.jobs is not None:
-                        raise WorkflowError("No se puede combinar --dot con --schedule o --jobs")
+                    if args.schedule or args.estimate_from is not None or args.jobs is not None:
+                        raise WorkflowError("No se puede combinar --dot con --schedule, --estimate-from o --jobs")
                     write_bytes(render_dot(workflow, args.targets).encode("utf-8"))
                     return 0
+                if args.estimate_from is not None:
+                    if args.schedule:
+                        raise WorkflowError("No se puede combinar --estimate-from con --schedule")
+                    estimate = estimate_schedule(workflow, show_run(args.estimate_from, workflow.root), args.targets,
+                                                 jobs=1 if args.jobs is None else args.jobs)
+                    if args.json:
+                        _json(estimate)
+                    elif estimate["status"] == "estimated":
+                        print(f"Tiempo estimado: {estimate['estimated_seconds']} s")
+                        for task in estimate["tasks"]:
+                            print(f"  {task['name']}: {task['start_seconds']}–{task['finish_seconds']} s")
+                    else:
+                        print(f"Estimación no disponible: {estimate['reason']}")
+                    return 0 if estimate["status"] == "estimated" else 1
                 if args.schedule:
                     schedule = plan_schedule(workflow, args.targets, jobs=1 if args.jobs is None else args.jobs)
                     if args.json:
@@ -588,7 +603,7 @@ def main(argv: list[str] | None = None) -> int:
                             print(f"Ronda {index}: {', '.join(wave['tasks'])} | Recursos: {resources}")
                     return 0
                 if args.jobs is not None:
-                    raise WorkflowError("Usa --jobs junto con --schedule para planificar rondas")
+                    raise WorkflowError("Usa --jobs junto con --schedule o --estimate-from")
                 order = workflow.plan(args.targets)
                 if args.json:
                     _json(order)

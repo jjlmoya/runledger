@@ -7,7 +7,8 @@ import unittest
 from pathlib import Path
 
 from runledger.model import WorkflowError, load_workflow
-from runledger.schedule import plan_schedule
+from runledger.schedule import estimate_schedule, plan_schedule
+from runledger.engine import run_workflow
 
 
 class ScheduleTests(unittest.TestCase):
@@ -70,6 +71,48 @@ class ScheduleTests(unittest.TestCase):
                 plan_schedule(self.workflow, jobs=jobs)
         with self.assertRaises(WorkflowError):
             plan_schedule(self.workflow, ["missing"])
+
+    def test_estimate_simulates_worker_and_resource_contention(self):
+        order = self.workflow.plan()
+        durations = {"a": 5, "b": 2, "c": 3, "finish": 4}
+        record = {"id": "baseline", "status": "succeeded", "workflow": {
+            "file": self.workflow.source_name, "sha256": self.workflow.source_sha256},
+            "planned_tasks": order, "task_dependencies": {
+                name: list(self.workflow.tasks[name].depends_on) for name in order},
+            "tasks": [{"name": name, "status": "succeeded", "elapsed_seconds": durations[name]} for name in order]}
+        estimate = estimate_schedule(self.workflow, record, jobs=2)
+        self.assertEqual(estimate["estimated_seconds"], 9)
+        self.assertEqual(estimate["tasks"], [
+            {"name": "a", "start_seconds": 0, "finish_seconds": 5},
+            {"name": "c", "start_seconds": 0, "finish_seconds": 3},
+            {"name": "b", "start_seconds": 5, "finish_seconds": 7},
+            {"name": "finish", "start_seconds": 5, "finish_seconds": 9},
+        ])
+        self.assertEqual(estimate_schedule(self.workflow, record, jobs=1)["estimated_seconds"], 14)
+        record["tasks"][1]["status"] = "cached"
+        self.assertEqual(estimate_schedule(self.workflow, record, ["finish"], jobs=2)["estimated_seconds"], 9)
+        record["tasks"][1]["status"] = "succeeded"
+        record["task_dependencies"]["c"] = ["a"]
+        self.assertEqual(estimate_schedule(self.workflow, record)["reason"], "different_dependencies")
+        record["task_dependencies"]["c"] = []
+        record["tasks"][0]["status"] = "cached"
+        self.assertEqual(estimate_schedule(self.workflow, record)["reason"], "missing_fresh_tasks")
+        record["workflow"]["sha256"] = "0" * 64
+        self.assertEqual(estimate_schedule(self.workflow, record)["reason"], "different_workflow")
+        with self.assertRaises(WorkflowError):
+            estimate_schedule(self.workflow, record, jobs=0)
+
+    def test_estimate_cli_uses_saved_run_without_executing(self):
+        self.manifest.write_text(json.dumps({"tasks": {"a": {"argv": [sys.executable, "-c", "pass"]}}}))
+        workflow = load_workflow(self.manifest)
+        record = run_workflow(workflow, use_cache=False)
+        cli = subprocess.run([sys.executable, "-m", "runledger", "plan", str(self.manifest),
+                              "--estimate-from", record["id"], "--jobs", "2", "--json"], capture_output=True)
+        self.assertEqual(cli.returncode, 0, cli.stderr)
+        self.assertEqual(json.loads(cli.stdout), estimate_schedule(workflow, record, jobs=2))
+        conflict = subprocess.run([sys.executable, "-m", "runledger", "plan", str(self.manifest),
+                                   "--estimate-from", record["id"], "--schedule"], capture_output=True)
+        self.assertEqual(conflict.returncode, 2)
 
     def test_cli_schedule_and_existing_plan(self):
         def cli(*args):

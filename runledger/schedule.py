@@ -6,6 +6,7 @@ import heapq
 from typing import Any
 
 from .model import Workflow, WorkflowError
+from .timing import analyze_timing
 
 
 def plan_schedule(workflow: Workflow, targets: list[str] | None = None, *, jobs: int = 1) -> dict[str, Any]:
@@ -44,3 +45,52 @@ def plan_schedule(workflow: Workflow, targets: list[str] | None = None, *, jobs:
                 if not remaining[dependent]:
                     heapq.heappush(ready, position[dependent])
     return {"jobs": jobs, "task_count": len(order), "waves": waves}
+
+
+def estimate_schedule(workflow: Workflow, record: dict[str, Any], targets: list[str] | None = None,
+                      *, jobs: int = 1) -> dict[str, Any]:
+    """Simulate the worker pool using fresh task durations from a matching run."""
+    if type(jobs) is not int or jobs < 1:
+        raise WorkflowError("jobs debe ser un entero positivo")
+    order = workflow.plan(targets)
+    result: dict[str, Any] = {"baseline_id": record["id"], "jobs": jobs, "status": "unavailable",
+                              "estimated_seconds": None, "tasks": []}
+    source = record.get("workflow")
+    if (not workflow.source_sha256 or not isinstance(source, dict)
+            or source.get("sha256") != workflow.source_sha256 or source.get("file") != workflow.source_name):
+        return {**result, "reason": "different_workflow"}
+    if record.get("status") != "succeeded":
+        return {**result, "reason": "incomplete_measurements"}
+    timing = analyze_timing(record)
+    if not timing["complete"]:
+        return {**result, "reason": "incomplete_measurements"}
+    measured = {task["name"]: task for task in timing["tasks"]}
+    if any(name not in measured or measured[name]["status"] != "succeeded" for name in order):
+        return {**result, "reason": "missing_fresh_tasks"}
+    if any(set(measured[name]["depends_on"]) != set(workflow.tasks[name].depends_on) for name in order):
+        return {**result, "reason": "different_dependencies"}
+
+    pending, done, held = set(order), set(), set()
+    running: list[tuple[float, int, str]] = []
+    rows = []
+    now = 0.0
+    while pending or running:
+        for index, name in enumerate(order):
+            if len(running) >= jobs:
+                break
+            task = workflow.tasks[name]
+            if name not in pending or not set(task.depends_on) <= done or held.intersection(task.resources):
+                continue
+            pending.remove(name)
+            held.update(task.resources)
+            end = now + measured[name]["seconds"]
+            heapq.heappush(running, (end, index, name))
+            rows.append({"name": name, "start_seconds": round(now, 6), "finish_seconds": round(end, 6)})
+        if not running:
+            raise WorkflowError("No se pudo completar la planificación")
+        now = running[0][0]
+        while running and running[0][0] == now:
+            _, _, name = heapq.heappop(running)
+            held.difference_update(workflow.tasks[name].resources)
+            done.add(name)
+    return {**result, "status": "estimated", "reason": None, "estimated_seconds": round(now, 6), "tasks": rows}

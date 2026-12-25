@@ -82,6 +82,15 @@ python -m runledger plan examples/basic/workflow.json report --schedule --jobs 2
 
 Cada ronda respeta las dependencias, el límite de tareas simultáneas y los recursos exclusivos. La planificación agrupa tareas suponiendo que cada ronda termina antes de la siguiente. La ejecución real puede iniciar una tarea antes si sus dependencias y recursos ya están disponibles. El plan no estima duraciones ni decisiones de caché.
 
+Para estimar la duración con un número de trabajadores a partir de una ejecución anterior, usa
+
+```sh
+python -m runledger run examples/basic/workflow.json report --no-cache
+python -m runledger plan examples/basic/workflow.json report --estimate-from RUN_ID --jobs 2 --json
+```
+
+La estimación respeta las dependencias y los recursos y usa las duraciones registradas. Las tareas seleccionadas deben haberse ejecutado sin caché en la referencia. Si cambia el flujo o faltan mediciones, el comando termina con código 1. La carga del equipo y los servicios externos pueden afectar a la duración real.
+
 Para exportar las tareas seleccionadas y sus dependencias en formato Graphviz DOT, ejecuta
 
 ```sh

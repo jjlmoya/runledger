@@ -93,6 +93,7 @@ _ENGLISH = {
     "Exportar el grafo en formato Graphviz DOT": "Export the graph in Graphviz DOT format",
     "Agrupar tareas en rondas paralelas compatibles": "Group tasks into compatible parallel waves",
     "Máximo de tareas por ronda": "Maximum tasks per wave",
+    "Estimar tiempos desde una ejecución anterior": "Estimate durations from a previous run",
     "Emitir eventos JSON por línea en tiempo real": "Stream one JSON event per line in real time",
     "Ejecutar también las tareas en caché": "Run tasks even when cached",
     "Restaurar salidas desde el almacén local": "Restore outputs from the local artifact store",
