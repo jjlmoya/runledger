@@ -31,6 +31,9 @@ inputs:
   show-logs:
     description: Print bounded logs for failed tasks, which may contain secrets
     default: 'false'
+  annotations:
+    description: Annotate failed tasks in the GitHub Actions interface
+    default: 'true'
   bundle-path:
     description: Optional new ZIP path for a portable evidence bundle without console logs
     default: ''
@@ -92,6 +95,7 @@ runs:
         RUNLEDGER_ACTION_KEEP_GOING: ${{ inputs.keep-going }}
         RUNLEDGER_ACTION_SUMMARY: ${{ inputs.summary }}
         RUNLEDGER_ACTION_SHOW_LOGS: ${{ inputs.show-logs }}
+        RUNLEDGER_ACTION_ANNOTATIONS: ${{ inputs.annotations }}
         RUNLEDGER_ACTION_BUNDLE_PATH: ${{ inputs.bundle-path }}
         RUNLEDGER_ACTION_BUNDLE_INCLUDE_ARTIFACTS: ${{ inputs.bundle-include-artifacts }}
         RUNLEDGER_ACTION_REVIEW_WORKFLOW: ${{ inputs.review-workflow }}

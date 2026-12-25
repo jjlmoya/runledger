@@ -22,6 +22,7 @@ from .workflow_diff import compare_workflows, workflow_from_git
 
 _STREAM_LIMIT = 16 * 1024
 _TOTAL_LIMIT = 64 * 1024
+_ANNOTATION_LIMIT = 10
 
 
 def _boolean(name: str, default: str = "false") -> bool:
@@ -29,6 +30,20 @@ def _boolean(name: str, default: str = "false") -> bool:
     if value not in ("true", "false"):
         raise ValueError(f"{name} must be true or false")
     return value == "true"
+
+
+def annotate_failures(result: dict) -> None:
+    """Emit bounded GitHub annotations without exposing task errors or logs."""
+    failures = [task for task in result["tasks"] if task["status"] in ("failed", "interrupted")]
+    for task in failures[:_ANNOTATION_LIMIT]:
+        name = task["name"]
+        if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,99}", name):
+            name = "unknown"
+        code = task.get("returncode")
+        detail = f" (exit code {code})" if type(code) is int else ""
+        print(f"::error title=Runledger task {name}::{name} {task['status']}{detail}", flush=True)
+    if len(failures) > _ANNOTATION_LIMIT:
+        print(f"Runledger omitted {len(failures) - _ANNOTATION_LIMIT} additional task annotations.")
 
 
 def show_failure_logs(result: dict, root: Path) -> None:
@@ -86,6 +101,7 @@ def main() -> int:
         no_cache, restore = _boolean("NO_CACHE"), _boolean("RESTORE")
         keep_going, summary = _boolean("KEEP_GOING"), _boolean("SUMMARY", "true")
         show_logs = _boolean("SHOW_LOGS")
+        annotations = _boolean("ANNOTATIONS", "true")
         include_artifacts = _boolean("BUNDLE_INCLUDE_ARTIFACTS")
         review_workflow = _boolean("REVIEW_WORKFLOW")
         base = os.environ.get("RUNLEDGER_ACTION_BASE", "")
@@ -196,6 +212,8 @@ def main() -> int:
             failed = [task["name"] for task in result["tasks"] if task["status"] in ("failed", "interrupted")]
             if failed:
                 print("Failed tasks: " + ", ".join(failed))
+            if annotations:
+                annotate_failures(result)
             if show_logs:
                 show_failure_logs(result, path.parent)
         summary_path = os.environ.get("GITHUB_STEP_SUMMARY")

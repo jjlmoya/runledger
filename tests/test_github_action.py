@@ -1,4 +1,5 @@
 import hashlib
+import io
 import json
 import os
 import subprocess
@@ -6,9 +7,11 @@ import sys
 import tempfile
 import unittest
 import zipfile
+from contextlib import redirect_stdout
 from pathlib import Path
 
 from runledger.bundle import export_bundle
+from runledger.github_action import annotate_failures
 from runledger.storage import show_run
 
 
@@ -61,6 +64,27 @@ class GitHubActionTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("status=failed", self.output.read_text())
         self.assertFalse(self.summary.exists())
+        self.assertIn("::error title=Runledger task build::build failed (exit code 4)", result.stdout)
+
+    def test_annotations_can_be_disabled_and_do_not_expose_errors(self):
+        self.workflow.write_text(json.dumps({"tasks": {
+            "build": {"argv": [sys.executable, "-c", "raise SystemExit(4)"]},
+        }}))
+        result = self.action(RUNLEDGER_ACTION_ANNOTATIONS="false")
+        self.assertEqual(result.returncode, 1)
+        self.assertNotIn("::error", result.stdout)
+        output = io.StringIO()
+        tasks = [{"name": "bad\n::error::secret", "status": "failed", "error": "private-value"}
+                 for _ in range(12)]
+        with redirect_stdout(output):
+            annotate_failures({"tasks": tasks})
+        self.assertEqual(output.getvalue().count("::error title="), 10)
+        self.assertIn("unknown failed", output.getvalue())
+        self.assertIn("omitted 2", output.getvalue())
+        self.assertNotIn("secret", output.getvalue())
+        self.assertNotIn("private-value", output.getvalue())
+        invalid = self.action(RUNLEDGER_ACTION_ANNOTATIONS="yes")
+        self.assertEqual(invalid.returncode, 2)
 
     def test_optional_bundle_exports_without_console_logs(self):
         bundle = self.root / "evidence.zip"

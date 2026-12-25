@@ -177,6 +177,8 @@ For separate jobs, export a baseline with `bundle-path`, transfer the ZIP as an 
 
 Set `show-logs: 'true'` to print the tails of failed tasks' saved output in the job log. Each stream is limited to 16 KiB and the combined output to 64 KiB. Logs may contain secrets. Enable this option only when the job log is an appropriate place for that output.
 
+Failed tasks also appear as GitHub error annotations by default. These include the task name and exit code when available, and omit commands, environment values and logs. Up to ten tasks are annotated per step. Set `annotations: 'false'` to disable them.
+
 Set `bundle-path` to a new ZIP file in an existing directory to export portable evidence after a run, including failed runs. The `bundle-path` output contains the absolute path when export succeeds. The bundle excludes console logs. Use an artifact upload step with `if: always() && steps.ledger.outputs.bundle-path != ''` to retain it after the job. A skipped run produces no bundle. Existing files are never overwritten.
 
 Set `bundle-include-artifacts: 'true'` with `bundle-path` to include output file contents. These files may contain sensitive data. The default is `false`. Downloaded outputs can be recovered with `runledger bundle unpack PATH NEW_DIRECTORY --sha256 DIGEST`.
