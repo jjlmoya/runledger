@@ -276,6 +276,17 @@ class CliTests(unittest.TestCase):
         self.assertEqual(json.loads(result.stdout)["diagnostics"][0]["code"], "invalid_structure")
         self.assertFalse((self.root / ".runledger").exists())
 
+    def test_validate_english_text_and_json(self):
+        result = self.cli("validate", self.manifest, "--language", "en")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Valid workflow", result.stdout)
+        self.manifest.write_text('{"tasks": {"a": {"argv": ["a"], "depends_on": ["missing"]}}}')
+        result = self.cli("validate", self.manifest, "--language", "en", "--json")
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(json.loads(result.stdout)["diagnostics"][0]["message"], "Unknown task: missing")
+        result = self.cli("validate", self.manifest, "--language", "en")
+        self.assertIn("unknown_task: Unknown task: missing", result.stderr)
+
     def test_explain_shows_cache_reason(self):
         result = self.cli("run", self.manifest, "--explain")
         self.assertEqual(result.returncode, 0)

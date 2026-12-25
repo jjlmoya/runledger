@@ -19,12 +19,13 @@ class WorkflowError(ValueError):
 
     def __init__(self, message: str, *, code: str = "invalid_workflow",
                  location: str | None = None, line: int | None = None,
-                 column: int | None = None):
+                 column: int | None = None, english: str | None = None):
         super().__init__(message)
         self.code = code
         self.location = location
         self.line = line
         self.column = column
+        self.english = english
 
     def diagnostic(self) -> dict[str, Any]:
         result = {"code": self.code, "message": str(self), "location": self.location}
@@ -82,16 +83,16 @@ class Workflow:
     def path(self, value: str) -> Path:
         """Resolve a declared file without allowing it to leave the project."""
         if not value or "\\" in value:
-            raise WorkflowError(f"Ruta de archivo no válida: {value!r}", code="unsafe_path")
+            raise WorkflowError(f"Ruta de archivo no válida: {value!r}", code="unsafe_path", english=f"Invalid file path: {value!r}")
         if sys.platform == "win32" and any(
             not _windows_component_valid(part) for part in value.split("/")
         ):
-            raise WorkflowError(f"Ruta no válida en Windows: {value!r}", code="unsafe_path")
+            raise WorkflowError(f"Ruta no válida en Windows: {value!r}", code="unsafe_path", english=f"Invalid Windows path: {value!r}")
         relative = Path(value)
         if relative.is_absolute() or any(part in (".", "..") for part in value.split("/")):
-            raise WorkflowError(f"La ruta debe ser relativa y sin '..': {value!r}", code="unsafe_path")
+            raise WorkflowError(f"La ruta debe ser relativa y sin '..': {value!r}", code="unsafe_path", english=f"Path must be relative and contain no '..': {value!r}")
         if relative.parts[0].casefold() == ".runledger":
-            raise WorkflowError(f"La ruta está reservada: {value!r}", code="unsafe_path")
+            raise WorkflowError(f"La ruta está reservada: {value!r}", code="unsafe_path", english=f"Path is reserved: {value!r}")
         try:
             candidate = self.root / relative
             try:
@@ -101,12 +102,12 @@ class Workflow:
                 # on Python versions that ignore them with strict=False.
                 resolved = candidate.resolve(strict=False)
         except (OSError, RuntimeError) as exc:
-            raise WorkflowError(f"No se pudo resolver la ruta: {value!r}", code="unsafe_path") from exc
+            raise WorkflowError(f"No se pudo resolver la ruta: {value!r}", code="unsafe_path", english=f"Could not resolve path: {value!r}") from exc
         if not resolved.is_relative_to(self.root):
-            raise WorkflowError(f"La ruta sale del proyecto: {value!r}", code="unsafe_path")
+            raise WorkflowError(f"La ruta sale del proyecto: {value!r}", code="unsafe_path", english=f"Path resolves outside the project: {value!r}")
         parts = resolved.relative_to(self.root).parts
         if parts and parts[0].casefold() == ".runledger":
-            raise WorkflowError(f"La ruta está reservada: {value!r}", code="unsafe_path")
+            raise WorkflowError(f"La ruta está reservada: {value!r}", code="unsafe_path", english=f"Path is reserved: {value!r}")
         return resolved
 
     def plan(self, targets: list[str] | None = None) -> list[str]:
@@ -120,11 +121,13 @@ class Workflow:
         def push(name: str) -> None:
             if name not in self.tasks:
                 location = _pointer("tasks", stack[-1], "depends_on") if stack else None
-                raise WorkflowError(f"Tarea desconocida: {name}", code="unknown_task", location=location)
+                raise WorkflowError(f"Tarea desconocida: {name}", code="unknown_task", location=location,
+                                    english=f"Unknown task: {name}")
             if state.get(name) == 1:
                 cycle = stack[stack.index(name):] + [name]
                 raise WorkflowError("Dependencia circular: " + " -> ".join(cycle),
-                                    code="dependency_cycle", location=_pointer("tasks", name, "depends_on"))
+                                    code="dependency_cycle", location=_pointer("tasks", name, "depends_on"),
+                                    english="Dependency cycle: " + " -> ".join(cycle))
             if state.get(name) == 2:
                 return
             state[name] = 1
@@ -150,7 +153,7 @@ def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     result = {}
     for key, value in pairs:
         if key in result:
-            raise WorkflowError(f"Clave JSON duplicada: {key}", code="duplicate_key")
+            raise WorkflowError(f"Clave JSON duplicada: {key}", code="duplicate_key", english=f"Duplicate JSON key: {key}")
         result[key] = value
     return result
 
@@ -170,7 +173,7 @@ def load_workflow(filename: str | Path) -> Workflow:
     try:
         raw_bytes = path.read_bytes()
     except OSError as exc:
-        raise WorkflowError(f"No se pudo leer {path}: {exc}", code="read_error") from exc
+        raise WorkflowError(f"No se pudo leer {path}: {exc}", code="read_error", english=f"Could not read {path}: {exc}") from exc
     return parse_workflow(raw_bytes, path)
 
 
@@ -181,7 +184,7 @@ def parse_workflow(raw_bytes: bytes, filename: str | Path) -> Workflow:
         data = json.loads(raw_bytes.decode("utf-8"), object_pairs_hook=_unique_object)
     except json.JSONDecodeError as exc:
         raise WorkflowError(f"JSON no válido: {exc.msg}", code="invalid_json",
-                            line=exc.lineno, column=exc.colno) from exc
+                            line=exc.lineno, column=exc.colno, english=f"Invalid JSON: {exc.msg}") from exc
     except UnicodeError as exc:
         raise WorkflowError(f"Codificación no válida en {path}: {exc}", code="invalid_encoding") from exc
     if not isinstance(data, dict) or set(data) != {"tasks"}:
@@ -289,7 +292,8 @@ def parse_workflow(raw_bytes: bytes, filename: str | Path) -> Workflow:
             resolved = _path_key(workflow.path(item))
             if resolved in owners:
                 raise WorkflowError(f"Salida compartida por {owners[resolved]} y {task.name}: {item}",
-                                    code="duplicate_output", location=_pointer("tasks", task.name, "outputs"))
+                                    code="duplicate_output", location=_pointer("tasks", task.name, "outputs"),
+                                    english=f"Output shared by {owners[resolved]} and {task.name}: {item}")
             owners[resolved] = task.name
     workflow.plan()
     for task in tasks.values():
@@ -303,5 +307,6 @@ def parse_workflow(raw_bytes: bytes, filename: str | Path) -> Workflow:
         for item, producer in produced_inputs:
             if producer and producer not in ancestors:
                 raise WorkflowError(f"{task.name} debe depender de {producer} para leer {item}",
-                                    code="missing_dependency", location=_pointer("tasks", task.name, "inputs"))
+                                    code="missing_dependency", location=_pointer("tasks", task.name, "inputs"),
+                                    english=f"{task.name} must depend on {producer} to read {item}")
     return workflow

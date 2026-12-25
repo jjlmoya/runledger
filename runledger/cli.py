@@ -157,6 +157,7 @@ def _parser() -> argparse.ArgumentParser:
     sub = commands.add_parser("validate", help=help_text("Validar un flujo sin ejecutarlo"))
     sub.add_argument("workflow", help=help_text("Archivo JSON del flujo"))
     sub.add_argument("--json", action="store_true")
+    sub.add_argument("--language", choices=("es", "en"), default="es", help=help_text("Idioma de los diagnósticos"))
     sub = commands.add_parser("workflow-diff", help=help_text("Comparar dos definiciones de flujo"))
     sub.add_argument("before", nargs="?", help=help_text("Archivo del flujo anterior"))
     sub.add_argument("after", help=help_text("Archivo del flujo posterior"))
@@ -528,11 +529,11 @@ def main(argv: list[str] | None = None) -> int:
                         print(f"    {field}: " + ", ".join(paths))
             return 0
         if args.command == "validate":
-            result = validate_workflow(args.workflow)
+            result = validate_workflow(args.workflow, language=args.language)
             if args.json:
                 _json(result)
             elif result["valid"]:
-                print("Flujo válido")
+                print("Valid workflow" if args.language == "en" else "Flujo válido")
             else:
                 diagnostic = result["diagnostics"][0]
                 print(f"{diagnostic['code']}: {diagnostic['message']}", file=sys.stderr)

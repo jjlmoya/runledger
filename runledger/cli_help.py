@@ -33,6 +33,7 @@ _ENGLISH = {
     "Archivo ZIP nuevo": "New ZIP file",
     "Incluir salida de consola, que puede contener secretos": "Include console output, which may contain secrets",
     "Idioma del informe Markdown": "Markdown report language",
+    "Idioma de los diagnósticos": "Diagnostic language",
     "Verificar un paquete sin extraerlo": "Verify a bundle without extracting it",
     "Archivo ZIP": "ZIP file",
     "Consultar el resumen de un paquete verificado": "Inspect a verified bundle summary",

@@ -48,6 +48,33 @@ class ValidationTests(unittest.TestCase):
         })
         self.assertEqual(result["diagnostics"][0]["code"], "dependency_cycle")
 
+    def test_english_diagnostics_preserve_codes_locations_and_details(self):
+        cases = [
+            ({"a": {"argv": ["a"], "inputs": ["../outside"]}}, "unsafe_path", "Path must be relative"),
+            ({"a": {"argv": ["a"], "depends_on": ["missing"]}}, "unknown_task", "Unknown task: missing"),
+            ({"a": {"argv": []}}, "empty_list", "at least one entry"),
+            ({"a": {"argv": ["a"], "depends_on": ["a"]}}, "dependency_cycle", "a -> a"),
+            ({"a": {"argv": ["a"], "retries": 11}}, "invalid_retries", "between 0 and 10"),
+        ]
+        for tasks, code, message in cases:
+            with self.subTest(code=code):
+                self.manifest.write_text(json.dumps({"tasks": tasks}))
+                spanish = validate_workflow(self.manifest)["diagnostics"][0]
+                english = validate_workflow(self.manifest, language="en")["diagnostics"][0]
+                self.assertEqual(english["code"], code)
+                self.assertEqual(english["location"], spanish["location"])
+                self.assertNotEqual(english["message"], spanish["message"])
+                self.assertIn(message, english["message"])
+
+    def test_english_syntax_and_missing_file_diagnostics(self):
+        self.assertIn("Could not read", validate_workflow(self.manifest, language="en")["diagnostics"][0]["message"])
+        self.manifest.write_text('{\n  "tasks": }')
+        diagnostic = validate_workflow(self.manifest, language="en")["diagnostics"][0]
+        self.assertIn("Invalid JSON", diagnostic["message"])
+        self.assertEqual(diagnostic["line"], 2)
+        with self.assertRaises(ValueError):
+            validate_workflow(self.manifest, language="fr")
+
 
 if __name__ == "__main__":
     unittest.main()
