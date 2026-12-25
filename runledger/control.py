@@ -26,7 +26,9 @@ class Cancellation:
         self.event.set()
 
     def is_set(self) -> bool:
-        return self.event.is_set() or (not self.request.is_symlink() and self.request.is_file())
+        if not self.event.is_set() and not self.request.is_symlink() and self.request.is_file():
+            self.event.set()
+        return self.event.is_set()
 
     def wait(self, timeout: float) -> bool:
         deadline = time.monotonic() + timeout

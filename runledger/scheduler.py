@@ -81,6 +81,8 @@ def run_parallel(
                     placeholder.update(result)
                     completed[result["name"]] = result
                     finished.append(result)
+                    if result["status"] == "interrupted":
+                        cancelled.set()
                     if result["status"] in ("failed", "interrupted"):
                         failed = True
                 write_json(record_path, record)

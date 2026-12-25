@@ -6,9 +6,10 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from runledger.audit import audit_state
-from runledger.control import _process_alive, cancel_run
+from runledger.control import Cancellation, RunCancelled, _process_alive, cancel_run
 from runledger.engine import run_workflow
 from runledger.model import WorkflowError, load_workflow
 from runledger.storage import history, show_run
@@ -30,6 +31,30 @@ class CancellationTests(unittest.TestCase):
         while not marker.exists() and process.poll() is None and time.monotonic() < deadline:
             time.sleep(0.02)
         self.assertTrue(marker.exists())
+
+    def test_observed_cancellation_remains_set_after_request_removal(self):
+        request = self.root / "cancel.request"
+        cancellation = Cancellation(request)
+        self.assertFalse(cancellation.is_set())
+        request.touch()
+        self.assertTrue(cancellation.is_set())
+        request.unlink()
+        self.assertTrue(cancellation.is_set())
+        self.assertTrue(cancellation.wait(0))
+
+    def test_interrupted_worker_stops_parallel_scheduling(self):
+        path = self.manifest({
+            "first": {"argv": [sys.executable, "-c", "pass"]},
+            "after": {"argv": [sys.executable, "-c", "open('bad', 'w').close()"],
+                      "depends_on": ["first"]},
+        })
+        with patch("runledger.execution.run_process", side_effect=RunCancelled()) as process:
+            record = run_workflow(load_workflow(path), jobs=2, keep_going=True)
+        self.assertEqual(record["status"], "interrupted")
+        self.assertEqual(record["interruption"], "cancel_requested")
+        self.assertEqual([task["name"] for task in record["tasks"]], ["first"])
+        self.assertEqual(process.call_count, 1)
+        self.assertEqual(audit_state(self.root)["status"], "ok")
 
     def test_cancel_and_resume_serial_and_parallel(self):
         slow = ("import time; from pathlib import Path; Path('started').touch(); "
