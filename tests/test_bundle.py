@@ -88,6 +88,56 @@ class BundleTests(unittest.TestCase):
         self.assertEqual(json.loads(invalid.stdout)["status"], "invalid")
         self.assertEqual(invalid.stderr, b"")
 
+    def test_optional_artifacts_are_verified_and_deduplicated(self):
+        digest = self.record["tasks"][0]["outputs"]["out"]
+        (self.root / "out").write_text("new content", encoding="utf-8")
+        archive = self.root / "artifacts.zip"
+        cli = subprocess.run([sys.executable, "-m", "runledger", "bundle", "export", self.record["id"], str(archive),
+                              "--root", str(self.root), "--include-artifacts", "--json"],
+                             check=True, capture_output=True, timeout=10)
+        self.assertEqual(json.loads(cli.stdout)["status"], "exported")
+        with zipfile.ZipFile(archive) as source:
+            self.assertEqual(source.read("artifacts/" + digest), b"ok")
+            self.assertNotIn(b"secret-console", b"".join(source.read(n) for n in source.namelist()))
+        self.assertTrue(verify_bundle(archive)["includes_artifacts"])
+        changed = self.root / "tampered.zip"
+        self.rewrite(archive, changed, {"artifacts/" + digest: b"tampered"}, update_manifest=True)
+        with self.assertRaisesRegex(WorkflowError, "huella del artefacto"):
+            verify_bundle(changed)
+        self.rewrite(archive, changed, {"artifacts/" + "f" * 64: b"extra"}, update_manifest=True)
+        with self.assertRaisesRegex(WorkflowError, "no coinciden"):
+            verify_bundle(changed)
+
+    def test_artifacts_can_use_current_outputs_but_never_changed_content(self):
+        manifest = self.root / "uncached.json"
+        manifest.write_text(json.dumps({"tasks": {"build": {
+            "argv": [sys.executable, "-c", "open('uncached', 'w').write('current')"], "outputs": ["uncached"],
+        }}}), encoding="utf-8")
+        record = run_workflow(load_workflow(manifest))
+        archive = self.root / "current.zip"
+        export_bundle(record["id"], archive, self.root, include_artifacts=True)
+        self.assertTrue(verify_bundle(archive)["includes_artifacts"])
+        (self.root / "uncached").write_text("changed", encoding="utf-8")
+        missing = self.root / "missing.zip"
+        with self.assertRaisesRegex(WorkflowError, "ausente, cambiado"):
+            export_bundle(record["id"], missing, self.root, include_artifacts=True)
+        self.assertFalse(missing.exists())
+        with patch("runledger.bundle._MAX_MEMBER", 4), self.assertRaises(WorkflowError):
+            export_bundle(self.record["id"], missing, self.root, include_artifacts=True)
+
+    def test_equal_output_contents_share_one_archive_member(self):
+        manifest = self.root / "duplicate.json"
+        manifest.write_text(json.dumps({"tasks": {"build": {
+            "argv": [sys.executable, "-c", "from pathlib import Path; Path('one').write_text('same'); Path('two').write_text('same')"],
+            "outputs": ["one", "two"], "cache": True,
+        }}}), encoding="utf-8")
+        record = run_workflow(load_workflow(manifest))
+        archive = self.root / "duplicate.zip"
+        export_bundle(record["id"], archive, self.root, include_artifacts=True)
+        with zipfile.ZipFile(archive) as source:
+            self.assertEqual(len([name for name in source.namelist() if name.startswith("artifacts/")]), 1)
+        self.assertTrue(verify_bundle(archive)["includes_artifacts"])
+
     def test_refuses_overwrite_and_detects_tampering(self):
         original, changed = self.root / "original.zip", self.root / "changed.zip"
         export_bundle(self.record["id"], original, self.root)

@@ -367,7 +367,9 @@ python -m runledger bundle inspect run.zip --json
 python -m runledger bundle diff before.zip after.zip --markdown
 ```
 
-The ZIP contains a summary, report, hash manifest and event history when available. Commands, environment values and output file contents are excluded. Paths and task names are included. Add `--include-logs` to `bundle export` only if you intend to share console output, which may contain secrets.
+The ZIP contains a summary, report, hash manifest and event history when available. Commands, environment values and output file contents are excluded by default. Paths and task names are included. Add `--include-logs` to `bundle export` only if you intend to share console output, which may contain secrets.
+
+Add `--include-artifacts` to include output contents. These files can contain sensitive data. The bundle stores each distinct content hash under `artifacts/SHA256`, and the summary maps project paths to those hashes. Runledger uses the local object store or a current output that still matches the recorded hash. Export fails if any content is unavailable or exceeds the bundle limits. Verification checks the artifact contents against both the manifest and the summary. Bundles are never extracted automatically.
 
 Export prints the ZIP's SHA-256 digest and includes it in `--json` output. Share the digest through a trusted channel, then verify the exact archive with `runledger bundle verify run.zip --sha256 DIGEST`. Without a trusted digest, the internal hashes detect corruption but cannot establish who created the package.
 

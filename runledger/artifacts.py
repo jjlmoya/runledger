@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import shutil
@@ -40,6 +41,18 @@ class ArtifactStore:
         path = self._path(digest)
         with self._object_lock(digest):
             return path.is_file() and digest_file(path) == digest
+
+    def read_verified(self, digest: str, *, max_bytes: int) -> bytes | None:
+        """Read a bounded object only if its contents match the requested digest."""
+        path = self._path(digest)
+        with self._object_lock(digest):
+            if not path.is_file():
+                return None
+            with path.open("rb") as source:
+                data = source.read(max_bytes + 1)
+            if len(data) > max_bytes:
+                raise WorkflowError("El artefacto supera el tamaño permitido")
+            return data if hashlib.sha256(data).hexdigest() == digest else None
 
     def put(self, source: Path, digest: str) -> None:
         target = self._path(digest)

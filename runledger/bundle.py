@@ -14,11 +14,12 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from .artifacts import ArtifactStore
 from .events import run_journal, validate_journal
 from .logs import task_log_paths
-from .model import WorkflowError
+from .model import Workflow, WorkflowError
 from .report import render_report
-from .storage import show_run, valid_record
+from .storage import show_run, storage_path, valid_record
 
 _MAX_MEMBER = 16 * 1024 * 1024
 _MAX_TOTAL = 64 * 1024 * 1024
@@ -27,6 +28,7 @@ _MAX_ARCHIVE = _MAX_TOTAL + 4 * 1024 * 1024
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 _LOG = re.compile(r"logs/([A-Za-z0-9][A-Za-z0-9_-]*)\.(stdout|stderr)")
 _DIGEST = re.compile(r"[0-9a-f]{64}")
+_ARTIFACT = re.compile(r"artifacts/([0-9a-f]{64})")
 
 
 def _json(value: Any) -> bytes:
@@ -38,7 +40,8 @@ def _hash(data: bytes) -> str:
 
 
 def _member_name(name: str) -> bool:
-    return name in ("manifest.json", "summary.json", "report.md", "events.jsonl") or bool(_LOG.fullmatch(name))
+    return (name in ("manifest.json", "summary.json", "report.md", "events.jsonl")
+            or bool(_LOG.fullmatch(name)) or bool(_ARTIFACT.fullmatch(name)))
 
 
 def _output_path(name: str) -> bool:
@@ -86,7 +89,7 @@ def _check_summary(summary: Any, run_id: str) -> None:
 
 
 def export_bundle(identifier: str, destination: str | Path, root: str | Path = ".", *,
-                  include_logs: bool = False, language: str = "es") -> dict[str, Any]:
+                  include_logs: bool = False, include_artifacts: bool = False, language: str = "es") -> dict[str, Any]:
     record = show_run(identifier, root)
     if record["status"] == "running":
         raise WorkflowError("Espera a que termine la ejecución")
@@ -118,8 +121,30 @@ def export_bundle(identifier: str, destination: str | Path, root: str | Path = "
             for stream, path in paths:
                 with path.open("rb") as source:
                     add(f"logs/{task['name']}.{stream}", source.read(_MAX_MEMBER + 1))
+    if include_artifacts:
+        workspace = Workflow(Path(root).resolve(), {})
+        store = ArtifactStore(storage_path(workspace.root))
+        sources: dict[str, list[str]] = {}
+        for task in record["tasks"]:
+            for name, digest in task["outputs"].items():
+                sources.setdefault(digest, []).append(name)
+        for digest, paths in sorted(sources.items()):
+            data = store.read_verified(digest, max_bytes=_MAX_MEMBER)
+            if data is None:
+                for name in paths:
+                    path = workspace.path(name)
+                    if path.is_file():
+                        with path.open("rb") as source:
+                            candidate = source.read(_MAX_MEMBER + 1)
+                        if len(candidate) <= _MAX_MEMBER and _hash(candidate) == digest:
+                            data = candidate
+                            break
+            if data is None:
+                raise WorkflowError(f"Artefacto ausente, cambiado o demasiado grande: {digest}")
+            add(f"artifacts/{digest}", data)
     manifest = {"schema_version": 1, "run_id": record["id"], "includes_logs": include_logs,
                 "includes_events": "events.jsonl" in members,
+                **({"includes_artifacts": True} if include_artifacts else {}),
                 "files": {name: {"sha256": _hash(data), "size": len(data)} for name, data in members.items()}}
     add("manifest.json", _json(manifest))
     if len(members) > _MAX_FILES:
@@ -179,10 +204,12 @@ def _read_verified_bundle(source: str | Path, expected_sha256: str | None = None
                 raise WorkflowError("El paquete contiene archivos no válidos")
             contents = {entry.filename: archive.read(entry) for entry in entries}
         manifest = json.loads(contents["manifest.json"].decode("utf-8"))
-        if (not isinstance(manifest, dict) or set(manifest) != {"schema_version", "run_id", "includes_logs", "includes_events", "files"}
+        required = {"schema_version", "run_id", "includes_logs", "includes_events", "files"}
+        if (not isinstance(manifest, dict) or not required <= set(manifest) or set(manifest) - required - {"includes_artifacts"}
                 or type(manifest["schema_version"]) is not int or manifest["schema_version"] != 1
                 or not isinstance(manifest["run_id"], str) or not re.fullmatch(r"[0-9a-f]{32}", manifest["run_id"])
                 or type(manifest["includes_logs"]) is not bool or type(manifest["includes_events"]) is not bool
+                or type(manifest.get("includes_artifacts", False)) is not bool
                 or not isinstance(manifest["files"], dict) or set(manifest["files"]) != set(contents) - {"manifest.json"}
                 or manifest["includes_events"] != ("events.jsonl" in contents)
                 or (not manifest["includes_logs"] and any(_LOG.fullmatch(n) for n in contents))):
@@ -197,12 +224,19 @@ def _read_verified_bundle(source: str | Path, expected_sha256: str | None = None
         actual_logs = {name for name in contents if _LOG.fullmatch(name)}
         if actual_logs != (expected_logs if manifest["includes_logs"] else set()):
             raise WorkflowError("Los registros de consola no coinciden con el resumen")
+        expected_artifacts = {f"artifacts/{digest}" for task in summary["tasks"] for digest in task["outputs"].values()}
+        actual_artifacts = {name for name in contents if _ARTIFACT.fullmatch(name)}
+        if actual_artifacts != (expected_artifacts if manifest.get("includes_artifacts", False) else set()):
+            raise WorkflowError("Los artefactos no coinciden con el resumen")
+        if any(_hash(contents[name]) != name.split("/", 1)[1] for name in actual_artifacts):
+            raise WorkflowError("La huella del artefacto no coincide")
         contents["report.md"].decode("utf-8")
         if manifest["includes_events"]:
             events = [json.loads(line) for line in contents["events.jsonl"].decode("utf-8").splitlines()]
             validate_journal(events, summary)
         return {"status": "verified", "run_id": manifest["run_id"], "files": len(contents),
-                "includes_logs": manifest["includes_logs"], "includes_events": manifest["includes_events"]}, summary
+                "includes_logs": manifest["includes_logs"], "includes_events": manifest["includes_events"],
+                "includes_artifacts": manifest.get("includes_artifacts", False)}, summary
     except WorkflowError:
         raise
     except (OSError, ValueError, TypeError, KeyError, OverflowError, UnicodeError, zipfile.BadZipFile, RuntimeError) as exc:

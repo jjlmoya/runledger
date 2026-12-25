@@ -56,6 +56,7 @@ def _parser() -> argparse.ArgumentParser:
     export.add_argument("destination", help=help_text("Archivo ZIP nuevo"))
     export.add_argument("--root", default=".")
     export.add_argument("--include-logs", action="store_true", help=help_text("Incluir salida de consola, que puede contener secretos"))
+    export.add_argument("--include-artifacts", action="store_true", help=help_text("Incluir archivos de salida, que pueden contener datos sensibles"))
     export.add_argument("--language", choices=("es", "en"), default="es", help=help_text("Idioma del informe Markdown"))
     export.add_argument("--json", action="store_true")
     verify = bundles.add_parser("verify", help=help_text("Verificar un paquete sin extraerlo"))
@@ -252,7 +253,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "bundle":
             if args.bundle_command == "export":
                 result = export_bundle(args.id, args.destination, args.root, include_logs=args.include_logs,
-                                       language=args.language)
+                                       include_artifacts=args.include_artifacts, language=args.language)
                 if args.json:
                     _json(result)
                 else:

@@ -341,7 +341,9 @@ python -m runledger bundle inspect ejecucion.zip --json
 python -m runledger bundle diff anterior.zip posterior.zip --markdown
 ```
 
-El ZIP contiene un resumen, un informe, un manifiesto de huellas y el historial de eventos cuando está disponible. Los comandos, las variables de entorno y el contenido de los archivos de salida quedan fuera. Las rutas y los nombres de tareas sí aparecen en el paquete. Añade `--include-logs` a `bundle export` únicamente si quieres compartir la salida de consola, que puede contener secretos.
+El ZIP contiene un resumen, un informe, un manifiesto de huellas y el historial de eventos cuando está disponible. Los comandos, las variables de entorno y el contenido de los archivos de salida quedan fuera por defecto. Las rutas y los nombres de tareas sí aparecen en el paquete. Añade `--include-logs` a `bundle export` únicamente si quieres compartir la salida de consola, que puede contener secretos.
+
+Añade `--include-artifacts` para incluir el contenido de las salidas. Estos archivos pueden contener datos sensibles. El paquete guarda cada huella distinta en `artifacts/SHA256` y el resumen relaciona las rutas del proyecto con esas huellas. Runledger usa el almacén local o una salida actual que aún coincida con la huella registrada. La exportación falla si falta contenido o supera los límites del paquete. La verificación contrasta los artefactos con el manifiesto y el resumen. Los paquetes nunca se extraen automáticamente.
 
 La exportación muestra la huella SHA-256 del ZIP y la incluye en la salida `--json`. Comparte la huella por un canal de confianza y verifica el archivo exacto con `runledger bundle verify ejecucion.zip --sha256 HUELLA`. Sin una huella de confianza, las huellas internas detectan daños, pero no identifican al creador del paquete.
 
