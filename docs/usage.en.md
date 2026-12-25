@@ -451,6 +451,14 @@ When both packages contain timing context, `bundle diff` also reports wall-time,
 
 Use `runledger bundle timing run.zip --sha256 DIGEST --json` to inspect timing data and execution conditions without extracting the archive. This requires a bundle with timing context. Older bundles remain verifiable and inspectable.
 
+To open a shared run in a trace viewer such as Perfetto, export its verified event journal with
+
+```sh
+runledger bundle trace run.zip --sha256 DIGEST > trace.json
+```
+
+The command requires a complete, reliable timeline. It writes Chrome Trace Event Format JSON and omits console logs.
+
 Compare two verified bundles and enforce a wall-time budget from any machine with the archives available.
 
 ~~~sh

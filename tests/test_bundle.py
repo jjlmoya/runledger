@@ -10,7 +10,8 @@ import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
-from runledger.bundle import bundle_timing, export_bundle, inspect_bundle, report_bundle, unpack_bundle, verify_bundle
+from runledger.bundle import bundle_timing, bundle_trace, export_bundle, inspect_bundle, report_bundle, unpack_bundle, verify_bundle
+from runledger.timeline import run_timeline, timeline_trace
 from runledger.timing import analyze_timing
 from runledger.compare import compare_bundle_timing, compare_bundles
 from runledger.engine import run_workflow
@@ -18,6 +19,32 @@ from runledger.model import WorkflowError, load_workflow
 
 
 class BundleTests(unittest.TestCase):
+    def test_trace_uses_verified_events_without_local_history(self):
+        archive = self.root / "run.zip"
+        expected = timeline_trace(run_timeline(self.record["id"], self.root))
+        exported = export_bundle(self.record["id"], archive, self.root)
+        (self.root / ".runledger").rename(self.root / "hidden-history")
+        self.assertEqual(bundle_trace(archive, expected_sha256=exported["sha256"]), expected)
+        command = [sys.executable, "-m", "runledger", "bundle", "trace", str(archive)]
+        cli = subprocess.run([*command, "--sha256", exported["sha256"]], capture_output=True, check=True)
+        self.assertEqual(json.loads(cli.stdout), expected)
+        self.assertNotIn(b"secret-", cli.stdout)
+        invalid = subprocess.run([*command, "--sha256", "0" * 64], capture_output=True)
+        self.assertEqual(invalid.returncode, 1)
+        self.assertEqual(invalid.stdout, b"")
+        without_events = self.root / "without-events.zip"
+        with zipfile.ZipFile(archive) as source, zipfile.ZipFile(without_events, "w") as target:
+            members = {name: source.read(name) for name in source.namelist() if name != "events.jsonl"}
+            manifest = json.loads(members["manifest.json"])
+            manifest["includes_events"] = False
+            del manifest["files"]["events.jsonl"]
+            members["manifest.json"] = json.dumps(manifest).encode()
+            for name, data in members.items():
+                target.writestr(name, data)
+        self.assertEqual(verify_bundle(without_events)["status"], "verified")
+        with self.assertRaisesRegex(WorkflowError, "línea temporal fiable"):
+            bundle_trace(without_events)
+
     def test_html_report_is_rendered_from_verified_bundle_without_local_history(self):
         archive = self.root / "run.zip"
         exported = export_bundle(self.record["id"], archive, self.root, include_logs=True)

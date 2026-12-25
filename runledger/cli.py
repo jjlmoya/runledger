@@ -13,7 +13,7 @@ from importlib.resources import files
 from . import __version__
 from .audit import audit_state
 from .attempts import display_attempts
-from .bundle import bundle_timing, export_bundle, inspect_bundle, report_bundle, unpack_bundle, verify_bundle
+from .bundle import bundle_timing, bundle_trace, export_bundle, inspect_bundle, report_bundle, unpack_bundle, verify_bundle
 from .cache import validate_forced_tasks
 from .cache_retention import prune_cache
 from .compare import compare_bundle_timing, compare_bundles, compare_runs
@@ -78,6 +78,9 @@ def _parser() -> argparse.ArgumentParser:
     report.add_argument("--html", action="store_true", help=help_text("Exportar un informe HTML autónomo"))
     report.add_argument("--language", choices=("es", "en"), help=help_text("Idioma del informe"))
     report.add_argument("--json", action="store_true")
+    trace = bundles.add_parser("trace", help=help_text("Exportar una traza de un paquete verificado"))
+    trace.add_argument("source", help=help_text("Archivo ZIP"))
+    trace.add_argument("--sha256", help=help_text("Comprobar la huella SHA-256 esperada del paquete"))
     timing = bundles.add_parser("timing", help=help_text("Consultar tiempos de un paquete verificado"))
     timing.add_argument("source", help=help_text("Archivo ZIP"))
     timing.add_argument("--sha256", help=help_text("Comprobar la huella SHA-256 esperada del paquete"))
@@ -340,6 +343,13 @@ def main(argv: list[str] | None = None) -> int:
                         print(f"Presupuesto: {result['budget']['status']}")
                 if "budget" in result:
                     return {"within_budget": 0, "regressed": 1, "unavailable": 2}[result["budget"]["status"]]
+                return 0
+            if args.bundle_command == "trace":
+                try:
+                    _json(bundle_trace(args.source, expected_sha256=args.sha256))
+                except WorkflowError as exc:
+                    print(f"Traza no disponible: {exc}", file=sys.stderr)
+                    return 1
                 return 0
             if args.bundle_command == "report":
                 if args.language is not None and not args.html:

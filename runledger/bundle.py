@@ -298,6 +298,20 @@ def bundle_timing(source: str | Path, *, expected_sha256: str | None = None) -> 
     return result
 
 
+def bundle_trace(source: str | Path, *, expected_sha256: str | None = None) -> dict[str, Any]:
+    """Export a verified bundle's recorded timeline without extracting it."""
+    from .timeline import analyze_timeline, timeline_trace
+
+    _, summary, contents = _read_verified_bundle(source, expected_sha256)
+    context = summary.get("timing_context")
+    wall_known = (context.get("wall_time_known", summary["status"] != "interrupted")
+                  if isinstance(context, dict) else summary["status"] != "interrupted")
+    if "events.jsonl" not in contents or not wall_known:
+        raise WorkflowError("El paquete no contiene una línea temporal fiable")
+    events = [json.loads(line) for line in contents["events.jsonl"].decode("utf-8").splitlines()]
+    return timeline_trace(analyze_timeline(events, summary))
+
+
 def summary_timing(summary: dict[str, Any]) -> dict[str, Any] | None:
     """Analyze an already validated bundle summary when timing context is present."""
     context = summary.get("timing_context")

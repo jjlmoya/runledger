@@ -418,6 +418,14 @@ Si ambos paquetes contienen contexto de tiempos, `bundle diff` muestra también 
 
 Usa `runledger bundle timing ejecucion.zip --sha256 HUELLA --json` para consultar tiempos y condiciones de ejecución sin extraer el archivo. Requiere un paquete con contexto de tiempos. Los paquetes antiguos siguen siendo verificables y consultables.
 
+Para abrir una ejecución compartida en un visor como Perfetto, exporta su historial de eventos verificado con
+
+```sh
+runledger bundle trace ejecucion.zip --sha256 HUELLA > trace.json
+```
+
+El comando requiere una línea temporal completa y fiable. Escribe JSON en el formato Chrome Trace Event y excluye los registros de consola.
+
 Ambos comandos pueden comprobar huellas obtenidas por un canal de confianza antes de mostrar resultados.
 
 ```sh

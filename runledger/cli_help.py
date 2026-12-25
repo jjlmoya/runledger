@@ -3,6 +3,7 @@
 import os
 
 _ENGLISH = {
+    "Exportar una traza de un paquete verificado": "Export a trace from a verified bundle",
     "Exportar una traza compatible con Chrome": "Export a Chrome-compatible trace",
     "Comparar de 1 a N trabajadores": "Compare worker counts from 1 to N",
     "Extraer artefactos verificados en un directorio nuevo": "Extract verified artifacts into a new directory",
