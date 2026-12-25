@@ -14,6 +14,30 @@ from .attempts import display_attempts
 
 _DIGEST = re.compile(r"[0-9a-f]{64}")
 
+_ENGLISH = {
+    "Ruta": "Path", "Permisos": "Permissions",
+    "Informe de ejecución de Runledger": "Runledger execution report",
+    "Ejecución": "Run", "Estado": "Status", "Inicio": "Started", "Fin": "Finished",
+    "Tareas simultáneas máximas": "Maximum concurrent tasks", "SHA-256 del flujo": "Workflow SHA-256",
+    "Selección por cambios": "Change-based selection", "Tareas": "Tasks", "Tarea": "Task",
+    "Caché": "Cache", "Segundos": "Seconds", "Código de salida": "Exit code",
+    "Huella de tarea": "Task fingerprint", "Bloqueada por": "Blocked by",
+    "Intentos": "Attempts", "Número": "Number", "Código": "Exit code",
+    "Dependencias": "Dependencies", "Huella": "Fingerprint", "Entradas": "Inputs", "Salidas": "Outputs",
+    "Comparación de ejecuciones de Runledger": "Runledger run comparison",
+    "Sin datos suficientes": "Insufficient data", "Modificado": "Changed", "Sin cambios": "Unchanged",
+    "Anterior": "Before", "Posterior": "After", "Flujo": "Workflow",
+    "Campos de ejecución modificados": "Changed run fields", "Ninguno": "None",
+    "Cambio": "Change", "Campos modificados": "Changed fields",
+    "Procedencia incompleta": "Incomplete provenance",
+}
+
+
+def _translator(language: str):
+    if language not in ("es", "en"):
+        raise ValueError("Unsupported report language")
+    return (lambda value: _ENGLISH[value]) if language == "en" else (lambda value: value)
+
 
 def _cell(value: Any) -> str:
     if not isinstance(value, (str, int, float)) or isinstance(value, bool):
@@ -42,36 +66,37 @@ def _mapping(value: Any) -> dict:
     return value if isinstance(value, dict) else {}
 
 
-def _files(lines: list[str], title: str, hashes: Any, modes: Any) -> None:
+def _files(lines: list[str], title: str, hashes: Any, modes: Any, t) -> None:
     hashes, modes = _mapping(hashes), _mapping(modes)
     if not hashes:
         return
-    lines.extend(["", f"#### {title}", "", "| Ruta | SHA-256 | Permisos |", "| --- | --- | --- |"])
+    lines.extend(["", f"#### {t(title)}", "", f"| {t('Ruta')} | SHA-256 | {t('Permisos')} |", "| --- | --- | --- |"])
     for path, digest in sorted(hashes.items()):
         mode = modes.get(path)
         permissions = f"{mode:03o}" if type(mode) is int and 0 <= mode <= 0o777 else "—"
         lines.append(f"| {_cell(path)} | {_digest(digest)} | {permissions} |")
 
 
-def render_report(identifier: str, root: str | Path = ".") -> str:
+def render_report(identifier: str, root: str | Path = ".", *, language: str = "es") -> str:
     """Render recorded metadata, excluding commands, environment values and logs."""
+    t = _translator(language)
     record = show_run(identifier, root)
     workflow = _mapping(record.get("workflow"))
     jobs = record.get("jobs")
     lines = [
-        "# Informe de ejecución de Runledger", "",
-        f"- Ejecución: {_cell(record['id'])}",
-        f"- Estado: {_cell(record['status'])}",
-        f"- Inicio: {_timestamp(record.get('started_at'))}",
-        f"- Fin: {_timestamp(record.get('finished_at'))}",
-        f"- Tareas simultáneas máximas: {_cell(jobs if type(jobs) is int else None)}",
-        f"- SHA-256 del flujo: {_digest(workflow.get('sha256'))}",
+        f"# {t('Informe de ejecución de Runledger')}", "",
+        f"- {t('Ejecución')}: {_cell(record['id'])}",
+        f"- {t('Estado')}: {_cell(record['status'])}",
+        f"- {t('Inicio')}: {_timestamp(record.get('started_at'))}",
+        f"- {t('Fin')}: {_timestamp(record.get('finished_at'))}",
+        f"- {t('Tareas simultáneas máximas')}: {_cell(jobs if type(jobs) is int else None)}",
+        f"- {t('SHA-256 del flujo')}: {_digest(workflow.get('sha256'))}",
     ]
     selection = _mapping(record.get("selection"))
     paths = _mapping(selection.get("impact")).get("paths")
     if isinstance(paths, list):
-        lines.extend(["", "## Selección por cambios", "", *[f"- {_cell(path)}" for path in paths]])
-    lines.extend(["", "## Tareas", "", "| Tarea | Estado | Caché | Segundos | Código de salida |",
+        lines.extend(["", f"## {t('Selección por cambios')}", "", *[f"- {_cell(path)}" for path in paths]])
+    lines.extend(["", f"## {t('Tareas')}", "", f"| {t('Tarea')} | {t('Estado')} | {t('Caché')} | {t('Segundos')} | {t('Código de salida')} |",
                   "| --- | --- | --- | --- | --- |"])
     for task in record["tasks"]:
         cache = _mapping(task.get("cache"))
@@ -86,40 +111,41 @@ def render_report(identifier: str, root: str | Path = ".") -> str:
     for task in record["tasks"]:
         provenance = _mapping(task.get("provenance"))
         lines.extend(["", f"### {_cell(task['name'])}", "",
-                      f"- Huella de tarea: {_digest(task.get('fingerprint'))}"])
+                      f"- {t('Huella de tarea')}: {_digest(task.get('fingerprint'))}"])
         blocked = task.get("blocked_by")
         if isinstance(blocked, list) and blocked:
-            lines.append("- Bloqueada por: " + ", ".join(_cell(name) for name in blocked))
+            lines.append(f"- {t('Bloqueada por')}: " + ", ".join(_cell(name) for name in blocked))
         attempts = display_attempts(task.get("attempts"))
         if attempts:
-            lines.extend(["", "#### Intentos", "", "| Número | Estado | Código | Segundos |",
+            lines.extend(["", f"#### {t('Intentos')}", "", f"| {t('Número')} | {t('Estado')} | {t('Código')} | {t('Segundos')} |",
                           "| --- | --- | --- | --- |"])
             for attempt in attempts:
                 lines.append(f"| {attempt['number']} | {attempt['status']} | {_cell(attempt['returncode'])} | "
                              f"{_cell(attempt['elapsed_seconds'])} |")
         dependencies = _mapping(provenance.get("dependencies"))
         if dependencies:
-            lines.extend(["", "#### Dependencias", "", "| Tarea | Huella |", "| --- | --- |"])
+            lines.extend(["", f"#### {t('Dependencias')}", "", f"| {t('Tarea')} | {t('Huella')} |", "| --- | --- |"])
             for name, dependency in sorted(dependencies.items()):
                 lines.append(f"| {_cell(name)} | {_digest(_mapping(dependency).get('fingerprint'))} |")
-        _files(lines, "Entradas", provenance.get("inputs"), provenance.get("input_modes"))
-        _files(lines, "Salidas", task.get("outputs"), task.get("output_modes"))
+        _files(lines, "Entradas", provenance.get("inputs"), provenance.get("input_modes"), t)
+        _files(lines, "Salidas", task.get("outputs"), task.get("output_modes"), t)
     return "\n".join(lines) + "\n"
 
 
-def render_comparison(result: dict[str, Any]) -> str:
+def render_comparison(result: dict[str, Any], *, language: str = "es") -> str:
     """Render comparison metadata without including command or environment values."""
+    t = _translator(language)
     workflow = result["workflow"]
-    workflow_state = ("Sin datos suficientes" if not workflow["available"] else
-                      "Modificado" if workflow["changed"] else "Sin cambios")
-    lines = ["# Comparación de ejecuciones de Runledger", "",
-             f"- Anterior: {_cell(result['before'])}",
-             f"- Posterior: {_cell(result['after'])}",
-             f"- Flujo: {workflow_state}",
-             "- Campos de ejecución modificados: " +
-             (", ".join(_cell(field) for field in result["run_fields"]) or "Ninguno"),
-             "", "## Tareas", "",
-             "| Tarea | Cambio | Anterior | Posterior | Campos modificados |",
+    workflow_state = t("Sin datos suficientes" if not workflow["available"] else
+                       "Modificado" if workflow["changed"] else "Sin cambios")
+    lines = [f"# {t('Comparación de ejecuciones de Runledger')}", "",
+             f"- {t('Anterior')}: {_cell(result['before'])}",
+             f"- {t('Posterior')}: {_cell(result['after'])}",
+             f"- {t('Flujo')}: {workflow_state}",
+             f"- {t('Campos de ejecución modificados')}: " +
+             (", ".join(_cell(field) for field in result["run_fields"]) or t("Ninguno")),
+             "", f"## {t('Tareas')}", "",
+             f"| {t('Tarea')} | {t('Cambio')} | {t('Anterior')} | {t('Posterior')} | {t('Campos modificados')} |",
              "| --- | --- | --- | --- | --- |"]
     for task in result["tasks"]:
         fields = ", ".join(_cell(field) for field in task["fields"]) or "—"
@@ -132,5 +158,5 @@ def render_comparison(result: dict[str, Any]) -> str:
         for field, paths in sorted(task["paths"].items()):
             lines.append(f"- {_cell(field)} · " + ", ".join(_cell(path) for path in paths))
         if task.get("provenance_unavailable"):
-            lines.append("- Procedencia incompleta")
+            lines.append(f"- {t('Procedencia incompleta')}")
     return "\n".join(lines) + "\n"

@@ -374,10 +374,16 @@ class ProjectDashboardTests(unittest.TestCase):
             self.assertEqual(markdown.decode("utf-8"), render_comparison(compare_runs(first["id"], second["id"], self.root)))
             self.assertNotIn(b"secret-before", markdown)
             self.assertNotIn(b"secret-after", markdown)
+            connection.request("GET", "/api/diff.md?" + query + "&language=en")
+            response = connection.getresponse()
+            self.assertEqual(response.status, 200)
+            self.assertEqual(response.read().decode("utf-8"),
+                             render_comparison(compare_runs(first["id"], second["id"], self.root), language="en"))
         finally:
             connection.close()
         for path in ("/api/diff", "/api/diff?before=bad&after=bad",
-                     "/api/diff?before=abcd&after=abcd&after=ef01", "/api/diff.md?before=bad"):
+                     "/api/diff?before=abcd&after=abcd&after=ef01", "/api/diff.md?before=bad",
+                     "/api/diff.md?" + query + "&language=fr", "/api/diff.md?" + query + "&language=en&language=es"):
             self.assertEqual(self.request("GET", path)[0], 400)
 
     def test_invalid_root_is_rejected(self):

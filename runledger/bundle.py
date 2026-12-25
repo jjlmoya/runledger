@@ -84,7 +84,7 @@ def _check_summary(summary: Any, run_id: str) -> None:
 
 
 def export_bundle(identifier: str, destination: str | Path, root: str | Path = ".", *,
-                  include_logs: bool = False) -> dict[str, Any]:
+                  include_logs: bool = False, language: str = "es") -> dict[str, Any]:
     record = show_run(identifier, root)
     if record["status"] == "running":
         raise WorkflowError("Espera a que termine la ejecución")
@@ -106,7 +106,7 @@ def export_bundle(identifier: str, destination: str | Path, root: str | Path = "
         total += len(data)
 
     add("summary.json", _json(summary))
-    add("report.md", render_report(record["id"], root).encode("utf-8"))
+    add("report.md", render_report(record["id"], root, language=language).encode("utf-8"))
     if "events_file" in record:
         events = run_journal(record["id"], root)
         add("events.jsonl", b"".join((json.dumps(e, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8") for e in events))

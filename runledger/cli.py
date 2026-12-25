@@ -46,6 +46,7 @@ def _parser() -> argparse.ArgumentParser:
     export.add_argument("destination", help="Archivo ZIP nuevo")
     export.add_argument("--root", default=".")
     export.add_argument("--include-logs", action="store_true", help="Incluir salida de consola, que puede contener secretos")
+    export.add_argument("--language", choices=("es", "en"), default="es", help="Idioma del informe Markdown")
     export.add_argument("--json", action="store_true")
     verify = bundles.add_parser("verify", help="Verificar un paquete sin extraerlo")
     verify.add_argument("source", help="Archivo ZIP")
@@ -59,6 +60,7 @@ def _parser() -> argparse.ArgumentParser:
     formats = compare.add_mutually_exclusive_group()
     formats.add_argument("--json", action="store_true")
     formats.add_argument("--markdown", action="store_true")
+    compare.add_argument("--language", choices=("es", "en"), default="es", help="Idioma de Markdown")
     for command in ("plan", "run"):
         sub = commands.add_parser(command)
         sub.add_argument("workflow", help="Archivo JSON del flujo")
@@ -138,6 +140,7 @@ def _parser() -> argparse.ArgumentParser:
     sub = commands.add_parser("report", help="Exportar un informe Markdown de una ejecución")
     sub.add_argument("id", help="Identificador completo o prefijo único")
     sub.add_argument("--root", default=".", help="Directorio del proyecto")
+    sub.add_argument("--language", choices=("es", "en"), default="es", help="Idioma del informe Markdown")
     sub = commands.add_parser("diff", help="Comparar dos ejecuciones")
     sub.add_argument("before", help="Identificador de la primera ejecución")
     sub.add_argument("after", help="Identificador de la segunda ejecución")
@@ -145,6 +148,7 @@ def _parser() -> argparse.ArgumentParser:
     formats = sub.add_mutually_exclusive_group()
     formats.add_argument("--json", action="store_true")
     formats.add_argument("--markdown", action="store_true", help="Exportar la comparación en Markdown")
+    sub.add_argument("--language", choices=("es", "en"), default="es", help="Idioma de Markdown")
     sub = commands.add_parser("verify")
     sub.add_argument("id", help="Identificador completo o prefijo único")
     sub.add_argument("--root", default=".", help="Directorio del proyecto")
@@ -187,7 +191,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "bundle":
             if args.bundle_command == "export":
-                result = export_bundle(args.id, args.destination, args.root, include_logs=args.include_logs)
+                result = export_bundle(args.id, args.destination, args.root, include_logs=args.include_logs,
+                                       language=args.language)
                 if args.json:
                     _json(result)
                 else:
@@ -205,7 +210,7 @@ def main(argv: list[str] | None = None) -> int:
                 if args.json:
                     _json(result)
                 elif args.markdown:
-                    write_bytes(render_comparison(result).encode("utf-8"))
+                    write_bytes(render_comparison(result, language=args.language).encode("utf-8"))
                 else:
                     print(f"{result['before']} -> {result['after']}")
                     for task in result["tasks"]:
@@ -420,7 +425,7 @@ def main(argv: list[str] | None = None) -> int:
                       f"{result['counts']['objects']} artefactos")
             return 0 if result["status"] == "ok" else 1
         if args.command == "report":
-            report = render_report(args.id, args.root)
+            report = render_report(args.id, args.root, language=args.language)
             if hasattr(sys.stdout, "buffer"):
                 sys.stdout.buffer.write(report.encode("utf-8"))
             else:
@@ -477,7 +482,7 @@ def main(argv: list[str] | None = None) -> int:
             if args.json:
                 _json(result)
             elif args.markdown:
-                write_bytes(render_comparison(result).encode("utf-8"))
+                write_bytes(render_comparison(result, language=args.language).encode("utf-8"))
             else:
                 print(f"{result['before']} -> {result['after']}")
                 if not result["workflow"]["available"]:

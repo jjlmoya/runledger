@@ -4,12 +4,15 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 from runledger.engine import run_workflow
+from runledger.bundle import export_bundle, verify_bundle
+from runledger.compare import compare_runs
 from runledger.fingerprint import digest_file
 from runledger.model import load_workflow
-from runledger.report import render_report
+from runledger.report import render_comparison, render_report
 
 
 class ReportTests(unittest.TestCase):
@@ -58,6 +61,35 @@ class ReportTests(unittest.TestCase):
                                  "--root", str(self.root)], capture_output=True, env=env)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.decode("utf-8"), render_report(self.record["id"], self.root))
+
+    def test_english_reports_comparisons_and_bundles(self):
+        identifier = self.record["id"]
+        report = render_report(identifier, self.root, language="en")
+        for heading in ("# Runledger execution report", "## Tasks", "#### Dependencies",
+                        "#### Inputs", "#### Outputs", "| Path | SHA-256 | Permissions |"):
+            self.assertIn(heading, report)
+        self.assertNotIn("env-secret", report)
+        self.assertNotIn("stdout-secret", report)
+        cli = [sys.executable, "-m", "runledger"]
+        output = subprocess.run([*cli, "report", identifier, "--root", str(self.root), "--language", "en"],
+                                capture_output=True, check=True).stdout.decode("utf-8")
+        self.assertEqual(output, report)
+        second = run_workflow(load_workflow(self.root / "flow.json"))
+        comparison = render_comparison(compare_runs(identifier, second["id"], self.root), language="en")
+        self.assertIn("# Runledger run comparison", comparison)
+        self.assertIn("| Task | Change | Before | After | Changed fields |", comparison)
+        output = subprocess.run([*cli, "diff", identifier, second["id"], "--root", str(self.root),
+                                 "--markdown", "--language", "en"], capture_output=True, check=True)
+        self.assertEqual(output.stdout.decode("utf-8"), comparison)
+        bundle = self.root / "english.zip"
+        export_bundle(identifier, bundle, self.root, language="en")
+        self.assertEqual(verify_bundle(bundle)["status"], "verified")
+        with zipfile.ZipFile(bundle) as archive:
+            self.assertEqual(archive.read("report.md").decode("utf-8"), report)
+        with self.assertRaises(ValueError):
+            render_report(identifier, self.root, language="fr")
+        with self.assertRaises(ValueError):
+            render_comparison(compare_runs(identifier, second["id"], self.root), language="fr")
 
     def test_escapes_markdown_and_handles_legacy_provenance(self):
         first = self.record["tasks"][0]

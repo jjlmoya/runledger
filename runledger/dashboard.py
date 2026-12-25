@@ -264,7 +264,10 @@ class DashboardHandler(BaseHTTPRequestHandler):
             except ValueError:
                 self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Solicitud inválida"})
                 return
-            if set(query) != {"before", "after"} or any(len(values) != 1 for values in query.values()):
+            allowed = {"before", "after", "language"} if route.path == "/api/diff.md" else {"before", "after"}
+            if (not {"before", "after"}.issubset(query) or not set(query).issubset(allowed)
+                    or any(len(values) != 1 for values in query.values())
+                    or query.get("language", ["es"])[0] not in ("es", "en")):
                 self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Solicitud inválida"})
                 return
             try:
@@ -276,7 +279,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 self.send_json(HTTPStatus.BAD_REQUEST, {"error": "No se pudieron comparar las ejecuciones"})
                 return
             if route.path == "/api/diff.md":
-                self.send_body(HTTPStatus.OK, render_comparison(result).encode("utf-8"), "text/markdown; charset=utf-8")
+                markdown = render_comparison(result, language=query.get("language", ["es"])[0])
+                self.send_body(HTTPStatus.OK, markdown.encode("utf-8"), "text/markdown; charset=utf-8")
             else:
                 self.send_json(HTTPStatus.OK, result)
             return

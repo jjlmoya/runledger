@@ -2,7 +2,7 @@
 
 Runledger runs task workflows on your machine and keeps a searchable execution history. It is designed for small data pipelines, builds and experiments where you need to know what ran and which files changed.
 
-Runledger requires Python 3.11 or newer. The core uses the standard library. The dashboard supports English and Spanish. CLI messages and generated reports currently use Spanish.
+Runledger requires Python 3.11 or newer. The core uses the standard library. The dashboard and Markdown exports support English and Spanish. CLI messages currently use Spanish.
 
 ## Set up your environment
 
@@ -335,7 +335,13 @@ To export a run summary as Markdown, use
 
 ```sh
 python -m runledger report ID --root PROJECT_DIR > report.md
+python -m runledger report ID --root PROJECT_DIR --language en > report-en.md
+python -m runledger diff BEFORE AFTER --root PROJECT_DIR --markdown --language en
+python -m runledger bundle export ID run.zip --root PROJECT_DIR --language en
+python -m runledger bundle diff before.zip after.zip --markdown --language en
 ```
+
+Markdown defaults to Spanish in the CLI. Dashboard downloads use the selected language. The language option changes headings and labels while preserving recorded values and identifiers.
 
 The report includes statuses, cache decisions, dependencies, declared paths and saved fingerprints. It omits command arguments, environment variables and console output. Review paths before sharing the file. The report reflects the historical record. Use `verify ID` to check current files.
 
