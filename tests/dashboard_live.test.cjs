@@ -30,9 +30,13 @@ test("schedule estimates use selected workers and discard stale responses", asyn
   await pending;
   assert.equal(f.evaluate("lastEstimate"), null);
   f.context.fetch = async () => ({ok: true, json: async () => ({status: "estimated", estimated_seconds: 4,
+    serial_seconds: 8, speedup: 2, critical_path_seconds: 4, critical_path: ["build"], resource_seconds: {db: 3},
     tasks: [{name: "build", start_seconds: 1, finish_seconds: 4}]})});
   await f.evaluate("requestEstimate()");
-  const row = target.children[1];
+  assert.equal(target.children[1].className, "timing-deltas");
+  assert.ok(target.children[1].children.some((item) => item.textContent.includes("2.00×")));
+  assert.ok(target.children[1].children.some((item) => item.textContent.includes("db")));
+  const row = target.children[2];
   assert.equal(row.className, "timeline-row");
   assert.equal(row.children[1].children[1].attributes.x, 250);
   assert.equal(row.children[1].children[1].attributes.width, 750);

@@ -70,6 +70,27 @@ def estimate_schedule(workflow: Workflow, record: dict[str, Any], targets: list[
     if any(set(measured[name]["depends_on"]) != set(workflow.tasks[name].depends_on) for name in order):
         return {**result, "reason": "different_dependencies"}
 
+    # Compute the dependency-only bound and exclusive-resource workloads.
+    longest: dict[str, float] = {}
+    previous: dict[str, str | None] = {}
+    resources: dict[str, float] = {}
+    for name in order:
+        task = workflow.tasks[name]
+        parent = max(task.depends_on, key=longest.__getitem__, default=None)
+        previous[name] = parent
+        longest[name] = measured[name]["seconds"] + (longest[parent] if parent else 0)
+        for resource in task.resources:
+            resources[resource] = resources.get(resource, 0) + measured[name]["seconds"]
+    serial = sum(measured[name]["seconds"] for name in order)
+    parents = {dep for name in order for dep in workflow.tasks[name].depends_on}
+    last = max((name for name in order if name not in parents), key=longest.__getitem__)
+    critical_seconds = longest[last]
+    critical_path = []
+    while last is not None:
+        critical_path.append(last)
+        last = previous[last]
+    critical_path.reverse()
+
     pending, done, held = set(order), set(), set()
     running: list[tuple[float, int, str]] = []
     rows = []
@@ -93,4 +114,7 @@ def estimate_schedule(workflow: Workflow, record: dict[str, Any], targets: list[
             _, _, name = heapq.heappop(running)
             held.difference_update(workflow.tasks[name].resources)
             done.add(name)
-    return {**result, "status": "estimated", "reason": None, "estimated_seconds": round(now, 6), "tasks": rows}
+    return {**result, "status": "estimated", "reason": None, "estimated_seconds": round(now, 6), "tasks": rows,
+            "serial_seconds": round(serial, 6), "speedup": round(serial / now, 6) if now > 0 else None,
+            "critical_path_seconds": round(critical_seconds, 6), "critical_path": critical_path,
+            "resource_seconds": {name: round(seconds, 6) for name, seconds in sorted(resources.items())}}

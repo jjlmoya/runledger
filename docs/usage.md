@@ -93,6 +93,8 @@ python -m runledger plan examples/basic/workflow.json report --estimate-from RUN
 
 La estimación respeta las dependencias y los recursos y usa las duraciones registradas. Las tareas seleccionadas deben haberse ejecutado sin caché en la referencia. Si cambia el flujo o faltan mediciones, el comando termina con código 1. La carga del equipo y los servicios externos pueden afectar a la duración real.
 
+El resultado incluye la duración secuencial, la aceleración estimada, la ruta crítica y el tiempo total de uso de cada recurso exclusivo. Estas cifras ayudan a explicar los límites del paralelismo y excluyen el coste de planificación.
+
 Para exportar las tareas seleccionadas y sus dependencias en formato Graphviz DOT, ejecuta
 
 ```sh

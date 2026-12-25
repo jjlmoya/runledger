@@ -91,6 +91,8 @@ python -m runledger plan examples/basic/workflow.json report --estimate-from RUN
 
 The estimate simulates dependency and resource constraints using recorded task durations. Selected tasks must have run fresh in the baseline. Changed workflow definitions, missing tasks and cached results make the estimate unavailable. The command exits with 1 when no estimate is available. Machine load, input changes and external services can affect actual durations.
 
+The result includes the serial duration, estimated speedup, dependency critical path and total time assigned to each exclusive resource. These figures help explain why adding workers may have limited benefit. They exclude scheduling overhead.
+
 To export the selected tasks and their dependencies as Graphviz DOT, run
 
 ```sh

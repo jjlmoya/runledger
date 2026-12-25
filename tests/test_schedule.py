@@ -82,6 +82,11 @@ class ScheduleTests(unittest.TestCase):
             "tasks": [{"name": name, "status": "succeeded", "elapsed_seconds": durations[name]} for name in order]}
         estimate = estimate_schedule(self.workflow, record, jobs=2)
         self.assertEqual(estimate["estimated_seconds"], 9)
+        self.assertEqual(estimate["serial_seconds"], 14)
+        self.assertEqual(estimate["speedup"], 1.555556)
+        self.assertEqual(estimate["critical_path"], ["a", "finish"])
+        self.assertEqual(estimate["critical_path_seconds"], 9)
+        self.assertEqual(estimate["resource_seconds"], {"db": 7, "network": 3})
         self.assertEqual(estimate["tasks"], [
             {"name": "a", "start_seconds": 0, "finish_seconds": 5},
             {"name": "c", "start_seconds": 0, "finish_seconds": 3},
@@ -89,6 +94,13 @@ class ScheduleTests(unittest.TestCase):
             {"name": "finish", "start_seconds": 5, "finish_seconds": 9},
         ])
         self.assertEqual(estimate_schedule(self.workflow, record, jobs=1)["estimated_seconds"], 14)
+        self.assertEqual(estimate_schedule(self.workflow, record, jobs=1)["speedup"], 1)
+        record["tasks"][1]["elapsed_seconds"] = 20
+        constrained = estimate_schedule(self.workflow, record, jobs=4)
+        self.assertEqual(constrained["estimated_seconds"], 25)
+        self.assertEqual(constrained["critical_path_seconds"], 20)
+        self.assertEqual(constrained["resource_seconds"]["db"], 25)
+        record["tasks"][1]["elapsed_seconds"] = 2
         record["tasks"][1]["status"] = "cached"
         self.assertEqual(estimate_schedule(self.workflow, record, ["finish"], jobs=2)["estimated_seconds"], 9)
         record["tasks"][1]["status"] = "succeeded"
@@ -113,6 +125,18 @@ class ScheduleTests(unittest.TestCase):
         conflict = subprocess.run([sys.executable, "-m", "runledger", "plan", str(self.manifest),
                                    "--estimate-from", record["id"], "--schedule"], capture_output=True)
         self.assertEqual(conflict.returncode, 2)
+
+    def test_zero_duration_estimate_has_no_speedup(self):
+        order = self.workflow.plan()
+        record = {"id": "zero", "status": "succeeded", "workflow": {
+            "file": self.workflow.source_name, "sha256": self.workflow.source_sha256},
+            "planned_tasks": order, "task_dependencies": {
+                name: list(self.workflow.tasks[name].depends_on) for name in order},
+            "tasks": [{"name": name, "status": "succeeded", "elapsed_seconds": 0} for name in order]}
+        result = estimate_schedule(self.workflow, record, jobs=3)
+        self.assertEqual(result["estimated_seconds"], 0)
+        self.assertIsNone(result["speedup"])
+        self.assertEqual(result["critical_path_seconds"], 0)
 
     def test_cli_schedule_and_existing_plan(self):
         def cli(*args):

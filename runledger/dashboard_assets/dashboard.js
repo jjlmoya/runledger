@@ -73,6 +73,8 @@ const translations = {
   "Simula la ejecución con las duraciones de referencia y los recursos exclusivos.": "Simulate execution using baseline durations and exclusive resources.",
   "Calculando estimación…": "Calculating estimate…", "No se pudo calcular la estimación.": "Could not calculate the estimate.",
   "Tiempo estimado": "Estimated time", "Estimación no disponible": "Estimate unavailable",
+  "Tiempo secuencial": "Serial time", "Aceleración": "Speedup", "Ruta crítica": "Critical path",
+  "Carga por recurso": "Resource workload",
   "different_workflow": "Workflow definition changed", "incomplete_measurements": "Incomplete measurements",
   "missing_fresh_tasks": "Selected tasks were missing or reused", "different_dependencies": "Dependencies changed",
   "RENDIMIENTO": "PERFORMANCE", "Tiempos históricos": "Historical timings",
@@ -423,6 +425,17 @@ function renderEstimate(result) {
     return;
   }
   target.append(element("p", "log-note", tr("Tiempo estimado") + " · " + duration(result.estimated_seconds)));
+  if (Array.isArray(result.critical_path)) {
+    const metrics = element("div", "timing-deltas");
+    metrics.append(element("span", "", tr("Tiempo secuencial") + " · " + duration(result.serial_seconds)));
+    if (result.speedup !== null) metrics.append(element("span", "", tr("Aceleración") + " · " + result.speedup.toFixed(2) + "×"));
+    const path = result.critical_path.map((name) => isDemo && taskLabels[name] ? tr(taskLabels[name]) : name).join(" → ");
+    metrics.append(element("span", "", tr("Ruta crítica") + " · " + duration(result.critical_path_seconds) + " · " + path));
+    for (const [name, seconds] of Object.entries(result.resource_seconds || {})) {
+      metrics.append(element("span", "", tr("Carga por recurso") + " · " + name + " · " + duration(seconds)));
+    }
+    target.append(metrics);
+  }
   for (const task of result.tasks) {
     const row = element("div", "timeline-row");
     const name = isDemo && taskLabels[task.name] ? tr(taskLabels[task.name]) : task.name;

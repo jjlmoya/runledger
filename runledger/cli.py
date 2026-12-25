@@ -588,6 +588,10 @@ def main(argv: list[str] | None = None) -> int:
                         _json(estimate)
                     elif estimate["status"] == "estimated":
                         print(f"Tiempo estimado: {estimate['estimated_seconds']} s")
+                        print(f"Tiempo secuencial: {estimate['serial_seconds']} s")
+                        print(f"Ruta crítica: {' -> '.join(estimate['critical_path'])} ({estimate['critical_path_seconds']} s)")
+                        for resource, seconds in estimate["resource_seconds"].items():
+                            print(f"  Recurso {resource}: {seconds} s")
                         for task in estimate["tasks"]:
                             print(f"  {task['name']}: {task['start_seconds']}–{task['finish_seconds']} s")
                     else:
