@@ -55,6 +55,7 @@ def _parser() -> argparse.ArgumentParser:
     export.add_argument("--json", action="store_true")
     verify = bundles.add_parser("verify", help=help_text("Verificar un paquete sin extraerlo"))
     verify.add_argument("source", help=help_text("Archivo ZIP"))
+    verify.add_argument("--sha256", help=help_text("Comprobar la huella SHA-256 esperada del paquete"))
     verify.add_argument("--json", action="store_true")
     inspect = bundles.add_parser("inspect", help=help_text("Consultar el resumen de un paquete verificado"))
     inspect.add_argument("source", help=help_text("Archivo ZIP"))
@@ -228,6 +229,7 @@ def main(argv: list[str] | None = None) -> int:
                     _json(result)
                 else:
                     print(f"Paquete exportado: {result['path']}")
+                    print(f"SHA-256: {result['sha256']}")
                 return 0
             if args.bundle_command == "diff":
                 try:
@@ -248,7 +250,8 @@ def main(argv: list[str] | None = None) -> int:
                         print(f"  {task['name']}: {task['change']} ({', '.join(task['fields'])})")
                 return 0
             try:
-                result = (inspect_bundle if args.bundle_command == "inspect" else verify_bundle)(args.source)
+                result = (inspect_bundle(args.source) if args.bundle_command == "inspect"
+                          else verify_bundle(args.source, expected_sha256=args.sha256))
             except WorkflowError as exc:
                 if args.json:
                     _json({"status": "invalid", "error": str(exc)})

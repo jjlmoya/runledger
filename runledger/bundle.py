@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
 import io
 import json
 import math
@@ -22,6 +23,7 @@ from .storage import show_run, valid_record
 _MAX_MEMBER = 16 * 1024 * 1024
 _MAX_TOTAL = 64 * 1024 * 1024
 _MAX_FILES = 2048
+_MAX_ARCHIVE = _MAX_TOTAL + 4 * 1024 * 1024
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 _LOG = re.compile(r"logs/([A-Za-z0-9][A-Za-z0-9_-]*)\.(stdout|stderr)")
 _DIGEST = re.compile(r"[0-9a-f]{64}")
@@ -143,16 +145,28 @@ def export_bundle(identifier: str, destination: str | Path, root: str | Path = "
             except OSError:
                 pass
         raise
-    return {"status": "exported", "run_id": record["id"], "path": str(path), "files": len(members)}
+    return {"status": "exported", "run_id": record["id"], "path": str(path), "files": len(members),
+            "sha256": _hash(buffer.getvalue())}
 
 
-def _read_verified_bundle(source: str | Path) -> tuple[dict[str, Any], dict[str, Any]]:
+def _read_verified_bundle(source: str | Path, expected_sha256: str | None = None) -> tuple[dict[str, Any], dict[str, Any]]:
     """Read and validate a single archive before exposing its metadata."""
     path = Path(source)
     try:
-        if path.stat().st_size > _MAX_TOTAL + 4 * 1024 * 1024:
+        if path.stat().st_size > _MAX_ARCHIVE:
             raise WorkflowError("El paquete supera el tamaño permitido")
-        with zipfile.ZipFile(path) as archive:
+        archive_source = path
+        if expected_sha256 is not None:
+            if not isinstance(expected_sha256, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", expected_sha256):
+                raise WorkflowError("La huella SHA-256 esperada no es válida")
+            with path.open("rb") as source_file:
+                data = source_file.read(_MAX_ARCHIVE + 1)
+            if len(data) > _MAX_ARCHIVE:
+                raise WorkflowError("El paquete supera el tamaño permitido")
+            if not hmac.compare_digest(_hash(data), expected_sha256.lower()):
+                raise WorkflowError("La huella SHA-256 del paquete no coincide")
+            archive_source = io.BytesIO(data)
+        with zipfile.ZipFile(archive_source) as archive:
             entries = archive.infolist()
             names = [entry.filename for entry in entries]
             if (not 3 <= len(entries) <= _MAX_FILES or len(set(names)) != len(names)
@@ -195,9 +209,9 @@ def _read_verified_bundle(source: str | Path) -> tuple[dict[str, Any], dict[str,
         raise WorkflowError("No se pudo verificar el paquete") from exc
 
 
-def verify_bundle(source: str | Path) -> dict[str, Any]:
+def verify_bundle(source: str | Path, *, expected_sha256: str | None = None) -> dict[str, Any]:
     """Check archive limits, member hashes and journal consistency without extraction."""
-    verification, _ = _read_verified_bundle(source)
+    verification, _ = _read_verified_bundle(source, expected_sha256)
     return verification
 
 

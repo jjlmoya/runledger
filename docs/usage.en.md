@@ -330,6 +330,8 @@ python -m runledger bundle diff before.zip after.zip --markdown
 
 The ZIP contains a summary, report, hash manifest and event history when available. Commands, environment values and output file contents are excluded. Paths and task names are included. Add `--include-logs` to `bundle export` only if you intend to share console output, which may contain secrets.
 
+Export prints the ZIP's SHA-256 digest and includes it in `--json` output. Share the digest through a trusted channel, then verify the exact archive with `runledger bundle verify run.zip --sha256 DIGEST`. Without a trusted digest, the internal hashes detect corruption but cannot establish who created the package.
+
 `bundle inspect` verifies the package and shows its status and tasks. With `--json`, it also returns output fingerprints and summary metadata. It never displays console output. `bundle diff` compares two verified packages and accepts `--json` or `--markdown`. It compares statuses, fingerprints and recorded outputs. Detailed provenance and workflow configuration are excluded from bundles, so some differences are reported as unknown.
 
 Verification works without the project and without extracting the ZIP. It checks hashes, structure and journal consistency. Packages allow up to 16 MiB per file and 64 MiB in total. The destination must be a new file. Hashes detect accidental changes and do not establish who created the package.

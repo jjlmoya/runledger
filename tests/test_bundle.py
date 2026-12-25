@@ -113,6 +113,23 @@ class BundleTests(unittest.TestCase):
         self.assertTrue(human.stderr.startswith(b"Paquete no v"))
         self.assertNotIn(b"Traceback", human.stderr)
 
+    def test_verifies_trusted_archive_digest_even_if_member_hashes_are_recomputed(self):
+        original, changed = self.root / "original.zip", self.root / "changed.zip"
+        exported = export_bundle(self.record["id"], original, self.root)
+        digest = hashlib.sha256(original.read_bytes()).hexdigest()
+        self.assertEqual(exported["sha256"], digest)
+        self.assertEqual(verify_bundle(original, expected_sha256=digest.upper())["status"], "verified")
+        self.rewrite(original, changed, {"report.md": b"edited report\n"}, update_manifest=True)
+        self.assertEqual(verify_bundle(changed)["status"], "verified")
+        for expected in (digest, "invalid", "0" * 63):
+            with self.subTest(expected=expected), self.assertRaises(WorkflowError):
+                verify_bundle(changed, expected_sha256=expected)
+        cli = subprocess.run([sys.executable, "-m", "runledger", "bundle", "verify", str(changed),
+                              "--sha256", digest, "--json"], capture_output=True, timeout=10)
+        self.assertEqual(cli.returncode, 1)
+        self.assertEqual(json.loads(cli.stdout)["status"], "invalid")
+        self.assertEqual(cli.stderr, b"")
+
     def test_rejects_unsafe_duplicate_and_symlink_members(self):
         original, changed = self.root / "original.zip", self.root / "changed.zip"
         export_bundle(self.record["id"], original, self.root)
