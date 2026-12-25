@@ -78,6 +78,14 @@ python -m runledger plan examples/basic/workflow.json report --schedule --jobs 2
 
 Each wave respects dependencies, the worker limit and exclusive resources. The plan assumes each wave finishes before the next starts. During execution, a task may start earlier as soon as its dependencies and resources are available. The plan does not estimate durations or cache decisions.
 
+To export the selected tasks and their dependencies as Graphviz DOT, run
+
+```sh
+python -m runledger plan examples/basic/workflow.json report --dot > workflow.dot
+```
+
+The graph includes resource names and excludes commands and environment values. If Graphviz is installed, use `dot -Tsvg workflow.dot -o workflow.svg` to open a rendered view.
+
 The first run produces `examples/basic/build/summary.json` and `report.md`. The second reuses both results if inputs and outputs still match. Inspect a run with `python -m runledger show ID --root examples/basic`. A unique ID prefix is sufficient. Use `python -m runledger verify ID --root examples/basic` to check current files against recorded fingerprints and permissions. Older records may contain only fingerprints.
 
 Add `--inputs` to check each task's inputs against their recorded fingerprints and permissions. For example, `python -m runledger verify ID --root examples/basic --inputs --json` returns separate `files` and `inputs` checks. If an older record lacks input data, the status is `unverifiable` and `unavailable_inputs` lists the affected tasks.

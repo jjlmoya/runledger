@@ -49,6 +49,7 @@ Las prioridades pueden cambiar cuando las pruebas o el uso del ejemplo revelen u
 - [x] Ofrecer el panel en inglés y español con preferencia persistente.
 - [x] Comprobar ejecutables y archivos requeridos antes de ejecutar un flujo con `doctor`.
 - [x] Propagar los bloqueos de la vista previa a las tareas dependientes.
+- [x] Exportar el grafo de dependencias seleccionado en formato Graphviz DOT.
 
 ## Criterios
 

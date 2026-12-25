@@ -18,6 +18,7 @@ from .control import cancel_run
 from .doctor import inspect_prerequisites
 from .engine import run_workflow
 from .events import make_event, run_journal
+from .graph import render_dot
 from .impact import analyze_impact, git_changed_paths, select_affected
 from .logs import attempt_log_ranges, follow_task_log, task_log_paths
 from .storage import history, show_run
@@ -65,9 +66,10 @@ def _parser() -> argparse.ArgumentParser:
         sub = commands.add_parser(command)
         sub.add_argument("workflow", help="Archivo JSON del flujo")
         sub.add_argument("targets", nargs="*", help="Tareas finales, opcionales")
-        output = sub.add_mutually_exclusive_group() if command == "run" else sub
+        output = sub.add_mutually_exclusive_group()
         output.add_argument("--json", action="store_true", help="Mostrar JSON")
         if command == "plan":
+            output.add_argument("--dot", action="store_true", help="Exportar el grafo en formato Graphviz DOT")
             sub.add_argument("--schedule", action="store_true", help="Agrupar tareas en rondas paralelas compatibles")
             sub.add_argument("--jobs", type=int, help="Máximo de tareas por ronda")
         if command == "run":
@@ -333,6 +335,11 @@ def main(argv: list[str] | None = None) -> int:
         if args.command in ("plan", "run"):
             workflow = load_workflow(args.workflow)
             if args.command == "plan":
+                if args.dot:
+                    if args.schedule or args.jobs is not None:
+                        raise WorkflowError("No se puede combinar --dot con --schedule o --jobs")
+                    write_bytes(render_dot(workflow, args.targets).encode("utf-8"))
+                    return 0
                 if args.schedule:
                     schedule = plan_schedule(workflow, args.targets, jobs=1 if args.jobs is None else args.jobs)
                     if args.json:
