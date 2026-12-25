@@ -41,6 +41,14 @@ In this demo, a fresh pass ran four tasks in 619 ms. A cached pass verified and 
 
 *Local demo: 4 results reused in 12 ms. Savings depend on how long your own commands take.*
 
+## Track performance over time
+
+Load **Historical timings** in the dashboard to see median and p95 durations for the whole workflow, its critical path, and individual tasks. Runledger keeps cached and fresh runs in separate groups so you can compare like with like.
+
+![Historical timings panel showing fresh and cached groups, wall time, critical path and task percentiles](docs/screenshots/timings.jpg)
+
+*Demo measurements from two fresh runs and one cached run. Larger samples make percentiles more informative.*
+
 ## Try it in a minute
 
 You need Python 3.11 or newer. The core uses the standard library. Clone the repository, activate a virtual environment, and open the interactive demo.
