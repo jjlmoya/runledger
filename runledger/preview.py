@@ -21,11 +21,17 @@ def preview_workflow(workflow: Workflow, targets: list[str] | None = None, *,
     store = ArtifactStore(storage)
     origins = OriginRecords(workflow.root)
     known: dict[str, dict[str, Any]] = {}
+    blocked: set[str] = set()
     results = []
     for name in order:
         task = workflow.tasks[name]
         result: dict[str, Any] = {"name": name}
         results.append(result)
+        blocked_dependencies = [dep for dep in task.depends_on if dep in blocked]
+        if blocked_dependencies:
+            result.update(status="blocked", reason="dependency_blocked", dependencies=blocked_dependencies)
+            blocked.add(name)
+            continue
         unknown = [dep for dep in task.depends_on if dep not in known]
         if unknown:
             result.update(status="deferred", reason="dependency_pending" if restore else "dependency_will_run",
@@ -36,6 +42,7 @@ def preview_workflow(workflow: Workflow, targets: list[str] | None = None, *,
             if snapshot["executable"]["path"] is None:
                 result.update(status="blocked", reason="unavailable_executable",
                               error=f"Ejecutable no encontrado o no ejecutable: {task.argv[0]}")
+                blocked.add(name)
                 continue
             fingerprint = digest_json(snapshot)
             result["fingerprint"] = fingerprint
@@ -66,6 +73,7 @@ def preview_workflow(workflow: Workflow, targets: list[str] | None = None, *,
                     destinations = prepare_restore(store, workflow, entry["outputs"], entry.get("modes"))
                 except (OSError, WorkflowError) as exc:
                     result.update(status="blocked", reason="unavailable_restore", error=str(exc))
+                    blocked.add(name)
                     continue
                 if destinations is None:
                     result.update(status="execute", reason="artifact_unavailable")
@@ -75,4 +83,5 @@ def preview_workflow(workflow: Workflow, targets: list[str] | None = None, *,
                 result["status"] = "execute"
         except (OSError, WorkflowError) as exc:
             result.update(status="blocked", reason="unavailable_input", error=str(exc))
+            blocked.add(name)
     return results

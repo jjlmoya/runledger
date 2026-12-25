@@ -51,6 +51,28 @@ class PreviewTests(unittest.TestCase):
         self.assertEqual(result[0]["reason"], "unavailable_executable")
         self.assertFalse((self.root / ".runledger").exists())
 
+    def test_blocked_dependencies_propagate_without_hiding_independent_work(self):
+        manifest = self.root / "blocked.json"
+        command = [sys.executable, "-c", "raise RuntimeError('must not execute')"]
+        manifest.write_text(json.dumps({"tasks": {
+            "missing": {"argv": command, "inputs": ["absent"]},
+            "pending": {"argv": command},
+            "join": {"argv": command, "depends_on": ["pending", "missing"]},
+            "finish": {"argv": command, "depends_on": ["join"]},
+        }}), encoding="utf-8")
+        result = {task["name"]: task for task in preview_workflow(load_workflow(manifest))}
+        self.assertEqual(result["missing"]["reason"], "unavailable_input")
+        self.assertEqual(result["pending"]["status"], "execute")
+        self.assertEqual(result["join"]["status"], "blocked")
+        self.assertEqual(result["join"]["dependencies"], ["missing"])
+        self.assertEqual(result["finish"]["reason"], "dependency_blocked")
+        self.assertEqual(result["finish"]["dependencies"], ["join"])
+        cli = subprocess.run([sys.executable, "-m", "runledger", "preview", str(manifest), "finish", "--json"],
+                             capture_output=True, check=False)
+        self.assertEqual(cli.returncode, 1)
+        self.assertEqual(json.loads(cli.stdout)[-1]["status"], "blocked")
+        self.assertFalse((self.root / ".runledger").exists())
+
     def test_preview_predicts_hits_and_defers_dirty_dependencies(self):
         run_workflow(self.workflow, ["read"])
         result = preview_workflow(self.workflow, ["read"])
