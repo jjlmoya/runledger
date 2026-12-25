@@ -425,6 +425,8 @@ JSON output is encoded as UTF-8 even when the terminal uses another encoding. Co
 
 Only one run may be active per directory. An abrupt termination can leave `.runledger/lock`. Check that the previous process has stopped before removing that file.
 
+The lock starts with the process ID and run ID, followed by an ownership token. If a lock was replaced while a run was exiting, the previous owner leaves the replacement in place.
+
 ## Development
 
 ```sh

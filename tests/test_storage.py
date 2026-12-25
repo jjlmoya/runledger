@@ -27,6 +27,21 @@ class StorageTests(unittest.TestCase):
         with run_lock(storage):
             self.assertTrue((storage / "lock").exists())
 
+    def test_replaced_lock_is_not_removed_by_previous_owner(self):
+        storage = storage_path(self.root)
+        lock = storage / "lock"
+        old = run_lock(storage, run_id="a" * 32)
+        old.__enter__()
+        lock.unlink()
+        with run_lock(storage, run_id="b" * 32):
+            replacement = lock.read_text()
+            old.__exit__(None, None, None)
+            self.assertEqual(lock.read_text(), replacement)
+            with self.assertRaises(WorkflowError):
+                with run_lock(storage):
+                    self.fail("lock acquired twice")
+        self.assertFalse(lock.exists())
+
     def test_atomic_records_and_unique_prefixes(self):
         runs = storage_path(self.root) / "runs"
         for identifier, date in (("abcd" + "0" * 28, "2026-01-01"), ("abcd" + "1" * 28, "2026-02-01")):

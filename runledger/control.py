@@ -77,7 +77,9 @@ def cancel_run(identifier: str, root: str | Path = ".") -> dict[str, Any]:
         if lock.is_symlink():
             raise WorkflowError("El bloqueo activo no es válido")
         owner = lock.read_text(encoding="utf-8").splitlines()
-        if len(owner) != 2 or owner[1] != run_id or not owner[0].isascii() or not owner[0].isdigit():
+        if (len(owner) not in (2, 3) or owner[1] != run_id
+                or not owner[0].isascii() or not owner[0].isdigit()
+                or (len(owner) == 3 and (len(owner[2]) != 32 or any(c not in "0123456789abcdef" for c in owner[2])))):
             raise WorkflowError("La ejecución no posee el bloqueo activo")
         if not _process_alive(int(owner[0])):
             raise WorkflowError("El proceso que posee el bloqueo ya no está disponible")

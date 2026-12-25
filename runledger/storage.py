@@ -43,6 +43,7 @@ def storage_path(root: Path) -> Path:
 def run_lock(storage: Path, *, run_id: str | None = None) -> Iterator[None]:
     storage.mkdir(parents=True, exist_ok=True)
     lock = storage / "lock"
+    owner = f"{os.getpid()}\n{run_id or ''}\n{uuid.uuid4().hex}\n"
     try:
         descriptor = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
     except FileExistsError as exc:
@@ -50,14 +51,28 @@ def run_lock(storage: Path, *, run_id: str | None = None) -> Iterator[None]:
             f"Hay otra ejecución activa o un bloqueo pendiente en {lock}. "
             "Comprueba el proceso antes de retirar un bloqueo obsoleto."
         ) from exc
+    identity = os.fstat(descriptor)
+    published = False
     try:
         with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
-            stream.write(str(os.getpid()) + "\n")
-            if run_id is not None:
-                stream.write(run_id + "\n")
+            stream.write(owner)
+        published = True
         yield
     finally:
-        lock.unlink(missing_ok=True)
+        # A manually removed lock may have been replaced by another process.
+        # Leave that process's lock in place when this context exits.
+        try:
+            current = lock.lstat()
+        except FileNotFoundError:
+            pass
+        else:
+            if os.path.samestat(identity, current) and lock.is_file():
+                try:
+                    matches = not published or lock.read_text(encoding="utf-8") == owner
+                except (FileNotFoundError, UnicodeError):
+                    matches = False
+                if matches:
+                    lock.unlink(missing_ok=True)
 
 
 def valid_record(record: Any, directory: str) -> bool:
