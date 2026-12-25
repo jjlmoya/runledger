@@ -47,6 +47,20 @@ class BundleTests(unittest.TestCase):
         self.assertEqual(verify_bundle(legacy)["status"], "verified")
         with self.assertRaisesRegex(WorkflowError, "contexto suficiente"):
             bundle_timing(legacy)
+        comparison = compare_bundles(archive, legacy)
+        self.assertIsNone(comparison["timing"])
+        self.assertEqual(comparison["timing_comparability"]["reason"], "missing_timing_context")
+
+    def test_version_two_timing_context_remains_readable(self):
+        archive = self.root / "run.zip"
+        export_bundle(self.record["id"], archive, self.root)
+        with zipfile.ZipFile(archive) as source:
+            summary = json.loads(source.read("summary.json"))
+        summary["schema_version"] = 2
+        del summary["timing_context"]["wall_time_known"]
+        previous = self.root / "previous.zip"
+        self.rewrite(archive, previous, {"summary.json": json.dumps(summary).encode()}, update_manifest=True)
+        self.assertEqual(bundle_timing(previous)["timing"], analyze_timing(self.record))
 
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()

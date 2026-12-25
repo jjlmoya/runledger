@@ -35,6 +35,7 @@ _ENGLISH = {
     "Ruta crítica": "Critical path", "Duración de tareas": "Task durations",
     "Segundos anteriores": "Before seconds", "Segundos posteriores": "After seconds",
     "Diferencia en segundos": "Delta seconds",
+    "Condiciones de tiempo no comparables": "Timing conditions are not comparable",
     "Tiempos históricos de Runledger": "Runledger historical timings", "Muestras": "Samples",
     "Ejecuciones": "Runs", "Trabajadores": "Workers", "Mínimo": "Minimum", "Mediana": "Median",
     "Máximo": "Maximum", "Omitidas": "Skipped", "Sin mediciones comparables": "No comparable measurements",
@@ -186,6 +187,9 @@ def render_comparison(result: dict[str, Any], *, language: str = "es") -> str:
         if task.get("provenance_unavailable"):
             lines.append(f"- {t('Procedencia incompleta')}")
     timing = result.get("timing")
+    comparability = result.get("timing_comparability")
+    if isinstance(comparability, dict) and not comparability["comparable"]:
+        lines.extend(["", f"{t('Condiciones de tiempo no comparables')} · {_cell(comparability.get('reason'))}"])
     if isinstance(timing, dict):
         lines.extend(["", f"## {t('Cambios de duración')}", ""])
         for label, key in (("Tiempo total", "wall_delta_seconds"),

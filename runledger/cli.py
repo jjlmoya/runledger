@@ -359,6 +359,11 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"{result['before']} -> {result['after']}")
                     for task in result["tasks"]:
                         print(f"  {task['name']}: {task['change']} ({', '.join(task['fields'])})")
+                    if result.get("timing"):
+                        delta = result["timing"]["wall_delta_seconds"]
+                        print(f"Tiempo total: {delta:+g} s" if delta is not None else "Tiempo total: sin datos")
+                    if not result["timing_comparability"]["comparable"]:
+                        print(f"Tiempos no comparables: {result['timing_comparability']['reason']}")
                 return 0
             try:
                 result = (inspect_bundle(args.source, expected_sha256=args.sha256) if args.bundle_command == "inspect"

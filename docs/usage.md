@@ -382,6 +382,8 @@ La exportación muestra la huella SHA-256 del ZIP y la incluye en la salida `--j
 
 `bundle inspect` verifica el paquete y muestra el estado y las tareas. Con `--json` devuelve también las huellas de salida y los metadatos del resumen. Nunca muestra la salida de consola. `bundle diff` compara dos paquetes verificados y admite `--json` o `--markdown`. Compara estados, huellas y salidas registradas. La procedencia detallada y la configuración del flujo no se incluyen en los paquetes, por lo que algunas diferencias se indican como desconocidas.
 
+Si ambos paquetes contienen contexto de tiempos, `bundle diff` muestra también cambios en el tiempo total, la ruta crítica y las duraciones de tareas. `timing_comparability` indica diferencias de flujo, dependencias, opciones o resultados. Si las condiciones no son comparables, las diferencias son solo orientativas. Los paquetes antiguos siguen siendo válidos para las demás comparaciones.
+
 Usa `runledger bundle timing ejecucion.zip --sha256 HUELLA --json` para consultar tiempos y condiciones de ejecución sin extraer el archivo. Requiere un paquete con contexto de tiempos. Los paquetes antiguos siguen siendo verificables y consultables.
 
 Ambos comandos pueden comprobar huellas obtenidas por un canal de confianza antes de mostrar resultados.
@@ -448,7 +450,7 @@ También puedes consultar una tarea en curso con `logs ID TAREA`. La consulta mu
 
 Para seguir una salida en la terminal hasta que termine la tarea, usa `python -m runledger logs ID TAREA --stream stdout --follow --root DIRECTORIO`. También puedes seguir `stderr`. Pulsa Ctrl+C para dejar de seguirla. Si el registro quedó abierto tras una interrupción, puedes detener la consulta manualmente.
 
-Para comparar dos ejecuciones usa `python -m runledger diff ID_ANTERIOR ID_NUEVO --root DIRECTORIO`. Añade `--json` para consultar los campos y las rutas que cambiaron o `--markdown` para exportar un informe. Ambos formatos incluyen diferencias de duración para registros finalizados. Los valores positivos indican que la ejecución posterior tardó más. Las mediciones ausentes quedan sin calcular. Los registros antiguos pueden carecer de procedencia y se señalan como desconocidos. Las comparaciones de paquetes portátiles omiten los tiempos.
+Para comparar dos ejecuciones usa `python -m runledger diff ID_ANTERIOR ID_NUEVO --root DIRECTORIO`. Añade `--json` para consultar los campos y las rutas que cambiaron o `--markdown` para exportar un informe. Ambos formatos incluyen diferencias de duración para registros finalizados. Los valores positivos indican que la ejecución posterior tardó más. Las mediciones ausentes quedan sin calcular. Los registros antiguos pueden carecer de procedencia y se señalan como desconocidos. Usa `bundle diff` para comparar paquetes portátiles.
 
 ## Vigilar archivos de entrada
 

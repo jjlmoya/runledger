@@ -7,7 +7,7 @@ from typing import Any
 
 from .model import WorkflowError
 from .storage import show_run
-from .timing import analyze_timing, compare_timing
+from .timing import analyze_timing, compare_timing, wall_time_budget
 
 _MISSING = object()
 
@@ -91,10 +91,19 @@ def compare_runs(before_id: str, after_id: str, root: str | Path = ".") -> dict[
 def compare_bundles(before_path: str | Path, after_path: str | Path, *,
                     before_sha256: str | None = None, after_sha256: str | None = None) -> dict[str, Any]:
     """Compare verified portable summaries without a local run ledger."""
-    from .bundle import inspect_bundle
+    from .bundle import inspect_bundle, summary_timing
 
     before = inspect_bundle(before_path, expected_sha256=before_sha256)["summary"]
     after = inspect_bundle(after_path, expected_sha256=after_sha256)["summary"]
+    before_timing, after_timing = summary_timing(before), summary_timing(after)
+    timing = None
+    reason = "missing_timing_context"
+    if before_timing is not None and after_timing is not None:
+        timing = compare_timing(before_timing["timing"], after_timing["timing"])
+        if before_timing["workflow_file"] != after_timing["workflow_file"]:
+            reason = "different_workflows"
+        else:
+            reason = wall_time_budget(before_timing["timing"], after_timing["timing"], 0)["reason"]
     left, right = _tasks(before), _tasks(after)
     tasks = []
     for name in sorted(left.keys() | right.keys()):
@@ -118,5 +127,6 @@ def compare_bundles(before_path: str | Path, after_path: str | Path, *,
     return {
         "before": before["id"], "after": after["id"], "workflow": {"available": False},
         "run_fields": [field for field in ("status", "jobs", "planned_tasks") if before[field] != after[field]],
-        "tasks": tasks,
+        "tasks": tasks, "timing": timing,
+        "timing_comparability": {"comparable": reason is None, "reason": reason},
     }

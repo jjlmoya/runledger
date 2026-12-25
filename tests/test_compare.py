@@ -118,6 +118,13 @@ class CompareTests(unittest.TestCase):
         self.assertEqual(compare_bundles(after, before)["tasks"][1]["change"], "removed")
         self.assertEqual(compare_bundles(before, before)["tasks"][0]["change"], "unknown")
         self.assertFalse(result["workflow"]["available"])
+        self.assertEqual(result["timing_comparability"]["reason"], "different_tasks")
+        self.assertIsNotNone(result["timing"]["wall_delta_seconds"])
+        self.assertIn("Timing conditions are not comparable", render_comparison(result, language="en"))
+        same = compare_bundles(before, before)
+        self.assertTrue(same["timing_comparability"]["comparable"])
+        self.assertEqual(same["timing"]["wall_delta_seconds"], 0)
+        self.assertEqual(same["timing"]["tasks"][0]["delta_seconds"], 0)
         self.assertNotIn("secret-one", json.dumps(result))
         for format_flag in ("--json", "--markdown"):
             cli = subprocess.run([sys.executable, "-m", "runledger", "bundle", "diff", str(before), str(after), format_flag],

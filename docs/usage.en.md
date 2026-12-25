@@ -408,6 +408,8 @@ Export prints the ZIP's SHA-256 digest and includes it in `--json` output. Share
 
 `bundle inspect` verifies the package and shows its status and tasks. With `--json`, it also returns output fingerprints and summary metadata. It never displays console output. `bundle diff` compares two verified packages and accepts `--json` or `--markdown`. It compares statuses, fingerprints and recorded outputs. Detailed provenance and workflow configuration are excluded from bundles, so some differences are reported as unknown.
 
+When both packages contain timing context, `bundle diff` also reports wall-time, critical-path and task-duration changes. Its `timing_comparability` field identifies differing workflows, task graphs, execution options or outcomes. Treat deltas from incomparable runs as observations only. Older packages without timing context remain usable for the other comparisons.
+
 Use `runledger bundle timing run.zip --sha256 DIGEST --json` to inspect timing data and execution conditions without extracting the archive. This requires a bundle with timing context. Older bundles remain verifiable and inspectable.
 
 Both commands can check trusted archive digests before showing results.
@@ -474,7 +476,7 @@ You can also inspect a running task with `logs ID TASK` to see the output availa
 
 To follow a stream in the terminal until the task finishes, use `python -m runledger logs ID TASK --stream stdout --follow --root PROJECT_DIR`. You can also follow `stderr`. Press Ctrl+C to stop following. If a record was left open after an interruption, stop the follow command manually.
 
-To compare two runs, use `python -m runledger diff BEFORE_ID AFTER_ID --root PROJECT_DIR`. Add `--json` to inspect changed fields and paths or `--markdown` to export a report. Both formats include timing differences for completed records. Positive deltas mean the later run took longer. Missing measurements remain unavailable. Older records may lack provenance and are marked as unknown. Portable bundle comparisons omit timing data.
+To compare two runs, use `python -m runledger diff BEFORE_ID AFTER_ID --root PROJECT_DIR`. Add `--json` to inspect changed fields and paths or `--markdown` to export a report. Both formats include timing differences for completed records. Positive deltas mean the later run took longer. Missing measurements remain unavailable. Older records may lack provenance and are marked as unknown. Use `bundle diff` to compare portable packages.
 
 ## Watch source files
 

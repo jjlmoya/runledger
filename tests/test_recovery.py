@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from runledger.audit import audit_state
+from runledger.bundle import bundle_timing, export_bundle
 from runledger.engine import run_workflow
 from runledger.locks import inspect_lock
 from runledger.model import WorkflowError, load_workflow
@@ -54,6 +55,9 @@ class RecoveryTests(unittest.TestCase):
         self.assertEqual(record["tasks"][0]["status"], "interrupted")
         self.assertEqual(audit_state(self.root)["status"], "ok")
         self.assertIsNone(analyze_timing(record)["wall_seconds"])
+        archive = self.root / "recovered.zip"
+        export_bundle(run["id"], archive, self.root)
+        self.assertIsNone(bundle_timing(archive)["timing"]["wall_seconds"])
         with self.assertRaises(WorkflowError):
             run_timeline(run["id"], self.root)
         self.assertEqual(recover_run(run["id"], self.root, apply=True)["status"], "already_recovered")
