@@ -84,13 +84,13 @@ class Workflow:
         """Resolve a declared file without allowing it to leave the project."""
         if not value or "\\" in value:
             raise WorkflowError(f"Ruta de archivo no válida: {value!r}", code="unsafe_path", english=f"Invalid file path: {value!r}")
+        relative = Path(value)
+        if relative.is_absolute() or any(part in (".", "..") for part in value.split("/")):
+            raise WorkflowError(f"La ruta debe ser relativa y sin '..': {value!r}", code="unsafe_path", english=f"Path must be relative and contain no '..': {value!r}")
         if sys.platform == "win32" and any(
             not _windows_component_valid(part) for part in value.split("/")
         ):
             raise WorkflowError(f"Ruta no válida en Windows: {value!r}", code="unsafe_path", english=f"Invalid Windows path: {value!r}")
-        relative = Path(value)
-        if relative.is_absolute() or any(part in (".", "..") for part in value.split("/")):
-            raise WorkflowError(f"La ruta debe ser relativa y sin '..': {value!r}", code="unsafe_path", english=f"Path must be relative and contain no '..': {value!r}")
         if relative.parts[0].casefold() == ".runledger":
             raise WorkflowError(f"La ruta está reservada: {value!r}", code="unsafe_path", english=f"Path is reserved: {value!r}")
         try:

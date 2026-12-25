@@ -3,6 +3,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from runledger.validation import validate_workflow
 
@@ -74,6 +75,13 @@ class ValidationTests(unittest.TestCase):
         self.assertEqual(diagnostic["line"], 2)
         with self.assertRaises(ValueError):
             validate_workflow(self.manifest, language="fr")
+
+    def test_parent_path_diagnostic_is_consistent_on_windows(self):
+        self.manifest.write_text(json.dumps({"tasks": {"a": {"argv": ["a"], "inputs": ["../outside"]}}}))
+        with patch("runledger.model.sys.platform", "win32"):
+            diagnostic = validate_workflow(self.manifest, language="en")["diagnostics"][0]
+        self.assertEqual(diagnostic["code"], "unsafe_path")
+        self.assertIn("Path must be relative", diagnostic["message"])
 
 
 if __name__ == "__main__":
