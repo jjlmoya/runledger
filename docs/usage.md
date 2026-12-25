@@ -240,6 +240,14 @@ El comando no ejecuta tareas, lee contenidos de archivos ni crea estado local. E
 
 ## Validación
 
+Compara dos definiciones sin ejecutar comandos.
+
+~~~sh
+python -m runledger workflow-diff antes.json despues.json --json
+~~~
+
+El resultado muestra tareas añadidas, eliminadas y modificadas, nombres de campos cambiados, planes y tareas dependientes afectadas en cada definición. Omite argumentos y valores del entorno. El formato del archivo puede cambiar su huella sin modificar las tareas.
+
 ```sh
 python -m runledger validate examples/basic/workflow.json --json
 ```

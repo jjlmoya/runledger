@@ -34,6 +34,7 @@ from .stats import run_stats
 from .timing import run_timing
 from .verify import verify_run
 from .validation import validate_workflow
+from .workflow_diff import compare_workflows
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -114,6 +115,10 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--no-browser", action="store_true", help=help_text("Mostrar la dirección sin abrir el navegador"))
     sub = commands.add_parser("validate", help=help_text("Validar un flujo sin ejecutarlo"))
     sub.add_argument("workflow", help=help_text("Archivo JSON del flujo"))
+    sub.add_argument("--json", action="store_true")
+    sub = commands.add_parser("workflow-diff", help=help_text("Comparar dos definiciones de flujo"))
+    sub.add_argument("before", help=help_text("Archivo del flujo anterior"))
+    sub.add_argument("after", help=help_text("Archivo del flujo posterior"))
     sub.add_argument("--json", action="store_true")
     sub = commands.add_parser("prune", help=help_text("Prever o eliminar artefactos sin referencias"))
     sub.add_argument("--root", default=".", help=help_text("Directorio del proyecto"))
@@ -342,6 +347,21 @@ def main(argv: list[str] | None = None) -> int:
                     print("Ninguna tarea afectada")
                 for path in result["unmatched"]:
                     print(f"Sin declaración en el flujo seleccionado: {path}")
+            return 0
+        if args.command == "workflow-diff":
+            result = compare_workflows(load_workflow(args.before), load_workflow(args.after))
+            if args.json:
+                _json(result)
+            else:
+                for task in result["tasks"]:
+                    print(f"{task['name']}: {task['change']} ({', '.join(task['fields'])})")
+                if not result["tasks"]:
+                    print("Sin cambios en las tareas")
+                if result["plan_changed"]:
+                    print("Plan antes: " + ", ".join(result["plan_before"]))
+                    print("Plan después: " + ", ".join(result["plan_after"]))
+                print("Afectadas antes: " + (", ".join(result["affected_before"]) or "—"))
+                print("Afectadas después: " + (", ".join(result["affected_after"]) or "—"))
             return 0
         if args.command == "validate":
             result = validate_workflow(args.workflow)

@@ -266,6 +266,14 @@ The command does not launch tasks, read file contents or create local state. A `
 
 ## Validate a workflow
 
+Compare two workflow definitions without running either one.
+
+~~~sh
+python -m runledger workflow-diff before.json after.json --json
+~~~
+
+The result lists added, removed and changed tasks, changed field names, execution plans, and downstream tasks affected in each definition. Command arguments and environment values are omitted. Formatting changes can alter the file hash without changing tasks.
+
 ```sh
 python -m runledger validate examples/basic/workflow.json --json
 ```
