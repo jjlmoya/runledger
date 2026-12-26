@@ -80,6 +80,21 @@ def _audit(storage: Path) -> dict[str, Any]:
                 issue("invalid_run", path / "record.json", "La estructura del registro no es válida.")
                 continue
             records[path.name] = record
+            if "recovery_original_journal_sha256" in record:
+                digest = record["recovery_original_journal_sha256"]
+                backup = path / "events.pre-recovery.jsonl"
+                if not isinstance(digest, str) or not _DIGEST.fullmatch(digest):
+                    issue("invalid_recovery_backup", path / "record.json",
+                          "La huella del historial original no es válida.")
+                elif backup.is_symlink() or not backup.is_file():
+                    issue("missing_recovery_backup", backup, "Falta la copia regular del historial original.")
+                else:
+                    try:
+                        matches = digest_file(backup) == digest
+                    except OSError:
+                        matches = False
+                    if not matches:
+                        issue("corrupt_recovery_backup", backup, "La copia del historial original no coincide con su huella.")
             if record["status"] == "running":
                 issue("unfinished_run", path / "record.json", "La ejecución quedó abierta sin un proceso activo.")
             if "events_file" in record and record["status"] != "running":

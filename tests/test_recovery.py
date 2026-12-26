@@ -103,6 +103,13 @@ class RecoveryTests(unittest.TestCase):
         self.assertEqual(recovered["recovery_original_journal_sha256"], hashlib.sha256(original).hexdigest())
         self.assertEqual(audit_state(self.root)["status"], "ok")
         self.assertEqual(run_workflow(load_workflow(self.manifest), resume=run["id"])["status"], "succeeded")
+        backup.write_bytes(b"modified")
+        self.assertIn("corrupt_recovery_backup", {issue["code"] for issue in audit_state(self.root)["issues"]})
+        backup.unlink()
+        self.assertIn("missing_recovery_backup", {issue["code"] for issue in audit_state(self.root)["issues"]})
+        recovered["recovery_original_journal_sha256"] = "invalid"
+        write_json(directory / "record.json", recovered)
+        self.assertIn("invalid_recovery_backup", {issue["code"] for issue in audit_state(self.root)["issues"]})
 
     def test_torn_tail_option_never_discards_complete_or_interior_lines(self):
         run = self.abandon()
