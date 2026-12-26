@@ -207,6 +207,8 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("id", help=help_text("Identificador completo o prefijo único"))
     sub.add_argument("--root", default=".", help=help_text("Directorio del proyecto"))
     sub.add_argument("--apply", action="store_true", help=help_text("Finalizar la ejecución abandonada"))
+    sub.add_argument("--discard-torn-tail", action="store_true",
+                     help=help_text("Permitir recuperar una última línea incompleta y conservar el historial original"))
     sub.add_argument("--json", action="store_true")
     sub = commands.add_parser("history", help=help_text("Listar ejecuciones guardadas"))
     sub.add_argument("--root", default=".", help=help_text("Directorio del proyecto"))
@@ -735,13 +737,15 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"{len(result['files'])} artefactos, {result['bytes']} bytes")
             return 0
         if args.command == "recover":
-            result = recover_run(args.id, args.root, apply=args.apply)
+            result = recover_run(args.id, args.root, apply=args.apply, discard_torn_tail=args.discard_torn_tail)
             if args.json:
                 _json(result)
             else:
                 print(result["run_id"], result["status"])
                 for name in result["tasks"]:
                     print(f"  {name}")
+                if "discarded_event_bytes" in result:
+                    print(f"  Línea incompleta: {result['discarded_event_bytes']} bytes · copia {result['original_journal']}")
             return 0
         if args.command == "unlock":
             result = inspect_lock(args.root, apply=args.apply)

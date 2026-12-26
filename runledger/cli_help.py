@@ -3,6 +3,7 @@
 import os
 
 _ENGLISH = {
+    "Permitir recuperar una última línea incompleta y conservar el historial original": "Allow recovery of a torn final line and preserve the original journal",
     "Exportar una traza de un paquete verificado": "Export a trace from a verified bundle",
     "Exportar una traza compatible con Chrome": "Export a Chrome-compatible trace",
     "Comparar de 1 a N trabajadores": "Compare worker counts from 1 to N",

@@ -1,4 +1,5 @@
 import json
+import hashlib
 import subprocess
 import sys
 import tempfile
@@ -79,6 +80,63 @@ class RecoveryTests(unittest.TestCase):
                 recover_run(run["id"], self.root, apply=True)
         self.assertEqual(show_run(run["id"], self.root), run)
         self.assertEqual(journal.read_bytes(), original)
+
+    def test_torn_final_line_requires_opt_in_and_preserves_original(self):
+        run = self.abandon()
+        directory = self.root / ".runledger" / "runs" / run["id"]
+        journal = directory / "events.jsonl"
+        torn = b'{"schema_version":1,"event":'
+        original = journal.read_bytes() + torn
+        journal.write_bytes(original)
+        with self.assertRaises(WorkflowError):
+            recover_run(run["id"], self.root, apply=True)
+        preview = recover_run(run["id"], self.root, discard_torn_tail=True)
+        self.assertEqual(preview["discarded_event_bytes"], len(torn))
+        backup = directory / preview["original_journal"]
+        self.assertFalse(backup.exists())
+        self.assertEqual(journal.read_bytes(), original)
+        cli = subprocess.run([sys.executable, "-m", "runledger", "recover", run["id"], "--root", str(self.root),
+                              "--discard-torn-tail", "--apply", "--json"], capture_output=True, check=True)
+        self.assertEqual(json.loads(cli.stdout)["status"], "recovered")
+        self.assertEqual(backup.read_bytes(), original)
+        recovered = show_run(run["id"], self.root)
+        self.assertEqual(recovered["recovery_original_journal_sha256"], hashlib.sha256(original).hexdigest())
+        self.assertEqual(audit_state(self.root)["status"], "ok")
+        self.assertEqual(run_workflow(load_workflow(self.manifest), resume=run["id"])["status"], "succeeded")
+
+    def test_torn_tail_option_never_discards_complete_or_interior_lines(self):
+        run = self.abandon()
+        directory = self.root / ".runledger" / "runs" / run["id"]
+        journal = directory / "events.jsonl"
+        original = journal.read_bytes()
+        for damaged in (original + b"{broken\n", original + b"{}",
+                        b"{broken\n" + original + b"{partial"):
+            with self.subTest(damaged=damaged):
+                journal.write_bytes(damaged)
+                with self.assertRaises(WorkflowError):
+                    recover_run(run["id"], self.root, apply=True, discard_torn_tail=True)
+                self.assertEqual(journal.read_bytes(), damaged)
+                self.assertFalse((directory / "events.pre-recovery.jsonl").exists())
+
+    def test_torn_tail_backup_collision_and_failed_commit_are_safe(self):
+        run = self.abandon()
+        directory = self.root / ".runledger" / "runs" / run["id"]
+        journal = directory / "events.jsonl"
+        original = journal.read_bytes() + b"{partial"
+        journal.write_bytes(original)
+        backup = directory / "events.pre-recovery.jsonl"
+        backup.write_bytes(b"other")
+        with self.assertRaisesRegex(WorkflowError, "copia"):
+            recover_run(run["id"], self.root, apply=True, discard_torn_tail=True)
+        self.assertEqual(show_run(run["id"], self.root), run)
+        backup.unlink()
+        with patch("runledger.recovery._replace_bytes", side_effect=OSError("failure")):
+            with self.assertRaises(OSError):
+                recover_run(run["id"], self.root, apply=True, discard_torn_tail=True)
+        self.assertEqual(backup.read_bytes(), original)
+        self.assertEqual(journal.read_bytes(), original)
+        self.assertEqual(show_run(run["id"], self.root), run)
+        self.assertEqual(recover_run(run["id"], self.root, apply=True, discard_torn_tail=True)["status"], "recovered")
 
     def test_finishes_a_partially_staged_recovery(self):
         run = self.abandon()

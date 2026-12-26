@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 import os
 import re
@@ -29,6 +30,22 @@ def _replace_bytes(path: Path, data: bytes) -> None:
         temporary.unlink(missing_ok=True)
 
 
+def _save_original_journal(path: Path, data: bytes) -> None:
+    """Keep the original bytes before replacing a journal with a torn tail."""
+    try:
+        descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    except FileExistsError:
+        if path.is_symlink() or not path.is_file() or path.read_bytes() != data:
+            raise WorkflowError("La copia del historial original ya existe y no coincide")
+        return
+    try:
+        with os.fdopen(descriptor, "wb") as stream:
+            stream.write(data)
+    except BaseException:
+        path.unlink(missing_ok=True)
+        raise
+
+
 def _commit_recovery(directory: Path, journal: Path, record: dict[str, Any],
                      original: dict[str, Any], events: list[dict[str, Any]], *, staged: bool) -> None:
     # The marker lets a subsequent recovery finish if the process stops
@@ -44,7 +61,8 @@ def _commit_recovery(directory: Path, journal: Path, record: dict[str, Any],
         raise
 
 
-def recover_run(identifier: str, root: str | Path = ".", *, apply: bool = False) -> dict[str, Any]:
+def recover_run(identifier: str, root: str | Path = ".", *, apply: bool = False,
+                discard_torn_tail: bool = False) -> dict[str, Any]:
     """Preview or finalize an abandoned run after its workspace lock is removed."""
     storage = storage_path(Path(root))
     if not apply and inspect_lock(root)["status"] != "absent":
@@ -61,18 +79,44 @@ def recover_run(identifier: str, root: str | Path = ".", *, apply: bool = False)
         journal = directory / "events.jsonl"
         if record.get("events_file") != "events.jsonl" or journal.is_symlink() or not journal.is_file():
             raise WorkflowError("Falta un historial de eventos válido para recuperar la ejecución")
+        discarded = 0
         try:
-            events = [json.loads(line) for line in journal.read_text(encoding="utf-8").splitlines()]
+            original_bytes = journal.read_bytes()
+            lines = original_bytes.split(b"\n")
+            if lines[-1] == b"":
+                lines.pop()
+            elif discard_torn_tail:
+                try:
+                    json.loads(lines[-1].decode("utf-8"))
+                except (ValueError, UnicodeError):
+                    discarded = len(lines.pop())
+            events = [json.loads(line.decode("utf-8")) for line in lines]
         except (OSError, ValueError, UnicodeError) as exc:
             raise WorkflowError("No se pudo leer el historial de eventos") from exc
         if not events or not all(isinstance(event, dict) for event in events):
             raise WorkflowError("El historial de eventos no es válido")
+        if discarded:
+            record["recovery_original_journal_sha256"] = hashlib.sha256(original_bytes).hexdigest()
+
+        def commit(events_to_write: list[dict[str, Any]]) -> None:
+            if discarded:
+                _save_original_journal(directory / "events.pre-recovery.jsonl", original_bytes)
+            _commit_recovery(directory, journal, record, original, events_to_write, staged=already_staged)
+
+        def outcome(status: str, tasks: list[str]) -> dict[str, Any]:
+            return {"status": status, "run_id": record["id"], "tasks": tasks,
+                    **({"discarded_event_bytes": discarded, "original_journal": "events.pre-recovery.jsonl"}
+                       if discarded else {})}
         if already_staged:
             try:
                 validate_journal(events, record)
             except WorkflowError:
                 pass  # A previous recovery stopped after writing the record.
             else:
+                if discarded:
+                    if apply:
+                        commit(events)
+                    return outcome("recovered" if apply else "recoverable", [])
                 return {"status": "already_recovered", "run_id": record["id"], "tasks": []}
         if any(event.get("event") == "run_finished" for event in events):
             raise WorkflowError("El historial ya contiene un evento final incoherente")
@@ -94,8 +138,8 @@ def recover_run(identifier: str, root: str | Path = ".", *, apply: bool = False)
             events.append(make_event("run_finished", record["id"], status=record["status"]))
             validate_journal(events, record)
             if apply:
-                _commit_recovery(directory, journal, record, original, events, staged=already_staged)
-            return {"status": "recovered" if apply else "recoverable", "run_id": record["id"], "tasks": []}
+                commit(events)
+            return outcome("recovered" if apply else "recoverable", [])
         started = {event.get("task") for event in events if event.get("event") == "task_started"
                    and isinstance(event.get("task"), str)}
         finished = {event.get("task") for event in events if event.get("event") == "task_finished"
@@ -125,5 +169,5 @@ def recover_run(identifier: str, root: str | Path = ".", *, apply: bool = False)
         events.append(make_event("run_finished", record["id"], status="interrupted"))
         validate_journal(events, record)
         if apply:
-            _commit_recovery(directory, journal, record, original, events, staged=already_staged)
-        return {"status": "recovered" if apply else "recoverable", "run_id": record["id"], "tasks": changed}
+            commit(events)
+        return outcome("recovered" if apply else "recoverable", changed)
