@@ -38,6 +38,8 @@ def main():
         required = {"README.md", "LICENSE", "pyproject.toml", "MANIFEST.in", "docs/usage.en.md",
                     "docs/usage.md", "docs/screenshots/timeline.jpg", "examples/basic/workflow.json",
                     "examples/inventory/workflow.json", "examples/inventory/receipts/day-01.csv",
+                    "examples/monorepo/workflow.json", "examples/monorepo/build.py",
+                    "examples/monorepo/services/api/component.json", "examples/monorepo/services/worker/component.json",
                     "tools/check_install.py", "tools/check_distribution.py", "tests/dashboard_live.test.cjs",
                     ".github/actions/runledger/action.yml", ".github/workflows/tests.yml"}
         names = {member.name.removeprefix(root + "/") for member in members}
@@ -45,7 +47,7 @@ def main():
             raise SystemExit("Source distribution is missing files: " + ", ".join(sorted(required - names)))
         generated = [name for name in names if "__pycache__" in PurePosixPath(name).parts
                      or ".runledger" in PurePosixPath(name).parts
-                     or name.startswith(("examples/basic/build/", "examples/inventory/build/"))]
+                     or name.startswith(("examples/basic/build/", "examples/inventory/build/", "examples/monorepo/build/"))]
         if generated:
             raise SystemExit("Source distribution contains generated files: " + ", ".join(sorted(generated)))
         if args.test_source:

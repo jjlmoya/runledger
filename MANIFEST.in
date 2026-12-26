@@ -6,7 +6,9 @@ recursive-include tools *.py *.mjs
 recursive-include .github *.yml
 prune examples/basic/build
 prune examples/inventory/build
+prune examples/monorepo/build
 prune examples/basic/.runledger
 prune examples/inventory/.runledger
+prune examples/monorepo/.runledger
 global-exclude *.py[cod]
 global-exclude .DS_Store

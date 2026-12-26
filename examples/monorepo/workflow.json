@@ -1,0 +1,25 @@
+{
+  "tasks": {
+    "api": {
+      "cwd": "services/api",
+      "argv": ["python", "../../build.py", "component", "api"],
+      "inputs": ["build.py", "services/api/component.json"],
+      "outputs": ["build/api.json"],
+      "cache": true
+    },
+    "worker": {
+      "cwd": "services/worker",
+      "argv": ["python", "../../build.py", "component", "worker"],
+      "inputs": ["build.py", "services/worker/component.json"],
+      "outputs": ["build/worker.json"],
+      "cache": true
+    },
+    "deploy": {
+      "argv": ["python", "build.py", "deploy"],
+      "depends_on": ["api", "worker"],
+      "inputs": ["build.py", "build/api.json", "build/worker.json"],
+      "outputs": ["build/deployment.json"],
+      "cache": true
+    }
+  }
+}

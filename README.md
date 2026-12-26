@@ -182,6 +182,7 @@ Runledger fits data pipelines, recurring reports, builds, and multi-step experim
 - Compare the current workflow with a saved run using `runledger explain WORKFLOW --against ID`.
 - [Ready-to-run example workflow](examples/basic/workflow.json)
 - [Inventory batches example](examples/inventory/README.md) — track new CSV files and exclude drafts
+- [Monorepo deployment example](examples/monorepo/README.md) — build services from separate working directories
 - [JSON schema](runledger/workflow.schema.json)
 - [Lifecycle event schema](runledger/events.schema.json)
 - [Roadmap](ROADMAP.md) — Spanish
