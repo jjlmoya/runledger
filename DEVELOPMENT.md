@@ -22,6 +22,8 @@ RUNLEDGER_PYTHON=python3.11 node tools/capture_dashboard.mjs
 
 Puedes indicar la ruta de Chrome mediante `CHROME_BIN` y pasar un directorio de salida como primer argumento. El script captura la vista general, la caché, la comprobación de reproducibilidad, la línea temporal, la estimación, los tiempos históricos, el presupuesto por tarea y el informe HTML. Para el presupuesto usa el ejemplo de ventas con una demora simulada. Revisa las imágenes y actualiza las cifras de la demo en el README después de capturarlas. Las duraciones varían según el equipo.
 
+También captura el historial filtrado a una referencia fijada mediante la CLI.
+
 GitHub Actions ejecuta las pruebas en cambios a main y en solicitudes de incorporación. También admite ejecución manual. La matriz incluye Linux, macOS y Windows y requiere ejecutores disponibles. Un cambio nuevo cancela las pruebas pendientes de la misma rama o solicitud para concentrar los recursos en la versión más reciente.
 
 En macOS, ambas versiones de Python se prueban consecutivamente en el mismo ejecutor para reducir la demanda de capacidad. Linux y Windows mantienen un trabajo por versión.

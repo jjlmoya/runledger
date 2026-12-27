@@ -307,6 +307,8 @@ runledger unpin ID --root DIRECTORIO
 
 Las marcas también protegen los orígenes de resultados reutilizados o reanudados. Al quitar una marca, la ejecución puede eliminarse en una limpieza futura si ninguna otra regla la protege. Repetir `pin` conserva la nota original. `audit` detecta índices de marcas inválidos o ejecuciones fijadas ausentes y bloquea la limpieza.
 
+En el panel, activa **Solo fijadas** para consultar las referencias y sus notas. El panel del proyecto es de solo lectura. Usa la CLI para añadir o quitar marcas.
+
 Para liberar orígenes antiguos de caché, consulta `runledger prune-cache --root DIRECTORIO --keep 100` y añade `--apply` para eliminar las entradas seleccionadas. Se ordenan por la fecha de inicio de su ejecución de origen. `--keep 0` vacía la caché. Los registros y las salidas existentes se conservan. Después consulta `prune-runs` y `prune` para liberar el historial y los artefactos sin referencias. Cada paso requiere su propio `--apply` para borrar datos.
 
 El borrado es permanente. Si el proceso se interrumpe durante la limpieza, revisa cualquier directorio `prune-runs-*` o `prune-cache-*` dentro de `.runledger` antes de eliminarlo. Puede contener ejecuciones o entradas de caché que se pueden devolver a su ubicación original. `audit` informa de la limpieza incompleta y se bloquean nuevas limpiezas hasta resolverla.

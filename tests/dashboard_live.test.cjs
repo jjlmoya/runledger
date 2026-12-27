@@ -177,7 +177,7 @@ function fixture() {
   });
   const evaluate = (code) => vm.runInContext(code, context);
   evaluate(source);
-  evaluate(`const originalGraph = renderGraph, originalCompareChoices = renderCompareChoices, originalMetrics = renderMetrics;
+  evaluate(`const originalGraph = renderGraph, originalCompareChoices = renderCompareChoices, originalMetrics = renderMetrics, originalHistory = renderHistory;
     render = () => calls.push("render");
     renderMetrics = () => calls.push("metrics"); renderGraph = () => calls.push("graph");
     renderDetail = () => calls.push("detail"); renderHistory = () => calls.push("history");
@@ -491,4 +491,39 @@ test("historical timings show sample counts, cache outcomes and percentiles", ()
   assert.match(text, /p95 2.00 s/);
   assert.match(text, /build · Cached/);
   assert.match(text, /Skipped · 1/);
+});
+
+test("pinned history filter combines with status and recovers from an invalid index", async () => {
+  const f = fixture(), requests = [];
+  f.element("history-status").value = "failed";
+  f.element("history-pinned").checked = true;
+  f.context.fetch = async (url) => {
+    requests.push(url);
+    return {ok: true, json: async () => ({runs: [], can_run: false, pin_error: true})};
+  };
+  await f.evaluate("load()");
+  assert.deepEqual(requests, ["/api/state?status=failed&pinned=1", "/api/state?status=failed"]);
+  assert.equal(f.element("history-pinned").checked, false);
+  assert.equal(f.element("history-pinned").disabled, true);
+  assert.equal(f.element("pin-warning").hidden, false);
+});
+
+test("history renders pin notes as text", () => {
+  const f = fixture();
+  class Element {
+    constructor() {this.children = []; this.attributes = {}; this.dataset = {};}
+    append(...items) {this.children.push(...items);}
+    replaceChildren(...items) {this.children = items;}
+    setAttribute(key, value) {this.attributes[key] = value;}
+    addEventListener() {}
+  }
+  f.document.createElement = () => new Element();
+  f.evaluate('locale = "en"; runs = [{id: "abcdef1234", status: "succeeded", started_at: "2026-01-01T00:00:00+00:00", tasks: [], pin: {note: "<release>"}}];');
+  const body = f.element("history");
+  body.children = [];
+  body.append = (...items) => body.children.push(...items);
+  f.evaluate("originalHistory(null)");
+  const cell = body.children[0].children[0];
+  assert.equal(cell.children[1].textContent, "Pinned");
+  assert.equal(cell.children[2].textContent, "<release>");
 });

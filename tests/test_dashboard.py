@@ -424,6 +424,31 @@ class ProjectDashboardTests(unittest.TestCase):
                      "/api/state?extra=1", "/api/state?status="):
             self.assertEqual(self.request("GET", path)[0], 400)
 
+    def test_pinned_history_filters_before_pagination_and_handles_invalid_index(self):
+        storage = storage_path(self.root)
+        pins = {}
+        for index in range(35):
+            identifier = f"{index:032x}"
+            directory = storage / "runs" / identifier
+            directory.mkdir(parents=True)
+            write_json(directory / "record.json", {"id": identifier, "status": "failed" if index % 2 else "succeeded",
+                       "started_at": f"2026-01-01T00:00:{index:02d}+00:00", "tasks": []})
+            if index % 3 == 0:
+                pins[identifier] = {"pinned_at": "2026-01-01T00:00:00+00:00", "note": f"Baseline {index}"}
+        write_json(storage / "pins.json", pins)
+        status, state = self.request("GET", "/api/state?pinned=1&status=failed&offset=0")
+        self.assertEqual(status, 200)
+        self.assertEqual(len(state["runs"]), 6)
+        self.assertTrue(all(run["status"] == "failed" and run["pin"] == pins[run["id"]] for run in state["runs"]))
+        self.assertFalse(state["pin_error"])
+        self.assertEqual(self.request("GET", "/api/state?pinned=0")[0], 400)
+        self.assertEqual(self.request("GET", "/api/state?pinned=1&pinned=1")[0], 400)
+        (storage / "pins.json").write_text("{", encoding="utf-8")
+        status, state = self.request("GET", "/api/state")
+        self.assertEqual(status, 200)
+        self.assertTrue(state["pin_error"])
+        self.assertEqual(len(state["runs"]), 30)
+
     def test_doctor_endpoint_is_read_only_and_returns_localized_hints(self):
         manifest = self.root / "doctor.json"
         manifest.write_text(json.dumps({"tasks": {"build": {

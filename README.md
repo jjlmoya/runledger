@@ -111,7 +111,14 @@ Compare two runs and set a maximum duration increase per task. The dashboard hig
 runledger timing AFTER_ID --baseline BEFORE_ID --root PROJECT_DIR --max-task-regression 0.5 --json
 ~~~
 
-Keep an important baseline through history cleanup with `runledger pin BEFORE_ID --root PROJECT_DIR --note "Release baseline"`. List pins with `runledger pins --root PROJECT_DIR` and remove one with `runledger unpin BEFORE_ID --root PROJECT_DIR`.
+Keep an important baseline through history cleanup with `runledger pin BEFORE_ID --root PROJECT_DIR --note "Release baseline"`. Find it under **Pinned only** in the dashboard or list pins with `runledger pins --root PROJECT_DIR`. Remove one with `runledger unpin BEFORE_ID --root PROJECT_DIR`.
+
+<details>
+<summary>See a pinned release baseline</summary>
+
+![Dashboard history filtered to a pinned run with its Release baseline note](docs/screenshots/pins.jpg)
+
+</details>
 
 ## Try it in a minute
 

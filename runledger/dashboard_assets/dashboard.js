@@ -61,6 +61,10 @@ const fieldLabels = {
 };
 
 const translations = {
+  "Solo fijadas": "Pinned only",
+  "Fijada": "Pinned",
+  "No se pudo leer el índice de ejecuciones fijadas.": "Could not read the pinned runs index.",
+  "Sin ejecuciones fijadas. Usa runledger pin para fijar una.": "No pinned runs. Use runledger pin to pin one.",
   "Comprobar reproducibilidad": "Check reproducibility", "Comprobando reproducibilidad…": "Checking reproducibility…",
   "Reproducibilidad": "Reproducibility", "Plan modificado": "Plan changed",
   "Dependencia modificada": "Dependency changed", "Huella modificada": "Fingerprint changed",
@@ -834,7 +838,7 @@ function renderHistory(run) {
   byId("run-count").textContent = runs.length + (runs.length === 1 ? tr(" registro") : tr(" registros"));
   if (!runs.length) {
     const row = element("tr");
-    const cell = element("td", "empty", byId("history-status").value ? tr("Sin resultados para este estado.") :
+    const cell = element("td", "empty", byId("history-pinned").checked ? tr("Sin ejecuciones fijadas. Usa runledger pin para fijar una.") : byId("history-status").value ? tr("Sin resultados para este estado.") :
       tr("Todavía no hay ejecuciones. Ejecuta un flujo con Runledger y actualiza el historial."));
     cell.colSpan = 5;
     row.append(cell);
@@ -854,6 +858,12 @@ function renderHistory(run) {
       replacement?.focus({preventScroll: true});
     });
     id.append(button);
+    if (item.pin) {
+      const pin = element("span", "pin-tag", tr("Fijada"));
+      if (item.pin.note) pin.title = item.pin.note;
+      id.append(pin);
+      if (item.pin.note) id.append(element("span", "pin-note", item.pin.note));
+    }
     const state = element("td");
     state.append(badge(item.status));
     row.append(id, element("td", "", dateLabel(item.started_at)), state,
@@ -1210,16 +1220,24 @@ async function load(preferred = null, automatic = false) {
   const request = ++stateRequest;
   const query = new URLSearchParams();
   if (byId("history-status").value) query.set("status", byId("history-status").value);
+  if (byId("history-pinned").checked) query.set("pinned", "1");
   if (historyOffset) query.set("offset", String(historyOffset));
   const response = await fetch("/api/state" + (query.toString() ? "?" + query : ""));
   if (!response.ok) throw new Error(tr("No se pudo cargar el historial."));
   const state = await response.json();
   if (request !== stateRequest || (automatic && !byId("auto-refresh").checked)) return;
+  if (state.pin_error && byId("history-pinned").checked) {
+    byId("history-pinned").checked = false;
+    historyOffset = 0;
+    return load(preferred, automatic);
+  }
   if (historyOffset && !state.runs.length) {
     historyOffset = 0;
     return load(preferred, automatic);
   }
   historyPage = state.history_page || {offset: historyOffset, size: 30, has_more: false};
+  byId("pin-warning").hidden = !state.pin_error;
+  byId("history-pinned").disabled = Boolean(state.pin_error);
   renderHistoryPage();
   const oldRuns = runs;
   const oldSelected = currentRun();
@@ -1312,6 +1330,7 @@ async function changeHistoryPage(offset) {
 }
 
 byId("history-status").addEventListener("change", () => changeHistoryPage(0));
+byId("history-pinned").addEventListener("change", () => changeHistoryPage(0));
 byId("history-prev").addEventListener("click", () => changeHistoryPage(Math.max(0, historyPage.offset - historyPage.size)));
 byId("history-next").addEventListener("click", () => { if (historyPage.has_more) changeHistoryPage(historyPage.offset + historyPage.size); });
 

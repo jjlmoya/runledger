@@ -88,12 +88,14 @@
             <option value="interrupted" data-i18n="Interrumpida">Interrumpida</option>
           </select>
         </label>
+        <label class="auto-refresh"><input id="history-pinned" type="checkbox"><span data-i18n="Solo fijadas">Solo fijadas</span></label>
         <div class="history-pages">
           <button id="history-prev" class="secondary" type="button" disabled data-i18n="Página anterior">Página anterior</button>
           <span id="history-page" class="log-note" role="status" aria-live="polite"></span>
           <button id="history-next" class="secondary" type="button" disabled data-i18n="Siguiente">Siguiente</button>
         </div>
       </div>
+      <p id="pin-warning" class="log-note" role="status" hidden data-i18n="No se pudo leer el índice de ejecuciones fijadas.">No se pudo leer el índice de ejecuciones fijadas.</p>
       <div class="table-wrap">
         <table>
           <thead><tr><th data-i18n="Ejecución">Ejecución</th><th data-i18n="Inicio">Inicio</th><th data-i18n="Estado">Estado</th><th data-i18n="Tareas">Tareas</th><th data-i18n="Duración">Duración</th></tr></thead>

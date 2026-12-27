@@ -337,6 +337,8 @@ runledger unpin RUN_ID --root PROJECT_DIR
 
 Pins also protect the runs that a pinned run depends on for cached or resumed results. Unpinning makes a run eligible for future pruning if no other retention rule protects it. Repeating `pin` preserves the original note. An invalid pin index or missing pinned run is reported by `audit` and blocks cleanup.
 
+In the dashboard, enable **Pinned only** to browse the saved references. Pinned rows show their notes. The project dashboard remains read-only, so use the CLI to add or remove a pin.
+
 To release older cache origins, preview `runledger prune-cache --root PROJECT_DIR --keep 100` and add `--apply` to remove the selected cache entries. Entries are ordered by the start time of their source run, and `--keep 0` clears the cache. Existing runs and project outputs remain intact, though removed entries can no longer be reused. Then preview `prune-runs` and `prune` to reclaim unreferenced history and artifacts. Each step requires a separate `--apply` to delete anything.
 
 Deletion is permanent. If the process crashes during cleanup, inspect any `prune-runs-*` or `prune-cache-*` directory under `.runledger` before removing it. These may contain staged run directories or cache entries that can be moved back to their original locations. `audit` reports unfinished cleanup and further pruning is blocked until it is resolved.

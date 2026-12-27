@@ -180,6 +180,7 @@ try {
   const workflow = join(performanceProject, "workflow.json");
   const runPerformance = async () => JSON.parse((await execute(python, ["-m", "runledger", "run", workflow, "--no-cache", "--json"], {cwd: root})).stdout).id;
   const before = await runPerformance();
+  await execute(python, ["-m", "runledger", "pin", before, "--root", performanceProject, "--note", "Release baseline"], {cwd: root});
   await writeFile(join(performanceProject, "workload.json"), '{"aggregate_delay_seconds": 0.8}\n');
   const after = await runPerformance();
   performanceServer = launch(python, ["-u", "-m", "runledger", "dashboard", "--root", performanceProject, "--workflow", workflow, "--no-browser"]);
@@ -205,9 +206,20 @@ try {
   const taskBudget = (await client.send("Page.captureScreenshot", {
     format: "jpeg", quality: 90, captureBeyondViewport: true, clip: budgetBounds,
   })).data;
+  await evaluate("document.querySelector('#history-pinned').click()");
+  await until(() => evaluate("document.querySelector('.pin-note')?.textContent === 'Release baseline' && document.querySelectorAll('#history tr[data-run-id]').length === 1"), "pinned history");
+  await sleep(400);
+  const pinBounds = await evaluate(`(() => {
+    const r = document.querySelector('.history-panel').getBoundingClientRect();
+    return {x: 0, y: Math.max(0, r.top + scrollY - 16), width: 1422, height: Math.ceil(r.height + 32), scale: 1};
+  })()`);
+  const pinnedHistory = (await client.send("Page.captureScreenshot", {
+    format: "jpeg", quality: 90, captureBeyondViewport: true, clip: pinBounds,
+  })).data;
   await mkdir(output, {recursive: true});
   await writeFile(join(output, "overview.jpg"), Buffer.from(overview, "base64"));
   await writeFile(join(output, "task-budget.jpg"), Buffer.from(taskBudget, "base64"));
+  await writeFile(join(output, "pins.jpg"), Buffer.from(pinnedHistory, "base64"));
   await writeFile(join(output, "readiness.jpg"), Buffer.from(doctor, "base64"));
   await writeFile(join(output, "cache.jpg"), Buffer.from(cache, "base64"));
   await writeFile(join(output, "timeline.jpg"), Buffer.from(timeline, "base64"));
