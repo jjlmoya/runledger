@@ -155,6 +155,8 @@ python -m runledger timing AFTER_ID --baseline BEFORE_ID --root PROJECT_DIR --ma
 
 Use `--max-task-regression 0.5` to fail when any individual task takes more than 0.5 additional seconds. It can be combined with `--max-regression` and also works with `bundle timing`. The JSON `task_budget` lists each task's delta and whether it exceeded the limit. The same comparability rules and exit codes apply.
 
+Both budgets require the same workflow filename. A changed definition under that filename can still be compared if the task graph and execution conditions match. Records without a workflow filename cannot be used for a budget.
+
 ~~~sh
 runledger timing AFTER_ID --baseline BEFORE_ID --root PROJECT_DIR --max-task-regression 0.5 --json
 ~~~

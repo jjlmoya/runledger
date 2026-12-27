@@ -110,8 +110,13 @@ def analyze_timing(record: dict[str, Any]) -> dict[str, Any]:
             path.append(last)
             last = previous[last]
         path.reverse()
+    workflow = record.get("workflow")
+    workflow_file = workflow.get("file") if isinstance(workflow, dict) else None
+    if not isinstance(workflow_file, str) or not workflow_file or any(c in workflow_file for c in "/\\\0\r\n"):
+        workflow_file = None
     return {
         "run_id": record["id"], "complete": complete, "wall_seconds": _wall_seconds(record),
+        "workflow_file": workflow_file,
         "execution_conditions": _execution_conditions(record),
         "task_seconds": round(sum(row["seconds"] or 0 for row in rows), 6),
         "critical_path": path, "critical_path_seconds": duration, "missing": missing,
@@ -148,7 +153,11 @@ def compare_timing(before: dict[str, Any], after: dict[str, Any]) -> dict[str, A
 def _comparability_reason(before: dict[str, Any], after: dict[str, Any]) -> str | None:
     if not before["complete"] or not after["complete"]:
         return "incomplete_measurements"
-    elif {task["name"] for task in before["tasks"]} != {task["name"] for task in after["tasks"]}:
+    if not before.get("workflow_file") or not after.get("workflow_file"):
+        return "missing_workflow_identity"
+    if before["workflow_file"] != after["workflow_file"]:
+        return "different_workflows"
+    if {task["name"] for task in before["tasks"]} != {task["name"] for task in after["tasks"]}:
         return "different_tasks"
     elif {task["name"]: set(task["depends_on"]) for task in before["tasks"]} != {
         task["name"]: set(task["depends_on"]) for task in after["tasks"]

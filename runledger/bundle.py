@@ -319,7 +319,8 @@ def summary_timing(summary: dict[str, Any]) -> dict[str, Any] | None:
         return None
     options = dict(context["options"])
     options["resume"] = "recorded" if options["resume"] else None
-    record = {**summary, "options": options, "task_dependencies": context["dependencies"]}
+    record = {**summary, "options": options, "task_dependencies": context["dependencies"],
+              "workflow": {"file": context["workflow_file"]}}
     if not context.get("wall_time_known", summary["status"] != "interrupted"):
         record["recovery"] = {"reason": "abandoned_run"}
     return {"workflow_file": context["workflow_file"], "timing": analyze_timing(record)}

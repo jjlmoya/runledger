@@ -280,6 +280,10 @@ const translations = {
   "Comprobar presupuesto": "Check budget", "Comprobando presupuesto…": "Checking budget…",
   "Dentro del presupuesto": "Within budget", "Presupuesto superado": "Budget exceeded",
   "Presupuesto no disponible": "Budget unavailable", "No se pudo comparar el presupuesto": "Could not compare the budget",
+  "Flujos distintos": "Different workflow files", "Flujo sin identificar": "Workflow identity missing",
+  "Mediciones incompletas": "Incomplete measurements", "Tareas distintas": "Different tasks",
+  "Dependencias distintas": "Different dependencies", "Opciones distintas": "Different execution options",
+  "Opciones sin registrar": "Execution options missing", "Estados distintos": "Different task outcomes",
   "La ejecución falló.": "The run failed.",
   "Ejecución completada y guardada en el historial.": "Run completed and saved to history.",
   "tiempo límite total": "total timeout", "recursos": "resources",
@@ -957,7 +961,11 @@ function renderTaskBudget(result) {
   const target = byId("task-budget-result");
   const labels = {within_budget: "Dentro del presupuesto", regressed: "Presupuesto superado", unavailable: "Presupuesto no disponible"};
   target.replaceChildren(element("p", "compare-summary", tr(labels[result.status] || result.status)));
-  if (result.reason) target.append(element("p", "log-note", result.reason));
+  const reasons = {different_workflows: "Flujos distintos", missing_workflow_identity: "Flujo sin identificar",
+    incomplete_measurements: "Mediciones incompletas", different_tasks: "Tareas distintas",
+    different_dependencies: "Dependencias distintas", different_execution_conditions: "Opciones distintas",
+    missing_execution_conditions: "Opciones sin registrar", different_task_outcomes: "Estados distintos"};
+  if (result.reason) target.append(element("p", "log-note", tr(reasons[result.reason] || result.reason)));
   for (const task of result.tasks) {
     const delta = task.delta_seconds;
     target.append(element("p", task.regressed ? "compare-summary task-budget-regressed" : "log-note",

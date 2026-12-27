@@ -16,6 +16,7 @@ class TimingTests(unittest.TestCase):
     def record(self):
         return {
             "id": "a" * 32, "status": "succeeded",
+            "workflow": {"file": "workflow.json", "sha256": "a" * 64},
             "jobs": 1, "options": {"use_cache": True, "restore": False, "keep_going": False, "resume": None},
             "started_at": "2026-01-01T00:00:00+00:00", "finished_at": "2026-01-01T00:00:10+00:00",
             "planned_tasks": ["a", "b", "c", "end"],
@@ -122,6 +123,35 @@ class TimingTests(unittest.TestCase):
         record = self.record()
         record["task_dependencies"]["c"] = ["b"]
         self.assertEqual(wall_time_budget(before, analyze_timing(record), 0)["reason"], "different_dependencies")
+
+    def test_budgets_require_matching_workflow_identity(self):
+        before = analyze_timing(self.record())
+        record = self.record()
+        record["workflow"] = {"file": "other.json", "sha256": "a" * 64}
+        for budget in (wall_time_budget, task_time_budget):
+            self.assertEqual(budget(before, analyze_timing(record), 0)["reason"], "different_workflows")
+            record["workflow"] = {}
+            self.assertEqual(budget(before, analyze_timing(record), 0)["reason"], "missing_workflow_identity")
+            record["workflow"] = {"file": "workflow.json", "sha256": "b" * 64}
+            self.assertEqual(budget(before, analyze_timing(record), 0)["status"], "within_budget")
+            record["workflow"] = {"file": "other.json"}
+
+    def test_local_cli_rejects_different_workflow_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            first_file, second_file = root / "first.json", root / "second.json"
+            definition = json.dumps({"tasks": {"build": {"argv": [sys.executable, "-c", "pass"]}}})
+            first_file.write_text(definition)
+            second_file.write_text(definition)
+            first = run_workflow(load_workflow(first_file))
+            second = run_workflow(load_workflow(second_file))
+            command = [sys.executable, "-m", "runledger", "timing", second["id"], "--root", str(root),
+                       "--baseline", first["id"], "--max-regression", "100", "--max-task-regression", "100", "--json"]
+            result = subprocess.run(command, capture_output=True)
+            self.assertEqual(result.returncode, 2, result.stderr)
+            output = json.loads(result.stdout)
+            for key in ("budget", "task_budget"):
+                self.assertEqual(output[key]["reason"], "different_workflows")
 
     def test_task_budget_detects_regression_hidden_by_total_time(self):
         before = analyze_timing(self.record())

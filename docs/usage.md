@@ -153,6 +153,8 @@ En el panel, compara dos ejecuciones, indica el aumento máximo por tarea y puls
 
 Usa `--max-task-regression 0.5` para detectar cualquier tarea que tarde más de 0,5 segundos adicionales. Se puede combinar con `--max-regression` y también funciona con `bundle timing`. El objeto JSON `task_budget` incluye la diferencia de cada tarea y si supera el límite. Se aplican las mismas reglas de comparabilidad y códigos de salida.
 
+Ambos presupuestos requieren el mismo nombre de archivo del flujo. La definición puede cambiar si coinciden el grafo de tareas y las condiciones de ejecución. Los registros sin nombre de archivo no sirven para aplicar un presupuesto.
+
 Para resumir el historial usa `python -m runledger stats --root DIRECTORIO --limit 50 --json`. Agrupa ejecuciones correctas con mediciones completas según el flujo, los estados de las tareas, los trabajadores y las opciones de caché. Cada grupo incluye mínimo, mediana, percentil 95 por rango más próximo y máximo del tiempo total, la ruta crítica y cada tarea. El límite cuenta los registros recientes examinados, incluidos los omitidos. Consulta el número de muestras al interpretar percentiles.
 
 Añade `--inputs` para comprobar también las entradas de cada tarea frente a sus huellas y permisos registrados. Por ejemplo, `python -m runledger verify ID --root examples/basic --inputs --json` devuelve las comprobaciones separadas en `files` y `inputs`. Si faltan datos de entradas en un registro antiguo, el estado será `unverifiable` y `unavailable_inputs` indicará las tareas afectadas.
