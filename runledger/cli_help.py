@@ -3,6 +3,7 @@
 import os
 
 _ENGLISH = {
+    "Usar la referencia fijada comparable más reciente": "Use the most recent comparable pinned baseline",
     "Fijar una ejecución para conservarla": "Pin a run to keep it during pruning",
     "Quitar la marca de una ejecución": "Unpin a run",
     "Listar ejecuciones fijadas": "List pinned runs",

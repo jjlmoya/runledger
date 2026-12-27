@@ -267,7 +267,9 @@ def _parser() -> argparse.ArgumentParser:
     sub = commands.add_parser("timing", help=help_text("Analizar duraciones y ruta crítica de una ejecución"))
     sub.add_argument("id", help=help_text("Identificador completo o prefijo único"))
     sub.add_argument("--root", default=".", help=help_text("Directorio del proyecto"))
-    sub.add_argument("--baseline", help=help_text("Comparar las duraciones con una ejecución anterior"))
+    baseline = sub.add_mutually_exclusive_group()
+    baseline.add_argument("--baseline", help=help_text("Comparar las duraciones con una ejecución anterior"))
+    baseline.add_argument("--baseline-pinned", action="store_true", help=help_text("Usar la referencia fijada comparable más reciente"))
     sub.add_argument("--max-regression", type=float, metavar="SECONDS",
                      help=help_text("Limitar el aumento del tiempo total en segundos respecto a la referencia"))
     sub.add_argument("--max-task-regression", type=float, metavar="SECONDS",
@@ -819,7 +821,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(report, end="")
             return 0
         if args.command == "timing":
-            result = run_timing(args.id, args.root, baseline=args.baseline,
+            result = run_timing(args.id, args.root, baseline=args.baseline, baseline_pinned=args.baseline_pinned,
                                 max_regression_seconds=args.max_regression,
                                 max_task_regression_seconds=args.max_task_regression)
             if args.json:
@@ -834,6 +836,10 @@ def main(argv: list[str] | None = None) -> int:
                     print("Ruta crítica sin datos suficientes")
                 for task in result["tasks"]:
                     print(f"  {task['name']}: {task['seconds']} s")
+                if "baseline_selection" in result:
+                    selection = result["baseline_selection"]
+                    print(f"Referencia fijada: {selection['id']}" if selection["id"] else
+                          "No hay una referencia fijada anterior comparable")
                 if "comparison" in result:
                     comparison = result["comparison"]
                     print(f"Referencia: {comparison['baseline_id']}")
@@ -855,6 +861,8 @@ def main(argv: list[str] | None = None) -> int:
                     for task in budget["tasks"]:
                         if task["regressed"]:
                             print(f"  {task['name']}: {task['delta_seconds']:+g} s")
+            if result.get("baseline_selection", {}).get("status") == "unavailable":
+                return 2
             return budget_exit_code(*(result[key] for key in ("budget", "task_budget") if key in result))
         if args.command == "stats":
             result = run_stats(args.root, limit=args.limit)

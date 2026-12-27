@@ -9,6 +9,7 @@ from typing import Any
 
 from .graph import valid_recorded_graph
 from .model import WorkflowError
+from .pins import list_pins
 from .storage import show_run
 
 
@@ -212,14 +213,64 @@ def budget_exit_code(*budgets: dict[str, Any]) -> int:
     return max(({"within_budget": 0, "regressed": 1, "unavailable": 2}[b["status"]] for b in budgets), default=0)
 
 
+def _record_time(record: dict[str, Any]) -> datetime | None:
+    try:
+        value = datetime.fromisoformat(record["started_at"])
+        return value if value.utcoffset() is not None else None
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return None
+
+
+def _pinned_baseline(record: dict[str, Any], timing: dict[str, Any], root: str | Path, *,
+                     require_wall: bool = False) -> dict[str, Any] | None:
+    """Select the newest earlier pinned run with comparable measurements."""
+    current_time = _record_time(record)
+    if current_time is None or not timing["complete"] or (require_wall and timing["wall_seconds"] is None):
+        return None
+    candidates = []
+    for identifier in list_pins(root):
+        if identifier == record["id"]:
+            continue
+        candidate = show_run(identifier, root)
+        started = _record_time(candidate)
+        if started is None or started >= current_time or candidate["status"] != "succeeded":
+            continue
+        measured = analyze_timing(candidate)
+        if require_wall and measured["wall_seconds"] is None:
+            continue
+        if _comparability_reason(measured, timing) is None:
+            candidates.append((started, identifier, measured))
+    return max(candidates, key=lambda item: (item[0], item[1]))[2] if candidates else None
+
+
 def run_timing(identifier: str, root: str | Path = ".", *, baseline: str | None = None,
+               baseline_pinned: bool = False,
                max_regression_seconds: float | None = None,
                max_task_regression_seconds: float | None = None) -> dict[str, Any]:
-    if (max_regression_seconds is not None or max_task_regression_seconds is not None) and baseline is None:
+    if baseline is not None and baseline_pinned:
+        raise WorkflowError("Elige una referencia explícita o fijada")
+    for limit in (max_regression_seconds, max_task_regression_seconds):
+        if limit is not None and _seconds(limit) is None:
+            raise WorkflowError("El límite de regresión debe ser un número finito no negativo")
+    if (max_regression_seconds is not None or max_task_regression_seconds is not None) and baseline is None and not baseline_pinned:
         raise WorkflowError("El límite de regresión requiere una ejecución de referencia")
-    result = analyze_timing(show_run(identifier, root))
-    if baseline is not None:
-        before = analyze_timing(show_run(baseline, root))
+    record = show_run(identifier, root)
+    result = analyze_timing(record)
+    before = analyze_timing(show_run(baseline, root)) if baseline is not None else None
+    if baseline_pinned:
+        before = _pinned_baseline(record, result, root, require_wall=max_regression_seconds is not None)
+        result["baseline_selection"] = {"status": "selected" if before else "unavailable",
+                                        "id": before["run_id"] if before else None,
+                                        "reason": None if before else "no_comparable_pinned_run"}
+        if before is None:
+            if max_regression_seconds is not None:
+                result["budget"] = {"status": "unavailable", "max_regression_seconds": max_regression_seconds,
+                                    "delta_seconds": None, "reason": "no_comparable_pinned_run"}
+            if max_task_regression_seconds is not None:
+                result["task_budget"] = {"status": "unavailable", "max_regression_seconds": max_task_regression_seconds,
+                                         "reason": "no_comparable_pinned_run", "tasks": []}
+            return result
+    if before is not None:
         result["comparison"] = compare_timing(before, result)
         if max_regression_seconds is not None:
             result["budget"] = wall_time_budget(before, result, max_regression_seconds)

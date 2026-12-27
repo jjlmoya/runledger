@@ -157,6 +157,14 @@ Use `--max-task-regression 0.5` to fail when any individual task takes more than
 
 Both budgets require the same workflow filename. A changed definition under that filename can still be compared if the task graph and execution conditions match. Records without a workflow filename cannot be used for a budget.
 
+Use `--baseline-pinned` to select the most recent earlier pinned run with comparable measurements. The current run and later runs are excluded. The selection requires matching workflow filename, task graph, outcomes and execution options. A wall-time budget also requires a wall-time measurement. The JSON includes `baseline_selection` with the selected ID. If no comparable pin exists, the command exits with 2 and reports `no_comparable_pinned_run`.
+
+~~~sh
+runledger timing AFTER_ID --baseline-pinned --root PROJECT_DIR --max-task-regression 0.5 --json
+~~~
+
+`--baseline-pinned` and `--baseline` are mutually exclusive. Pin a reference first with `runledger pin BEFORE_ID --root PROJECT_DIR`.
+
 ~~~sh
 runledger timing AFTER_ID --baseline BEFORE_ID --root PROJECT_DIR --max-task-regression 0.5 --json
 ~~~

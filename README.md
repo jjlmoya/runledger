@@ -113,6 +113,8 @@ runledger timing AFTER_ID --baseline BEFORE_ID --root PROJECT_DIR --max-task-reg
 
 Keep an important baseline through history cleanup with `runledger pin BEFORE_ID --root PROJECT_DIR --note "Release baseline"`. Find it under **Pinned only** in the dashboard or list pins with `runledger pins --root PROJECT_DIR`. Remove one with `runledger unpin BEFORE_ID --root PROJECT_DIR`.
 
+For subsequent checks, `runledger timing AFTER_ID --baseline-pinned --root PROJECT_DIR --max-task-regression 0.5` automatically selects the latest earlier comparable pin. The check exits with 2 if none is available.
+
 <details>
 <summary>See a pinned release baseline</summary>
 

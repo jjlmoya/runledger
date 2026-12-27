@@ -63,6 +63,7 @@ Las prioridades pueden cambiar cuando las pruebas o el uso del ejemplo revelen u
 - [x] Comprobar la reproducibilidad de una ejecución frente al flujo y entorno actuales sin ejecutar tareas.
 - [x] Limitar las entradas de caché y detectar limpiezas de almacenamiento interrumpidas.
 - [x] Fijar ejecuciones importantes y conservar sus orígenes durante la limpieza del historial.
+- [x] Elegir automáticamente la referencia fijada anterior más reciente que sea comparable para los presupuestos de tiempo.
 
 ## Criterios
 
