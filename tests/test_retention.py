@@ -5,6 +5,7 @@ import sys
 import tempfile
 import time
 import unittest
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
@@ -12,6 +13,7 @@ from runledger.audit import audit_state
 from runledger.control import cancel_run
 from runledger.engine import run_workflow
 from runledger.model import WorkflowError, load_workflow
+from runledger.pins import set_pin
 from runledger.retention import prune_runs
 from runledger.storage import history, write_json
 
@@ -49,6 +51,40 @@ class RetentionTests(unittest.TestCase):
         self.assertTrue((self.runs / origin).exists())
         self.assertEqual(audit_state(self.root)["status"], "ok")
         self.assertEqual(run_workflow(self.workflow, ["build"])["tasks"][0]["status"], "cached")
+
+    def test_age_limit_preserves_recent_and_referenced_runs(self):
+        origin = self.run_task("build")
+        old = self.run_task("plain")
+        cached = self.run_task("build")
+        boundary = self.run_task("plain")
+        newest = self.run_task("plain")
+        set_pin(cached, self.root)
+        cutoff = datetime.fromisoformat(json.loads((self.runs / boundary / "record.json").read_text())["started_at"])
+        with patch("runledger.retention.datetime", wraps=datetime) as clock:
+            clock.now.return_value = cutoff + timedelta(days=1)
+            preview = prune_runs(self.root, keep=1, older_than_days=1)
+            self.assertEqual(preview["cutoff"], cutoff.isoformat())
+            self.assertEqual(preview["removed"], [old])
+            self.assertEqual(set(preview["retained"]), {origin, cached, boundary, newest})
+            result = prune_runs(self.root, keep=1, older_than_days=1, apply=True)
+        self.assertEqual(result["removed"], [old])
+        self.assertFalse((self.runs / old).exists())
+        self.assertTrue((self.runs / origin).exists())
+        self.assertEqual(audit_state(self.root)["status"], "ok")
+
+    def test_age_limit_validation_and_cli(self):
+        for days in (0, -1, True, 1.5, 10 ** 30):
+            with self.subTest(days=days), self.assertRaises(WorkflowError):
+                prune_runs(self.root, keep=1, older_than_days=days)
+        self.run_task("plain")
+        self.run_task("plain")
+        command = [sys.executable, "-m", "runledger", "prune-runs", "--root", str(self.root), "--keep", "1", "--json"]
+        cli = subprocess.run([*command, "--older-than-days", "30"], capture_output=True, check=True)
+        preview = json.loads(cli.stdout)
+        self.assertEqual(preview["older_than_days"], 30)
+        self.assertEqual(preview["removed"], [])
+        self.assertEqual(len(preview["retained"]), 2)
+        self.assertEqual(subprocess.run([*command, "--older-than-days", "0"], capture_output=True).returncode, 2)
 
     def test_invalid_reference_and_unknown_files_prevent_deletion(self):
         old = self.run_task("plain")

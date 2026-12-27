@@ -6,7 +6,7 @@ import json
 import os
 import shutil
 import tempfile
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -16,12 +16,23 @@ from .pins import read_pins
 from .storage import run_lock, storage_path
 
 
-def prune_runs(root: str | Path = ".", *, keep: int, apply: bool = False) -> dict[str, Any]:
+def prune_runs(root: str | Path = ".", *, keep: int, apply: bool = False,
+               older_than_days: int | None = None) -> dict[str, Any]:
     """Keep the newest runs and every run referenced by cache or retained runs."""
     if type(keep) is not int or keep < 1:
         raise WorkflowError("keep debe ser un entero positivo")
+    cutoff = None
+    if older_than_days is not None:
+        if type(older_than_days) is not int or older_than_days < 1:
+            raise WorkflowError("older_than_days debe ser un entero positivo")
+        try:
+            cutoff = datetime.now(timezone.utc) - timedelta(days=older_than_days)
+        except OverflowError as exc:
+            raise WorkflowError("El límite de antigüedad está fuera de rango") from exc
     storage = storage_path(Path(root))
     result: dict[str, Any] = {"applied": apply, "keep": keep, "removed": [], "retained": []}
+    if cutoff is not None:
+        result.update(older_than_days=older_than_days, cutoff=cutoff.isoformat())
     if not storage.exists():
         return result
     with run_lock(storage):
@@ -65,6 +76,8 @@ def prune_runs(root: str | Path = ".", *, keep: int, apply: bool = False) -> dic
 
         newest = sorted(records, key=lambda identifier: (dates[identifier], identifier), reverse=True)
         retained = set(newest[:keep])
+        if cutoff is not None:
+            retained.update(identifier for identifier in newest if dates[identifier] >= cutoff)
         retained.update(read_pins(storage))
         cache = storage / "cache"
         if cache.exists():

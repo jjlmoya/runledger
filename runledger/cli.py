@@ -195,6 +195,8 @@ def _parser() -> argparse.ArgumentParser:
     sub = commands.add_parser("prune-runs", help=help_text("Prever o eliminar ejecuciones antiguas"))
     sub.add_argument("--root", default=".", help=help_text("Directorio del proyecto"))
     sub.add_argument("--keep", type=int, required=True, help=help_text("Número mínimo de ejecuciones recientes a conservar"))
+    sub.add_argument("--older-than-days", type=int, metavar="DAYS",
+                     help=help_text("Eliminar solo ejecuciones anteriores a este número de días"))
     sub.add_argument("--apply", action="store_true", help=help_text("Eliminar las ejecuciones seleccionadas"))
     sub.add_argument("--json", action="store_true")
     for command, description in (("pin", "Fijar una ejecución para conservarla"),
@@ -767,11 +769,13 @@ def main(argv: list[str] | None = None) -> int:
                 print(result["id"], "fijada" if result["pinned"] else "sin fijar")
             return 0
         if args.command == "prune-runs":
-            result = prune_runs(args.root, keep=args.keep, apply=args.apply)
+            result = prune_runs(args.root, keep=args.keep, apply=args.apply, older_than_days=args.older_than_days)
             if args.json:
                 _json(result)
             else:
                 print("Eliminadas" if result["applied"] else "Vista previa")
+                if "cutoff" in result:
+                    print(f"Fecha límite: {result['cutoff']}")
                 for identifier in result["removed"]:
                     print(f"  {identifier}")
                 print(f"{len(result['removed'])} seleccionadas, {len(result['retained'])} conservadas")

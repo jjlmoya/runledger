@@ -353,6 +353,12 @@ python -m runledger prune-runs --root PROJECT_DIR --keep 20
 
 Add `--apply` to delete the selected run directories and their logs. The newest 20 runs are retained, along with pinned runs, cache origins and runs referenced by retained cached, restored or resumed tasks. The count can therefore exceed 20. Runledger checks ledger integrity first and refuses to remove directories containing unknown files. It leaves project outputs and stored artifacts in place. Use `prune` separately to preview unreferenced artifacts.
 
+Add `--older-than-days 30` to retain every run started within the last 30 days as well. A run is eligible for deletion only when it is older than the UTC cutoff and outside the newest `--keep` runs. Pins and references still protect it. The preview and JSON show the cutoff. The age must be a positive whole number of days.
+
+```sh
+runledger prune-runs --root PROJECT_DIR --keep 20 --older-than-days 30 --json
+```
+
 Pin a baseline or important investigation before pruning. Use a full run ID or a unique prefix of at least four characters.
 
 ```sh

@@ -66,6 +66,7 @@ Las prioridades pueden cambiar cuando las pruebas o el uso del ejemplo revelen u
 - [x] Elegir automáticamente la referencia fijada anterior más reciente que sea comparable para los presupuestos de tiempo.
 - [x] Comparar presupuestos con la mediana de varias ejecuciones históricas comparables.
 - [x] Exportar resultados de tareas a XML JUnit para integraciones de CI.
+- [x] Combinar el mínimo de ejecuciones conservadas con un límite de antigüedad en la limpieza.
 
 ## Criterios
 

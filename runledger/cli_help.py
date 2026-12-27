@@ -3,6 +3,7 @@
 import os
 
 _ENGLISH = {
+    "Eliminar solo ejecuciones anteriores a este número de días": "Remove only runs older than this many days",
     "Exportar resultados de tareas en XML JUnit": "Export task results as JUnit XML",
     "Usar la mediana de hasta N ejecuciones comparables": "Use the median of up to N comparable runs",
     "Mínimo de muestras para la referencia histórica": "Minimum samples for the historical baseline",

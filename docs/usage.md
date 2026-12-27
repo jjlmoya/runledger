@@ -324,6 +324,12 @@ python -m runledger prune-runs --root DIRECTORIO --keep 20
 
 Añade `--apply` para borrar los directorios seleccionados y sus registros de salida. Se conservan las 20 ejecuciones más recientes, las fijadas, los orígenes de caché y las ejecuciones referenciadas por tareas conservadas en caché, restauradas o reanudadas. El total puede superar 20. Runledger comprueba antes la integridad del historial y rechaza directorios con archivos desconocidos. Las salidas del proyecto y los artefactos permanecen en disco. Usa `prune` por separado para consultar los artefactos sin referencias.
 
+Añade `--older-than-days 30` para conservar también todas las ejecuciones iniciadas en los últimos 30 días. Solo se seleccionan ejecuciones anteriores al límite UTC y fuera de las `--keep` más recientes. Las marcas y referencias siguen protegiéndolas. La vista previa y el JSON muestran la fecha límite. La antigüedad debe ser un número entero positivo de días.
+
+```sh
+runledger prune-runs --root DIRECTORIO --keep 20 --older-than-days 30 --json
+```
+
 Fija una referencia o una investigación importante antes de limpiar el historial. Usa el ID completo o un prefijo único de al menos cuatro caracteres.
 
 ```sh
