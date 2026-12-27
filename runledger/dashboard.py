@@ -18,6 +18,7 @@ from urllib.parse import parse_qs, urlsplit
 import webbrowser
 
 from .compare import compare_runs
+from .diagnose import diagnose_run
 from .doctor import readiness_summary
 from .engine import run_workflow
 from .impact import analyze_impact, git_changed_paths
@@ -305,6 +306,17 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 result = readiness_summary(workflow)
             except (ValueError, WorkflowError, OSError):
                 self.send_json(HTTPStatus.BAD_REQUEST, {"error": "No se pudo comprobar el flujo"})
+                return
+            self.send_json(HTTPStatus.OK, result)
+            return
+        if route.path == "/api/diagnose":
+            try:
+                query = parse_qs(route.query, keep_blank_values=True, strict_parsing=True, max_num_fields=1)
+                if set(query) != {"run"} or len(query["run"]) != 1 or not re.fullmatch(r"[0-9a-f]{32}", query["run"][0]):
+                    raise ValueError
+                result = diagnose_run(query["run"][0], self.server.root)
+            except (ValueError, WorkflowError, OSError):
+                self.send_json(HTTPStatus.BAD_REQUEST, {"error": "No se pudo consultar el diagnóstico"})
                 return
             self.send_json(HTTPStatus.OK, result)
             return

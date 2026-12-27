@@ -37,6 +37,9 @@ let timelineRequest = 0;
 let timelineKey = null;
 let lastTimeline = null;
 let timelineLoading = false;
+let diagnosisRequest = 0;
+let diagnosisKey = null;
+let lastDiagnosis = null;
 let estimateRequest = 0;
 let estimateKey = null;
 let lastEstimate = null;
@@ -61,6 +64,13 @@ const fieldLabels = {
 };
 
 const translations = {
+  "Diagnosticar fallos": "Diagnose failures", "Consultando diagnóstico…": "Loading diagnosis…",
+  "No se pudo consultar el diagnóstico.": "Diagnosis unavailable.", "Sin incidencias registradas": "No recorded issues",
+  "Sin registro": "Not recorded", "Causas registradas": "Recorded causes", "Causas incompletas": "Incomplete causes",
+  "Código de salida": "Exit code", "Tiempo límite de tarea": "Task time limit", "Tiempo total de tarea": "Total task time limit",
+  "Comando fallido": "Command failed",
+  "Entradas modificadas": "Inputs changed", "Error del sistema": "System error", "Error de tarea": "Task error",
+  "Entorno ausente": "Missing environment", "Archivo no disponible": "File unavailable", "Causa desconocida": "Unknown cause",
   "Solo fijadas": "Pinned only",
   "Límite global": "Run time limit",
   "Tareas forzadas": "Forced tasks",
@@ -566,6 +576,76 @@ async function requestEstimate(scaling = false) {
     if (request === estimateRequest) target.replaceChildren(element("p", "log-note", tr("No se pudo calcular la estimación.")));
   } finally {
     if (request === estimateRequest) { estimateLoading = false; button.disabled = false; byId("scaling-button").disabled = false; }
+  }
+}
+
+const failureLabels = {
+  task_deadline: "Tiempo total de tarea", timeout: "Tiempo límite de tarea", snapshot_changed: "Entradas modificadas",
+  exit_code: "Comando fallido", os_error: "Error del sistema", task_error: "Error de tarea",
+  missing_environment: "Entorno ausente", unavailable_file: "Archivo no disponible", unknown: "Causa desconocida"
+};
+
+function syncDiagnosis(run) {
+  const key = run ? run.id + ":" + run.status : null;
+  const button = byId("diagnose-button");
+  if (key !== diagnosisKey) {
+    diagnosisKey = key;
+    diagnosisRequest++;
+    lastDiagnosis = null;
+    byId("diagnose-result").replaceChildren();
+    button.disabled = !run || !["failed", "interrupted"].includes(run.status);
+  } else if (lastDiagnosis) renderDiagnosis(lastDiagnosis);
+}
+
+function renderDiagnosis(result) {
+  const target = byId("diagnose-result");
+  target.replaceChildren();
+  if (!result.issues.length) target.append(element("p", "log-note", tr("Sin incidencias registradas")));
+  for (const issue of result.issues) {
+    const row = element("div", "diagnosis-issue");
+    const status = issue.status === "not_recorded" ? tr("Sin registro") : tr(labels[issue.status] || issue.status);
+    const detail = issue.failure_kind ? tr(failureLabels[issue.failure_kind] || failureLabels.unknown) : "";
+    row.append(element("p", "timeline-task", issue.name + " · " + status + (detail ? " · " + detail : "")
+      + (issue.returncode != null ? " · " + tr("Código de salida") + " " + issue.returncode : "")));
+    if (issue.status === "skipped") {
+      row.append(element("p", "log-note", tr("Causas registradas") + " · " + (issue.causes.join(", ") || "—")
+        + (issue.causes_unresolved ? " · " + tr("Causas incompletas") : "")));
+    }
+    if (issue.status === "failed" || issue.status === "interrupted") {
+      const link = element("button", "secondary", issue.name);
+      link.type = "button";
+      link.addEventListener("click", () => {
+        const run = currentRun();
+        if (!run?.tasks.some((task) => task.name === issue.name)) return;
+        selectedTask = issue.name;
+        renderGraph(run);
+        renderDetail(run);
+        byId("task-detail").scrollIntoView({block: "nearest"});
+      });
+      row.append(link);
+    }
+    target.append(row);
+  }
+}
+
+async function requestDiagnosis() {
+  const run = currentRun();
+  if (!run || !["failed", "interrupted"].includes(run.status)) return;
+  const request = ++diagnosisRequest, target = byId("diagnose-result"), button = byId("diagnose-button");
+  lastDiagnosis = null;
+  button.disabled = true;
+  target.replaceChildren(element("p", "log-note", tr("Consultando diagnóstico…")));
+  try {
+    const response = await fetch("/api/diagnose?" + new URLSearchParams({run: run.id}));
+    if (!response.ok) throw new Error();
+    const result = await response.json();
+    if (request !== diagnosisRequest) return;
+    lastDiagnosis = result;
+    renderDiagnosis(result);
+  } catch (_) {
+    if (request === diagnosisRequest) target.replaceChildren(element("p", "log-note", tr("No se pudo consultar el diagnóstico.")));
+  } finally {
+    if (request === diagnosisRequest) button.disabled = false;
   }
 }
 
@@ -1173,6 +1253,7 @@ function render() {
   renderMetrics(run);
   renderGraph(run);
   syncTimeline(run);
+  syncDiagnosis(run);
   syncEstimate(run);
   if (lastDoctor) renderDoctor(lastDoctor);
   renderDetail(run);
@@ -1301,6 +1382,7 @@ async function load(preferred = null, automatic = false) {
       renderMetrics(run);
       renderGraph(run);
       syncTimeline(run);
+      syncDiagnosis(run);
       syncEstimate(run);
       renderDetail(run);
     }
@@ -1348,6 +1430,7 @@ byId("history-prev").addEventListener("click", () => changeHistoryPage(Math.max(
 byId("history-next").addEventListener("click", () => { if (historyPage.has_more) changeHistoryPage(historyPage.offset + historyPage.size); });
 
 byId("verify-button").addEventListener("click", () => requestVerification());
+byId("diagnose-button").addEventListener("click", requestDiagnosis);
 byId("repro-button").addEventListener("click", () => requestVerification(true));
 byId("timeline-button").addEventListener("click", requestTimeline);
 byId("doctor-button").addEventListener("click", requestDoctor);

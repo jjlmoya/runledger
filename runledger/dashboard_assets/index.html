@@ -71,6 +71,7 @@
         <div class="history-actions">
           <span id="run-count" class="run-tag">—</span>
           <button id="verify-button" class="secondary" type="button" disabled data-i18n="Verificar archivos">Verificar archivos</button>
+          <button id="diagnose-button" class="secondary" type="button" disabled data-i18n="Diagnosticar fallos">Diagnosticar fallos</button>
           <button id="repro-button" class="secondary" type="button" disabled hidden data-i18n="Comprobar reproducibilidad">Comprobar reproducibilidad</button>
           <a id="report-html" class="secondary" download="runledger-report.html" hidden data-i18n="Descargar informe HTML">Descargar informe HTML</a>
           <button id="refresh" class="secondary" type="button" data-i18n="Actualizar">Actualizar</button>
@@ -103,6 +104,7 @@
         </table>
       </div>
       <div id="verify-result" class="verify-result" role="status" aria-live="polite"></div>
+      <div id="diagnose-result" class="timeline-result diagnosis-result" role="status" aria-live="polite"></div>
     </section>
     <section id="doctor-panel" class="panel timeline-panel" aria-labelledby="doctor-title" hidden>
       <div class="panel-heading">

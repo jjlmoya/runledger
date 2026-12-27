@@ -6,6 +6,41 @@ const vm = require("node:vm");
 
 const source = readFileSync(join(__dirname, "../runledger/dashboard_assets/dashboard.js"), "utf8");
 
+test("failure diagnosis discards stale runs and renders localized causes", async () => {
+  const f = fixture();
+  class Element {
+    constructor() {this.children = [];}
+    append(...items) {this.children.push(...items);}
+    replaceChildren(...items) {this.children = items;}
+    addEventListener() {}
+  }
+  const target = new Element();
+  f.element("diagnose-result").append = (...items) => target.append(...items);
+  f.element("diagnose-result").replaceChildren = (...items) => target.replaceChildren(...items);
+  f.document.createElement = () => new Element();
+  f.evaluate('locale = "en"; runs = [{id: "first", status: "failed"}, {id: "second", status: "failed"}]; selectedRun = "first"; syncDiagnosis(currentRun());');
+  let resolve;
+  f.context.fetch = (url) => {
+    assert.match(url, /run=first/);
+    return new Promise((done) => {resolve = done;});
+  };
+  const pending = f.evaluate("requestDiagnosis()");
+  f.evaluate('selectedRun = "second"; syncDiagnosis(currentRun());');
+  resolve({ok: true, json: async () => ({issues: []})});
+  await pending;
+  assert.equal(f.evaluate("lastDiagnosis"), null);
+  f.context.fetch = async () => ({ok: true, json: async () => ({issues: [
+    {name: "build", status: "failed", failure_kind: "exit_code", returncode: 7},
+    {name: "report", status: "skipped", causes: ["build"], causes_unresolved: false}
+  ]})});
+  await f.evaluate("requestDiagnosis()");
+  assert.match(target.children[0].children[0].textContent, /build · Failed · Command failed · Exit code 7/);
+  assert.match(target.children[1].children[1].textContent, /Recorded causes · build/);
+  f.evaluate('locale = "es"; renderDiagnosis(lastDiagnosis);');
+  assert.match(target.children[1].children[1].textContent, /Causas registradas/);
+  assert.equal(f.element("diagnose-button").disabled, false);
+});
+
 test("selected run shows a localized interruption reason", () => {
   const f = fixture();
   f.evaluate('locale = "en"; originalMetrics({status: "interrupted", interruption: "run_timeout", tasks: []})');

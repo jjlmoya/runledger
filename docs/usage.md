@@ -546,6 +546,8 @@ El diagnóstico muestra tareas fallidas, interrumpidas, omitidas o sin registro.
 
 El JSON de versión 1 incluye categorías de fallo y códigos de salida cuando están disponibles. Excluye argumentos, mensajes de error y registros de consola. Consulta `logs ID TASK --stream stderr` para ver la salida local. El comando devuelve éxito cuando puede leer el diagnóstico, aunque el flujo haya fallado.
 
+En el panel, selecciona una ejecución fallida o interrumpida y pulsa **Diagnosticar fallos**. Selecciona una tarea fallida en el resultado para abrir sus detalles y registros. Las tareas omitidas muestran sus causas registradas.
+
 Los registros quedan en `.runledger/runs/` dentro del directorio del flujo. Cada registro incluye el estado, las huellas y las rutas de los archivos de salida estándar y error. Cada ejecución registra la huella del archivo del flujo y las opciones usadas. Cada tarea incluye sus argumentos, huellas y permisos de entrada, dependencias, plataforma y huella del entorno. Las variables de entorno se registran por nombre y huella conjunta, sin guardar sus valores.
 
 Antes de usar una dependencia y después de terminar el comando, Runledger comprueba que las salidas registradas de la dependencia conservan sus huellas y permisos. Si cambiaron o desaparecieron, la tarea falla y su resultado no se guarda en caché. Declara también las entradas de archivos ajenos a esas salidas.

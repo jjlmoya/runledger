@@ -88,6 +88,19 @@ class DashboardTests(unittest.TestCase):
         self.assertIsNone(task["attempts"][1]["elapsed_seconds"])
         self.assertNotIn("hidden", json.dumps(task))
 
+    def test_diagnose_endpoint_is_read_only_and_validates_ids(self):
+        run = self.state()["runs"][0]
+        status, body = self.request("GET", "/api/diagnose?" + urlencode({"run": run["id"]}))
+        self.assertEqual(status, 200)
+        result = json.loads(body)
+        self.assertEqual(result["run_id"], run["id"])
+        self.assertEqual(result["issues"], [])
+        self.assertNotIn(str(self.workflow.root), body.decode())
+        self.assertNotIn("argv", body.decode())
+        for path in ("/api/diagnose", "/api/diagnose?run=abcd", "/api/diagnose?run=" + "f" * 32,
+                     "/api/diagnose?run=" + run["id"] + "&run=" + run["id"]):
+            self.assertEqual(self.request("GET", path)[0], 400)
+
     def test_timeline_endpoint_is_read_only_and_validates_ids(self):
         run = self.state()["runs"][0]
         status, body = self.request("GET", "/api/timeline?" + urlencode({"run": run["id"]}))
