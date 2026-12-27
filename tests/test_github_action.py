@@ -33,6 +33,7 @@ class GitHubActionTests(unittest.TestCase):
         env.update({
             "RUNLEDGER_ACTION_WORKFLOW": str(self.workflow), "RUNLEDGER_ACTION_TARGETS": "build",
             "RUNLEDGER_ACTION_JOBS": "1", "RUNLEDGER_ACTION_NO_CACHE": "false",
+            "RUNLEDGER_ACTION_RUN_TIMEOUT": "",
             "RUNLEDGER_ACTION_RESTORE": "false", "RUNLEDGER_ACTION_KEEP_GOING": "false",
             "RUNLEDGER_ACTION_SUMMARY": "true", "GITHUB_OUTPUT": str(self.output),
             "RUNLEDGER_ACTION_SHOW_LOGS": "false",
@@ -56,6 +57,20 @@ class GitHubActionTests(unittest.TestCase):
         self.assertIn("# Runledger execution report", self.summary.read_text())
         for secret in ("private-console", "private-value"):
             self.assertNotIn(secret, result.stdout + result.stderr + self.summary.read_text())
+
+    def test_run_timeout_is_reported_and_invalid_limits_do_not_start(self):
+        for value in ("0", "-1", "nan", "inf", "invalid"):
+            with self.subTest(value=value):
+                result = self.action(RUNLEDGER_ACTION_RUN_TIMEOUT=value)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertFalse((self.root / ".runledger").exists())
+        self.workflow.write_text(json.dumps({"tasks": {"build": {
+            "argv": [sys.executable, "-c", "import time; time.sleep(10)"]}}}))
+        result = self.action(RUNLEDGER_ACTION_RUN_TIMEOUT="0.5")
+        self.assertEqual(result.returncode, 124, result.stderr)
+        self.assertIn("status=interrupted", self.output.read_text())
+        self.assertIn("interruption=run_timeout", self.output.read_text())
+        self.assertIn("Runledger execution report", self.summary.read_text())
 
     def test_failure_is_reported_and_summary_can_be_disabled(self):
         self.workflow.write_text(json.dumps({"tasks": {

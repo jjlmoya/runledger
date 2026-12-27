@@ -16,6 +16,9 @@ inputs:
   jobs:
     description: Maximum concurrent tasks
     default: '1'
+  run-timeout:
+    description: Optional time limit for the entire run in seconds
+    default: ''
   no-cache:
     description: Run tasks without reusing cached results
     default: 'false'
@@ -65,6 +68,9 @@ outputs:
   status:
     description: Recorded run status
     value: ${{ steps.run.outputs.status }}
+  interruption:
+    description: Interruption reason when the run was stopped
+    value: ${{ steps.run.outputs.interruption }}
   bundle-path:
     description: Absolute path to the exported bundle when available
     value: ${{ steps.run.outputs.bundle-path }}
@@ -99,6 +105,7 @@ runs:
         RUNLEDGER_ACTION_FORCE: ${{ inputs.force }}
         RUNLEDGER_ACTION_BASE: ${{ inputs.base }}
         RUNLEDGER_ACTION_JOBS: ${{ inputs.jobs }}
+        RUNLEDGER_ACTION_RUN_TIMEOUT: ${{ inputs.run-timeout }}
         RUNLEDGER_ACTION_NO_CACHE: ${{ inputs.no-cache }}
         RUNLEDGER_ACTION_RESTORE: ${{ inputs.restore }}
         RUNLEDGER_ACTION_KEEP_GOING: ${{ inputs.keep-going }}

@@ -98,6 +98,14 @@ def main() -> int:
         if not re.fullmatch(r"[0-9]+", jobs_text) or int(jobs_text) < 1:
             raise ValueError("jobs must be positive")
         jobs = int(jobs_text)
+        run_timeout = os.environ.get("RUNLEDGER_ACTION_RUN_TIMEOUT", "")
+        if run_timeout:
+            try:
+                timeout = float(run_timeout)
+            except ValueError as exc:
+                raise ValueError("run-timeout must be a finite positive number") from exc
+            if not math.isfinite(timeout) or timeout <= 0:
+                raise ValueError("run-timeout must be a finite positive number")
         no_cache, restore = _boolean("NO_CACHE"), _boolean("RESTORE")
         keep_going, summary = _boolean("KEEP_GOING"), _boolean("SUMMARY", "true")
         show_logs = _boolean("SHOW_LOGS")
@@ -167,6 +175,8 @@ def main() -> int:
             raise ValueError("no-cache and force cannot be combined")
         args = [sys.executable, *(["-I"] if sys.flags.isolated else []),
                 "-m", "runledger", "run", str(path), *targets, "--json", "--jobs", str(jobs)]
+        if run_timeout:
+            args.append("--run-timeout=" + run_timeout)
         if base:
             args.append("--base=" + base)
         if no_cache:
@@ -206,6 +216,8 @@ def main() -> int:
         if output:
             with open(output, "a", encoding="utf-8") as stream:
                 stream.write(f"run-id={run_id}\nstatus={status}\n")
+                if result.get("interruption") in ("run_timeout", "cancel_requested"):
+                    stream.write(f"interruption={result['interruption']}\n")
         print(f"Runledger run {run_id}: {status}")
         budget = task_budget = None
         if baseline_timing is not None:

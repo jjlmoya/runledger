@@ -90,6 +90,7 @@ jobs:
           workflow: examples/basic/workflow.json
           targets: report
           no-cache: 'true'
+          run-timeout: '60'
           bundle-path: ${{ runner.temp }}/runledger-timing-base.zip
       - uses: ./.github/actions/runledger
         id: timingcheck
@@ -97,6 +98,7 @@ jobs:
           workflow: examples/basic/workflow.json
           targets: report
           no-cache: 'true'
+          run-timeout: '60'
           timing-baseline: ${{ steps.timingbase.outputs.run-id }}
           max-regression: '30'
           max-task-regression: '30'
@@ -117,6 +119,7 @@ jobs:
           workflow: examples/basic/workflow.json
           targets: report
           no-cache: 'true'
+          run-timeout: '60'
           timing-baseline-bundle: ${{ steps.timingbase.outputs.bundle-path }}
           timing-baseline-sha256: ${{ steps.timingbase.outputs.bundle-sha256 }}
           max-regression: '30'
