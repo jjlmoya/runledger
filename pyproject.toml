@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "runledger"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Reproducible, traceable local task workflows"
 readme = "README.md"
 license = "MIT"
@@ -20,6 +20,9 @@ runledger = "runledger.cli:main"
 [tool.setuptools]
 packages = ["runledger"]
 include-package-data = false
+
+[tool.setuptools.dynamic]
+version = {attr = "runledger.__version__"}
 
 [tool.setuptools.package-data]
 runledger = ["workflow.schema.json", "events.schema.json", "dashboard_assets/*.html", "dashboard_assets/*.css", "dashboard_assets/*.js"]

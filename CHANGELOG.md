@@ -1,0 +1,23 @@
+# Changelog
+
+Changes to Runledger are recorded here. The project is currently preparing its first tagged release.
+
+## 0.1.0 — Unreleased
+
+### Workflow execution
+
+- Run dependency graphs with configurable workers, exclusive resources, retries and time limits.
+- Reuse verified cached outputs, restore stored artifacts and resume interrupted or failed runs.
+- Preview changes, inspect prerequisites and select tasks affected by file or Git changes.
+
+### History and evidence
+
+- Explore runs in a local English or Spanish dashboard, with task logs, timelines and reproducibility checks.
+- Export Markdown, standalone HTML, JUnit XML and verified portable bundles.
+- Audit local storage and preview cleanup with count and age limits. Pin important runs to preserve their references.
+- Compare timing budgets against a specific run, a pinned baseline or a median of comparable historical runs.
+
+### GitHub Actions
+
+- Run workflows from a composite action and publish summaries, optional JUnit reports and evidence bundles.
+- Enforce wall-time and per-task regression budgets using local, pinned, historical or portable baselines.

@@ -68,6 +68,10 @@ python tools/check_install.py
 
 La integración de GitHub ejecuta esta comprobación en cada sistema de su matriz.
 
+## Preparar una versión
+
+La versión del paquete se define en `runledger/__init__.py` y se usa también en los metadatos de Python. Actualiza `CHANGELOG.md` al preparar una versión. Construye el wheel y el paquete fuente con `python -m build` y comprueba ambos con `python tools/check_distribution.py dist --test-source`. La verificación compara las versiones y los metadatos, comprueba el ejecutable y ejecuta las pruebas desde el paquete fuente. Usa un directorio `dist` limpio para cada versión.
+
 ## Pruebas de estrés
 
 El generador crea flujos temporales y compara los resultados con una referencia independiente. También comprueba la caché, la restauración y la invalidación tras cambiar entradas. Al modificar la configuración de una sola tarea, contrasta la selección de tareas afectadas con el grafo generado, comprueba la previsión sin escritura y verifica la ejecución parcial. También comprueba la planificación por rondas y ejecuta tareas con recursos exclusivos compartidos. Cada proceso adquiere archivos de bloqueo y registra sus tiempos para detectar solapamientos. En cada semilla ejecuta otra rama con un fallo deliberado y un reintento, confirma qué tareas se omiten, revisa la salida de cada intento, reanuda las ramas recuperables y audita la restauración.

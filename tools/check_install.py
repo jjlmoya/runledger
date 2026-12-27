@@ -9,6 +9,7 @@ import subprocess
 import sys
 import sysconfig
 import tempfile
+from xml.etree import ElementTree as ET
 
 
 def main() -> None:
@@ -93,6 +94,11 @@ def main() -> None:
         verified_bundle = invoke("bundle", "verify", "run.zip", "--json")
         if exported["run_id"] != verified_bundle["run_id"] or verified_bundle["status"] != "verified":
             raise AssertionError("El paquete instalado no se pudo verificar")
+        junit = subprocess.run([str(executable), "report", events[-1]["run_id"], "--root", "starter", "--junit"],
+                               cwd=root, env=env, capture_output=True, check=True)
+        suite = ET.fromstring(junit.stdout).find("testsuite")
+        if suite is None or int(suite.attrib["tests"]) < 1 or suite.attrib["failures"] != "0":
+            raise AssertionError("El informe JUnit instalado no es válido")
     print("Instalación verificada")
 
 

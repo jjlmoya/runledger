@@ -1,13 +1,35 @@
 """Check the built wheel and source distribution, optionally running source tests."""
 
 import argparse
+import ast
+import configparser
+import re
 import shutil
 import subprocess
 import sys
 import tarfile
 import tempfile
 import zipfile
+from email.parser import BytesParser
+from email.policy import default
 from pathlib import Path, PurePosixPath
+
+
+def package_version(source: bytes) -> str:
+    """Read the literal version without executing package code."""
+    tree = ast.parse(source)
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(isinstance(target, ast.Name) and target.id == "__version__"
+                                                for target in node.targets):
+            value = ast.literal_eval(node.value)
+            if isinstance(value, str) and value:
+                return value
+    raise SystemExit("Package version is missing")
+
+
+def metadata_fields(source: bytes) -> tuple[str | None, str | None, str | None]:
+    metadata = BytesParser(policy=default).parsebytes(source)
+    return metadata["Name"], metadata["Version"], metadata["Requires-Python"]
 
 
 def main():
@@ -20,11 +42,22 @@ def main():
     if len(wheels) != 1 or len(sources) != 1:
         raise SystemExit("Expected one wheel and one source distribution")
     with zipfile.ZipFile(wheels[0]) as wheel:
-        required = {"runledger/workflow.schema.json", "runledger/events.schema.json",
+        required = {"runledger/__init__.py", "runledger/junit.py", "runledger/pins.py",
+                    "runledger/workflow.schema.json", "runledger/events.schema.json",
                     "runledger/dashboard_assets/index.html", "runledger/dashboard_assets/dashboard.js",
                     "runledger/dashboard_assets/dashboard.css", "runledger/demo_tasks.py"}
         if not required <= set(wheel.namelist()):
             raise SystemExit("Wheel is missing runtime files")
+        metadata_paths = [name for name in wheel.namelist() if name.endswith(".dist-info/METADATA")]
+        if len(metadata_paths) != 1:
+            raise SystemExit("Wheel must contain exactly one metadata file")
+        wheel_metadata = metadata_fields(wheel.read(metadata_paths[0]))
+        wheel_version = package_version(wheel.read("runledger/__init__.py"))
+        entry_path = metadata_paths[0].removesuffix("METADATA") + "entry_points.txt"
+        entry_points = configparser.ConfigParser()
+        entry_points.read_string(wheel.read(entry_path).decode("utf-8"))
+        if entry_points.get("console_scripts", "runledger", fallback=None) != "runledger.cli:main":
+            raise SystemExit("Wheel is missing the Runledger console entry point")
     with tarfile.open(sources[0], "r:gz") as source:
         members = source.getmembers()
         paths = [PurePosixPath(member.name) for member in members]
@@ -35,8 +68,10 @@ def main():
                        for member, path in zip(members, paths))):
             raise SystemExit("Unsafe source distribution paths")
         root = roots.pop()
-        required = {"README.md", "LICENSE", "pyproject.toml", "MANIFEST.in", "docs/usage.en.md",
+        required = {"README.md", "LICENSE", "CHANGELOG.md", "pyproject.toml", "MANIFEST.in", "PKG-INFO",
+                    "runledger/__init__.py", "docs/usage.en.md", "docs/screenshots/pins.jpg",
                     "docs/usage.md", "docs/screenshots/timeline.jpg", "examples/basic/workflow.json",
+                    "examples/timing-budget/workflow.json", "tests/test_junit.py",
                     "examples/inventory/workflow.json", "examples/inventory/receipts/day-01.csv",
                     "examples/monorepo/workflow.json", "examples/monorepo/build.py",
                     "examples/monorepo/services/api/component.json", "examples/monorepo/services/worker/component.json",
@@ -45,9 +80,21 @@ def main():
         names = {member.name.removeprefix(root + "/") for member in members}
         if not required <= names:
             raise SystemExit("Source distribution is missing files: " + ", ".join(sorted(required - names)))
+        with source.extractfile(root + "/PKG-INFO") as stream:
+            source_metadata = metadata_fields(stream.read())
+        with source.extractfile(root + "/runledger/__init__.py") as stream:
+            source_version = package_version(stream.read())
+        with source.extractfile(root + "/CHANGELOG.md") as stream:
+            changelog = stream.read().decode("utf-8")
+        if (wheel_metadata != source_metadata or wheel_metadata[0] != "runledger" or not wheel_metadata[2]
+                or not wheel_version or wheel_version != source_version or wheel_metadata[1] != source_version):
+            raise SystemExit("Distribution metadata and package versions disagree")
+        if not re.search(r"^## " + re.escape(source_version) + r"(?:\s|$)", changelog, re.MULTILINE):
+            raise SystemExit("Changelog is missing the package version")
         generated = [name for name in names if "__pycache__" in PurePosixPath(name).parts
                      or ".runledger" in PurePosixPath(name).parts
-                     or name.startswith(("examples/basic/build/", "examples/inventory/build/", "examples/monorepo/build/"))]
+                     or name.startswith(("examples/basic/build/", "examples/inventory/build/", "examples/monorepo/build/",
+                                         "examples/timing-budget/build/"))]
         if generated:
             raise SystemExit("Source distribution contains generated files: " + ", ".join(sorted(generated)))
         if args.test_source:
