@@ -374,6 +374,15 @@ class ProjectDashboardTests(unittest.TestCase):
         write_json(self.root / ".runledger" / "runs" / second["id"] / "record.json", second)
         self.assertEqual(self.request("GET", "/api/task-budget?" + query)[1]["reason"], "different_execution_conditions")
 
+    def test_public_run_exposes_only_known_interruption_reasons(self):
+        record = {"id": "a" * 32, "status": "interrupted", "tasks": [], "interruption": "run_timeout"}
+        self.assertEqual(public_run(record)["interruption"], "run_timeout")
+        record["interruption"] = "secret-value"
+        self.assertIsNone(public_run(record)["interruption"])
+        record["status"] = "succeeded"
+        record["interruption"] = "run_timeout"
+        self.assertIsNone(public_run(record)["interruption"])
+
     def request(self, method, path, body=None, headers=None):
         connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=10)
         try:

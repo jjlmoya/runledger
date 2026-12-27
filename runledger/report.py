@@ -12,6 +12,7 @@ from typing import Any
 
 from .storage import show_run
 from .attempts import display_attempts
+from .control import interruption_description
 
 _DIGEST = re.compile(r"[0-9a-f]{64}")
 
@@ -19,6 +20,7 @@ _ENGLISH = {
     "Ruta": "Path", "Permisos": "Permissions",
     "Informe de ejecución de Runledger": "Runledger execution report",
     "Ejecución": "Run", "Estado": "Status", "Inicio": "Started", "Fin": "Finished",
+    "Motivo de interrupción": "Interruption reason",
     "Tareas simultáneas máximas": "Maximum concurrent tasks", "SHA-256 del flujo": "Workflow SHA-256",
     "Selección por cambios": "Change-based selection", "Tareas": "Tasks", "Tarea": "Task",
     "Caché": "Cache", "Segundos": "Seconds", "Código de salida": "Exit code",
@@ -119,6 +121,9 @@ def render_report(identifier: str, root: str | Path = ".", *, language: str = "e
         f"- {t('Tareas simultáneas máximas')}: {_cell(jobs if type(jobs) is int else None)}",
         f"- {t('SHA-256 del flujo')}: {_digest(workflow.get('sha256'))}",
     ]
+    interruption = interruption_description(record.get("interruption"), language) if record.get("status") == "interrupted" else None
+    if interruption:
+        lines.append(f"- {t('Motivo de interrupción')}: {interruption}")
     selection = _mapping(record.get("selection"))
     paths = _mapping(selection.get("impact")).get("paths")
     if isinstance(paths, list):

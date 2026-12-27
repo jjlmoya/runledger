@@ -97,7 +97,10 @@ def public_run(record: dict[str, Any]) -> dict[str, Any]:
                 critical = {"tasks": timing["critical_path"], "seconds": timing["critical_path_seconds"]}
         except WorkflowError:
             pass
+    interruption = record.get("interruption")
     return {key: record.get(key) for key in ("id", "status", "started_at", "finished_at", "jobs")} | {
+        "interruption": interruption if record.get("status") == "interrupted" and isinstance(interruption, str)
+        and interruption in ("run_timeout", "cancel_requested", "abandoned_run") else None,
         "tasks": tasks, "critical_path": critical,
     }
 

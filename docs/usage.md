@@ -252,6 +252,8 @@ Añade `--keep-going` para completar las ramas independientes después de un fal
 
 Usa `run --run-timeout 60` para limitar toda la ejecución a 60 segundos, incluidos la planificación, las comprobaciones de caché y las pausas entre intentos. Al agotarse el límite se interrumpen las tareas activas y no se inician otras. El registro queda como `interrupted` con `interruption: "run_timeout"` y la CLI devuelve 124. Puedes reutilizar tareas completadas y verificadas con `--resume ID`. La limpieza de procesos puede añadir tiempo. El límite debe ser un número finito positivo.
 
+El estado de la ejecución seleccionada en el panel y los informes locales Markdown y HTML muestran el motivo de las interrupciones conocidas, como límites agotados, cancelaciones y ejecuciones abandonadas.
+
 Runledger busca el ejecutable en el `PATH` de la tarea y utiliza la ruta encontrada para calcular la huella y lanzar el proceso. Las rutas relativas del ejecutable y de `PATH` se interpretan desde el directorio de trabajo de la tarea. En Windows, `PATHEXT` puede configurarse en `env`. Los archivos `.bat` y `.cmd` requieren invocar explícitamente su intérprete. La resolución explícita evita diferencias de búsqueda descritas en la [documentación de subprocess](https://docs.python.org/3/library/subprocess.html#popen-constructor).
 
 Los comandos se ejecutan sin intérprete de órdenes. Ejecuta únicamente flujos de confianza. Las tareas tienen los permisos de tu usuario y pueden modificar archivos o acceder a la red.

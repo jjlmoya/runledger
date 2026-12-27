@@ -280,6 +280,8 @@ Add `--keep-going` to finish independent branches after a failure. Tasks dependi
 
 Use `run --run-timeout 60` to limit the entire run to 60 seconds, including scheduling, cache checks and retry delays. When the limit is reached, active tasks are interrupted and no new tasks start. The record has status `interrupted` and `interruption: "run_timeout"`, and the CLI exits with 124. Completed verified tasks can be reused with `--resume ID`. Process cleanup may take additional time. The limit must be a positive finite number.
 
+The dashboard's selected-run status and local Markdown and HTML reports show the reason for known interruptions, including time limits, cancellation requests and abandoned runs.
+
 Runledger searches the task's `PATH` for the executable and uses the resolved path for both fingerprinting and execution. Relative executable paths and `PATH` entries are interpreted from the task's working directory. On Windows, `PATHEXT` can be set in `env`. For `.bat` and `.cmd` files, invoke the interpreter explicitly. Explicit resolution avoids the search differences described in the [subprocess documentation](https://docs.python.org/3/library/subprocess.html#popen-constructor).
 
 Commands run without a shell. Run only trusted workflows. Tasks have your user's permissions and can modify files or access the network.

@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from .events import run_journal
+from .control import interruption_description
 from .model import WorkflowError
 from .report import _digest, _duration
 from .storage import show_run
@@ -17,11 +18,11 @@ _LABELS = {
     "en": {"title": "Runledger execution report", "run": "Run", "status": "Status", "start": "Started",
            "finish": "Finished", "workers": "Workers", "workflow": "Workflow SHA-256", "tasks": "Tasks",
            "task": "Task", "seconds": "Seconds", "fingerprint": "Fingerprint", "outputs": "Outputs",
-           "path": "Path", "timeline": "Task timeline", "unavailable": "Timeline unavailable"},
+           "path": "Path", "timeline": "Task timeline", "unavailable": "Timeline unavailable", "interruption": "Interruption reason"},
     "es": {"title": "Informe de ejecución de Runledger", "run": "Ejecución", "status": "Estado", "start": "Inicio",
            "finish": "Fin", "workers": "Trabajadores", "workflow": "SHA-256 del flujo", "tasks": "Tareas",
            "task": "Tarea", "seconds": "Segundos", "fingerprint": "Huella", "outputs": "Salidas",
-           "path": "Ruta", "timeline": "Línea temporal", "unavailable": "Línea temporal no disponible"},
+           "path": "Ruta", "timeline": "Línea temporal", "unavailable": "Línea temporal no disponible", "interruption": "Motivo de interrupción"},
 }
 
 _STYLE = """
@@ -68,6 +69,9 @@ def render_html_record(record: dict[str, Any], timeline: dict[str, Any] | None =
         metadata.append(("workflow", _digest(workflow["sha256"])))
     metadata.extend((("status", record.get("status")), ("start", _date(record.get("started_at"))),
                      ("finish", _date(record.get("finished_at"))), ("workers", record.get("jobs"))))
+    interruption = interruption_description(record.get("interruption"), language) if record.get("status") == "interrupted" else None
+    if interruption:
+        metadata.append(("interruption", interruption))
     for key, value in metadata:
         css = "metric wide" if key in ("run", "workflow") else "metric"
         parts.append(f'<div class="{css}"><small>{label[key]}</small>{_escape(value)}</div>')

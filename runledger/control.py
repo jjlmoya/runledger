@@ -12,6 +12,16 @@ from .model import WorkflowError
 from .storage import host_fingerprint, show_run, storage_path
 
 
+def interruption_description(reason: Any, language: str) -> str | None:
+    """Describe known interruption reasons without displaying arbitrary record text."""
+    labels = {
+        "run_timeout": ("Límite global agotado", "Run time limit reached"),
+        "cancel_requested": ("Cancelación solicitada", "Cancellation requested"),
+        "abandoned_run": ("Ejecución abandonada", "Abandoned run"),
+    }
+    return labels[reason][1 if language == "en" else 0] if isinstance(reason, str) and reason in labels else None
+
+
 class RunCancelled(WorkflowError):
     def __init__(self, reason: str | None = None) -> None:
         super().__init__("Tiempo límite de ejecución agotado" if reason == "run_timeout" else "Ejecución cancelada")

@@ -71,6 +71,16 @@ class ReportTests(unittest.TestCase):
                                 env=env, capture_output=True, check=True)
         self.assertEqual(result.stdout.decode("utf-8"), report)
 
+    def test_interruption_reason_is_localized_and_allowlisted(self):
+        manifest = self.root / "slow.json"
+        manifest.write_text(json.dumps({"tasks": {"slow": {"argv": [sys.executable, "-c", "import time; time.sleep(10)"]}}}))
+        record = run_workflow(load_workflow(manifest), run_timeout=0.3)
+        for language, label in (("en", "Run time limit reached"), ("es", "Límite global agotado")):
+            self.assertIn(label, render_report(record["id"], self.root, language=language))
+            self.assertIn(label, render_html_report(record["id"], self.root, language=language))
+        record["interruption"] = "secret-unknown-reason"
+        self.assertNotIn("secret-unknown-reason", render_html_record(record, language="en"))
+
     def test_html_report_escapes_record_values_and_handles_missing_timeline(self):
         attack = '</span><script>alert("x")</script>'
         record = {"id": attack, "status": attack, "tasks": [{"name": attack, "status": attack,

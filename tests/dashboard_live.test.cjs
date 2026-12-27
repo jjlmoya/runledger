@@ -6,6 +6,16 @@ const vm = require("node:vm");
 
 const source = readFileSync(join(__dirname, "../runledger/dashboard_assets/dashboard.js"), "utf8");
 
+test("selected run shows a localized interruption reason", () => {
+  const f = fixture();
+  f.evaluate('locale = "en"; originalMetrics({status: "interrupted", interruption: "run_timeout", tasks: []})');
+  assert.equal(f.element("metric-status-detail").textContent, "Run time limit reached");
+  f.evaluate('locale = "es"; originalMetrics({status: "interrupted", interruption: "cancel_requested", tasks: []})');
+  assert.equal(f.element("metric-status-detail").textContent, "Cancelación solicitada");
+  f.evaluate('originalMetrics({status: "succeeded", tasks: []})');
+  assert.equal(f.element("metric-status-detail").textContent, "Ejecución seleccionada");
+});
+
 test("task budget shows regressions and ignores stale responses", async () => {
   const f = fixture();
   class Element {
@@ -167,7 +177,7 @@ function fixture() {
   });
   const evaluate = (code) => vm.runInContext(code, context);
   evaluate(source);
-  evaluate(`const originalGraph = renderGraph, originalCompareChoices = renderCompareChoices;
+  evaluate(`const originalGraph = renderGraph, originalCompareChoices = renderCompareChoices, originalMetrics = renderMetrics;
     render = () => calls.push("render");
     renderMetrics = () => calls.push("metrics"); renderGraph = () => calls.push("graph");
     renderDetail = () => calls.push("detail"); renderHistory = () => calls.push("history");
