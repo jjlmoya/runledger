@@ -295,7 +295,17 @@ Consulta primero las ejecuciones seleccionadas con
 python -m runledger prune-runs --root DIRECTORIO --keep 20
 ```
 
-Añade `--apply` para borrar los directorios seleccionados y sus registros de salida. Se conservan las 20 ejecuciones más recientes, los orígenes de caché y las ejecuciones referenciadas por tareas conservadas en caché, restauradas o reanudadas. El total puede superar 20. Runledger comprueba antes la integridad del historial y rechaza directorios con archivos desconocidos. Las salidas del proyecto y los artefactos permanecen en disco. Usa `prune` por separado para consultar los artefactos sin referencias.
+Añade `--apply` para borrar los directorios seleccionados y sus registros de salida. Se conservan las 20 ejecuciones más recientes, las fijadas, los orígenes de caché y las ejecuciones referenciadas por tareas conservadas en caché, restauradas o reanudadas. El total puede superar 20. Runledger comprueba antes la integridad del historial y rechaza directorios con archivos desconocidos. Las salidas del proyecto y los artefactos permanecen en disco. Usa `prune` por separado para consultar los artefactos sin referencias.
+
+Fija una referencia o una investigación importante antes de limpiar el historial. Usa el ID completo o un prefijo único de al menos cuatro caracteres.
+
+```sh
+runledger pin ID --root DIRECTORIO --note "Referencia de versión"
+runledger pins --root DIRECTORIO --json
+runledger unpin ID --root DIRECTORIO
+```
+
+Las marcas también protegen los orígenes de resultados reutilizados o reanudados. Al quitar una marca, la ejecución puede eliminarse en una limpieza futura si ninguna otra regla la protege. Repetir `pin` conserva la nota original. `audit` detecta índices de marcas inválidos o ejecuciones fijadas ausentes y bloquea la limpieza.
 
 Para liberar orígenes antiguos de caché, consulta `runledger prune-cache --root DIRECTORIO --keep 100` y añade `--apply` para eliminar las entradas seleccionadas. Se ordenan por la fecha de inicio de su ejecución de origen. `--keep 0` vacía la caché. Los registros y las salidas existentes se conservan. Después consulta `prune-runs` y `prune` para liberar el historial y los artefactos sin referencias. Cada paso requiere su propio `--apply` para borrar datos.
 

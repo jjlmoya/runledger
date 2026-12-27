@@ -12,6 +12,7 @@ from typing import Any
 
 from .audit import _audit
 from .model import WorkflowError
+from .pins import read_pins
 from .storage import run_lock, storage_path
 
 
@@ -64,6 +65,7 @@ def prune_runs(root: str | Path = ".", *, keep: int, apply: bool = False) -> dic
 
         newest = sorted(records, key=lambda identifier: (dates[identifier], identifier), reverse=True)
         retained = set(newest[:keep])
+        retained.update(read_pins(storage))
         cache = storage / "cache"
         if cache.exists():
             for path in cache.iterdir():
@@ -83,6 +85,8 @@ def prune_runs(root: str | Path = ".", *, keep: int, apply: bool = False) -> dic
             allowed = {"record.json"}
             if records[identifier].get("events_file") == "events.jsonl":
                 allowed.add("events.jsonl")
+            if "recovery_original_journal_sha256" in records[identifier]:
+                allowed.add("events.pre-recovery.jsonl")
             request = directory / "cancel.request"
             if request.is_file() and not request.is_symlink() and request.stat().st_size == 0:
                 allowed.add("cancel.request")

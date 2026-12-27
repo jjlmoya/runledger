@@ -11,6 +11,7 @@ from .events import read_journal
 from .graph import valid_recorded_graph
 from .fingerprint import digest_file
 from .model import WorkflowError
+from .pins import read_pins
 from .storage import declared_outputs_match, run_lock, storage_path, valid_record
 
 _DIGEST = re.compile(r"[0-9a-f]{64}")
@@ -157,6 +158,15 @@ def _audit(storage: Path) -> dict[str, Any]:
                         or len(set(planned)) != len(planned) or not names <= set(planned)
                         or (record["status"] == "succeeded" and names != set(planned))):
                     issue("inconsistent_plan", path / "record.json", "Las tareas no coinciden con el plan registrado.")
+
+    try:
+        pins = read_pins(storage)
+    except WorkflowError as exc:
+        issue("invalid_pins", storage / "pins.json", str(exc))
+    else:
+        for identifier in pins:
+            if identifier not in records:
+                issue("missing_pinned_run", storage / "pins.json", f"No existe la ejecución fijada {identifier}.")
 
     # Validate task-level reuse references independently of cache entries. A
     # resumed run can refer to an earlier run even when no cache entry exists.

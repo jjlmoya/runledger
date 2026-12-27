@@ -9,6 +9,7 @@ from typing import Any
 
 from .events import read_journal
 from .model import WorkflowError
+from .pins import read_pins
 from .storage import declared_outputs_match, run_lock, storage_path, valid_record
 
 _DIGEST = re.compile(r"[0-9a-f]{64}")
@@ -30,6 +31,7 @@ def _references(storage: Path) -> set[str]:
     if any(path.name.startswith(("prune-runs-", "prune-cache-")) for path in storage.iterdir()):
         raise WorkflowError("Hay una limpieza incompleta; revisa el directorio temporal antes de eliminar artefactos")
     referenced: set[str] = set()
+    pinned = set(read_pins(storage))
     origins: dict[tuple[str, str], list[dict[str, Any]]] = {}
 
     def add(outputs: Any, source: Path) -> None:
@@ -45,6 +47,7 @@ def _references(storage: Path) -> set[str]:
         for directory in runs.iterdir():
             if directory.is_symlink() or not directory.is_dir():
                 raise WorkflowError(f"Directorio de ejecución no válido: {directory}")
+            pinned.discard(directory.name)
             path = directory / "record.json"
             record = _read_record(path)
             if (not valid_record(record, directory.name) or record["status"] == "running"
@@ -72,6 +75,8 @@ def _references(storage: Path) -> set[str]:
                 if task["status"] == "succeeded" and isinstance(fingerprint, str) and _DIGEST.fullmatch(fingerprint):
                     origins.setdefault((directory.name, fingerprint), []).append(task)
 
+    if pinned:
+        raise WorkflowError("Faltan ejecuciones fijadas; limpieza cancelada")
     cache = storage / "cache"
     if cache.exists():
         for path in cache.iterdir():

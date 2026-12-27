@@ -30,6 +30,7 @@ from .logs import attempt_log_ranges, follow_task_log, task_log_paths
 from .locks import inspect_lock
 from .storage import query_history, show_run
 from .model import WorkflowError, load_workflow
+from .pins import list_pins, set_pin
 from .maintenance import prune_artifacts
 from .preview import preview_workflow
 from .report import render_comparison, render_report, render_stats, render_workflow_diff
@@ -195,6 +196,16 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--keep", type=int, required=True, help=help_text("Número mínimo de ejecuciones recientes a conservar"))
     sub.add_argument("--apply", action="store_true", help=help_text("Eliminar las ejecuciones seleccionadas"))
     sub.add_argument("--json", action="store_true")
+    for command, description in (("pin", "Fijar una ejecución para conservarla"),
+                                 ("unpin", "Quitar la marca de una ejecución"),
+                                 ("pins", "Listar ejecuciones fijadas")):
+        sub = commands.add_parser(command, help=help_text(description))
+        if command != "pins":
+            sub.add_argument("id", help=help_text("Identificador completo o prefijo único"))
+        if command == "pin":
+            sub.add_argument("--note", default="", help=help_text("Nota para la ejecución fijada"))
+        sub.add_argument("--root", default=".", help=help_text("Directorio del proyecto"))
+        sub.add_argument("--json", action="store_true")
     sub = commands.add_parser("prune-cache", help=help_text("Prever o eliminar entradas antiguas de caché"))
     sub.add_argument("--root", default=".", help=help_text("Directorio del proyecto"))
     sub.add_argument("--keep", type=int, required=True, help=help_text("Número de entradas recientes de caché a conservar"))
@@ -736,6 +747,17 @@ def main(argv: list[str] | None = None) -> int:
                 for digest in result["removed"]:
                     print(f"  {digest}")
                 print(f"{len(result['removed'])} seleccionadas, {len(result['retained'])} conservadas, {result['bytes']} bytes")
+            return 0
+        if args.command in ("pin", "unpin", "pins"):
+            result = (list_pins(args.root) if args.command == "pins" else
+                      set_pin(args.id, args.root, note=getattr(args, "note", ""), remove=args.command == "unpin"))
+            if args.json:
+                _json(result)
+            elif args.command == "pins":
+                for identifier, entry in sorted(result.items()):
+                    print(f"{identifier}  {entry['pinned_at']}  {entry['note']}")
+            else:
+                print(result["id"], "fijada" if result["pinned"] else "sin fijar")
             return 0
         if args.command == "prune-runs":
             result = prune_runs(args.root, keep=args.keep, apply=args.apply)

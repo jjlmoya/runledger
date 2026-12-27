@@ -325,7 +325,17 @@ Preview the runs selected for removal with
 python -m runledger prune-runs --root PROJECT_DIR --keep 20
 ```
 
-Add `--apply` to delete the selected run directories and their logs. The newest 20 runs are retained, along with cache origins and runs referenced by retained cached, restored or resumed tasks. The count can therefore exceed 20. Runledger checks ledger integrity first and refuses to remove directories containing unknown files. It leaves project outputs and stored artifacts in place. Use `prune` separately to preview unreferenced artifacts.
+Add `--apply` to delete the selected run directories and their logs. The newest 20 runs are retained, along with pinned runs, cache origins and runs referenced by retained cached, restored or resumed tasks. The count can therefore exceed 20. Runledger checks ledger integrity first and refuses to remove directories containing unknown files. It leaves project outputs and stored artifacts in place. Use `prune` separately to preview unreferenced artifacts.
+
+Pin a baseline or important investigation before pruning. Use a full run ID or a unique prefix of at least four characters.
+
+```sh
+runledger pin RUN_ID --root PROJECT_DIR --note "Release baseline"
+runledger pins --root PROJECT_DIR --json
+runledger unpin RUN_ID --root PROJECT_DIR
+```
+
+Pins also protect the runs that a pinned run depends on for cached or resumed results. Unpinning makes a run eligible for future pruning if no other retention rule protects it. Repeating `pin` preserves the original note. An invalid pin index or missing pinned run is reported by `audit` and blocks cleanup.
 
 To release older cache origins, preview `runledger prune-cache --root PROJECT_DIR --keep 100` and add `--apply` to remove the selected cache entries. Entries are ordered by the start time of their source run, and `--keep 0` clears the cache. Existing runs and project outputs remain intact, though removed entries can no longer be reused. Then preview `prune-runs` and `prune` to reclaim unreferenced history and artifacts. Each step requires a separate `--apply` to delete anything.
 
