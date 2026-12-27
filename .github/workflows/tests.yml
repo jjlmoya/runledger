@@ -61,18 +61,21 @@ jobs:
           targets: report
           bundle-path: ${{ runner.temp }}/runledger-smoke.zip
           bundle-include-artifacts: 'true'
+          junit-path: ${{ runner.temp }}/runledger-smoke.xml
       - name: Check action outputs
         env:
           RUN_ID: ${{ steps.runledger.outputs.run-id }}
           RUN_STATUS: ${{ steps.runledger.outputs.status }}
           BUNDLE_PATH: ${{ steps.runledger.outputs.bundle-path }}
           BUNDLE_SHA256: ${{ steps.runledger.outputs.bundle-sha256 }}
+          JUNIT_PATH: ${{ steps.runledger.outputs.junit-path }}
         run: |
           test "$RUN_STATUS" = succeeded
           [[ "$RUN_ID" =~ ^[0-9a-f]{32}$ ]]
           python -m runledger bundle verify "$BUNDLE_PATH" --sha256 "$BUNDLE_SHA256"
           python -m runledger bundle unpack "$BUNDLE_PATH" "$RUNNER_TEMP/runledger-smoke-outputs" --sha256 "$BUNDLE_SHA256"
           test -f "$RUNNER_TEMP/runledger-smoke-outputs/build/report.md"
+          python -c 'import os, xml.etree.ElementTree as ET; suite = ET.parse(os.environ["JUNIT_PATH"]).find("testsuite"); assert int(suite.attrib["tests"]) > 0 and suite.attrib["failures"] == "0"'
       - uses: ./.github/actions/runledger
         id: forced
         with:

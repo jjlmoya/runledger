@@ -13,6 +13,7 @@ import unicodedata
 from pathlib import Path
 
 from .bundle import bundle_timing, export_bundle
+from .junit import render_junit_record
 from .logs import task_log_paths
 from .model import WorkflowError, load_workflow
 from .report import render_report, render_workflow_diff
@@ -175,6 +176,7 @@ def main() -> int:
             comparison = compare_workflows(workflow_from_git(path, base), load_workflow(path))
             review = "\n" + render_workflow_diff(comparison, language="en")
         bundle_path = os.environ.get("RUNLEDGER_ACTION_BUNDLE_PATH", "")
+        junit_path = os.environ.get("RUNLEDGER_ACTION_JUNIT_PATH", "")
         if include_artifacts and not bundle_path:
             raise ValueError("bundle-include-artifacts requires bundle-path")
         if bundle_path:
@@ -184,6 +186,15 @@ def main() -> int:
             destination = Path(bundle_path)
             if destination.exists() or destination.is_symlink() or not destination.parent.is_dir():
                 raise ValueError("bundle-path must name a new file in an existing directory")
+        if junit_path:
+            junit_path = str(Path(junit_path).absolute())
+            if any(char in junit_path for char in "\r\n\0"):
+                raise ValueError("junit-path must be a single path")
+            destination = Path(junit_path)
+            if destination.exists() or destination.is_symlink() or not destination.parent.is_dir():
+                raise ValueError("junit-path must name a new file in an existing directory")
+            if bundle_path and destination.resolve() == Path(bundle_path).resolve():
+                raise ValueError("junit-path and bundle-path must be different")
         if no_cache and restore:
             raise ValueError("no-cache and restore cannot be combined")
         if no_cache and force:
@@ -234,6 +245,14 @@ def main() -> int:
                 if result.get("interruption") in ("run_timeout", "cancel_requested"):
                     stream.write(f"interruption={result['interruption']}\n")
         print(f"Runledger run {run_id}: {status}")
+        if junit_path:
+            report = render_junit_record(result)
+            with open(junit_path, "x", encoding="utf-8", newline="\n") as stream:
+                stream.write(report)
+            if output:
+                with open(output, "a", encoding="utf-8") as stream:
+                    stream.write(f"junit-path={junit_path}\n")
+            print("Runledger JUnit report exported.")
         budget = task_budget = None
         selection = None
         if automatic_baseline:

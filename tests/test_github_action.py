@@ -7,6 +7,7 @@ import sys
 import tempfile
 import unittest
 import zipfile
+from xml.etree import ElementTree as ET
 from contextlib import redirect_stdout
 from pathlib import Path
 
@@ -39,6 +40,7 @@ class GitHubActionTests(unittest.TestCase):
             "RUNLEDGER_ACTION_SUMMARY": "true", "GITHUB_OUTPUT": str(self.output),
             "RUNLEDGER_ACTION_SHOW_LOGS": "false",
             "RUNLEDGER_ACTION_BUNDLE_PATH": "",
+            "RUNLEDGER_ACTION_JUNIT_PATH": "",
             "RUNLEDGER_ACTION_BUNDLE_INCLUDE_ARTIFACTS": "false",
             "RUNLEDGER_ACTION_FORCE": "",
             "RUNLEDGER_ACTION_REVIEW_WORKFLOW": "false",
@@ -142,6 +144,29 @@ class GitHubActionTests(unittest.TestCase):
         self.assertTrue(bundle.is_file())
         self.assertIn(f"bundle-path={bundle}", self.output.read_text())
         self.assertIn(f"bundle-sha256={hashlib.sha256(bundle.read_bytes()).hexdigest()}\n", self.output.read_text())
+
+    def test_junit_export_preserves_failure_and_never_overwrites(self):
+        self.workflow.write_text(json.dumps({"tasks": {"build": {
+            "argv": [sys.executable, "-c", "print('private-log'); raise SystemExit(4)"]}}}))
+        report = self.root / "results.xml"
+        result = self.action(RUNLEDGER_ACTION_JUNIT_PATH=str(report))
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn(f"junit-path={report}\n", self.output.read_text())
+        contents = report.read_bytes()
+        self.assertNotIn(b"private-log", contents)
+        self.assertEqual(ET.fromstring(contents).find("testsuite").get("failures"), "1")
+        rejected = self.action(RUNLEDGER_ACTION_JUNIT_PATH=str(report))
+        self.assertEqual(rejected.returncode, 2)
+        self.assertEqual(report.read_bytes(), contents)
+
+    def test_invalid_junit_destinations_are_rejected_before_execution(self):
+        path = self.root / "same.xml"
+        for options in ({"RUNLEDGER_ACTION_JUNIT_PATH": str(self.root / "missing" / "report.xml")},
+                        {"RUNLEDGER_ACTION_JUNIT_PATH": str(path) + "\nextra"},
+                        {"RUNLEDGER_ACTION_JUNIT_PATH": str(path), "RUNLEDGER_ACTION_BUNDLE_PATH": str(path)}):
+            with self.subTest(options=options):
+                self.assertEqual(self.action(**options).returncode, 2)
+                self.assertFalse((self.root / ".runledger").exists())
 
     def test_force_reruns_only_named_tasks(self):
         self.workflow.write_text(json.dumps({"tasks": {

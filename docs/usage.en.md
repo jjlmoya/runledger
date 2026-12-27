@@ -248,6 +248,8 @@ For a median baseline in a persistent workspace, set `timing-baseline-history: '
 
 Set `show-logs: 'true'` to print the tails of failed tasks' saved output in the job log. Each stream is limited to 16 KiB and the combined output to 64 KiB. Logs may contain secrets. Enable this option only when the job log is an appropriate place for that output.
 
+Set `junit-path: ${{ runner.temp }}/runledger.xml` to export task results for a CI test dashboard. The `junit-path` output gives the absolute file path. The file is created for completed, failed or interrupted runs, and the step retains its original exit status. Use an `if: always()` step to upload the file after a failure. The destination must be a new file in an existing directory. A skipped change-selection run has no report.
+
 Failed tasks also appear as GitHub error annotations by default. These include the task name and exit code when available, and omit commands, environment values and logs. Up to ten tasks are annotated per step. Set `annotations: 'false'` to disable them.
 
 Set `bundle-path` to a new ZIP file in an existing directory to export portable evidence after a run, including failed runs. The `bundle-path` output contains the absolute path when export succeeds. The bundle excludes console logs. Use an artifact upload step with `if: always() && steps.ledger.outputs.bundle-path != ''` to retain it after the job. A skipped run produces no bundle. Existing files are never overwritten.

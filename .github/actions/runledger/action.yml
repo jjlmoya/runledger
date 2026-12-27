@@ -40,6 +40,9 @@ inputs:
   bundle-path:
     description: Optional new ZIP path for a portable evidence bundle without console logs
     default: ''
+  junit-path:
+    description: Optional new XML file for JUnit task results
+    default: ''
   bundle-include-artifacts:
     description: Include output file contents in the bundle, which may contain sensitive data
     default: 'false'
@@ -83,6 +86,9 @@ outputs:
   bundle-path:
     description: Absolute path to the exported bundle when available
     value: ${{ steps.run.outputs.bundle-path }}
+  junit-path:
+    description: Absolute path to the exported JUnit report when available
+    value: ${{ steps.run.outputs.junit-path }}
   bundle-sha256:
     description: SHA-256 digest of the exported bundle when available
     value: ${{ steps.run.outputs.bundle-sha256 }}
@@ -128,6 +134,7 @@ runs:
         RUNLEDGER_ACTION_SHOW_LOGS: ${{ inputs.show-logs }}
         RUNLEDGER_ACTION_ANNOTATIONS: ${{ inputs.annotations }}
         RUNLEDGER_ACTION_BUNDLE_PATH: ${{ inputs.bundle-path }}
+        RUNLEDGER_ACTION_JUNIT_PATH: ${{ inputs.junit-path }}
         RUNLEDGER_ACTION_BUNDLE_INCLUDE_ARTIFACTS: ${{ inputs.bundle-include-artifacts }}
         RUNLEDGER_ACTION_REVIEW_WORKFLOW: ${{ inputs.review-workflow }}
         RUNLEDGER_ACTION_TIMING_BASELINE: ${{ inputs.timing-baseline }}
