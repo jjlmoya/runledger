@@ -585,6 +585,17 @@ To inspect which tasks would resume without executing commands, use `python -m r
 
 ## History and logs
 
+### Diagnose a failed run
+
+~~~sh
+python -m runledger diagnose ID --root PROJECT_DIR
+python -m runledger diagnose ID --root PROJECT_DIR --json
+~~~
+
+The diagnosis lists failed, interrupted, skipped and unrecorded tasks. For skipped tasks it follows recorded blocking dependencies back to their failed or interrupted causes. A `causes_unresolved` value of `true` means some links could not be established. `not_recorded` means the task was in the plan but has no task record, as can happen after a fail-fast stop. Older runs without a saved plan report only recorded tasks and set `plan_recorded` to `false`.
+
+The version 1 JSON output includes failure categories and exit codes where available. It excludes command arguments, error text and console logs. Use `logs ID TASK --stream stderr` to inspect a failed command's output locally. The command exits successfully when the diagnosis can be read, even if the workflow failed.
+
 Records live in `.runledger/runs/` inside the workflow directory. Each record includes status, fingerprints and paths to standard output and error files. Each run records the workflow file fingerprint and the options used. Each task includes its arguments, input fingerprints and permissions, dependencies, platform and environment fingerprint. Environment variables are recorded by name and a combined fingerprint, without their values.
 
 Before a task uses a dependency and after its command finishes, Runledger checks that the dependency's recorded output files still match their fingerprints and permissions. If they changed or disappeared, the task fails and its result is not cached. Declare file inputs as well to track files outside the dependency's outputs.

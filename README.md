@@ -25,6 +25,7 @@ On each run, it checks the declared inputs and outputs. For cache-enabled tasks,
 
 - **Skip work that is already done.** The cache avoids rerunning tasks whose inputs and outputs are still valid.
 - **Find problems quickly.** The dashboard shows dependencies, status, duration, output files, and retry attempts.
+- **Trace a failure to its cause.** Run `runledger diagnose ID` to see which tasks failed and which were blocked by them.
 - **Pick up where you left off.** Inspect stdout and stderr in the dashboard or terminal, resume verified tasks, and restore saved artifacts.
 - **Stop a running workflow safely.** Request cancellation from another terminal and resume completed tasks later.
 - **Understand each decision.** Compare runs, verify current files, audit history, and export Markdown reports.

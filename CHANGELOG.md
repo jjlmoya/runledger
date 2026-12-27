@@ -13,6 +13,7 @@ Changes to Runledger are recorded here. The project is currently preparing its f
 ### History and evidence
 
 - Explore runs in a local English or Spanish dashboard, with task logs, timelines and reproducibility checks.
+- Diagnose failed tasks and trace skipped tasks to their recorded causes with `runledger diagnose`.
 - Export Markdown, standalone HTML, JUnit XML and verified portable bundles.
 - Audit local storage and preview cleanup with count and age limits. Pin important runs to preserve their references.
 - Compare timing budgets against a specific run, a pinned baseline or a median of comparable historical runs.

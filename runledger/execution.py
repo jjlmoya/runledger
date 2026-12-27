@@ -12,7 +12,8 @@ from typing import Any
 from .artifacts import ArtifactStore, capture_outputs, restore_outputs
 from .cache import CacheDecision, OriginRecords, inspect_entry
 from .control import Cancellation, RunCancelled
-from .fingerprint import digest_json, file_modes, hash_files, snapshot_provenance, task_environment, task_snapshot
+from .fingerprint import (MissingEnvironment, UnavailableInputs, digest_json, file_modes, hash_files,
+                          snapshot_provenance, task_environment, task_snapshot)
 from .model import Task, Workflow, WorkflowError
 from .process import run_process
 from .storage import write_json
@@ -180,12 +181,18 @@ def execute_task(
     except RunCancelled as exc:
         result.update(status="interrupted", error=str(exc))
     except TaskDeadlineExceeded:
-        result.update(status="failed", error=f"Tiempo límite total agotado ({task.total_timeout:g} s)")
+        result.update(status="failed", failure_kind="task_deadline",
+                      error=f"Tiempo límite total agotado ({task.total_timeout:g} s)")
     except subprocess.TimeoutExpired:
         detail = f" ({task.timeout:g} s)" if task.timeout is not None else ""
-        result.update(status="failed", error="Tiempo límite agotado" + detail)
+        result.update(status="failed", failure_kind="timeout", error="Tiempo límite agotado" + detail)
     except (OSError, WorkflowError) as exc:
-        result.update(status="failed", error=str(exc))
+        kind = ("snapshot_changed" if result.get("snapshot_changes") else
+                "exit_code" if result.get("returncode") not in (None, 0) else
+                "missing_environment" if isinstance(exc, MissingEnvironment) else
+                "unavailable_file" if isinstance(exc, UnavailableInputs) else
+                "os_error" if isinstance(exc, OSError) else "task_error")
+        result.update(status="failed", failure_kind=kind, error=str(exc))
     finally:
         result["elapsed_seconds"] = round(time.monotonic() - started, 6)
     return result

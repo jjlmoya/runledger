@@ -4,6 +4,8 @@ Las prioridades pueden cambiar cuando las pruebas o el uso del ejemplo revelen u
 
 ## Próximas mejoras
 
+- [x] Diagnosticar fallos y seguir las dependencias bloqueadas hasta sus causas registradas.
+
 - [x] Consultar si los archivos actuales coinciden con las huellas guardadas en una ejecución.
 - [x] Explicar por qué una tarea reutiliza o descarta su resultado en caché.
 - [x] Añadir validación del flujo sin ejecutar comandos y diagnósticos útiles para herramientas externas.

@@ -19,6 +19,7 @@ from .cache_retention import prune_cache
 from .compare import compare_bundle_timing, compare_bundles, compare_runs
 from .control import cancel_run
 from .doctor import inspect_prerequisites
+from .diagnose import diagnose_run
 from .engine import run_workflow, validate_run_timeout
 from .events import make_event, run_journal
 from .explain import explain_workflow
@@ -243,6 +244,10 @@ def _parser() -> argparse.ArgumentParser:
     formats.add_argument("--json", action="store_true")
     formats.add_argument("--markdown", action="store_true", help=help_text("Exportar las estadísticas en Markdown"))
     sub.add_argument("--language", choices=("es", "en"), default="es", help=help_text("Idioma del informe Markdown"))
+    sub = commands.add_parser("diagnose", help=help_text("Diagnosticar fallos y bloqueos registrados"))
+    sub.add_argument("id", help=help_text("Identificador completo o prefijo único"))
+    sub.add_argument("--root", default=".")
+    sub.add_argument("--json", action="store_true")
     sub = commands.add_parser("show", help=help_text("Consultar una ejecución guardada"))
     sub.add_argument("id", help=help_text("Identificador completo o prefijo único"))
     sub.add_argument("--root", default=".", help=help_text("Directorio del proyecto"))
@@ -880,6 +885,33 @@ def main(argv: list[str] | None = None) -> int:
             if result.get("baseline_selection", {}).get("status") == "unavailable":
                 return 2
             return budget_exit_code(*(result[key] for key in ("budget", "task_budget") if key in result))
+        if args.command == "diagnose":
+            result = diagnose_run(args.id, args.root)
+            if args.json:
+                _json(result)
+            else:
+                print(f"Ejecución {result['run_id']}: {result['status']}")
+                if not result["issues"]:
+                    print("Sin incidencias registradas")
+                for issue in result["issues"]:
+                    detail = issue.get("failure_kind", "")
+                    if issue.get("returncode") is not None:
+                        detail += f" (exit {issue['returncode']})"
+                    if issue["status"] == "skipped":
+                        detail = "causas: " + (", ".join(issue["causes"]) or "—")
+                        if issue["causes_unresolved"]:
+                            detail += " (incompleto)"
+                    print(f"  {issue['name']}: {issue['status']}" + (f" · {detail}" if detail else ""))
+                    if issue["status"] == "failed":
+                        advice = {"missing_environment": "Comprueba las variables pass_env.",
+                                  "unavailable_file": "Comprueba los archivos de entrada y salida.",
+                                  "snapshot_changed": "Comprueba qué entradas cambiaron durante la tarea.",
+                                  "timeout": "Revisa el tiempo límite de la tarea.",
+                                  "task_deadline": "Revisa el tiempo total de la tarea y sus reintentos."}
+                        if issue.get("failure_kind") in advice:
+                            print("    " + advice[issue["failure_kind"]])
+                        print(f"    runledger logs {result['run_id']} {issue['name']} --stream stderr")
+            return 0
         if args.command == "stats":
             result = run_stats(args.root, limit=args.limit)
             if args.json:

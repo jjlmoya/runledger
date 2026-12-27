@@ -1,0 +1,100 @@
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+from runledger.diagnose import diagnose_record, diagnose_run
+from runledger.engine import run_workflow
+from runledger.model import WorkflowError, load_workflow
+
+
+class DiagnoseTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name).resolve()
+
+    def workflow(self, tasks):
+        path = self.root / "flow.json"
+        path.write_text(json.dumps({"tasks": tasks}), encoding="utf-8")
+        return load_workflow(path)
+
+    def test_parallel_failure_causes_follow_recorded_dependencies(self):
+        fail = [sys.executable, "-c", "raise SystemExit(7)"]
+        ok = [sys.executable, "-c", "pass"]
+        flow = self.workflow({
+            "a": {"argv": fail}, "b": {"argv": fail},
+            "middle": {"argv": ok, "depends_on": ["a"]},
+            "end": {"argv": ok, "depends_on": ["middle", "b"]},
+            "independent": {"argv": ok},
+        })
+        record = run_workflow(flow, jobs=3, keep_going=True)
+        result = diagnose_run(record["id"], self.root)
+        issues = {item["name"]: item for item in result["issues"]}
+        self.assertEqual(result["status"], "failed")
+        self.assertTrue(result["plan_recorded"])
+        self.assertNotIn("independent", issues)
+        self.assertEqual(issues["a"]["failure_kind"], "exit_code")
+        self.assertEqual(issues["a"]["returncode"], 7)
+        self.assertEqual(issues["middle"]["causes"], ["a"])
+        self.assertEqual(issues["end"]["causes"], ["a", "b"])
+        self.assertFalse(issues["end"]["causes_unresolved"])
+        cli = subprocess.run([sys.executable, "-m", "runledger", "diagnose", record["id"],
+                              "--root", str(self.root), "--json"], capture_output=True, check=True)
+        self.assertEqual(json.loads(cli.stdout), result)
+
+    def test_fail_fast_distinguishes_unrecorded_from_skipped(self):
+        flow = self.workflow({"first": {"argv": [sys.executable, "-c", "raise SystemExit(1)"]},
+                              "next": {"argv": [sys.executable, "-c", "pass"], "depends_on": ["first"]}})
+        record = run_workflow(flow)
+        issues = diagnose_record(record)["issues"]
+        self.assertEqual([item["status"] for item in issues], ["failed", "not_recorded"])
+        self.assertNotIn("causes", issues[1])
+
+    def test_timeout_and_missing_environment_are_structured(self):
+        flow = self.workflow({
+            "timeout": {"argv": [sys.executable, "-c", "import time; time.sleep(5)"], "timeout": 0.1},
+            "environment": {"argv": [sys.executable, "-c", "pass"],
+                            "pass_env": ["RUNLEDGER_DIAGNOSE_TEST_MISSING_824"]},
+        })
+        record = run_workflow(flow, keep_going=True)
+        kinds = {item["name"]: item["failure_kind"] for item in diagnose_record(record)["issues"]}
+        self.assertEqual(kinds, {"timeout": "timeout", "environment": "missing_environment"})
+
+    def test_deadline_missing_file_and_changed_snapshot(self):
+        (self.root / "input.txt").write_text("before", encoding="utf-8")
+        flow = self.workflow({
+            "deadline": {"argv": [sys.executable, "-c", "import time; time.sleep(5)"], "total_timeout": 0.1},
+            "missing": {"argv": [sys.executable, "-c", "pass"], "inputs": ["missing.txt"]},
+            "changed": {"argv": [sys.executable, "-c", "from pathlib import Path; Path('input.txt').write_text('after')"],
+                        "inputs": ["input.txt"]},
+        })
+        record = run_workflow(flow, keep_going=True)
+        kinds = {item["name"]: item["failure_kind"] for item in diagnose_record(record)["issues"]}
+        self.assertEqual(kinds, {"deadline": "task_deadline", "missing": "unavailable_file",
+                                 "changed": "snapshot_changed"})
+
+    def test_legacy_and_incomplete_causes_do_not_expose_raw_errors(self):
+        record = {"id": "a" * 32, "status": "failed", "tasks": [
+            {"name": "failed", "status": "failed", "returncode": 2, "error": "secret"},
+            {"name": "loop", "status": "skipped", "blocked_by": ["loop", "failed", "missing"]},
+        ]}
+        result = diagnose_record(record)
+        self.assertFalse(result["plan_recorded"])
+        self.assertEqual(result["issues"][0]["failure_kind"], "exit_code")
+        self.assertEqual(result["issues"][1]["causes"], ["failed"])
+        self.assertTrue(result["issues"][1]["causes_unresolved"])
+        self.assertNotIn("secret", json.dumps(result))
+        record["tasks"][0]["name"] = "bad\nname"
+        with self.assertRaises(WorkflowError):
+            diagnose_record(record)
+
+    def test_success_has_no_issues(self):
+        flow = self.workflow({"ok": {"argv": [sys.executable, "-c", "pass"]}})
+        self.assertEqual(diagnose_record(run_workflow(flow))["issues"], [])
+
+
+if __name__ == "__main__":
+    unittest.main()
