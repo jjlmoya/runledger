@@ -165,6 +165,14 @@ runledger timing AFTER_ID --baseline-pinned --root PROJECT_DIR --max-task-regres
 
 `--baseline-pinned` and `--baseline` are mutually exclusive. Pin a reference first with `runledger pin BEFORE_ID --root PROJECT_DIR`.
 
+For a median reference, use `--baseline-history N` with an optional `--min-samples M`.
+
+~~~sh
+runledger timing AFTER_ID --baseline-history 10 --min-samples 5 --root PROJECT_DIR --max-task-regression 0.5 --json
+~~~
+
+Runledger selects earlier comparable runs from the most recent matching workflow definition, up to N samples. It calculates the median independently for wall time, critical-path duration and each task. The JSON lists the selected IDs in `baseline_selection.run_ids`. The default minimum is three samples or N when N is smaller. If fewer than M samples are available, the command exits with 2 and reports `insufficient_comparable_history`. Choose one of `--baseline`, `--baseline-pinned` and `--baseline-history`.
+
 ~~~sh
 runledger timing AFTER_ID --baseline BEFORE_ID --root PROJECT_DIR --max-task-regression 0.5 --json
 ~~~

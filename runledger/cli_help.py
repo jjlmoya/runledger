@@ -3,6 +3,8 @@
 import os
 
 _ENGLISH = {
+    "Usar la mediana de hasta N ejecuciones comparables": "Use the median of up to N comparable runs",
+    "Mínimo de muestras para la referencia histórica": "Minimum samples for the historical baseline",
     "Usar la referencia fijada comparable más reciente": "Use the most recent comparable pinned baseline",
     "Fijar una ejecución para conservarla": "Pin a run to keep it during pruning",
     "Quitar la marca de una ejecución": "Unpin a run",

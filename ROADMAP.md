@@ -64,6 +64,7 @@ Las prioridades pueden cambiar cuando las pruebas o el uso del ejemplo revelen u
 - [x] Limitar las entradas de caché y detectar limpiezas de almacenamiento interrumpidas.
 - [x] Fijar ejecuciones importantes y conservar sus orígenes durante la limpieza del historial.
 - [x] Elegir automáticamente la referencia fijada anterior más reciente que sea comparable para los presupuestos de tiempo.
+- [x] Comparar presupuestos con la mediana de varias ejecuciones históricas comparables.
 
 ## Criterios
 

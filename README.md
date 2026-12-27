@@ -115,6 +115,8 @@ Keep an important baseline through history cleanup with `runledger pin BEFORE_ID
 
 For subsequent checks, `runledger timing AFTER_ID --baseline-pinned --root PROJECT_DIR --max-task-regression 0.5` automatically selects the latest earlier comparable pin. The check exits with 2 if none is available.
 
+For a less noisy reference, use `--baseline-history 10 --min-samples 5` to compare against the median of up to ten earlier comparable runs. The JSON lists the sample IDs used for the budget.
+
 <details>
 <summary>See a pinned release baseline</summary>
 

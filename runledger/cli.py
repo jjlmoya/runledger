@@ -270,6 +270,8 @@ def _parser() -> argparse.ArgumentParser:
     baseline = sub.add_mutually_exclusive_group()
     baseline.add_argument("--baseline", help=help_text("Comparar las duraciones con una ejecución anterior"))
     baseline.add_argument("--baseline-pinned", action="store_true", help=help_text("Usar la referencia fijada comparable más reciente"))
+    baseline.add_argument("--baseline-history", type=int, metavar="N", help=help_text("Usar la mediana de hasta N ejecuciones comparables"))
+    sub.add_argument("--min-samples", type=int, metavar="N", help=help_text("Mínimo de muestras para la referencia histórica"))
     sub.add_argument("--max-regression", type=float, metavar="SECONDS",
                      help=help_text("Limitar el aumento del tiempo total en segundos respecto a la referencia"))
     sub.add_argument("--max-task-regression", type=float, metavar="SECONDS",
@@ -822,6 +824,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.command == "timing":
             result = run_timing(args.id, args.root, baseline=args.baseline, baseline_pinned=args.baseline_pinned,
+                                baseline_history=args.baseline_history, min_samples=args.min_samples,
                                 max_regression_seconds=args.max_regression,
                                 max_task_regression_seconds=args.max_task_regression)
             if args.json:
@@ -838,8 +841,11 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"  {task['name']}: {task['seconds']} s")
                 if "baseline_selection" in result:
                     selection = result["baseline_selection"]
-                    print(f"Referencia fijada: {selection['id']}" if selection["id"] else
-                          "No hay una referencia fijada anterior comparable")
+                    if selection.get("mode") == "history":
+                        print(f"Referencia histórica: {len(selection['run_ids'])} muestras ({selection['status']})")
+                    else:
+                        print(f"Referencia fijada: {selection['id']}" if selection["id"] else
+                              "No hay una referencia fijada anterior comparable")
                 if "comparison" in result:
                     comparison = result["comparison"]
                     print(f"Referencia: {comparison['baseline_id']}")

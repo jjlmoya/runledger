@@ -3,14 +3,16 @@
 from __future__ import annotations
 
 import math
+import re
 from datetime import datetime
 from pathlib import Path
+from statistics import median
 from typing import Any
 
 from .graph import valid_recorded_graph
 from .model import WorkflowError
 from .pins import list_pins
-from .storage import show_run
+from .storage import history, show_run
 
 
 def _seconds(value: Any) -> float | None:
@@ -243,16 +245,63 @@ def _pinned_baseline(record: dict[str, Any], timing: dict[str, Any], root: str |
     return max(candidates, key=lambda item: (item[0], item[1]))[2] if candidates else None
 
 
+def _historical_baseline(record: dict[str, Any], timing: dict[str, Any], root: str | Path,
+                         limit: int, minimum: int) -> tuple[dict[str, Any] | None, list[str]]:
+    """Build a median from earlier comparable runs of the latest matching definition."""
+    current_time = _record_time(record)
+    if current_time is None or not timing["complete"]:
+        return None, []
+    candidates = []
+    for candidate in history(root):
+        started = _record_time(candidate)
+        if started is None or started >= current_time or candidate["status"] != "succeeded":
+            continue
+        workflow = candidate.get("workflow")
+        sha = workflow.get("sha256") if isinstance(workflow, dict) else None
+        if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-f]{64}", sha):
+            continue
+        try:
+            measured = analyze_timing(candidate)
+        except WorkflowError:
+            continue
+        if measured["wall_seconds"] is not None and _comparability_reason(measured, timing) is None:
+            candidates.append((started, candidate["id"], sha, measured))
+    candidates.sort(key=lambda item: (item[0], item[1]), reverse=True)
+    if not candidates:
+        return None, []
+    definition = candidates[0][2]
+    samples = [item for item in candidates if item[2] == definition][:limit]
+    identifiers = [item[1] for item in samples]
+    if len(samples) < minimum:
+        return None, identifiers
+    timings = [item[3] for item in samples]
+    aggregate = dict(timings[0], run_id=None, critical_path=None)
+    for field in ("wall_seconds", "task_seconds", "critical_path_seconds"):
+        aggregate[field] = round(median(item[field] for item in timings), 6)
+    task_times = [{task["name"]: task["seconds"] for task in item["tasks"]} for item in timings]
+    aggregate["tasks"] = [dict(task, seconds=round(median(row[task["name"]] for row in task_times), 6))
+                          for task in timings[0]["tasks"]]
+    return aggregate, identifiers
+
+
 def run_timing(identifier: str, root: str | Path = ".", *, baseline: str | None = None,
                baseline_pinned: bool = False,
+               baseline_history: int | None = None, min_samples: int | None = None,
                max_regression_seconds: float | None = None,
                max_task_regression_seconds: float | None = None) -> dict[str, Any]:
-    if baseline is not None and baseline_pinned:
-        raise WorkflowError("Elige una referencia explícita o fijada")
+    if sum((baseline is not None, baseline_pinned, baseline_history is not None)) > 1:
+        raise WorkflowError("Elige una sola referencia explícita, fijada o histórica")
+    if baseline_history is not None and (type(baseline_history) is not int or baseline_history < 1):
+        raise WorkflowError("El número de muestras debe ser un entero positivo")
+    if min_samples is not None and (baseline_history is None or type(min_samples) is not int
+                                    or min_samples < 1 or min_samples > baseline_history):
+        raise WorkflowError("El mínimo de muestras debe estar entre 1 y el límite histórico")
+    minimum = min(3, baseline_history) if baseline_history is not None and min_samples is None else min_samples
     for limit in (max_regression_seconds, max_task_regression_seconds):
         if limit is not None and _seconds(limit) is None:
             raise WorkflowError("El límite de regresión debe ser un número finito no negativo")
-    if (max_regression_seconds is not None or max_task_regression_seconds is not None) and baseline is None and not baseline_pinned:
+    if ((max_regression_seconds is not None or max_task_regression_seconds is not None)
+            and baseline is None and not baseline_pinned and baseline_history is None):
         raise WorkflowError("El límite de regresión requiere una ejecución de referencia")
     record = show_run(identifier, root)
     result = analyze_timing(record)
@@ -262,14 +311,21 @@ def run_timing(identifier: str, root: str | Path = ".", *, baseline: str | None 
         result["baseline_selection"] = {"status": "selected" if before else "unavailable",
                                         "id": before["run_id"] if before else None,
                                         "reason": None if before else "no_comparable_pinned_run"}
-        if before is None:
-            if max_regression_seconds is not None:
-                result["budget"] = {"status": "unavailable", "max_regression_seconds": max_regression_seconds,
-                                    "delta_seconds": None, "reason": "no_comparable_pinned_run"}
-            if max_task_regression_seconds is not None:
-                result["task_budget"] = {"status": "unavailable", "max_regression_seconds": max_task_regression_seconds,
-                                         "reason": "no_comparable_pinned_run", "tasks": []}
-            return result
+    if baseline_history is not None:
+        before, identifiers = _historical_baseline(record, result, root, baseline_history, minimum)
+        result["baseline_selection"] = {"mode": "history", "status": "selected" if before else "unavailable",
+                                        "id": None, "statistic": "median", "run_ids": identifiers,
+                                        "limit": baseline_history, "minimum_samples": minimum,
+                                        "reason": None if before else "insufficient_comparable_history"}
+    if (baseline_pinned or baseline_history is not None) and before is None:
+        reason = result["baseline_selection"]["reason"]
+        if max_regression_seconds is not None:
+            result["budget"] = {"status": "unavailable", "max_regression_seconds": max_regression_seconds,
+                                "delta_seconds": None, "reason": reason}
+        if max_task_regression_seconds is not None:
+            result["task_budget"] = {"status": "unavailable", "max_regression_seconds": max_task_regression_seconds,
+                                     "reason": reason, "tasks": []}
+        return result
     if before is not None:
         result["comparison"] = compare_timing(before, result)
         if max_regression_seconds is not None:

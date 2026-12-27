@@ -162,6 +162,14 @@ runledger timing AFTER_ID --baseline-pinned --root DIRECTORIO --max-task-regress
 
 Elige `--baseline-pinned` o `--baseline` en cada consulta.
 
+Para comparar con una mediana, usa `--baseline-history N` y, opcionalmente, `--min-samples M`.
+
+~~~sh
+runledger timing AFTER_ID --baseline-history 10 --min-samples 5 --root DIRECTORIO --max-task-regression 0.5 --json
+~~~
+
+Se seleccionan ejecuciones anteriores comparables de la definición de flujo coincidente más reciente, hasta N muestras. Se calcula la mediana por separado para el tiempo total, la ruta crítica y cada tarea. Los IDs aparecen en `baseline_selection.run_ids`. El mínimo predeterminado es tres o N si N es menor. Si faltan muestras, el código de salida es 2 y el motivo es `insufficient_comparable_history`. Elige una sola opción de referencia.
+
 Ambos presupuestos requieren el mismo nombre de archivo del flujo. La definición puede cambiar si coinciden el grafo de tareas y las condiciones de ejecución. Los registros sin nombre de archivo no sirven para aplicar un presupuesto.
 
 Para resumir el historial usa `python -m runledger stats --root DIRECTORIO --limit 50 --json`. Agrupa ejecuciones correctas con mediciones completas según el flujo, los estados de las tareas, los trabajadores y las opciones de caché. Cada grupo incluye mínimo, mediana, percentil 95 por rango más próximo y máximo del tiempo total, la ruta crítica y cada tarea. El límite cuenta los registros recientes examinados, incluidos los omitidos. Consulta el número de muestras al interpretar percentiles.
