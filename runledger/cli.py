@@ -504,7 +504,8 @@ def main(argv: list[str] | None = None) -> int:
                 if selection is not None and not result:
                     print("Ninguna tarea afectada")
                 for task in result:
-                    print(f"{task['name']}: {task['status']} ({task['reason']})")
+                    detail = f" · {task['path']}" if task['reason'] in ("working_directory_missing", "working_directory_not_directory") else ""
+                    print(f"{task['name']}: {task['status']} ({task['reason']}){detail}")
             return 1 if any(task["status"] == "blocked" for task in result) else 0
         if args.command == "impact":
             if not args.paths and not args.git and args.base is None:

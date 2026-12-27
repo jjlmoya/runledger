@@ -1,6 +1,7 @@
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -51,9 +52,26 @@ class WorkingDirectoryTests(unittest.TestCase):
             with self.subTest(cwd=cwd):
                 workflow = self.workflow(cwd)
                 self.assertIn(code, {issue["code"] for issue in inspect_prerequisites(workflow)["issues"]})
-                self.assertEqual(preview_workflow(workflow)[0]["status"], "blocked")
+                preview = preview_workflow(workflow)[0]
+                self.assertEqual(preview["status"], "blocked")
+                self.assertEqual(preview["reason"], code)
+                self.assertEqual(preview["path"], cwd)
+                cli = subprocess.run([sys.executable, "-m", "runledger", "preview", str(self.manifest)],
+                                     capture_output=True, text=True, check=False)
+                self.assertEqual(cli.returncode, 1)
+                self.assertIn(f"{code}) · {cwd}", cli.stdout)
                 self.assertEqual(run_workflow(workflow)["status"], "failed")
                 self.assertFalse((self.root / "out").exists())
+
+    def test_unavailable_directory_blocks_dependents(self):
+        self.manifest.write_text(json.dumps({"tasks": {
+            "build": {"argv": [sys.executable], "cwd": "missing"},
+            "report": {"argv": [sys.executable], "depends_on": ["build"]},
+        }}), encoding="utf-8")
+        build, report = preview_workflow(load_workflow(self.manifest), ["report"])
+        self.assertEqual(build["reason"], "working_directory_missing")
+        self.assertEqual(report["reason"], "dependency_blocked")
+        self.assertEqual(report["dependencies"], ["build"])
 
     def test_rejects_unsafe_paths_and_normalizes_root(self):
         for cwd in ("../outside", "/absolute", ".runledger", "api/../web", "api\\web", "", 4):

@@ -322,7 +322,7 @@ python -m runledger preview examples/basic/workflow.json report --json
 python -m runledger preview examples/basic/workflow.json report --no-cache --json
 ```
 
-The preview reports `cached`, `execute`, `deferred` or `blocked`. A task is deferred if a dependency must run first. Missing inputs or executables block a task. Its dependent tasks are also marked `blocked` with reason `dependency_blocked` and the names of the blocking dependencies. The preview reflects current state and may change before execution.
+The preview reports `cached`, `execute`, `deferred` or `blocked`. A task is deferred if a dependency must run first. Missing inputs, executables or working directories block a task. For working directories, the reason is `working_directory_missing` or `working_directory_not_directory`, and the path is included. Its dependent tasks are also marked `blocked` with reason `dependency_blocked` and the names of the blocking dependencies. The preview reflects current state and may change before execution.
 
 Use `--no-cache` to preview a forced run. Cache-enabled tasks receive the reason `forced` and their dependents remain deferred. This option cannot be combined with `--restore` or `--resume`.
 

@@ -42,6 +42,12 @@ def preview_workflow(workflow: Workflow, targets: list[str] | None = None, *,
                           dependencies=unknown)
             continue
         try:
+            cwd = workflow.working_directory(task)
+            if not cwd.is_dir():
+                result.update(status="blocked", reason="working_directory_not_directory" if cwd.exists() else "working_directory_missing",
+                              path=task.cwd)
+                blocked.add(name)
+                continue
             snapshot = task_snapshot(workflow, task, known, task_environment(task))
             if snapshot["executable"]["path"] is None:
                 result.update(status="blocked", reason="unavailable_executable",
