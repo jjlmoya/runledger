@@ -41,6 +41,7 @@ class GitHubActionTests(unittest.TestCase):
             "RUNLEDGER_ACTION_FORCE": "",
             "RUNLEDGER_ACTION_REVIEW_WORKFLOW": "false",
             "RUNLEDGER_ACTION_TIMING_BASELINE": "", "RUNLEDGER_ACTION_MAX_REGRESSION": "",
+            "RUNLEDGER_ACTION_MAX_TASK_REGRESSION": "",
             "RUNLEDGER_ACTION_TIMING_BASELINE_BUNDLE": "", "RUNLEDGER_ACTION_TIMING_BASELINE_SHA256": "",
             "GITHUB_STEP_SUMMARY": str(self.summary), "PYTHONIOENCODING": "utf-8",
         })
@@ -219,10 +220,24 @@ class GitHubActionTests(unittest.TestCase):
         self.assertEqual(unavailable.returncode, 2, unavailable.stderr)
         self.assertIn("timing-status=unavailable", self.output.read_text())
         self.assertIn("different_execution_conditions", self.summary.read_text())
+        self.output.unlink()
+        task_only = {"RUNLEDGER_ACTION_TIMING_BASELINE": baseline, "RUNLEDGER_ACTION_MAX_TASK_REGRESSION": "0",
+                     "RUNLEDGER_ACTION_NO_CACHE": "true"}
+        regressed = self.action(**task_only)
+        self.assertEqual(regressed.returncode, 1, regressed.stderr)
+        self.assertIn("task-timing-status=regressed", self.output.read_text())
+        self.assertIn("max-task-delta-seconds=", self.output.read_text())
+        self.assertIn("`build`:", self.summary.read_text())
+        self.output.unlink()
+        unavailable = self.action(**{**task_only, "RUNLEDGER_ACTION_JOBS": "2"})
+        self.assertEqual(unavailable.returncode, 2, unavailable.stderr)
+        self.assertIn("task-timing-status=unavailable", self.output.read_text())
 
     def test_invalid_timing_budget_never_starts_workflow(self):
         for options in ({"RUNLEDGER_ACTION_TIMING_BASELINE": "abcd"},
                         {"RUNLEDGER_ACTION_MAX_REGRESSION": "1"},
+                        {"RUNLEDGER_ACTION_MAX_TASK_REGRESSION": "1"},
+                        {"RUNLEDGER_ACTION_TIMING_BASELINE": "abcd", "RUNLEDGER_ACTION_MAX_TASK_REGRESSION": "inf"},
                         {"RUNLEDGER_ACTION_TIMING_BASELINE": "abcd", "RUNLEDGER_ACTION_MAX_REGRESSION": "nan"},
                         {"RUNLEDGER_ACTION_TIMING_BASELINE": "abcd", "RUNLEDGER_ACTION_MAX_REGRESSION": "-1"},
                         {"RUNLEDGER_ACTION_TIMING_BASELINE": "abcd", "RUNLEDGER_ACTION_MAX_REGRESSION": "1",
@@ -246,13 +261,15 @@ class GitHubActionTests(unittest.TestCase):
         self.output.unlink()
         options = {"RUNLEDGER_ACTION_TIMING_BASELINE_BUNDLE": str(archive),
                    "RUNLEDGER_ACTION_TIMING_BASELINE_SHA256": exported["sha256"],
-                   "RUNLEDGER_ACTION_MAX_REGRESSION": "100", "RUNLEDGER_ACTION_NO_CACHE": "true"}
+                   "RUNLEDGER_ACTION_MAX_REGRESSION": "100", "RUNLEDGER_ACTION_MAX_TASK_REGRESSION": "100",
+                   "RUNLEDGER_ACTION_NO_CACHE": "true"}
         bad = self.action(**{**options, "RUNLEDGER_ACTION_TIMING_BASELINE_SHA256": "0" * 64})
         self.assertEqual(bad.returncode, 2)
         self.assertFalse((other / ".runledger").exists())
         result = self.action(**options)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("timing-status=within_budget", self.output.read_text())
+        self.assertIn("task-timing-status=within_budget", self.output.read_text())
         self.output.unlink()
         conflict = self.action(**{**options, "RUNLEDGER_ACTION_TIMING_BASELINE": identifier})
         self.assertEqual(conflict.returncode, 2)

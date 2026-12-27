@@ -212,6 +212,8 @@ Set `review-workflow: 'true'` with `base` and `summary: 'true'` to add a definit
 
 To enforce a wall-time budget, pass `timing-baseline` with a recorded run ID and `max-regression` with the allowed increase in seconds. For example, run the action once with `no-cache: 'true'`, then pass its `run-id` to a second step using the same workflow and options. The baseline must exist in the project's local history. The `timing-status` and `wall-delta-seconds` outputs report the result. A regression fails the step with exit code 1. Incomparable measurements fail with code 2. The budget cannot be combined with `base` change selection.
 
+For a per-task limit, use `max-task-regression: '0.5'` with the same baseline. It can be used alone or with `max-regression`. The `task-timing-status` output gives the result and `max-task-delta-seconds` gives the largest task delta when comparable. Regressing tasks appear in the step summary when enabled. The same options work with a portable timing baseline.
+
 For separate jobs, export a baseline with `bundle-path`, transfer the ZIP as an artifact, and pass its downloaded path as `timing-baseline-bundle` instead of `timing-baseline`. Supply `timing-baseline-sha256` from a trusted source to verify the archive. The bundle contains task dependencies and execution options for comparison. Older bundles without that context cannot serve as timing baselines. Use comparable runner hardware and operating systems for meaningful results.
 
 Set `show-logs: 'true'` to print the tails of failed tasks' saved output in the job log. Each stream is limited to 16 KiB and the combined output to 64 KiB. Logs may contain secrets. Enable this option only when the job log is an appropriate place for that output.

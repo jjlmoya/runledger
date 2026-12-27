@@ -182,6 +182,8 @@ Activa `review-workflow: 'true'` con `base` y `summary: 'true'` para añadir la 
 
 Para aplicar un presupuesto de tiempo total, indica `timing-baseline` con el ID de una ejecución guardada y `max-regression` con el aumento permitido en segundos. Puedes ejecutar primero la acción con `no-cache: 'true'` y pasar su `run-id` a un segundo paso con el mismo flujo y opciones. La referencia debe existir en el historial local del proyecto. Las salidas `timing-status` y `wall-delta-seconds` indican el resultado. Una regresión devuelve 1 y las mediciones no comparables devuelven 2. No combines el presupuesto con `base`.
 
+Para limitar el aumento de cada tarea, usa `max-task-regression: '0.5'` con la misma referencia. Puedes combinarlo con `max-regression`. Las salidas `task-timing-status` y `max-task-delta-seconds` indican el resultado y la mayor diferencia entre tareas cuando hay datos comparables. El resumen incluye las tareas que superaron el límite. También funciona con referencias portátiles.
+
 Para trabajos separados, exporta la referencia con `bundle-path`, transfiere el ZIP como artefacto y pasa su ruta como `timing-baseline-bundle` en lugar de `timing-baseline`. Usa `timing-baseline-sha256` obtenido de un canal de confianza para verificar el archivo. El paquete contiene dependencias y opciones de ejecución para comparar. Los paquetes antiguos sin ese contexto no sirven como referencia temporal. Usa equipos y sistemas operativos comparables para interpretar los tiempos.
 
 La acción compuesta incluida instala Runledger, ejecuta el flujo y añade un informe en inglés al resumen del trabajo. Consulta el [ejemplo de configuración](usage.en.md#github-actions) y fija un SHA completo para reproducir la versión utilizada.

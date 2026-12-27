@@ -55,6 +55,9 @@ inputs:
   max-regression:
     description: Maximum allowed wall-time increase in seconds, with timing-baseline
     default: ''
+  max-task-regression:
+    description: Maximum allowed increase per task in seconds, with a timing baseline
+    default: ''
 outputs:
   run-id:
     description: Recorded run ID
@@ -74,6 +77,12 @@ outputs:
   wall-delta-seconds:
     description: Wall-time change against the baseline when available
     value: ${{ steps.run.outputs.wall-delta-seconds }}
+  task-timing-status:
+    description: Per-task timing budget result when configured
+    value: ${{ steps.run.outputs.task-timing-status }}
+  max-task-delta-seconds:
+    description: Largest task duration increase against the baseline when available
+    value: ${{ steps.run.outputs.max-task-delta-seconds }}
 runs:
   using: composite
   steps:
@@ -103,4 +112,5 @@ runs:
         RUNLEDGER_ACTION_TIMING_BASELINE_BUNDLE: ${{ inputs.timing-baseline-bundle }}
         RUNLEDGER_ACTION_TIMING_BASELINE_SHA256: ${{ inputs.timing-baseline-sha256 }}
         RUNLEDGER_ACTION_MAX_REGRESSION: ${{ inputs.max-regression }}
+        RUNLEDGER_ACTION_MAX_TASK_REGRESSION: ${{ inputs.max-task-regression }}
       run: python -I -m runledger.github_action

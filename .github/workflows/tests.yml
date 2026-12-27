@@ -99,13 +99,18 @@ jobs:
           no-cache: 'true'
           timing-baseline: ${{ steps.timingbase.outputs.run-id }}
           max-regression: '30'
+          max-task-regression: '30'
       - name: Check timing budget outputs
         env:
           TIMING_STATUS: ${{ steps.timingcheck.outputs.timing-status }}
           WALL_DELTA: ${{ steps.timingcheck.outputs.wall-delta-seconds }}
+          TASK_TIMING_STATUS: ${{ steps.timingcheck.outputs.task-timing-status }}
+          MAX_TASK_DELTA: ${{ steps.timingcheck.outputs.max-task-delta-seconds }}
         run: |
           test "$TIMING_STATUS" = within_budget
           test -n "$WALL_DELTA"
+          test "$TASK_TIMING_STATUS" = within_budget
+          test -n "$MAX_TASK_DELTA"
       - uses: ./.github/actions/runledger
         id: portabletiming
         with:
@@ -115,10 +120,14 @@ jobs:
           timing-baseline-bundle: ${{ steps.timingbase.outputs.bundle-path }}
           timing-baseline-sha256: ${{ steps.timingbase.outputs.bundle-sha256 }}
           max-regression: '30'
+          max-task-regression: '30'
       - name: Check portable timing budget
         env:
           TIMING_STATUS: ${{ steps.portabletiming.outputs.timing-status }}
-        run: test "$TIMING_STATUS" = within_budget
+          TASK_TIMING_STATUS: ${{ steps.portabletiming.outputs.task-timing-status }}
+        run: |
+          test "$TIMING_STATUS" = within_budget
+          test "$TASK_TIMING_STATUS" = within_budget
   test:
     runs-on: ${{ matrix.os == 'macos' && (inputs.macos_runner || 'macos-15-intel') || matrix.os }}
     strategy:
