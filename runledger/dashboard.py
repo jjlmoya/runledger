@@ -29,7 +29,7 @@ from .report import render_comparison
 from .storage import query_history, show_run, storage_path
 from .schedule import estimate_scaling, estimate_schedule
 from .stats import run_stats
-from .timing import analyze_timing
+from .timing import analyze_timing, task_time_budget
 from .timeline import run_timeline
 from .verify import verify_run
 
@@ -358,6 +358,21 @@ class DashboardHandler(BaseHTTPRequestHandler):
             fields = ("task", "path", "status", "expected", "actual", "expected_mode", "actual_mode")
             for group in ("files", "inputs"):
                 result[group] = [{key: item[key] for key in fields if key in item} for item in result[group]]
+            self.send_json(HTTPStatus.OK, result)
+            return
+        if route.path == "/api/task-budget":
+            try:
+                query = parse_qs(route.query, keep_blank_values=True, strict_parsing=True, max_num_fields=3)
+                if (set(query) != {"before", "after", "limit"} or any(len(v) != 1 for v in query.values())
+                        or any(not re.fullmatch(r"[0-9a-f]{32}", query[key][0]) for key in ("before", "after"))
+                        or query["before"] == query["after"]
+                        or not re.fullmatch(r"[0-9]{1,6}(?:\.[0-9]{1,6})?", query["limit"][0])):
+                    raise ValueError()
+                before, after = (analyze_timing(show_run(query[key][0], self.server.root)) for key in ("before", "after"))
+                result = task_time_budget(before, after, float(query["limit"][0]))
+            except (ValueError, OSError):
+                self.send_json(HTTPStatus.BAD_REQUEST, {"error": "No se pudo comparar el presupuesto"})
+                return
             self.send_json(HTTPStatus.OK, result)
             return
         if route.path in ("/api/diff", "/api/diff.md"):

@@ -165,6 +165,11 @@ tr.selected { background: #f2f8f0; }
 .compare-form select { min-width: 180px; max-width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: white; }
 .compare-form button { padding: 9px 14px; }
 .compare-form button:disabled { opacity: .55; cursor: default; }
+.task-budget-form { margin-top: 16px; }
+.task-budget-form[hidden] { display: none; }
+.task-budget-form input { width: 140px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); }
+.task-budget-result:not(:empty) { margin-top: 12px; }
+.task-budget-regressed { color: #923e38; background: #fbe7e5; border-radius: 8px; padding: 8px 10px; }
 .compare-result:not(:empty) { margin-top: 18px; }
 .compare-summary { font-size: 15px; font-weight: 650; margin-bottom: 10px; }
 .timing-deltas { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }

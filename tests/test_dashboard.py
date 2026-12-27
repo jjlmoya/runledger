@@ -352,6 +352,28 @@ class ProjectDashboardTests(unittest.TestCase):
         self.thread.join()
         self.server.server_close()
 
+    def test_task_budget_endpoint_is_read_only_and_validates_queries(self):
+        manifest = self.root / "workflow.json"
+        manifest.write_text(json.dumps({"tasks": {"build": {"argv": [sys.executable, "-c", "pass"],
+                                                           "env": {"TOKEN": "secret-value"}}}}))
+        workflow = load_workflow(manifest)
+        first, second = run_workflow(workflow), run_workflow(workflow)
+        first["tasks"][0]["elapsed_seconds"] = 1
+        second["tasks"][0]["elapsed_seconds"] = 3
+        for record in (first, second):
+            write_json(self.root / ".runledger" / "runs" / record["id"] / "record.json", record)
+        query = urlencode({"before": first["id"], "after": second["id"], "limit": "0.5"})
+        status, result = self.request("GET", "/api/task-budget?" + query)
+        self.assertEqual(status, 200)
+        self.assertEqual(result["status"], "regressed")
+        self.assertEqual(result["tasks"], [{"name": "build", "delta_seconds": 2, "regressed": True}])
+        self.assertNotIn("secret-value", json.dumps(result))
+        for invalid in (query + "&limit=1", query.replace("0.5", "nan"), query.replace(first["id"], "../bad"), ""):
+            self.assertEqual(self.request("GET", "/api/task-budget?" + invalid)[0], 400)
+        second["jobs"] = 2
+        write_json(self.root / ".runledger" / "runs" / second["id"] / "record.json", second)
+        self.assertEqual(self.request("GET", "/api/task-budget?" + query)[1]["reason"], "different_execution_conditions")
+
     def request(self, method, path, body=None, headers=None):
         connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=10)
         try:

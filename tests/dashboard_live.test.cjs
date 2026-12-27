@@ -6,6 +6,39 @@ const vm = require("node:vm");
 
 const source = readFileSync(join(__dirname, "../runledger/dashboard_assets/dashboard.js"), "utf8");
 
+test("task budget shows regressions and ignores stale responses", async () => {
+  const f = fixture();
+  class Element {
+    constructor() {this.children = [];}
+    append(...items) {this.children.push(...items);}
+    replaceChildren(...items) {this.children = items;}
+  }
+  const target = new Element();
+  f.element("task-budget-result").append = (...items) => target.append(...items);
+  f.element("task-budget-result").replaceChildren = (...items) => target.replaceChildren(...items);
+  f.document.createElement = () => new Element();
+  f.element("compare-before").value = "a";
+  f.element("compare-after").value = "b";
+  f.element("task-budget-limit").value = "0.5";
+  f.evaluate("locale = 'en'");
+  let resolve;
+  f.context.fetch = (url) => {
+    assert.match(url, /before=a&after=b&limit=0.500000/);
+    return new Promise((done) => {resolve = done;});
+  };
+  const pending = f.evaluate("requestTaskBudget()");
+  f.evaluate("resetTaskBudget()");
+  resolve({ok: true, json: async () => ({status: "regressed", tasks: [{name: "build", delta_seconds: 2, regressed: true}]})});
+  await pending;
+  assert.equal(target.children.length, 0);
+  f.context.fetch = async () => ({ok: true, json: async () => ({status: "regressed", tasks: [
+    {name: "build", delta_seconds: 2, regressed: true}, {name: "other", delta_seconds: -1, regressed: false}]})});
+  await f.evaluate("requestTaskBudget()");
+  assert.match(target.children[0].textContent, /Budget exceeded/);
+  assert.match(target.children[1].textContent, /build · \+2 s · Budget exceeded/);
+  assert.match(target.children[2].textContent, /other · -1 s/);
+});
+
 test("workflow readiness shows localized hints and ignores stale responses", async () => {
   const f = fixture();
   class Element {

@@ -145,6 +145,8 @@ python -m runledger timing AFTER_ID --baseline BEFORE_ID --root PROJECT_DIR --js
 
 The comparison reports changes in wall time, total task time, critical-path duration and individual task durations. Positive values mean the later run took longer. Tasks without a matching measurement have no delta. Cache hits, machine load and workflow changes can affect the measurements.
 
+In the dashboard, compare two runs, enter a maximum increase under **Maximum increase per task (s)** and select **Check budget**. The result lists task deltas and highlights those exceeding the limit. The check uses the same comparability rules as the CLI and does not execute tasks.
+
 To check a wall-time budget in CI, add `--max-regression 2` to allow at most two additional seconds. The command exits with 0 within budget, 1 for a regression, and 2 when the comparison is unavailable or the arguments are invalid. The JSON output includes a `budget` object. Both runs must have complete measurements, the same task names and outcomes, and matching worker and execution options. This prevents a cached run from masking a regression in a fresh run. The machine and external load can still affect results.
 
 ~~~sh

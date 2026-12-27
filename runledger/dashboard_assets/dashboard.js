@@ -22,6 +22,7 @@ let selectedRun = null;
 let selectedTask = null;
 let logRequest = 0;
 let comparisonRequest = 0;
+let taskBudgetRequest = 0;
 let impactRequest = 0;
 let verifyRequest = 0;
 let stateRequest = 0;
@@ -275,6 +276,10 @@ const translations = {
   "No se pudo actualizar. Se volverá a intentar.": "Refresh failed. Retrying shortly.",
   "Comparando ejecuciones…": "Comparing runs…",
   "No se pudieron comparar las ejecuciones.": "Could not compare runs.",
+  "Aumento máximo por tarea (s)": "Maximum increase per task (s)",
+  "Comprobar presupuesto": "Check budget", "Comprobando presupuesto…": "Checking budget…",
+  "Dentro del presupuesto": "Within budget", "Presupuesto superado": "Budget exceeded",
+  "Presupuesto no disponible": "Budget unavailable", "No se pudo comparar el presupuesto": "Could not compare the budget",
   "La ejecución falló.": "The run failed.",
   "Ejecución completada y guardada en el historial.": "Run completed and saved to history.",
   "tiempo límite total": "total timeout", "recursos": "resources",
@@ -937,7 +942,48 @@ function updateCompareButton() {
 function resetComparison() {
   comparisonRequest++;
   byId("compare-result").replaceChildren();
+  resetTaskBudget();
   updateCompareButton();
+}
+
+function resetTaskBudget() {
+  taskBudgetRequest++;
+  byId("task-budget-form").hidden = true;
+  byId("task-budget-result").replaceChildren();
+  byId("task-budget-button").disabled = false;
+}
+
+function renderTaskBudget(result) {
+  const target = byId("task-budget-result");
+  const labels = {within_budget: "Dentro del presupuesto", regressed: "Presupuesto superado", unavailable: "Presupuesto no disponible"};
+  target.replaceChildren(element("p", "compare-summary", tr(labels[result.status] || result.status)));
+  if (result.reason) target.append(element("p", "log-note", result.reason));
+  for (const task of result.tasks) {
+    const delta = task.delta_seconds;
+    target.append(element("p", task.regressed ? "compare-summary task-budget-regressed" : "log-note",
+      task.name + " · " + (delta > 0 ? "+" : "") + delta + " s" + (task.regressed ? " · " + tr("Presupuesto superado") : "")));
+  }
+}
+
+async function requestTaskBudget() {
+  const before = byId("compare-before").value, after = byId("compare-after").value;
+  const limit = Number(byId("task-budget-limit").value);
+  if (!before || !after || before === after || !byId("task-budget-limit").value || !Number.isFinite(limit) || limit < 0 || limit > 999999) return;
+  const request = ++taskBudgetRequest;
+  const target = byId("task-budget-result");
+  const button = byId("task-budget-button");
+  button.disabled = true;
+  target.replaceChildren(element("p", "log-empty", tr("Comprobando presupuesto…")));
+  try {
+    const response = await fetch("/api/task-budget?" + new URLSearchParams({before, after, limit: limit.toFixed(6)}).toString());
+    const result = await response.json();
+    if (!response.ok) throw new Error(tr("No se pudo comparar el presupuesto"));
+    if (request === taskBudgetRequest) renderTaskBudget(result);
+  } catch (error) {
+    if (request === taskBudgetRequest) target.replaceChildren(element("p", "log-empty", error.message));
+  } finally {
+    if (request === taskBudgetRequest) button.disabled = false;
+  }
 }
 
 function renderCompareChoices(preserveResult = false) {
@@ -974,6 +1020,7 @@ function renderCompareChoices(preserveResult = false) {
 }
 
 function renderComparison(result) {
+  byId("task-budget-form").hidden = false;
   const target = byId("compare-result");
   target.replaceChildren();
   const changed = result.tasks.filter((task) => task.change === "changed").length;
@@ -1275,10 +1322,17 @@ byId("impact-paths").addEventListener("input", resetImpact);
 byId("impact-base").addEventListener("input", resetImpact);
 byId("compare-before").addEventListener("change", resetComparison);
 byId("compare-after").addEventListener("change", resetComparison);
+byId("task-budget-form").addEventListener("submit", (event) => { event.preventDefault(); requestTaskBudget(); });
+byId("task-budget-limit").addEventListener("input", () => {
+  taskBudgetRequest++;
+  byId("task-budget-result").replaceChildren();
+  byId("task-budget-button").disabled = false;
+});
 byId("compare-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const before = byId("compare-before").value, after = byId("compare-after").value;
   if (!before || !after || before === after) return;
+  resetTaskBudget();
   const request = ++comparisonRequest;
   const target = byId("compare-result");
   target.replaceChildren(element("p", "log-empty", tr("Comparando ejecuciones…")));
