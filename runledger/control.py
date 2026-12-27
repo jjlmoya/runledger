@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import time
 from pathlib import Path
-from threading import Event
+from threading import Event, Lock
 from typing import Any
 
 from .model import WorkflowError
@@ -13,21 +13,30 @@ from .storage import host_fingerprint, show_run, storage_path
 
 
 class RunCancelled(WorkflowError):
-    def __init__(self) -> None:
-        super().__init__("Ejecución cancelada")
+    def __init__(self, reason: str | None = None) -> None:
+        super().__init__("Tiempo límite de ejecución agotado" if reason == "run_timeout" else "Ejecución cancelada")
 
 
 class Cancellation:
-    def __init__(self, request: Path) -> None:
+    def __init__(self, request: Path, *, timeout: float | None = None) -> None:
         self.request = request
         self.event = Event()
+        self.deadline = time.monotonic() + timeout if timeout is not None else None
+        self.reason: str | None = None
+        self.lock = Lock()
 
-    def set(self) -> None:
-        self.event.set()
+    def set(self, reason: str = "cancel_requested") -> None:
+        with self.lock:
+            if not self.event.is_set():
+                self.reason = reason
+                self.event.set()
 
     def is_set(self) -> bool:
-        if not self.event.is_set() and not self.request.is_symlink() and self.request.is_file():
-            self.event.set()
+        if not self.event.is_set():
+            if not self.request.is_symlink() and self.request.is_file():
+                self.set("cancel_requested")
+            elif self.deadline is not None and time.monotonic() >= self.deadline:
+                self.set("run_timeout")
         return self.event.is_set()
 
     def wait(self, timeout: float) -> bool:

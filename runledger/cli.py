@@ -19,7 +19,7 @@ from .cache_retention import prune_cache
 from .compare import compare_bundle_timing, compare_bundles, compare_runs
 from .control import cancel_run
 from .doctor import inspect_prerequisites
-from .engine import run_workflow
+from .engine import run_workflow, validate_run_timeout
 from .events import make_event, run_journal
 from .explain import explain_workflow
 from .graph import render_dot
@@ -127,6 +127,8 @@ def _parser() -> argparse.ArgumentParser:
             sub.add_argument("--resume", help=help_text("Reutilizar resultados verificados de una ejecución fallida"))
             sub.add_argument("--force", action="append", metavar="TASK", help=help_text("Repetir una tarea aunque tenga caché; se puede repetir"))
             sub.add_argument("--jobs", type=int, default=1, help=help_text("Máximo de tareas simultáneas"))
+            sub.add_argument("--run-timeout", type=float, metavar="SECONDS",
+                             help=help_text("Limitar la duración de toda la ejecución en segundos"))
             sub.add_argument("--keep-going", action="store_true", help=help_text("Continuar las tareas independientes tras un fallo"))
             sub.add_argument("--explain", action="store_true", help=help_text("Explicar las decisiones de caché"))
             _selection_arguments(sub)
@@ -666,6 +668,7 @@ def main(argv: list[str] | None = None) -> int:
                 else:
                     print("\n".join(order))
                 return 0
+            validate_run_timeout(args.run_timeout)
             targets = args.targets
             selection = select_affected(workflow, args.targets, args.affected, git=args.git, base=args.base)
             if selection is not None:
@@ -692,6 +695,7 @@ def main(argv: list[str] | None = None) -> int:
             result = run_workflow(workflow, targets, use_cache=not args.no_cache,
                                   restore=args.restore, jobs=args.jobs, resume=args.resume,
                                   keep_going=args.keep_going, selection=selection, force=args.force,
+                                  run_timeout=args.run_timeout,
                                   on_event=_event if args.events else None)
             if args.events:
                 pass
@@ -699,6 +703,8 @@ def main(argv: list[str] | None = None) -> int:
                 _json(result)
             else:
                 print(f"{result['id']}  {result['status']}")
+                if result.get("interruption") == "run_timeout":
+                    print("  Tiempo límite de ejecución agotado")
                 if selection is not None and args.explain:
                     print("  Selección por cambios: " + ", ".join(selection["impact"]["paths"]))
                     if selection["impact"]["unmatched"]:
@@ -718,6 +724,8 @@ def main(argv: list[str] | None = None) -> int:
                         print("    Bloqueada por: " + ", ".join(task["blocked_by"]))
                     if "snapshot_changes" in task:
                         print("    Cambios: " + ", ".join(task["snapshot_changes"]))
+            if result.get("interruption") == "run_timeout":
+                return 124
             return 130 if result["status"] == "interrupted" else 0 if result["status"] == "succeeded" else 1
         if args.command == "prune-cache":
             result = prune_cache(args.root, keep=args.keep, apply=args.apply)

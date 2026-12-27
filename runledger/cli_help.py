@@ -106,6 +106,7 @@ _ENGLISH = {
     "Restaurar salidas desde el almacén local": "Restore outputs from the local artifact store",
     "Reutilizar resultados verificados de una ejecución fallida": "Reuse verified results from a failed run",
     "Máximo de tareas simultáneas": "Maximum concurrent tasks",
+    "Limitar la duración de toda la ejecución en segundos": "Limit the entire run duration in seconds",
     "Continuar las tareas independientes tras un fallo": "Continue independent tasks after a failure",
     "Explicar las decisiones de caché": "Explain cache decisions",
     "Comparar las duraciones con una ejecución anterior": "Compare durations with a baseline run",

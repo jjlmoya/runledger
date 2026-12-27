@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import uuid
 from typing import Any
 
@@ -16,14 +17,27 @@ from .scheduler import new_result, run_parallel
 from .storage import now, run_lock, storage_path, write_json
 
 
+def validate_run_timeout(run_timeout: float | None) -> None:
+    if run_timeout is None:
+        return
+    try:
+        valid = type(run_timeout) in (int, float) and math.isfinite(run_timeout) and run_timeout > 0
+    except OverflowError:
+        valid = False
+    if not valid:
+        raise WorkflowError("El tiempo límite de ejecución debe ser un número finito positivo")
+
+
 def run_workflow(
     workflow: Workflow, targets: list[str] | None = None, *, use_cache: bool = True,
     restore: bool = False, jobs: int = 1, resume: str | None = None, keep_going: bool = False,
     selection: dict[str, Any] | None = None,
     on_event: EventSink | None = None, force: list[str] | None = None,
+    run_timeout: float | None = None,
 ) -> dict[str, Any]:
     if type(jobs) is not int or jobs < 1:
         raise WorkflowError("jobs debe ser un entero positivo")
+    validate_run_timeout(run_timeout)
     if restore and not use_cache:
         raise WorkflowError("No se puede restaurar con la caché desactivada")
     if resume and not use_cache:
@@ -44,7 +58,7 @@ def run_workflow(
         cache.mkdir(exist_ok=True)
         run_dir = runs / run_id
         run_dir.mkdir()
-        cancelled = Cancellation(run_dir / "cancel.request")
+        cancelled = Cancellation(run_dir / "cancel.request", timeout=run_timeout)
         record_path = run_dir / "record.json"
         record: dict[str, Any] = {
             "id": run_id, "status": "running", "started_at": now(),
@@ -58,6 +72,8 @@ def run_workflow(
             record["selection"] = selection
         if forced:
             record["options"]["force"] = sorted(forced)
+        if run_timeout is not None:
+            record["options"]["run_timeout"] = run_timeout
         write_json(record_path, record)
         previous: dict[str, dict[str, Any]] = {}
         sink_failed = False
@@ -89,11 +105,11 @@ def run_workflow(
                 requested = cancelled.is_set()
                 record["status"] = "interrupted" if requested else "succeeded" if success else "failed"
                 if requested:
-                    record["interruption"] = "cancel_requested"
+                    record["interruption"] = cancelled.reason
                 return record
             for name in order:
                 if cancelled.is_set():
-                    record.update(status="interrupted", interruption="cancel_requested")
+                    record.update(status="interrupted", interruption=cancelled.reason)
                     break
                 task = workflow.tasks[name]
                 result = new_result(name)
@@ -112,7 +128,7 @@ def run_workflow(
                      elapsed_seconds=result.get("elapsed_seconds"), returncode=result.get("returncode"))
                 previous[name] = result
                 if cancelled.is_set() or result["status"] == "interrupted":
-                    record.update(status="interrupted", interruption="cancel_requested")
+                    record.update(status="interrupted", interruption=cancelled.reason or "cancel_requested")
                     break
                 if result["status"] == "failed":
                     record["status"] = "failed"

@@ -42,6 +42,55 @@ class CancellationTests(unittest.TestCase):
         self.assertTrue(cancellation.is_set())
         self.assertTrue(cancellation.wait(0))
 
+    def test_run_timeout_interrupts_tasks_and_can_resume(self):
+        path = self.manifest({
+            "done": {"argv": [sys.executable, "-c", "pass"], "outputs": ["out"], "cache": True},
+            "slow": {"argv": [sys.executable, "-c", "import time; time.sleep(10)"], "depends_on": ["done"]},
+            "after": {"argv": [sys.executable, "-c", "open('bad', 'w').close()"], "depends_on": ["slow"]},
+        })
+        # The first task creates a reusable output before the deadline.
+        data = json.loads(path.read_text())
+        data["tasks"]["done"]["argv"][-1] = "open('out', 'w').write('ok')"
+        path.write_text(json.dumps(data))
+        for jobs in (1, 2):
+            with self.subTest(jobs=jobs):
+                record = run_workflow(load_workflow(path), jobs=jobs, run_timeout=2)
+                self.assertEqual(record["status"], "interrupted")
+                self.assertEqual(record["interruption"], "run_timeout")
+                self.assertEqual(record["options"]["run_timeout"], 2)
+                self.assertEqual(record["tasks"][-1]["status"], "interrupted")
+                self.assertFalse((self.root / "bad").exists())
+                self.assertEqual(audit_state(self.root)["status"], "ok")
+                data["tasks"]["slow"]["argv"][-1] = "pass"
+                path.write_text(json.dumps(data))
+                resumed = run_workflow(load_workflow(path), resume=record["id"])
+                self.assertEqual(resumed["status"], "succeeded")
+                self.assertEqual(resumed["tasks"][0]["status"], "resumed")
+                (self.root / "bad").unlink()
+                data["tasks"]["slow"]["argv"][-1] = "import time; time.sleep(10)"
+                path.write_text(json.dumps(data))
+
+    def test_run_timeout_cli_and_validation(self):
+        path = self.manifest({"slow": {"argv": [sys.executable, "-c", "import time; time.sleep(10)"]}})
+        command = [sys.executable, "-m", "runledger", "run", str(path), "--json", "--run-timeout"]
+        for value in ("0", "-1", "nan", "inf"):
+            result = subprocess.run([*command, value], capture_output=True)
+            self.assertEqual(result.returncode, 2, result.stderr)
+        invalid_selection = subprocess.run([*command, "nan", "--affected", "unmatched"], capture_output=True)
+        self.assertEqual(invalid_selection.returncode, 2)
+        self.assertFalse((self.root / ".runledger").exists())
+        result = subprocess.run([*command, "0.3"], capture_output=True, timeout=8)
+        self.assertEqual(result.returncode, 124, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["interruption"], "run_timeout")
+
+    def test_run_timeout_interrupts_retry_delay(self):
+        path = self.manifest({"retry": {"argv": [sys.executable, "-c", "raise SystemExit(1)"],
+                                        "retries": 3, "retry_delay": 10}})
+        record = run_workflow(load_workflow(path), run_timeout=2)
+        self.assertEqual(record["interruption"], "run_timeout")
+        self.assertEqual(len(record["tasks"][0]["attempts"]), 1)
+        self.assertEqual(record["tasks"][0]["status"], "interrupted")
+
     def test_interrupted_worker_stops_parallel_scheduling(self):
         path = self.manifest({
             "first": {"argv": [sys.executable, "-c", "pass"]},

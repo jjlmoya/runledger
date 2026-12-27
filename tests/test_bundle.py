@@ -19,6 +19,24 @@ from runledger.model import WorkflowError, load_workflow
 
 
 class BundleTests(unittest.TestCase):
+    def test_run_timeout_is_preserved_in_portable_timing_conditions(self):
+        manifest = self.root / "workflow.json"
+        workflow = load_workflow(manifest)
+        record = run_workflow(workflow, run_timeout=60)
+        archive = self.root / "timeout.zip"
+        export_bundle(record["id"], archive, self.root)
+        timing = bundle_timing(archive)["timing"]
+        self.assertEqual(timing, analyze_timing(record))
+        self.assertEqual(timing["execution_conditions"]["run_timeout"], 60)
+        with zipfile.ZipFile(archive) as source:
+            summary = json.loads(source.read("summary.json"))
+        self.assertEqual(summary["schema_version"], 4)
+        summary["schema_version"] = 3
+        invalid = self.root / "invalid.zip"
+        self.rewrite(archive, invalid, {"summary.json": json.dumps(summary).encode()}, update_manifest=True)
+        with self.assertRaises(WorkflowError):
+            verify_bundle(invalid)
+
     def test_trace_uses_verified_events_without_local_history(self):
         archive = self.root / "run.zip"
         expected = timeline_trace(run_timeline(self.record["id"], self.root))

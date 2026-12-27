@@ -22,7 +22,7 @@ from .logs import task_log_paths
 from .model import Workflow, WorkflowError, _windows_component_valid
 from .report import render_report
 from .storage import show_run, storage_path, valid_record
-from .timing import _execution_conditions, _wall_seconds, analyze_timing
+from .timing import _execution_conditions, _seconds, _wall_seconds, analyze_timing
 
 _MAX_MEMBER = 16 * 1024 * 1024
 _MAX_TOTAL = 64 * 1024 * 1024
@@ -56,7 +56,7 @@ def _output_path(name: str) -> bool:
 def _check_summary(summary: Any, run_id: str) -> None:
     required = {"schema_version", "id", "status", "started_at", "finished_at", "jobs", "planned_tasks", "tasks"}
     if (not isinstance(summary, dict) or type(summary.get("schema_version")) is not int
-            or summary["schema_version"] not in (1, 2, 3)
+            or summary["schema_version"] not in (1, 2, 3, 4)
             or set(summary) != (required | ({"timing_context"} if summary["schema_version"] >= 2 else set()))
             or not valid_record(summary, run_id) or summary["status"] == "running"
             or type(summary["jobs"]) is not int or summary["jobs"] < 1):
@@ -72,6 +72,8 @@ def _check_summary(summary: Any, run_id: str) -> None:
             or len(set(planned)) != len(planned)):
         raise WorkflowError("Plan del paquete no válido")
     context = summary.get("timing_context")
+    if summary["schema_version"] == 4 and context is None:
+        raise WorkflowError("Contexto de tiempos del paquete no válido")
     if context is not None:
         context_fields = {"workflow_file", "dependencies", "options"}
         if summary["schema_version"] >= 3:
@@ -83,8 +85,12 @@ def _check_summary(summary: Any, run_id: str) -> None:
                 or not valid_recorded_graph(planned, context["dependencies"])):
             raise WorkflowError("Contexto de tiempos del paquete no válido")
         options = context["options"]
-        if (not isinstance(options, dict) or set(options) != {"use_cache", "restore", "keep_going", "resume", "force"}
+        expected_options = {"use_cache", "restore", "keep_going", "resume", "force"}
+        if summary["schema_version"] == 4:
+            expected_options.add("run_timeout")
+        if (not isinstance(options, dict) or set(options) != expected_options
                 or any(type(options[k]) is not bool for k in ("use_cache", "restore", "keep_going", "resume"))
+                or ("run_timeout" in options and (_seconds(options["run_timeout"]) is None or options["run_timeout"] <= 0))
                 or not isinstance(options["force"], list)
                 or any(not isinstance(n, str) or n not in planned for n in options["force"])
                 or len(set(options["force"])) != len(options["force"])):
@@ -125,8 +131,9 @@ def export_bundle(identifier: str, destination: str | Path, root: str | Path = "
                    "wall_time_known": _wall_seconds(record) is not None,
                    "options": {"use_cache": conditions["use_cache"], "restore": conditions["restore"],
                                "keep_going": conditions["keep_going"], "resume": conditions["resume"],
-                               "force": conditions.get("force", [])}}
-    summary = {"schema_version": 3, "timing_context": context,
+                               "force": conditions.get("force", []),
+                               **({"run_timeout": conditions["run_timeout"]} if "run_timeout" in conditions else {})}}
+    summary = {"schema_version": 4 if context and "run_timeout" in context["options"] else 3, "timing_context": context,
                **{k: record[k] for k in ("id", "status", "started_at", "finished_at")},
                "jobs": record.get("jobs", 1), "planned_tasks": record.get("planned_tasks", [t["name"] for t in record["tasks"]]),
                "tasks": [{**{k: task.get(k) for k in ("name", "status", "fingerprint", "outputs", "output_modes",

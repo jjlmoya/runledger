@@ -110,6 +110,9 @@ class TimingTests(unittest.TestCase):
         record["jobs"] = 2
         self.assertEqual(wall_time_budget(before, analyze_timing(record), 0)["reason"], "different_execution_conditions")
         record["jobs"] = 1
+        record["options"]["run_timeout"] = 30
+        self.assertEqual(wall_time_budget(before, analyze_timing(record), 0)["reason"], "different_execution_conditions")
+        del record["options"]["run_timeout"]
         record["options"]["force"] = ["build"]
         self.assertEqual(wall_time_budget(before, analyze_timing(record), 0)["reason"], "different_execution_conditions")
         del record["options"]["force"]

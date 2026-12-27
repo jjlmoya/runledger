@@ -34,7 +34,7 @@ def execute_task(
     started = time.monotonic()
     try:
         if cancelled is not None and cancelled.is_set():
-            raise RunCancelled()
+            raise RunCancelled(getattr(cancelled, "reason", None))
 
         def check_dependencies() -> None:
             for dependency in task.depends_on:
@@ -129,7 +129,7 @@ def execute_task(
                             if cancelled is None:
                                 time.sleep(delay)
                             elif cancelled.wait(delay):
-                                raise RunCancelled()
+                                raise RunCancelled(getattr(cancelled, "reason", None))
                             if remaining is not None and remaining <= task.retry_delay:
                                 raise TaskDeadlineExceeded()
                             check_snapshot()

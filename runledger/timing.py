@@ -43,8 +43,12 @@ def _execution_conditions(record: dict[str, Any]) -> dict[str, Any] | None:
     if (not isinstance(force, list) or any(not isinstance(name, str) or not name for name in force)
             or len(set(force)) != len(force)):
         return None
+    timeout = options.get("run_timeout")
+    if "run_timeout" in options and (_seconds(timeout) is None or timeout <= 0):
+        return None
     return {"jobs": jobs, **{key: options[key] for key in ("use_cache", "restore", "keep_going")},
-            "resume": options["resume"] is not None, **({"force": sorted(force)} if force else {})}
+            "resume": options["resume"] is not None, **({"force": sorted(force)} if force else {}),
+            **({"run_timeout": timeout} if timeout is not None else {})}
 
 
 def analyze_timing(record: dict[str, Any]) -> dict[str, Any]:
