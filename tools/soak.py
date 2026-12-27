@@ -40,18 +40,21 @@ import time
 from pathlib import Path
 
 name, *resources = sys.argv[1:]
+root = Path(__file__).resolve().parent
+if Path.cwd().resolve() != root / "workers" / name:
+    raise RuntimeError("Task started in the wrong working directory")
 locks = []
 try:
     for resource in resources:
-        path = Path(".resource-" + resource)
+        path = root / (".resource-" + resource)
         descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
         os.close(descriptor)
         locks.append(path)
     start = time.monotonic_ns()
     time.sleep(0.02)
     end = time.monotonic_ns()
-    Path("out").mkdir(exist_ok=True)
-    Path("out", name + ".json").write_text(json.dumps([start, end]))
+    (root / "out").mkdir(exist_ok=True)
+    (root / "out" / (name + ".json")).write_text(json.dumps([start, end]))
 finally:
     for path in locks:
         path.unlink()
@@ -66,8 +69,10 @@ def check_resources(root: Path, rng: random.Random, jobs: int, max_tasks: int) -
     resources = {"r0": ["db"], "r1": ["db"]}
     for index in range(2, count):
         resources[f"r{index}"] = [name for name in ("db", "network", "browser") if rng.random() < 0.5]
+    for name in resources:
+        (root / "workers" / name).mkdir(parents=True)
     tasks = {
-        name: {"argv": [sys.executable, "resource.py", name, *required],
+        name: {"argv": [sys.executable, "../../resource.py", name, *required], "cwd": f"workers/{name}",
                "inputs": ["resource.py"], "outputs": [f"out/{name}.json"],
                "resources": required, "total_timeout": 30}
         for name, required in resources.items()
@@ -91,6 +96,8 @@ def check_resources(root: Path, rng: random.Random, jobs: int, max_tasks: int) -
     result = run_workflow(workflow, jobs=jobs, use_cache=False)
     if result["status"] != "succeeded":
         raise AssertionError(f"Resource execution failed: {result}")
+    if verify_run(result["id"], root, inputs=True)["status"] != "verified":
+        raise AssertionError("Resource execution failed input verification")
     intervals = {name: json.loads((root / "out" / f"{name}.json").read_text()) for name in tasks}
     for left, required in resources.items():
         for right in resources:
