@@ -42,6 +42,8 @@ python -m runledger dashboard --workflow examples/basic/workflow.json
 
 Si usas `--root` junto con `--workflow`, ambos deben señalar el mismo directorio de proyecto. El panel del proyecto sigue siendo de solo lectura.
 
+Pulsa **Comprobar requisitos** en **Preparación del flujo** para revisar ejecutables, variables de entorno, archivos y directorios de trabajo. Los problemas incluyen sugerencias. La comprobación vuelve a leer el flujo sin ejecutar tareas.
+
 Selecciona una ejecución correcta con tareas ejecutadas sin caché. En **Estimar planificación**, elige el número de trabajadores y pulsa **Estimar tiempos**. Los intervalos simulados respetan las dependencias y los recursos exclusivos. Si cambió el flujo o se reutilizaron tareas, la estimación no estará disponible.
 
 Pulsa **Comparar 1–16 trabajadores** en el mismo panel para ver las duraciones estimadas en barras proporcionales, la aceleración y el tiempo ahorrado respecto al número anterior. La comparación usa la ejecución seleccionada sin ejecutar tareas.

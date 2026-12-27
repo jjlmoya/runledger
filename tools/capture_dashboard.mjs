@@ -97,6 +97,15 @@ try {
   const freshDuration = await evaluate("document.querySelector('#metric-time').textContent");
   const capture = async () => (await client.send("Page.captureScreenshot", {format: "jpeg", quality: 90})).data;
   const overview = await capture();
+  await evaluate("document.querySelector('#doctor-button').click()");
+  await until(() => evaluate("document.querySelector('#doctor-result')?.textContent.includes('Workflow ready')"), "workflow readiness");
+  const doctorBounds = await evaluate(`(() => {
+    const r = document.querySelector('#doctor-panel').getBoundingClientRect();
+    return {x: 0, y: Math.max(0, r.top + scrollY - 16), width: 1422, height: Math.ceil(r.height + 32), scale: 1};
+  })()`);
+  const doctor = (await client.send("Page.captureScreenshot", {
+    format: "jpeg", quality: 90, captureBeyondViewport: true, clip: doctorBounds,
+  })).data;
   await evaluate("document.querySelector('#repro-button').click()");
   await until(() => evaluate("document.querySelector('#verify-result')?.textContent.includes('Reproducibility')"), "reproducibility check");
   const reproBounds = await evaluate(`(() => {
@@ -164,6 +173,7 @@ try {
   })).data;
   await mkdir(output, {recursive: true});
   await writeFile(join(output, "overview.jpg"), Buffer.from(overview, "base64"));
+  await writeFile(join(output, "readiness.jpg"), Buffer.from(doctor, "base64"));
   await writeFile(join(output, "cache.jpg"), Buffer.from(cache, "base64"));
   await writeFile(join(output, "timeline.jpg"), Buffer.from(timeline, "base64"));
   await writeFile(join(output, "estimate.jpg"), Buffer.from(estimate, "base64"));

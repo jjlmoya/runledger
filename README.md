@@ -37,6 +37,15 @@ On each run, it checks the declared inputs and outputs. For cache-enabled tasks,
 - **Run workflows in GitHub Actions.** The [composite action](docs/usage.en.md#github-actions) adds a Markdown report to the job summary.
 - **Catch slower workflows in CI.** Set a wall-time budget against a recorded baseline to flag regressions in the GitHub Actions step.
 
+<details>
+<summary>Preview the workflow readiness check</summary>
+
+Check local executables, environment variables, files and working directories before running tasks. The panel suggests fixes when prerequisites are missing.
+
+![Runledger workflow readiness panel showing four tasks ready](docs/screenshots/readiness.jpg)
+
+</details>
+
 ## See the difference on the next run
 
 In this demo, a fresh pass ran four tasks in 605 ms. A cached pass verified and reused all four results in 13 ms.

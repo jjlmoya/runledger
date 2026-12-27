@@ -393,6 +393,43 @@ class ProjectDashboardTests(unittest.TestCase):
                      "/api/state?extra=1", "/api/state?status="):
             self.assertEqual(self.request("GET", path)[0], 400)
 
+    def test_doctor_endpoint_is_read_only_and_returns_localized_hints(self):
+        manifest = self.root / "doctor.json"
+        manifest.write_text(json.dumps({"tasks": {"build": {
+            "argv": [sys.executable, "-c", "raise RuntimeError('must not run')"],
+            "cwd": "missing", "inputs": ["source"], "env": {"TOKEN": "secret-value"},
+        }}}), encoding="utf-8")
+        with DashboardServer(("127.0.0.1", 0), root=self.root, workflow_path=manifest) as server:
+            thread = Thread(target=server.serve_forever)
+            thread.start()
+            def request(path):
+                connection = http.client.HTTPConnection("127.0.0.1", server.server_address[1], timeout=10)
+                try:
+                    connection.request("GET", path)
+                    response = connection.getresponse()
+                    return response.status, json.loads(response.read())
+                finally:
+                    connection.close()
+            try:
+                status, result = request("/api/doctor")
+                self.assertEqual(status, 200)
+                self.assertEqual(result["status"], "issues")
+                self.assertEqual({issue["code"] for issue in result["issues"]},
+                                 {"working_directory_missing", "input_missing"})
+                self.assertTrue(all(set(issue["hints"]) == {"en", "es"} for issue in result["issues"]))
+                self.assertNotIn("secret-value", json.dumps(result))
+                self.assertNotIn("must not run", json.dumps(result))
+                self.assertEqual(request("/api/doctor?extra=1")[0], 400)
+                (self.root / "missing").mkdir()
+                (self.root / "source").write_text("ok")
+                self.assertEqual(request("/api/doctor")[1]["status"], "ready")
+                manifest.write_text("{")
+                self.assertEqual(request("/api/doctor")[0], 400)
+            finally:
+                server.shutdown()
+                thread.join()
+        self.assertFalse((self.root / ".runledger").exists())
+
     def test_configured_workflow_impact_is_read_only_and_reloads(self):
         manifest = self.root / "workflow.json"
         tasks = {"build": {"argv": ["never-run"], "inputs": ["data.csv"]},

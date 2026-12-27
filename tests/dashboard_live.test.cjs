@@ -6,6 +6,39 @@ const vm = require("node:vm");
 
 const source = readFileSync(join(__dirname, "../runledger/dashboard_assets/dashboard.js"), "utf8");
 
+test("workflow readiness shows localized hints and ignores stale responses", async () => {
+  const f = fixture();
+  class Element {
+    constructor() {this.children = [];}
+    append(...items) {this.children.push(...items);}
+    replaceChildren(...items) {this.children = items;}
+  }
+  const target = new Element();
+  f.element("doctor-result").append = (...items) => target.append(...items);
+  f.element("doctor-result").replaceChildren = (...items) => target.replaceChildren(...items);
+  f.document.createElement = () => new Element();
+  f.evaluate("canAnalyze = true; locale = 'en';");
+  let resolve;
+  f.context.fetch = () => new Promise((done) => {resolve = done;});
+  const pending = f.evaluate("requestDoctor()");
+  const oldResolve = resolve;
+  f.context.fetch = async (url) => {
+    assert.equal(url, "/api/doctor");
+    return {ok: true, json: async () => ({status: "issues", task_count: 1, issues: [{
+      task: "build", code: "working_directory_missing", path: "services/api",
+      hints: {en: "Create directory", es: "Crea el directorio"}}]})};
+  };
+  await f.evaluate("requestDoctor()");
+  oldResolve({ok: true, json: async () => ({status: "ready", task_count: 0, issues: []})});
+  await pending;
+  assert.match(target.children[0].textContent, /Prerequisites need attention/);
+  assert.match(target.children[1].children[0].textContent, /services\/api/);
+  assert.equal(target.children[1].children[1].textContent, "Create directory");
+  f.evaluate("locale = 'es'; renderDoctor(lastDoctor);");
+  assert.equal(target.children[1].children[1].textContent, "Crea el directorio");
+  assert.equal(f.element("doctor-button").disabled, false);
+});
+
 test("worker comparison draws proportional bars and ignores stale responses", async () => {
   const f = fixture();
   class Element {

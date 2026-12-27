@@ -115,3 +115,11 @@ def inspect_prerequisites(workflow: Workflow, targets: list[str] | None = None, 
                 status = "present" if path.is_file() else "creatable"
             entry["outputs"].append({"path": declared, "status": status})
     return {"status": "issues" if issues else "ready", "tasks": tasks, "issues": issues}
+
+
+def readiness_summary(workflow: Workflow) -> dict[str, Any]:
+    """Return dashboard-safe diagnostics with hints in both supported languages."""
+    result = inspect_prerequisites(workflow)
+    return {"status": result["status"], "task_count": len(result["tasks"]),
+            "issues": [{**issue, "hints": {"en": _HINTS[issue["code"]][0], "es": _HINTS[issue["code"]][1]}}
+                       for issue in result["issues"]]}

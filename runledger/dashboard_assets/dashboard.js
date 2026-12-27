@@ -40,6 +40,9 @@ let estimateRequest = 0;
 let estimateKey = null;
 let lastEstimate = null;
 let estimateLoading = false;
+let doctorRequest = 0;
+let lastDoctor = null;
+let doctorLoading = false;
 
 const changeLabels = {
   added: "Añadida", removed: "Eliminada", changed: "Cambió",
@@ -76,6 +79,16 @@ const translations = {
   "Tiempo secuencial": "Serial time", "Aceleración": "Speedup", "Ruta crítica": "Critical path",
   "Comparar 1–16 trabajadores": "Compare 1–16 workers", "Ahorro anterior": "Saved vs previous",
   "Comparación de trabajadores": "Worker comparison",
+  "Preparación del flujo": "Workflow readiness",
+  "Comprobar requisitos": "Check prerequisites",
+  "Comprueba los requisitos locales del flujo configurado sin ejecutar tareas.": "Check local prerequisites for the configured workflow without running tasks.",
+  "Comprobando requisitos…": "Checking prerequisites…", "Flujo preparado": "Workflow ready",
+  "Requisitos pendientes": "Prerequisites need attention", "No se pudo comprobar el flujo.": "Could not check the workflow.",
+  "Variable de entorno ausente": "Missing environment variable", "Ejecutable ausente": "Missing executable",
+  "Ejecutable no disponible": "Executable unavailable", "Patrón de entrada no disponible": "Input glob unavailable",
+  "Entrada no es un archivo": "Input is not a file", "Entrada ausente": "Missing input",
+  "Salida no es un archivo": "Output is not a file", "Directorio de salida no válido": "Invalid output parent",
+  "Directorio de trabajo ausente": "Missing working directory", "Directorio de trabajo no válido": "Invalid working directory",
   "Carga por recurso": "Resource workload",
   "Descargar informe HTML": "Download HTML report",
   "different_workflow": "Workflow definition changed", "incomplete_measurements": "Incomplete measurements",
@@ -1028,12 +1041,56 @@ function renderComparison(result) {
   target.append(download);
 }
 
+const doctorLabels = {
+  environment_missing: "Variable de entorno ausente", executable_missing: "Ejecutable ausente",
+  executable_unavailable: "Ejecutable no disponible", input_glob_unavailable: "Patrón de entrada no disponible",
+  input_not_file: "Entrada no es un archivo", input_missing: "Entrada ausente",
+  output_not_file: "Salida no es un archivo", output_parent_not_directory: "Directorio de salida no válido",
+  working_directory_missing: "Directorio de trabajo ausente", working_directory_not_directory: "Directorio de trabajo no válido",
+};
+
+function renderDoctor(result) {
+  const target = byId("doctor-result");
+  target.replaceChildren(element("p", "log-note", tr(result.status === "ready" ? "Flujo preparado" : "Requisitos pendientes")
+    + " · " + result.task_count + " " + tr("Tareas")));
+  for (const issue of result.issues) {
+    const row = element("div", "doctor-issue");
+    const detail = issue.path || issue.variable;
+    row.append(element("p", "timeline-task", issue.task + " · " + tr(doctorLabels[issue.code] || issue.code)
+      + (detail ? " · " + detail : "")));
+    row.append(element("p", "log-note", issue.hints[locale]));
+    target.append(row);
+  }
+}
+
+async function requestDoctor() {
+  if (!canAnalyze) return;
+  const request = ++doctorRequest, target = byId("doctor-result"), button = byId("doctor-button");
+  doctorLoading = true;
+  lastDoctor = null;
+  button.disabled = true;
+  target.replaceChildren(element("p", "log-note", tr("Comprobando requisitos…")));
+  try {
+    const response = await fetch("/api/doctor");
+    if (!response.ok) throw new Error();
+    const result = await response.json();
+    if (request !== doctorRequest || !canAnalyze) return;
+    lastDoctor = result;
+    renderDoctor(result);
+  } catch (_) {
+    if (request === doctorRequest) target.replaceChildren(element("p", "log-note", tr("No se pudo comprobar el flujo.")));
+  } finally {
+    if (request === doctorRequest) { doctorLoading = false; button.disabled = !canAnalyze; }
+  }
+}
+
 function render() {
   const run = currentRun();
   renderMetrics(run);
   renderGraph(run);
   syncTimeline(run);
   syncEstimate(run);
+  if (lastDoctor) renderDoctor(lastDoctor);
   renderDetail(run);
   renderHistory(run);
 }
@@ -1118,6 +1175,8 @@ async function load(preferred = null, automatic = false) {
   token = state.token || "";
   isDemo = state.can_run !== false;
   canAnalyze = Boolean(state.can_analyze);
+  byId("doctor-panel").hidden = !canAnalyze;
+  byId("doctor-button").disabled = !canAnalyze || doctorLoading;
   byId("impact-panel").hidden = !state.can_analyze;
   byId("estimate-panel").hidden = !state.can_analyze;
   byId("impact-git").hidden = isDemo;
@@ -1198,6 +1257,7 @@ byId("history-next").addEventListener("click", () => { if (historyPage.has_more)
 byId("verify-button").addEventListener("click", () => requestVerification());
 byId("repro-button").addEventListener("click", () => requestVerification(true));
 byId("timeline-button").addEventListener("click", requestTimeline);
+byId("doctor-button").addEventListener("click", requestDoctor);
 byId("estimate-button").addEventListener("click", () => requestEstimate());
 byId("scaling-button").addEventListener("click", () => requestEstimate(true));
 byId("estimate-jobs").addEventListener("change", () => { resetEstimate(); syncEstimate(currentRun()); });

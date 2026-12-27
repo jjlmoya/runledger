@@ -18,6 +18,7 @@ from urllib.parse import parse_qs, urlsplit
 import webbrowser
 
 from .compare import compare_runs
+from .doctor import readiness_summary
 from .engine import run_workflow
 from .impact import analyze_impact, git_changed_paths
 from .html_report import render_html_report
@@ -275,6 +276,19 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 return
             except OSError:
                 self.send_json(HTTPStatus.BAD_REQUEST, {"error": "No se pudieron leer los registros"})
+                return
+            self.send_json(HTTPStatus.OK, result)
+            return
+        if route.path == "/api/doctor":
+            try:
+                if route.query or self.server.workflow_path is None:
+                    raise ValueError
+                workflow = load_workflow(self.server.workflow_path)
+                if workflow.root != self.server.root:
+                    raise ValueError
+                result = readiness_summary(workflow)
+            except (ValueError, WorkflowError, OSError):
+                self.send_json(HTTPStatus.BAD_REQUEST, {"error": "No se pudo comprobar el flujo"})
                 return
             self.send_json(HTTPStatus.OK, result)
             return
