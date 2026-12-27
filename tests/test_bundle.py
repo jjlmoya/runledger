@@ -82,7 +82,13 @@ class BundleTests(unittest.TestCase):
                                        max_regression_seconds=0)
         self.assertEqual(result["budget"]["status"], "regressed")
         self.assertTrue(result["timing_comparability"]["comparable"])
+        task_result = compare_bundle_timing(current, baseline, max_task_regression_seconds=0)
+        self.assertEqual(task_result["task_budget"]["status"], "regressed")
+        self.assertEqual(task_result["task_budget"]["tasks"][0]["name"], "build")
         command = [sys.executable, "-m", "runledger", "bundle", "timing", str(current), "--baseline", str(baseline), "--json"]
+        task_cli = subprocess.run([*command, "--max-task-regression", "0", "--max-regression", "100"], capture_output=True)
+        self.assertEqual(task_cli.returncode, 1, task_cli.stderr)
+        self.assertEqual(json.loads(task_cli.stdout)["task_budget"]["status"], "regressed")
         for limit, status, code in ((0, "regressed", 1), (100, "within_budget", 0)):
             cli = subprocess.run([*command, "--max-regression", str(limit), "--sha256", current_digest,
                                   "--baseline-sha256", digest], capture_output=True)
@@ -99,6 +105,8 @@ class BundleTests(unittest.TestCase):
         result = compare_bundle_timing(other_bundle, baseline, max_regression_seconds=100)
         self.assertEqual(result["budget"]["status"], "unavailable")
         self.assertEqual(result["budget"]["reason"], "different_workflows")
+        self.assertEqual(compare_bundle_timing(other_bundle, baseline, max_task_regression_seconds=100)
+                         ["task_budget"]["reason"], "different_workflows")
         cli = subprocess.run([sys.executable, "-m", "runledger", "bundle", "timing", str(other_bundle),
                               "--baseline", str(baseline), "--max-regression", "100", "--json"], capture_output=True)
         self.assertEqual(cli.returncode, 2)

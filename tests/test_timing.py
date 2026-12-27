@@ -9,7 +9,7 @@ from runledger.audit import audit_state
 from runledger.engine import run_workflow
 from runledger.model import WorkflowError, load_workflow
 from runledger.storage import write_json
-from runledger.timing import analyze_timing, compare_timing, run_timing, wall_time_budget
+from runledger.timing import analyze_timing, compare_timing, run_timing, task_time_budget, wall_time_budget
 
 
 class TimingTests(unittest.TestCase):
@@ -123,6 +123,23 @@ class TimingTests(unittest.TestCase):
         record["task_dependencies"]["c"] = ["b"]
         self.assertEqual(wall_time_budget(before, analyze_timing(record), 0)["reason"], "different_dependencies")
 
+    def test_task_budget_detects_regression_hidden_by_total_time(self):
+        before = analyze_timing(self.record())
+        record = self.record()
+        record["tasks"][0]["elapsed_seconds"] += 3
+        record["tasks"][1]["elapsed_seconds"] -= 3
+        after = analyze_timing(record)
+        self.assertEqual(wall_time_budget(before, after, 0)["status"], "within_budget")
+        budget = task_time_budget(before, after, 2)
+        self.assertEqual(budget["status"], "regressed")
+        self.assertEqual([task["name"] for task in budget["tasks"] if task["regressed"]], ["a"])
+        self.assertEqual(task_time_budget(before, after, 3)["status"], "within_budget")
+        record["jobs"] = 2
+        self.assertEqual(task_time_budget(before, analyze_timing(record), 0)["reason"], "different_execution_conditions")
+        for limit in (-1, float("nan"), float("inf"), True):
+            with self.assertRaises(WorkflowError):
+                task_time_budget(before, after, limit)
+
     def test_cli_wall_budget_exit_codes(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve()
@@ -132,6 +149,8 @@ class TimingTests(unittest.TestCase):
             second = run_workflow(load_workflow(manifest))
             first.update(started_at="2026-01-01T00:00:00+00:00", finished_at="2026-01-01T00:00:10+00:00")
             second.update(started_at="2026-01-01T00:00:00+00:00", finished_at="2026-01-01T00:00:12+00:00")
+            first["tasks"][0]["elapsed_seconds"] = 1
+            second["tasks"][0]["elapsed_seconds"] = 3
             for record in (first, second):
                 write_json(root / ".runledger" / "runs" / record["id"] / "record.json", record)
             command = [sys.executable, "-m", "runledger", "timing", second["id"], "--root", str(root), "--json"]
@@ -139,6 +158,10 @@ class TimingTests(unittest.TestCase):
                 result = subprocess.run([*command, "--baseline", first["id"], "--max-regression", limit], capture_output=True)
                 self.assertEqual(result.returncode, code, result.stderr)
                 self.assertEqual(json.loads(result.stdout)["budget"]["status"], status)
+            for limit, code, status in (("2", 0, "within_budget"), ("1", 1, "regressed")):
+                result = subprocess.run([*command, "--baseline", first["id"], "--max-task-regression", limit], capture_output=True)
+                self.assertEqual(result.returncode, code, result.stderr)
+                self.assertEqual(json.loads(result.stdout)["task_budget"]["status"], status)
             for extra in (["--max-regression", "1"], ["--baseline", first["id"], "--max-regression", "nan"]):
                 self.assertEqual(subprocess.run([*command, *extra], capture_output=True).returncode, 2)
             first["status"] = "failed"

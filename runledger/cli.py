@@ -39,7 +39,7 @@ from .resume import load_candidates
 from .scaffold import initialize_project
 from .schedule import estimate_scaling, estimate_schedule, plan_schedule
 from .stats import run_stats
-from .timing import run_timing
+from .timing import budget_exit_code, run_timing
 from .timeline import render_timeline, run_timeline, timeline_trace
 from .verify import verify_run
 from .watch import watch_workflow
@@ -88,6 +88,8 @@ def _parser() -> argparse.ArgumentParser:
     timing.add_argument("--baseline-sha256", help=help_text("Comprobar la huella SHA-256 del paquete de referencia"))
     timing.add_argument("--max-regression", type=float,
                         help=help_text("Limitar el aumento del tiempo total en segundos respecto a la referencia"))
+    timing.add_argument("--max-task-regression", type=float, metavar="SECONDS",
+                        help=help_text("Limitar el aumento de cada tarea respecto a la referencia"))
     timing.add_argument("--json", action="store_true")
     unpack = bundles.add_parser("unpack", help=help_text("Extraer artefactos verificados en un directorio nuevo"))
     unpack.add_argument("source", help=help_text("Archivo ZIP"))
@@ -255,6 +257,8 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--baseline", help=help_text("Comparar las duraciones con una ejecución anterior"))
     sub.add_argument("--max-regression", type=float, metavar="SECONDS",
                      help=help_text("Limitar el aumento del tiempo total en segundos respecto a la referencia"))
+    sub.add_argument("--max-task-regression", type=float, metavar="SECONDS",
+                     help=help_text("Limitar el aumento de cada tarea respecto a la referencia"))
     sub.add_argument("--json", action="store_true")
     sub = commands.add_parser("timeline", help=help_text("Consultar el solapamiento de tareas en una ejecución"))
     sub.add_argument("id", help=help_text("Identificador completo o prefijo único"))
@@ -313,15 +317,18 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "bundle":
             if args.bundle_command == "timing":
-                if not args.baseline and (args.baseline_sha256 is not None or args.max_regression is not None):
+                if not args.baseline and (args.baseline_sha256 is not None or args.max_regression is not None
+                                          or args.max_task_regression is not None):
                     raise WorkflowError("La huella y el límite de regresión requieren un paquete de referencia")
-                if args.max_regression is not None and (not math.isfinite(args.max_regression) or args.max_regression < 0):
-                    raise WorkflowError("El límite de regresión debe ser un número finito no negativo")
+                for limit in (args.max_regression, args.max_task_regression):
+                    if limit is not None and (not math.isfinite(limit) or limit < 0):
+                        raise WorkflowError("El límite de regresión debe ser un número finito no negativo")
                 try:
                     if args.baseline:
                         result = compare_bundle_timing(args.source, args.baseline, sha256=args.sha256,
                                                        baseline_sha256=args.baseline_sha256,
-                                                       max_regression_seconds=args.max_regression)
+                                                       max_regression_seconds=args.max_regression,
+                                                       max_task_regression_seconds=args.max_task_regression)
                     else:
                         result = bundle_timing(args.source, expected_sha256=args.sha256)
                 except WorkflowError as exc:
@@ -343,9 +350,12 @@ def main(argv: list[str] | None = None) -> int:
                         print(f"Comparabilidad: {result['timing_comparability']['reason'] or 'comparable'}")
                     if "budget" in result:
                         print(f"Presupuesto: {result['budget']['status']}")
-                if "budget" in result:
-                    return {"within_budget": 0, "regressed": 1, "unavailable": 2}[result["budget"]["status"]]
-                return 0
+                    if "task_budget" in result:
+                        print(f"Presupuesto por tarea: {result['task_budget']['status']}")
+                        for task in result["task_budget"]["tasks"]:
+                            if task["regressed"]:
+                                print(f"  {task['name']}: {task['delta_seconds']:+g} s")
+                return budget_exit_code(*(result[key] for key in ("budget", "task_budget") if key in result))
             if args.bundle_command == "trace":
                 try:
                     _json(bundle_trace(args.source, expected_sha256=args.sha256))
@@ -780,7 +790,8 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.command == "timing":
             result = run_timing(args.id, args.root, baseline=args.baseline,
-                                max_regression_seconds=args.max_regression)
+                                max_regression_seconds=args.max_regression,
+                                max_task_regression_seconds=args.max_task_regression)
             if args.json:
                 _json(result)
             else:
@@ -808,9 +819,13 @@ def main(argv: list[str] | None = None) -> int:
                 if "budget" in result:
                     budget = result["budget"]
                     print(f"Presupuesto de regresión: {budget['status']} ({budget['max_regression_seconds']:g} s)")
-            if "budget" in result:
-                return {"within_budget": 0, "regressed": 1, "unavailable": 2}[result["budget"]["status"]]
-            return 0
+                if "task_budget" in result:
+                    budget = result["task_budget"]
+                    print(f"Presupuesto por tarea: {budget['status']} ({budget['max_regression_seconds']:g} s)")
+                    for task in budget["tasks"]:
+                        if task["regressed"]:
+                            print(f"  {task['name']}: {task['delta_seconds']:+g} s")
+            return budget_exit_code(*(result[key] for key in ("budget", "task_budget") if key in result))
         if args.command == "stats":
             result = run_stats(args.root, limit=args.limit)
             if args.json:

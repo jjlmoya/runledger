@@ -110,6 +110,7 @@ _ENGLISH = {
     "Explicar las decisiones de caché": "Explain cache decisions",
     "Comparar las duraciones con una ejecución anterior": "Compare durations with a baseline run",
     "Limitar el aumento del tiempo total en segundos respecto a la referencia": "Limit wall-time increase in seconds against the baseline",
+    "Limitar el aumento de cada tarea respecto a la referencia": "Limit each task's time increase against the baseline",
     "Mostrar el orden de las tareas": "Show task execution order",
     "Ejecutar un flujo local": "Run a local workflow",
     "Validar un flujo sin ejecutarlo": "Validate a workflow without running it",

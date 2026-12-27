@@ -151,6 +151,12 @@ To check a wall-time budget in CI, add `--max-regression 2` to allow at most two
 python -m runledger timing AFTER_ID --baseline BEFORE_ID --root PROJECT_DIR --max-regression 2 --json
 ~~~
 
+Use `--max-task-regression 0.5` to fail when any individual task takes more than 0.5 additional seconds. It can be combined with `--max-regression` and also works with `bundle timing`. The JSON `task_budget` lists each task's delta and whether it exceeded the limit. The same comparability rules and exit codes apply.
+
+~~~sh
+runledger timing AFTER_ID --baseline BEFORE_ID --root PROJECT_DIR --max-task-regression 0.5 --json
+~~~
+
 For a historical view, use `python -m runledger stats --root PROJECT_DIR --limit 50 --json`. It groups successful, fully measured runs by workflow hash, task outcomes, worker count and cache options. Each group reports minimum, median, nearest-rank p95 and maximum for wall time, critical path and each task. The limit applies to recent records examined, including skipped records. Groups with different cache outcomes remain separate. Use the sample count when interpreting percentiles.
 
 Add `--inputs` to check each task's inputs against their recorded fingerprints and permissions. For example, `python -m runledger verify ID --root examples/basic --inputs --json` returns separate `files` and `inputs` checks. If an older record lacks input data, the status is `unverifiable` and `unavailable_inputs` lists the affected tasks.

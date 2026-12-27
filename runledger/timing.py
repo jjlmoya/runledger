@@ -145,35 +145,64 @@ def compare_timing(before: dict[str, Any], after: dict[str, Any]) -> dict[str, A
     }
 
 
+def _comparability_reason(before: dict[str, Any], after: dict[str, Any]) -> str | None:
+    if not before["complete"] or not after["complete"]:
+        return "incomplete_measurements"
+    elif {task["name"] for task in before["tasks"]} != {task["name"] for task in after["tasks"]}:
+        return "different_tasks"
+    elif {task["name"]: set(task["depends_on"]) for task in before["tasks"]} != {
+        task["name"]: set(task["depends_on"]) for task in after["tasks"]
+    }:
+        return "different_dependencies"
+    elif before.get("execution_conditions") is None or after.get("execution_conditions") is None:
+        return "missing_execution_conditions"
+    elif before["execution_conditions"] != after["execution_conditions"]:
+        return "different_execution_conditions"
+    elif {task["name"]: task["status"] for task in before["tasks"]} != {
+        task["name"]: task["status"] for task in after["tasks"]
+    }:
+        return "different_task_outcomes"
+    return None
+
+
 def wall_time_budget(before: dict[str, Any], after: dict[str, Any], limit: float) -> dict[str, Any]:
     """Evaluate an absolute wall-time regression budget for comparable runs."""
     if _seconds(limit) is None:
         raise WorkflowError("El límite de regresión debe ser un número finito no negativo")
     delta = _delta(before["wall_seconds"], after["wall_seconds"])
-    reason = None
-    if not before["complete"] or not after["complete"] or delta is None:
-        reason = "incomplete_measurements"
-    elif {task["name"] for task in before["tasks"]} != {task["name"] for task in after["tasks"]}:
-        reason = "different_tasks"
-    elif {task["name"]: set(task["depends_on"]) for task in before["tasks"]} != {
-        task["name"]: set(task["depends_on"]) for task in after["tasks"]
-    }:
-        reason = "different_dependencies"
-    elif before.get("execution_conditions") is None or after.get("execution_conditions") is None:
-        reason = "missing_execution_conditions"
-    elif before["execution_conditions"] != after["execution_conditions"]:
-        reason = "different_execution_conditions"
-    elif {task["name"]: task["status"] for task in before["tasks"]} != {
-        task["name"]: task["status"] for task in after["tasks"]
-    }:
-        reason = "different_task_outcomes"
+    reason = "incomplete_measurements" if delta is None else _comparability_reason(before, after)
     status = "unavailable" if reason else "regressed" if delta > limit else "within_budget"
     return {"status": status, "max_regression_seconds": limit, "delta_seconds": delta, "reason": reason}
 
 
+def task_time_budget(before: dict[str, Any], after: dict[str, Any], limit: float) -> dict[str, Any]:
+    """Check each task's duration against an absolute regression limit."""
+    if _seconds(limit) is None:
+        raise WorkflowError("El límite de regresión debe ser un número finito no negativo")
+    reason = _comparability_reason(before, after)
+    tasks = []
+    if reason is None:
+        previous = {task["name"]: task["seconds"] for task in before["tasks"]}
+        for task in after["tasks"]:
+            delta = _delta(previous[task["name"]], task["seconds"])
+            if delta is None:
+                reason = "incomplete_measurements"
+                tasks = []
+                break
+            tasks.append({"name": task["name"], "delta_seconds": delta, "regressed": delta > limit})
+    status = "unavailable" if reason else "regressed" if any(task["regressed"] for task in tasks) else "within_budget"
+    return {"status": status, "max_regression_seconds": limit, "reason": reason, "tasks": tasks}
+
+
+def budget_exit_code(*budgets: dict[str, Any]) -> int:
+    """Return the most restrictive result when several budgets are requested."""
+    return max(({"within_budget": 0, "regressed": 1, "unavailable": 2}[b["status"]] for b in budgets), default=0)
+
+
 def run_timing(identifier: str, root: str | Path = ".", *, baseline: str | None = None,
-               max_regression_seconds: float | None = None) -> dict[str, Any]:
-    if max_regression_seconds is not None and baseline is None:
+               max_regression_seconds: float | None = None,
+               max_task_regression_seconds: float | None = None) -> dict[str, Any]:
+    if (max_regression_seconds is not None or max_task_regression_seconds is not None) and baseline is None:
         raise WorkflowError("El límite de regresión requiere una ejecución de referencia")
     result = analyze_timing(show_run(identifier, root))
     if baseline is not None:
@@ -181,4 +210,6 @@ def run_timing(identifier: str, root: str | Path = ".", *, baseline: str | None 
         result["comparison"] = compare_timing(before, result)
         if max_regression_seconds is not None:
             result["budget"] = wall_time_budget(before, result, max_regression_seconds)
+        if max_task_regression_seconds is not None:
+            result["task_budget"] = task_time_budget(before, result, max_task_regression_seconds)
     return result

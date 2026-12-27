@@ -7,14 +7,15 @@ from typing import Any
 
 from .model import WorkflowError
 from .storage import show_run
-from .timing import analyze_timing, compare_timing, wall_time_budget
+from .timing import analyze_timing, compare_timing, task_time_budget, wall_time_budget
 
 _MISSING = object()
 
 
 def compare_bundle_timing(source: str | Path, baseline: str | Path, *,
                           sha256: str | None = None, baseline_sha256: str | None = None,
-                          max_regression_seconds: float | None = None) -> dict[str, Any]:
+                          max_regression_seconds: float | None = None,
+                          max_task_regression_seconds: float | None = None) -> dict[str, Any]:
     """Compare verified portable timings and optionally enforce a wall-time budget."""
     from .bundle import bundle_timing
 
@@ -29,6 +30,11 @@ def compare_bundle_timing(source: str | Path, baseline: str | Path, *,
     after["timing_comparability"] = {"comparable": budget["reason"] is None, "reason": budget["reason"]}
     if max_regression_seconds is not None:
         after["budget"] = budget
+    if max_task_regression_seconds is not None:
+        task_budget = task_time_budget(before["timing"], after["timing"], max_task_regression_seconds)
+        if before["workflow_file"] != after["workflow_file"]:
+            task_budget.update(status="unavailable", reason="different_workflows", tasks=[])
+        after["task_budget"] = task_budget
     return after
 
 
