@@ -10,5 +10,7 @@ prune examples/monorepo/build
 prune examples/basic/.runledger
 prune examples/inventory/.runledger
 prune examples/monorepo/.runledger
+prune examples/timing-budget/build
+prune examples/timing-budget/.runledger
 global-exclude *.py[cod]
 global-exclude .DS_Store

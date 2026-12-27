@@ -105,7 +105,7 @@ Compare two runs and set a maximum duration increase per task. The dashboard hig
 
 ![Runledger comparing two fresh runs and highlighting a task over the selected timing budget](docs/screenshots/task-budget.jpg)
 
-*The demo uses a zero-second allowance to make small timing differences visible. Choose a practical allowance for your own workload.*
+*In the [timing example](examples/timing-budget/README.md), a simulated slowdown adds about 745 ms to `summarize`. The 0.3-second budget catches it while the sales report stays unchanged.*
 
 ~~~sh
 runledger timing AFTER_ID --baseline BEFORE_ID --root PROJECT_DIR --max-task-regression 0.5 --json

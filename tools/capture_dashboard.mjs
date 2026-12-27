@@ -1,9 +1,10 @@
 // Capture the real demo dashboard with Chrome and Node.js 22 or newer.
-import {spawn} from "node:child_process";
-import {mkdtemp, mkdir, readFile, rm, writeFile} from "node:fs/promises";
+import {execFile, spawn} from "node:child_process";
+import {copyFile, mkdtemp, mkdir, readFile, rm, writeFile} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {dirname, join, resolve} from "node:path";
 import {fileURLToPath} from "node:url";
+import {promisify} from "node:util";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const output = resolve(process.argv[2] || join(root, "docs/screenshots"));
@@ -14,6 +15,7 @@ const chrome = process.env.CHROME_BIN || (process.platform === "darwin"
     : "google-chrome");
 const python = process.env.RUNLEDGER_PYTHON || (process.platform === "win32" ? "python" : "python3");
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+const execute = promisify(execFile);
 
 async function until(check, description, child) {
   for (let attempt = 0; attempt < 150; attempt++) {
@@ -64,7 +66,8 @@ async function connect(url) {
 }
 
 const profile = await mkdtemp(join(tmpdir(), "runledger-capture-"));
-let server, browser, client;
+const performanceProject = await mkdtemp(join(tmpdir(), "runledger-performance-"));
+let server, performanceServer, browser, client;
 try {
   server = launch(python, ["-u", "-m", "runledger", "dashboard", "--no-browser"]);
   let stdout = "";
@@ -97,29 +100,6 @@ try {
   const freshDuration = await evaluate("document.querySelector('#metric-time').textContent");
   const capture = async () => (await client.send("Page.captureScreenshot", {format: "jpeg", quality: 90})).data;
   const overview = await capture();
-  await evaluate(`(() => {
-    const fresh = runs.filter(r => r.status === "succeeded" && r.tasks.every(t => t.status === "succeeded"));
-    if (fresh.length < 2) throw new Error("Two fresh runs are required");
-    const [first, second] = fresh;
-    const delta = Math.max(...second.tasks.map(t => t.elapsed_seconds - first.tasks.find(p => p.name === t.name).elapsed_seconds));
-    const [before, after] = delta > 0 ? [first, second] : [second, first];
-    document.querySelector('#compare-before').value = before.id;
-    document.querySelector('#compare-after').value = after.id;
-    document.querySelector('#compare-after').dispatchEvent(new Event('change'));
-    document.querySelector('#compare-form').requestSubmit();
-  })()`);
-  await until(() => evaluate("document.querySelector('#task-budget-form')?.hidden === false"), "fresh run comparison");
-  await evaluate(`document.querySelector('#task-budget-limit').value = '0'; document.querySelector('#task-budget-form').requestSubmit()`);
-  await until(() => evaluate("document.querySelector('#task-budget-result .compare-summary') !== null"), "task timing budget");
-  await sleep(400);
-  const budgetBounds = await evaluate(`(() => {
-    const r = document.querySelector('.comparison-panel').getBoundingClientRect();
-    return {x: 0, y: Math.max(0, r.top + scrollY - 16), width: 1422, height: Math.ceil(r.height + 32), scale: 1};
-  })()`);
-  const taskBudget = (await client.send("Page.captureScreenshot", {
-    format: "jpeg", quality: 90, captureBeyondViewport: true, clip: budgetBounds,
-  })).data;
-  await evaluate("resetComparison(); window.scrollTo(0, 0)");
   await evaluate("document.querySelector('#doctor-button').click()");
   await until(() => evaluate("document.querySelector('#doctor-result')?.textContent.includes('Workflow ready')"), "workflow readiness");
   const doctorBounds = await evaluate(`(() => {
@@ -194,6 +174,37 @@ try {
   const report = (await client.send("Page.captureScreenshot", {
     format: "jpeg", quality: 90, captureBeyondViewport: true, clip: {x: 0, y: 0, width: 1422, height: 900, scale: 1},
   })).data;
+  for (const file of ["workflow.json", "process.py", "sales.csv", "workload.json"]) {
+    await copyFile(join(root, "examples/timing-budget", file), join(performanceProject, file));
+  }
+  const workflow = join(performanceProject, "workflow.json");
+  const runPerformance = async () => JSON.parse((await execute(python, ["-m", "runledger", "run", workflow, "--no-cache", "--json"], {cwd: root})).stdout).id;
+  const before = await runPerformance();
+  await writeFile(join(performanceProject, "workload.json"), '{"aggregate_delay_seconds": 0.8}\n');
+  const after = await runPerformance();
+  performanceServer = launch(python, ["-u", "-m", "runledger", "dashboard", "--root", performanceProject, "--workflow", workflow, "--no-browser"]);
+  let performanceOutput = "";
+  performanceServer.stdout.on("data", chunk => {performanceOutput += chunk;});
+  const performanceUrl = await until(() => performanceOutput.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0], "performance dashboard", performanceServer);
+  await client.send("Page.navigate", {url: performanceUrl});
+  await until(() => evaluate("document.querySelectorAll('#compare-before option').length === 2"), "performance history");
+  await evaluate(`(() => {
+    document.querySelector('#compare-before').value = ${JSON.stringify(before)};
+    document.querySelector('#compare-after').value = ${JSON.stringify(after)};
+    document.querySelector('#compare-after').dispatchEvent(new Event('change'));
+    document.querySelector('#compare-form').requestSubmit();
+  })()`);
+  await until(() => evaluate("document.querySelector('#task-budget-form')?.hidden === false"), "performance comparison");
+  await evaluate("document.querySelector('#task-budget-limit').value = '0.3'; document.querySelector('#task-budget-form').requestSubmit()");
+  await until(() => evaluate("document.querySelector('#task-budget-result .task-budget-regressed')?.textContent.includes('summarize')"), "task regression");
+  await sleep(400);
+  const budgetBounds = await evaluate(`(() => {
+    const r = document.querySelector('.comparison-panel').getBoundingClientRect();
+    return {x: 0, y: Math.max(0, r.top + scrollY - 16), width: 1422, height: Math.ceil(r.height + 32), scale: 1};
+  })()`);
+  const taskBudget = (await client.send("Page.captureScreenshot", {
+    format: "jpeg", quality: 90, captureBeyondViewport: true, clip: budgetBounds,
+  })).data;
   await mkdir(output, {recursive: true});
   await writeFile(join(output, "overview.jpg"), Buffer.from(overview, "base64"));
   await writeFile(join(output, "task-budget.jpg"), Buffer.from(taskBudget, "base64"));
@@ -211,6 +222,8 @@ try {
   client?.close();
   browser?.kill();
   server?.kill("SIGINT");
+  performanceServer?.kill("SIGINT");
   await sleep(500);
   await rm(profile, {recursive: true, force: true, maxRetries: 5, retryDelay: 200});
+  await rm(performanceProject, {recursive: true, force: true, maxRetries: 5, retryDelay: 200});
 }
