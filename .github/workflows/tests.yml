@@ -152,6 +152,24 @@ jobs:
         run: |
           test "$SELECTED" = "$EXPECTED"
           test "$STATUS" = within_budget
+      - uses: ./.github/actions/runledger
+        id: historicaltiming
+        with:
+          workflow: examples/basic/workflow.json
+          targets: report
+          no-cache: 'true'
+          run-timeout: '60'
+          timing-baseline-history: '3'
+          timing-min-samples: '3'
+          max-task-regression: '30'
+      - name: Check historical timing budget
+        env:
+          SAMPLES: ${{ steps.historicaltiming.outputs.timing-baseline-samples }}
+          STATUS: ${{ steps.historicaltiming.outputs.task-timing-status }}
+          PINNED_RUN: ${{ steps.pinnedtiming.outputs.run-id }}
+        run: |
+          test "$STATUS" = within_budget
+          python -c 'import os; ids = os.environ["SAMPLES"].split(","); assert len(ids) == 3 and os.environ["PINNED_RUN"] in ids'
   test:
     runs-on: ${{ matrix.os == 'macos' && (inputs.macos_runner || 'macos-15-intel') || matrix.os }}
     strategy:

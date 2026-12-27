@@ -173,6 +173,8 @@ runledger timing AFTER_ID --baseline-history 10 --min-samples 5 --root PROJECT_D
 
 Runledger selects earlier comparable runs from the most recent matching workflow definition, up to N samples. It calculates the median independently for wall time, critical-path duration and each task. The JSON lists the selected IDs in `baseline_selection.run_ids`. The default minimum is three samples or N when N is smaller. If fewer than M samples are available, the command exits with 2 and reports `insufficient_comparable_history`. Choose one of `--baseline`, `--baseline-pinned` and `--baseline-history`.
 
+The rolling history includes successful workflow executions even if a later budget check failed. A persistent slowdown can therefore become part of the median over time. Use a pinned baseline when you need a fixed release reference.
+
 ~~~sh
 runledger timing AFTER_ID --baseline BEFORE_ID --root PROJECT_DIR --max-task-regression 0.5 --json
 ~~~
@@ -239,6 +241,8 @@ For a per-task limit, use `max-task-regression: '0.5'` with the same baseline. I
 For separate jobs, export a baseline with `bundle-path`, transfer the ZIP as an artifact, and pass its downloaded path as `timing-baseline-bundle` instead of `timing-baseline`. Supply `timing-baseline-sha256` from a trusted source to verify the archive. The bundle contains task dependencies and execution options for comparison. Older bundles without that context cannot serve as timing baselines. Use comparable runner hardware and operating systems for meaningful results.
 
 For a persistent workspace, set `timing-baseline-pinned: 'true'` with a regression limit. The action selects the latest earlier comparable pin in the workflow directory and exposes `timing-baseline-id`. Add pins with `runledger pin ID --root PROJECT_DIR` before the action runs. The local ID, bundle and pinned options are mutually exclusive. If no comparable pin exists, the step exits with 2. Hosted runners usually start with a clean workspace, so use a transferred bundle when history is unavailable.
+
+For a median baseline in a persistent workspace, set `timing-baseline-history: '10'` and `timing-min-samples: '5'` with a regression limit. The action exposes the selected run IDs as `timing-baseline-samples` and lists them in the step summary. The history option is mutually exclusive with the other baseline options. Insufficient comparable samples fail the step with 2.
 
 Set `show-logs: 'true'` to print the tails of failed tasks' saved output in the job log. Each stream is limited to 16 KiB and the combined output to 64 KiB. Logs may contain secrets. Enable this option only when the job log is an appropriate place for that output.
 

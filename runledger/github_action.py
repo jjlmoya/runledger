@@ -115,18 +115,31 @@ def main() -> int:
         base = os.environ.get("RUNLEDGER_ACTION_BASE", "")
         timing_baseline = os.environ.get("RUNLEDGER_ACTION_TIMING_BASELINE", "")
         timing_pinned = _boolean("TIMING_BASELINE_PINNED")
+        history_text = os.environ.get("RUNLEDGER_ACTION_TIMING_BASELINE_HISTORY", "")
+        minimum_text = os.environ.get("RUNLEDGER_ACTION_TIMING_MIN_SAMPLES", "")
+        def positive_count(value: str, name: str) -> int | None:
+            if not value:
+                return None
+            if not re.fullmatch(r"[0-9]{1,9}", value) or int(value) < 1:
+                raise ValueError(f"{name} must be a positive integer")
+            return int(value)
+        history_count = positive_count(history_text, "timing-baseline-history")
+        minimum = positive_count(minimum_text, "timing-min-samples")
+        if minimum is not None and (history_count is None or minimum > history_count):
+            raise ValueError("timing-min-samples requires a history limit at least as large")
         timing_bundle = os.environ.get("RUNLEDGER_ACTION_TIMING_BASELINE_BUNDLE", "")
         timing_digest = os.environ.get("RUNLEDGER_ACTION_TIMING_BASELINE_SHA256", "")
         limit_text = os.environ.get("RUNLEDGER_ACTION_MAX_REGRESSION", "")
         task_limit_text = os.environ.get("RUNLEDGER_ACTION_MAX_TASK_REGRESSION", "")
         baseline_timing = limit = task_limit = None
-        if sum((bool(timing_baseline), bool(timing_bundle), timing_pinned)) > 1:
-            raise ValueError("choose one timing baseline: local, bundle or pinned")
+        if sum((bool(timing_baseline), bool(timing_bundle), timing_pinned, history_count is not None)) > 1:
+            raise ValueError("choose one timing baseline: local, bundle, pinned or history")
         if timing_digest and not timing_bundle:
             raise ValueError("timing-baseline-sha256 requires timing-baseline-bundle")
-        if bool(timing_baseline or timing_bundle or timing_pinned) != bool(limit_text or task_limit_text):
+        automatic_baseline = timing_pinned or history_count is not None
+        if bool(timing_baseline or timing_bundle or automatic_baseline) != bool(limit_text or task_limit_text):
             raise ValueError("a timing baseline and at least one regression limit must be provided together")
-        if timing_baseline or timing_bundle or timing_pinned:
+        if timing_baseline or timing_bundle or automatic_baseline:
             if base:
                 raise ValueError("timing-baseline cannot be combined with base")
             def parse_limit(value: str, name: str) -> float | None:
@@ -142,7 +155,7 @@ def main() -> int:
 
             limit = parse_limit(limit_text, "max-regression")
             task_limit = parse_limit(task_limit_text, "max-task-regression")
-            if not timing_pinned:
+            if not automatic_baseline:
                 if timing_bundle:
                     portable = bundle_timing(timing_bundle, expected_sha256=timing_digest or None)
                     baseline_file, baseline_timing = portable["workflow_file"], portable["timing"]
@@ -223,19 +236,26 @@ def main() -> int:
         print(f"Runledger run {run_id}: {status}")
         budget = task_budget = None
         selection = None
-        if timing_pinned:
-            timing = run_timing(run_id, path.parent, baseline_pinned=True, max_regression_seconds=limit,
+        if automatic_baseline:
+            timing = run_timing(run_id, path.parent, baseline_pinned=timing_pinned,
+                                baseline_history=history_count, min_samples=minimum, max_regression_seconds=limit,
                                 max_task_regression_seconds=task_limit)
             selection = timing["baseline_selection"]
             budget, task_budget = timing.get("budget"), timing.get("task_budget")
-            print(f"Runledger pinned baseline: {selection['id'] or 'unavailable'}")
-            if output and selection["id"]:
-                with open(output, "a", encoding="utf-8") as stream:
-                    stream.write(f"timing-baseline-id={selection['id']}\n")
-        if timing_pinned or baseline_timing is not None:
+            if history_count is not None:
+                print(f"Runledger historical baseline: {len(selection['run_ids'])} samples ({selection['status']})")
+                if output:
+                    with open(output, "a", encoding="utf-8") as stream:
+                        stream.write(f"timing-baseline-samples={','.join(selection['run_ids'])}\n")
+            else:
+                print(f"Runledger pinned baseline: {selection['id'] or 'unavailable'}")
+                if output and selection["id"]:
+                    with open(output, "a", encoding="utf-8") as stream:
+                        stream.write(f"timing-baseline-id={selection['id']}\n")
+        if automatic_baseline or baseline_timing is not None:
             current_timing = analyze_timing(result)
             if limit is not None:
-                if not timing_pinned:
+                if not automatic_baseline:
                     budget = wall_time_budget(baseline_timing, current_timing, limit)
                 print(f"Runledger timing budget: {budget['status']}")
                 if output:
@@ -244,7 +264,7 @@ def main() -> int:
                         if budget["delta_seconds"] is not None:
                             stream.write(f"wall-delta-seconds={budget['delta_seconds']}\n")
             if task_limit is not None:
-                if not timing_pinned:
+                if not automatic_baseline:
                     task_budget = task_time_budget(baseline_timing, current_timing, task_limit)
                 print(f"Runledger task timing budget: {task_budget['status']}")
                 if output:
@@ -266,7 +286,12 @@ def main() -> int:
             with open(summary_path, "a", encoding="utf-8") as stream:
                 stream.write(render_report(run_id, path.parent, language="en"))
                 stream.write(review)
-                if selection:
+                if selection and selection.get("mode") == "history":
+                    stream.write(f"\nHistorical timing baseline: `{selection['status']}`  \n"
+                                 f"Samples: {len(selection['run_ids'])}  \n")
+                    for identifier in selection["run_ids"]:
+                        stream.write(f"- `{identifier}`\n")
+                elif selection:
                     stream.write(f"\nPinned timing baseline: `{selection['id'] or 'unavailable'}`  \n")
                 if budget:
                     stream.write(f"\n## Timing budget\n\nStatus: `{budget['status']}`  \n"

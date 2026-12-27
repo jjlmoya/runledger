@@ -44,6 +44,7 @@ class GitHubActionTests(unittest.TestCase):
             "RUNLEDGER_ACTION_REVIEW_WORKFLOW": "false",
             "RUNLEDGER_ACTION_TIMING_BASELINE": "", "RUNLEDGER_ACTION_MAX_REGRESSION": "",
             "RUNLEDGER_ACTION_TIMING_BASELINE_PINNED": "false",
+            "RUNLEDGER_ACTION_TIMING_BASELINE_HISTORY": "", "RUNLEDGER_ACTION_TIMING_MIN_SAMPLES": "",
             "RUNLEDGER_ACTION_MAX_TASK_REGRESSION": "",
             "RUNLEDGER_ACTION_TIMING_BASELINE_BUNDLE": "", "RUNLEDGER_ACTION_TIMING_BASELINE_SHA256": "",
             "GITHUB_STEP_SUMMARY": str(self.summary), "PYTHONIOENCODING": "utf-8",
@@ -295,6 +296,34 @@ class GitHubActionTests(unittest.TestCase):
             self.assertEqual(result.returncode, 2, result.stderr)
             self.assertFalse((self.root / ".runledger").exists())
         self.assertEqual(self.action(RUNLEDGER_ACTION_TIMING_BASELINE_PINNED="yes").returncode, 2)
+
+    def test_historical_timing_reports_samples_and_insufficient_history(self):
+        options = {"RUNLEDGER_ACTION_TIMING_BASELINE_HISTORY": "3", "RUNLEDGER_ACTION_TIMING_MIN_SAMPLES": "2",
+                   "RUNLEDGER_ACTION_MAX_TASK_REGRESSION": "30", "RUNLEDGER_ACTION_NO_CACHE": "true"}
+        first = self.action(**options)
+        self.assertEqual(first.returncode, 2, first.stderr)
+        self.assertIn("insufficient_comparable_history", self.summary.read_text())
+        second = self.action(RUNLEDGER_ACTION_NO_CACHE="true")
+        self.assertEqual(second.returncode, 0, second.stderr)
+        self.output.unlink()
+        third = self.action(**options)
+        self.assertEqual(third.returncode, 0, third.stderr)
+        outputs = dict(line.split("=", 1) for line in self.output.read_text().splitlines())
+        self.assertEqual(outputs["task-timing-status"], "within_budget")
+        self.assertEqual(len(outputs["timing-baseline-samples"].split(",")), 2)
+        self.assertNotIn(outputs["run-id"], outputs["timing-baseline-samples"])
+        self.assertIn("Historical timing baseline: `selected`", self.summary.read_text())
+
+    def test_invalid_historical_timing_options_do_not_start_workflow(self):
+        for options in ({"RUNLEDGER_ACTION_TIMING_BASELINE_HISTORY": "0"},
+                        {"RUNLEDGER_ACTION_TIMING_MIN_SAMPLES": "1"},
+                        {"RUNLEDGER_ACTION_TIMING_BASELINE_HISTORY": "2", "RUNLEDGER_ACTION_TIMING_MIN_SAMPLES": "3"},
+                        {"RUNLEDGER_ACTION_TIMING_BASELINE_HISTORY": "2", "RUNLEDGER_ACTION_TIMING_BASELINE_PINNED": "true"},
+                        {"RUNLEDGER_ACTION_TIMING_BASELINE_HISTORY": "2", "RUNLEDGER_ACTION_TIMING_BASELINE": "abcd"}):
+            with self.subTest(options=options):
+                result = self.action(**{**options, "RUNLEDGER_ACTION_MAX_REGRESSION": "1"})
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertFalse((self.root / ".runledger").exists())
 
     def test_portable_timing_baseline_works_in_a_different_workspace(self):
         first = self.action(RUNLEDGER_ACTION_NO_CACHE="true")

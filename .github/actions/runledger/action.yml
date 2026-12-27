@@ -52,6 +52,12 @@ inputs:
   timing-baseline-pinned:
     description: Use the latest earlier comparable pinned run from local history
     default: 'false'
+  timing-baseline-history:
+    description: Maximum number of earlier comparable runs for a median baseline
+    default: ''
+  timing-min-samples:
+    description: Minimum number of samples for a historical timing baseline
+    default: ''
   timing-baseline-bundle:
     description: Optional verified bundle ZIP containing a portable timing baseline
     default: ''
@@ -86,6 +92,9 @@ outputs:
   timing-baseline-id:
     description: Selected pinned timing baseline run ID when available
     value: ${{ steps.run.outputs.timing-baseline-id }}
+  timing-baseline-samples:
+    description: Comma-separated run IDs used for the historical timing baseline
+    value: ${{ steps.run.outputs.timing-baseline-samples }}
   wall-delta-seconds:
     description: Wall-time change against the baseline when available
     value: ${{ steps.run.outputs.wall-delta-seconds }}
@@ -123,6 +132,8 @@ runs:
         RUNLEDGER_ACTION_REVIEW_WORKFLOW: ${{ inputs.review-workflow }}
         RUNLEDGER_ACTION_TIMING_BASELINE: ${{ inputs.timing-baseline }}
         RUNLEDGER_ACTION_TIMING_BASELINE_PINNED: ${{ inputs.timing-baseline-pinned }}
+        RUNLEDGER_ACTION_TIMING_BASELINE_HISTORY: ${{ inputs.timing-baseline-history }}
+        RUNLEDGER_ACTION_TIMING_MIN_SAMPLES: ${{ inputs.timing-min-samples }}
         RUNLEDGER_ACTION_TIMING_BASELINE_BUNDLE: ${{ inputs.timing-baseline-bundle }}
         RUNLEDGER_ACTION_TIMING_BASELINE_SHA256: ${{ inputs.timing-baseline-sha256 }}
         RUNLEDGER_ACTION_MAX_REGRESSION: ${{ inputs.max-regression }}

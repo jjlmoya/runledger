@@ -170,6 +170,8 @@ runledger timing AFTER_ID --baseline-history 10 --min-samples 5 --root DIRECTORI
 
 Se seleccionan ejecuciones anteriores comparables de la definición de flujo coincidente más reciente, hasta N muestras. Se calcula la mediana por separado para el tiempo total, la ruta crítica y cada tarea. Los IDs aparecen en `baseline_selection.run_ids`. El mínimo predeterminado es tres o N si N es menor. Si faltan muestras, el código de salida es 2 y el motivo es `insufficient_comparable_history`. Elige una sola opción de referencia.
 
+El historial incluye ejecuciones del flujo correctas aunque una comprobación posterior del presupuesto haya fallado. Una demora persistente puede incorporarse a la mediana con el tiempo. Usa una referencia fijada para conservar una referencia de versión estable.
+
 Ambos presupuestos requieren el mismo nombre de archivo del flujo. La definición puede cambiar si coinciden el grafo de tareas y las condiciones de ejecución. Los registros sin nombre de archivo no sirven para aplicar un presupuesto.
 
 Para resumir el historial usa `python -m runledger stats --root DIRECTORIO --limit 50 --json`. Agrupa ejecuciones correctas con mediciones completas según el flujo, los estados de las tareas, los trabajadores y las opciones de caché. Cada grupo incluye mínimo, mediana, percentil 95 por rango más próximo y máximo del tiempo total, la ruta crítica y cada tarea. El límite cuenta los registros recientes examinados, incluidos los omitidos. Consulta el número de muestras al interpretar percentiles.
@@ -210,6 +212,8 @@ Para limitar el aumento de cada tarea, usa `max-task-regression: '0.5'` con la m
 Para trabajos separados, exporta la referencia con `bundle-path`, transfiere el ZIP como artefacto y pasa su ruta como `timing-baseline-bundle` en lugar de `timing-baseline`. Usa `timing-baseline-sha256` obtenido de un canal de confianza para verificar el archivo. El paquete contiene dependencias y opciones de ejecución para comparar. Los paquetes antiguos sin ese contexto no sirven como referencia temporal. Usa equipos y sistemas operativos comparables para interpretar los tiempos.
 
 En un espacio de trabajo persistente, usa `timing-baseline-pinned: 'true'` junto con un límite de regresión. La acción elige la referencia fijada anterior más reciente que sea comparable y publica `timing-baseline-id`. Fija la referencia con `runledger pin ID --root DIRECTORIO` antes de la acción. Las opciones de ID local, paquete y referencia fijada son excluyentes. Si no hay una referencia comparable, el paso termina con código 2. Los ejecutores alojados suelen empezar con un espacio limpio. Usa un paquete transferido cuando no haya historial.
+
+Para usar una mediana en un espacio persistente, configura `timing-baseline-history: '10'` y `timing-min-samples: '5'` junto con un límite de regresión. La acción publica los IDs seleccionados en `timing-baseline-samples` y en el resumen del paso. Esta opción es excluyente con las demás referencias. Si faltan muestras comparables, el paso termina con código 2.
 
 La acción compuesta incluida instala Runledger, ejecuta el flujo y añade un informe en inglés al resumen del trabajo. Consulta el [ejemplo de configuración](usage.en.md#github-actions) y fija un SHA completo para reproducir la versión utilizada.
 
