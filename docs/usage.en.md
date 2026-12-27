@@ -200,6 +200,8 @@ Export the same statistics with `python -m runledger stats --root PROJECT_DIR --
 
 Runs made with `--resume` are grouped separately, even when no tasks were ultimately reused. Older records without execution options are skipped.
 
+Different whole-run time limits also produce separate groups. The Markdown report and dashboard show the configured limit when present.
+
 The dashboard also offers **Historical timings**. Select **Load timings** to view grouped wall-time and critical-path percentiles, then expand **Tasks** for per-task measurements. Refresh the panel after new runs to update the snapshot.
 
 ## GitHub Actions

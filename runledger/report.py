@@ -44,6 +44,7 @@ _ENGLISH = {
     "Restauración": "Restore", "Continuar tras fallos": "Keep going", "Sí": "Yes", "No": "No",
     "Reanudación": "Resume",
     "Tareas forzadas": "Forced tasks",
+    "Límite global": "Run time limit",
     "Duraciones en segundos": "Durations in seconds",
     "Comparación de definiciones de Runledger": "Runledger workflow definition comparison",
     "Plan anterior": "Previous plan", "Plan posterior": "Later plan",
@@ -234,6 +235,8 @@ def render_stats(result: dict[str, Any], *, language: str = "es") -> str:
                       f"- {t('Continuar tras fallos')}: {boolean(options['keep_going'])}",
                       *([f"- {t('Tareas forzadas')}: " + ", ".join(_cell(n) for n in options["force"])]
                         if options.get("force") else []),
+                      *([f"- {t('Límite global')}: {_cell(options['run_timeout'])} s"]
+                        if "run_timeout" in options else []),
                       f"- {t('Ejecuciones')}: " + ", ".join(_cell(run_id) for run_id in group["run_ids"]),
                       "", t("Duraciones en segundos"), "",
                       f"| {t('Tarea')} | {t('Estado')} | {t('Mínimo')} | {t('Mediana')} | p95 | {t('Máximo')} |",

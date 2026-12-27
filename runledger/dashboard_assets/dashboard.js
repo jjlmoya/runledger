@@ -62,6 +62,12 @@ const fieldLabels = {
 
 const translations = {
   "Solo fijadas": "Pinned only",
+  "Límite global": "Run time limit",
+  "Tareas forzadas": "Forced tasks",
+  "Restauración": "Restore",
+  "Continuar tras fallos": "Keep going",
+  "Sí": "Yes",
+  "No": "No",
   "Fijada": "Pinned",
   "No se pudo leer el índice de ejecuciones fijadas.": "Could not read the pinned runs index.",
   "Sin ejecuciones fijadas. Usa runledger pin para fijar una.": "No pinned runs. Use runledger pin to pin one.",
@@ -354,6 +360,13 @@ function renderStats(result) {
     const reused = Object.values(group.task_statuses).filter((status) => ["cached", "restored", "resumed"].includes(status)).length;
     const resume = group.options.resume ? ` · ${tr("Con reanudación")}` : "";
     card.append(element("p", "log-note", `${group.count} ${tr(group.count === 1 ? "muestra" : "muestras")} · ${tr("Trabajadores")} ${group.jobs} · ${reused} ${tr("reutilizadas")}${resume}`));
+    const options = group.options;
+    const yesNo = (value) => tr(value ? "Sí" : "No");
+    const conditions = [`${tr("Caché")} ${yesNo(options.use_cache)}`, `${tr("Restauración")} ${yesNo(options.restore)}`,
+      `${tr("Continuar tras fallos")} ${yesNo(options.keep_going)}`];
+    if (options.run_timeout != null) conditions.push(`${tr("Límite global")} ${duration(options.run_timeout)}`);
+    if (options.force?.length) conditions.push(`${tr("Tareas forzadas")} ${options.force.join(", ")}`);
+    card.append(element("p", "log-note", conditions.join(" · ")));
     const metrics = element("div", "timing-deltas");
     for (const [label, values] of [["Tiempo total", group.wall_seconds], ["Ruta crítica", group.critical_path_seconds]]) {
       metrics.append(element("span", "", `${tr(label)} · ${tr("Mediana")} ${duration(values.median)} · p95 ${duration(values.p95)}`));

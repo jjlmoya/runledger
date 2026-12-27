@@ -880,8 +880,10 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"Ejecuciones examinadas: {result['examined']}")
                 for group in result["groups"]:
                     wall = group["wall_seconds"]
+                    timeout = group["options"].get("run_timeout")
+                    deadline = f" · límite {timeout:g} s" if timeout is not None else ""
                     print(f"{group['workflow']['file']} · {group['workflow']['sha256'][:8]} · "
-                          f"{group['count']} muestras · mediana {wall['median']:g} s · p95 {wall['p95']:g} s")
+                          f"{group['count']} muestras · mediana {wall['median']:g} s · p95 {wall['p95']:g} s{deadline}")
                     for name, durations in group["tasks"].items():
                         print(f"  {name} ({group['task_statuses'][name]}): "
                               f"mediana {durations['median']:g} s · p95 {durations['p95']:g} s")

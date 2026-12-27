@@ -23,6 +23,19 @@ def record(seconds, *, status="succeeded", task_status="succeeded", jobs=1):
 
 
 class StatsTests(unittest.TestCase):
+    def test_run_deadlines_are_separate_and_reported(self):
+        regular, limited, longer, same = (record(n) for n in range(1, 5))
+        limited["options"]["run_timeout"] = 30
+        longer["options"]["run_timeout"] = 60
+        same["options"]["run_timeout"] = 30.0
+        result = summarize_runs([regular, limited, longer, same])
+        self.assertEqual([group["count"] for group in result["groups"]], [1, 2, 1])
+        self.assertNotIn("run_timeout", result["groups"][0]["options"])
+        self.assertEqual(result["groups"][1]["options"]["run_timeout"], 30)
+        self.assertIn("Run time limit: 30 s", render_stats(result, language="en"))
+        limited["options"]["run_timeout"] = float("nan")
+        self.assertEqual(summarize_runs([limited])["skipped"], {"missing_conditions": 1})
+
     def test_forced_tasks_are_separate_execution_conditions(self):
         regular, forced = record(1), record(2)
         forced["options"]["force"] = ["build"]
