@@ -230,6 +230,8 @@ For a per-task limit, use `max-task-regression: '0.5'` with the same baseline. I
 
 For separate jobs, export a baseline with `bundle-path`, transfer the ZIP as an artifact, and pass its downloaded path as `timing-baseline-bundle` instead of `timing-baseline`. Supply `timing-baseline-sha256` from a trusted source to verify the archive. The bundle contains task dependencies and execution options for comparison. Older bundles without that context cannot serve as timing baselines. Use comparable runner hardware and operating systems for meaningful results.
 
+For a persistent workspace, set `timing-baseline-pinned: 'true'` with a regression limit. The action selects the latest earlier comparable pin in the workflow directory and exposes `timing-baseline-id`. Add pins with `runledger pin ID --root PROJECT_DIR` before the action runs. The local ID, bundle and pinned options are mutually exclusive. If no comparable pin exists, the step exits with 2. Hosted runners usually start with a clean workspace, so use a transferred bundle when history is unavailable.
+
 Set `show-logs: 'true'` to print the tails of failed tasks' saved output in the job log. Each stream is limited to 16 KiB and the combined output to 64 KiB. Logs may contain secrets. Enable this option only when the job log is an appropriate place for that output.
 
 Failed tasks also appear as GitHub error annotations by default. These include the task name and exit code when available, and omit commands, environment values and logs. Up to ten tasks are annotated per step. Set `annotations: 'false'` to disable them.

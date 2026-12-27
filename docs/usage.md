@@ -201,6 +201,8 @@ Para limitar el aumento de cada tarea, usa `max-task-regression: '0.5'` con la m
 
 Para trabajos separados, exporta la referencia con `bundle-path`, transfiere el ZIP como artefacto y pasa su ruta como `timing-baseline-bundle` en lugar de `timing-baseline`. Usa `timing-baseline-sha256` obtenido de un canal de confianza para verificar el archivo. El paquete contiene dependencias y opciones de ejecución para comparar. Los paquetes antiguos sin ese contexto no sirven como referencia temporal. Usa equipos y sistemas operativos comparables para interpretar los tiempos.
 
+En un espacio de trabajo persistente, usa `timing-baseline-pinned: 'true'` junto con un límite de regresión. La acción elige la referencia fijada anterior más reciente que sea comparable y publica `timing-baseline-id`. Fija la referencia con `runledger pin ID --root DIRECTORIO` antes de la acción. Las opciones de ID local, paquete y referencia fijada son excluyentes. Si no hay una referencia comparable, el paso termina con código 2. Los ejecutores alojados suelen empezar con un espacio limpio. Usa un paquete transferido cuando no haya historial.
+
 La acción compuesta incluida instala Runledger, ejecuta el flujo y añade un informe en inglés al resumen del trabajo. Consulta el [ejemplo de configuración](usage.en.md#github-actions) y fija un SHA completo para reproducir la versión utilizada.
 
 La acción acepta `workflow`, `targets`, `jobs`, `no-cache`, `restore`, `keep-going` y `summary`. Devuelve `run-id` y `status`. Un flujo fallido hace fallar el paso. El resumen incluye nombres y rutas, pero omite argumentos, valores de entorno y salida de consola. Los ejecutores alojados son temporales y requieren guardar el estado explícitamente para reutilizarlo entre trabajos.

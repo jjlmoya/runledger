@@ -131,6 +131,27 @@ jobs:
         run: |
           test "$TIMING_STATUS" = within_budget
           test "$TASK_TIMING_STATUS" = within_budget
+      - name: Pin timing baseline
+        env:
+          BASELINE: ${{ steps.timingbase.outputs.run-id }}
+        run: python -m runledger pin "$BASELINE" --root examples/basic --note 'CI baseline'
+      - uses: ./.github/actions/runledger
+        id: pinnedtiming
+        with:
+          workflow: examples/basic/workflow.json
+          targets: report
+          no-cache: 'true'
+          run-timeout: '60'
+          timing-baseline-pinned: 'true'
+          max-task-regression: '30'
+      - name: Check pinned timing budget
+        env:
+          EXPECTED: ${{ steps.timingbase.outputs.run-id }}
+          SELECTED: ${{ steps.pinnedtiming.outputs.timing-baseline-id }}
+          STATUS: ${{ steps.pinnedtiming.outputs.task-timing-status }}
+        run: |
+          test "$SELECTED" = "$EXPECTED"
+          test "$STATUS" = within_budget
   test:
     runs-on: ${{ matrix.os == 'macos' && (inputs.macos_runner || 'macos-15-intel') || matrix.os }}
     strategy:

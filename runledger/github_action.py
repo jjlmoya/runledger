@@ -17,7 +17,7 @@ from .logs import task_log_paths
 from .model import WorkflowError, load_workflow
 from .report import render_report, render_workflow_diff
 from .storage import show_run
-from .timing import analyze_timing, budget_exit_code, task_time_budget, wall_time_budget
+from .timing import analyze_timing, budget_exit_code, run_timing, task_time_budget, wall_time_budget
 from .workflow_diff import compare_workflows, workflow_from_git
 
 _STREAM_LIMIT = 16 * 1024
@@ -114,18 +114,19 @@ def main() -> int:
         review_workflow = _boolean("REVIEW_WORKFLOW")
         base = os.environ.get("RUNLEDGER_ACTION_BASE", "")
         timing_baseline = os.environ.get("RUNLEDGER_ACTION_TIMING_BASELINE", "")
+        timing_pinned = _boolean("TIMING_BASELINE_PINNED")
         timing_bundle = os.environ.get("RUNLEDGER_ACTION_TIMING_BASELINE_BUNDLE", "")
         timing_digest = os.environ.get("RUNLEDGER_ACTION_TIMING_BASELINE_SHA256", "")
         limit_text = os.environ.get("RUNLEDGER_ACTION_MAX_REGRESSION", "")
         task_limit_text = os.environ.get("RUNLEDGER_ACTION_MAX_TASK_REGRESSION", "")
         baseline_timing = limit = task_limit = None
-        if timing_baseline and timing_bundle:
-            raise ValueError("choose a local timing-baseline or a timing-baseline-bundle")
+        if sum((bool(timing_baseline), bool(timing_bundle), timing_pinned)) > 1:
+            raise ValueError("choose one timing baseline: local, bundle or pinned")
         if timing_digest and not timing_bundle:
             raise ValueError("timing-baseline-sha256 requires timing-baseline-bundle")
-        if bool(timing_baseline or timing_bundle) != bool(limit_text or task_limit_text):
+        if bool(timing_baseline or timing_bundle or timing_pinned) != bool(limit_text or task_limit_text):
             raise ValueError("a timing baseline and at least one regression limit must be provided together")
-        if timing_baseline or timing_bundle:
+        if timing_baseline or timing_bundle or timing_pinned:
             if base:
                 raise ValueError("timing-baseline cannot be combined with base")
             def parse_limit(value: str, name: str) -> float | None:
@@ -141,18 +142,19 @@ def main() -> int:
 
             limit = parse_limit(limit_text, "max-regression")
             task_limit = parse_limit(task_limit_text, "max-task-regression")
-            if timing_bundle:
-                portable = bundle_timing(timing_bundle, expected_sha256=timing_digest or None)
-                baseline_file, baseline_timing = portable["workflow_file"], portable["timing"]
-            else:
-                baseline_record = show_run(timing_baseline, path.parent)
-                baseline_workflow = baseline_record.get("workflow")
-                baseline_file = baseline_workflow.get("file") if isinstance(baseline_workflow, dict) else None
-                baseline_timing = analyze_timing(baseline_record)
-            if baseline_file != path.name:
-                raise ValueError("timing-baseline must belong to the same workflow file")
-            if not baseline_timing["complete"] or (limit is not None and baseline_timing["wall_seconds"] is None):
-                raise ValueError("timing-baseline must have complete measurements")
+            if not timing_pinned:
+                if timing_bundle:
+                    portable = bundle_timing(timing_bundle, expected_sha256=timing_digest or None)
+                    baseline_file, baseline_timing = portable["workflow_file"], portable["timing"]
+                else:
+                    baseline_record = show_run(timing_baseline, path.parent)
+                    baseline_workflow = baseline_record.get("workflow")
+                    baseline_file = baseline_workflow.get("file") if isinstance(baseline_workflow, dict) else None
+                    baseline_timing = analyze_timing(baseline_record)
+                if baseline_file != path.name:
+                    raise ValueError("timing-baseline must belong to the same workflow file")
+                if not baseline_timing["complete"] or (limit is not None and baseline_timing["wall_seconds"] is None):
+                    raise ValueError("timing-baseline must have complete measurements")
         if review_workflow and (not base or not summary):
             raise ValueError("review-workflow requires base and summary")
         review = ""
@@ -220,10 +222,21 @@ def main() -> int:
                     stream.write(f"interruption={result['interruption']}\n")
         print(f"Runledger run {run_id}: {status}")
         budget = task_budget = None
-        if baseline_timing is not None:
+        selection = None
+        if timing_pinned:
+            timing = run_timing(run_id, path.parent, baseline_pinned=True, max_regression_seconds=limit,
+                                max_task_regression_seconds=task_limit)
+            selection = timing["baseline_selection"]
+            budget, task_budget = timing.get("budget"), timing.get("task_budget")
+            print(f"Runledger pinned baseline: {selection['id'] or 'unavailable'}")
+            if output and selection["id"]:
+                with open(output, "a", encoding="utf-8") as stream:
+                    stream.write(f"timing-baseline-id={selection['id']}\n")
+        if timing_pinned or baseline_timing is not None:
             current_timing = analyze_timing(result)
             if limit is not None:
-                budget = wall_time_budget(baseline_timing, current_timing, limit)
+                if not timing_pinned:
+                    budget = wall_time_budget(baseline_timing, current_timing, limit)
                 print(f"Runledger timing budget: {budget['status']}")
                 if output:
                     with open(output, "a", encoding="utf-8") as stream:
@@ -231,7 +244,8 @@ def main() -> int:
                         if budget["delta_seconds"] is not None:
                             stream.write(f"wall-delta-seconds={budget['delta_seconds']}\n")
             if task_limit is not None:
-                task_budget = task_time_budget(baseline_timing, current_timing, task_limit)
+                if not timing_pinned:
+                    task_budget = task_time_budget(baseline_timing, current_timing, task_limit)
                 print(f"Runledger task timing budget: {task_budget['status']}")
                 if output:
                     with open(output, "a", encoding="utf-8") as stream:
@@ -252,6 +266,8 @@ def main() -> int:
             with open(summary_path, "a", encoding="utf-8") as stream:
                 stream.write(render_report(run_id, path.parent, language="en"))
                 stream.write(review)
+                if selection:
+                    stream.write(f"\nPinned timing baseline: `{selection['id'] or 'unavailable'}`  \n")
                 if budget:
                     stream.write(f"\n## Timing budget\n\nStatus: `{budget['status']}`  \n"
                                  f"Maximum regression: {limit:g} s  \n")

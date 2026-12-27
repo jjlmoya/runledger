@@ -12,6 +12,7 @@ from pathlib import Path
 
 from runledger.bundle import export_bundle
 from runledger.github_action import annotate_failures
+from runledger.pins import set_pin
 from runledger.storage import show_run
 
 
@@ -42,6 +43,7 @@ class GitHubActionTests(unittest.TestCase):
             "RUNLEDGER_ACTION_FORCE": "",
             "RUNLEDGER_ACTION_REVIEW_WORKFLOW": "false",
             "RUNLEDGER_ACTION_TIMING_BASELINE": "", "RUNLEDGER_ACTION_MAX_REGRESSION": "",
+            "RUNLEDGER_ACTION_TIMING_BASELINE_PINNED": "false",
             "RUNLEDGER_ACTION_MAX_TASK_REGRESSION": "",
             "RUNLEDGER_ACTION_TIMING_BASELINE_BUNDLE": "", "RUNLEDGER_ACTION_TIMING_BASELINE_SHA256": "",
             "GITHUB_STEP_SUMMARY": str(self.summary), "PYTHONIOENCODING": "utf-8",
@@ -261,6 +263,38 @@ class GitHubActionTests(unittest.TestCase):
                 self.assertEqual(self.action(**options).returncode, 2)
                 self.assertFalse((self.root / ".runledger").exists())
                 self.assertFalse(self.output.exists())
+
+    def test_pinned_timing_selects_baseline_and_reports_unavailable(self):
+        first = self.action(RUNLEDGER_ACTION_NO_CACHE="true")
+        self.assertEqual(first.returncode, 0, first.stderr)
+        baseline = dict(line.split("=", 1) for line in self.output.read_text().splitlines())["run-id"]
+        set_pin(baseline, self.root, note="Release baseline")
+        options = {"RUNLEDGER_ACTION_TIMING_BASELINE_PINNED": "true", "RUNLEDGER_ACTION_NO_CACHE": "true",
+                   "RUNLEDGER_ACTION_MAX_REGRESSION": "30", "RUNLEDGER_ACTION_MAX_TASK_REGRESSION": "30"}
+        self.output.unlink()
+        selected = self.action(**options)
+        self.assertEqual(selected.returncode, 0, selected.stderr)
+        self.assertIn(f"timing-baseline-id={baseline}", self.output.read_text())
+        self.assertIn("task-timing-status=within_budget", self.output.read_text())
+        self.assertIn(f"Pinned timing baseline: `{baseline}`", self.summary.read_text())
+        self.output.unlink()
+        unavailable = self.action(**{**options, "RUNLEDGER_ACTION_JOBS": "2"})
+        self.assertEqual(unavailable.returncode, 2, unavailable.stderr)
+        self.assertIn("timing-status=unavailable", self.output.read_text())
+        self.assertIn("no_comparable_pinned_run", self.summary.read_text())
+        self.assertNotIn("timing-baseline-id=", self.output.read_text())
+
+    def test_pinned_timing_conflicts_are_rejected_before_execution(self):
+        for extra in ({}, {"RUNLEDGER_ACTION_TIMING_BASELINE": "abcd"},
+                      {"RUNLEDGER_ACTION_TIMING_BASELINE_BUNDLE": "archive.zip"},
+                      {"RUNLEDGER_ACTION_BASE": "HEAD"}):
+            options = {"RUNLEDGER_ACTION_TIMING_BASELINE_PINNED": "true", **extra}
+            if extra:
+                options["RUNLEDGER_ACTION_MAX_REGRESSION"] = "1"
+            result = self.action(**options)
+            self.assertEqual(result.returncode, 2, result.stderr)
+            self.assertFalse((self.root / ".runledger").exists())
+        self.assertEqual(self.action(RUNLEDGER_ACTION_TIMING_BASELINE_PINNED="yes").returncode, 2)
 
     def test_portable_timing_baseline_works_in_a_different_workspace(self):
         first = self.action(RUNLEDGER_ACTION_NO_CACHE="true")
