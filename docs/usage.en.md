@@ -324,6 +324,8 @@ python -m runledger preview examples/basic/workflow.json report --no-cache --jso
 
 The preview reports `cached`, `execute`, `deferred` or `blocked`. A task is deferred if a dependency must run first. Missing inputs, executables or working directories block a task. For working directories, the reason is `working_directory_missing` or `working_directory_not_directory`, and the path is included. Its dependent tasks are also marked `blocked` with reason `dependency_blocked` and the names of the blocking dependencies. The preview reflects current state and may change before execution.
 
+For `unavailable_input`, JSON includes an `issues` list with each path and its `input_missing` or `input_not_file` code. The text view also lists these paths.
+
 Use `--no-cache` to preview a forced run. Cache-enabled tasks receive the reason `forced` and their dependents remain deferred. This option cannot be combined with `--restore` or `--resume`.
 
 To repeat a specific task, add `--force TASK` to `run` or `preview`. Repeat the option for multiple tasks. For example, `runledger run workflow.json report --force summarize` reruns `summarize` and reuses other results when their fingerprints still match. Forced tasks also bypass resume and restoration. Each must be in the selected plan, and `--force` cannot be combined with `--no-cache`.

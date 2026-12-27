@@ -41,6 +41,27 @@ class PreviewTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertEqual(json.loads(result.stdout)[-1]["status"], "blocked")
 
+    def test_preview_lists_all_unavailable_inputs(self):
+        (self.root / "directory").mkdir()
+        manifest = self.root / "inputs.json"
+        manifest.write_text(json.dumps({"tasks": {"check": {
+            "argv": [sys.executable, "-c", "raise RuntimeError('must not execute')"],
+            "inputs": ["absent", "directory", "also-absent"],
+        }}}), encoding="utf-8")
+        preview = preview_workflow(load_workflow(manifest))[0]
+        self.assertEqual(preview["reason"], "unavailable_input")
+        self.assertEqual(preview["issues"], [
+            {"path": "absent", "code": "input_missing"},
+            {"path": "directory", "code": "input_not_file"},
+            {"path": "also-absent", "code": "input_missing"},
+        ])
+        cli = subprocess.run([sys.executable, "-m", "runledger", "preview", str(manifest)],
+                             capture_output=True, text=True, check=False)
+        self.assertEqual(cli.returncode, 1)
+        self.assertIn("input_not_file · directory", cli.stdout)
+        self.assertIn("input_missing · also-absent", cli.stdout)
+        self.assertFalse((self.root / ".runledger").exists())
+
     def test_missing_executable_is_blocked_without_creating_state(self):
         manifest = self.root / "missing.json"
         manifest.write_text(json.dumps({"tasks": {

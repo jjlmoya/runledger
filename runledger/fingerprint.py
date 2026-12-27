@@ -27,12 +27,22 @@ def digest_json(value: Any) -> str:
     return hashlib.sha256(data.encode("utf-8")).hexdigest()
 
 
+class UnavailableInputs(WorkflowError):
+    """Declared input paths that cannot be read as regular files."""
+
+    def __init__(self, issues: list[dict[str, str]]):
+        super().__init__("Archivo ausente o no regular: " + ", ".join(item["path"] for item in issues))
+        self.issues = issues
+
+
 def hash_files(workflow: Workflow, names: tuple[str, ...]) -> dict[str, str]:
+    paths = [(name, workflow.path(name)) for name in names]
+    issues = [{"path": name, "code": "input_not_file" if path.exists() else "input_missing"}
+              for name, path in paths if not path.is_file()]
+    if issues:
+        raise UnavailableInputs(issues)
     result = {}
-    for name in names:
-        path = workflow.path(name)
-        if not path.is_file():
-            raise WorkflowError(f"Archivo ausente o no regular: {name}")
+    for name, path in paths:
         result[name] = digest_file(path)
     return result
 
