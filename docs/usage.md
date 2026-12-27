@@ -439,6 +439,8 @@ Si ambos paquetes contienen contexto de tiempos, `bundle diff` muestra también 
 
 Usa `runledger bundle timing ejecucion.zip --sha256 HUELLA --json` para consultar tiempos y condiciones de ejecución sin extraer el archivo. Requiere un paquete con contexto de tiempos. Los paquetes antiguos siguen siendo verificables y consultables.
 
+Los paquetes nuevos conservan los motivos de interrupción conocidos. El informe Markdown guardado y el HTML generado desde el paquete muestran el motivo. Los paquetes antiguos siguen siendo legibles y pueden carecer de ese dato.
+
 Para abrir una ejecución compartida en un visor como Perfetto, exporta su historial de eventos verificado con
 
 ```sh

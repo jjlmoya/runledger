@@ -515,6 +515,8 @@ runledger bundle report run.zip --html --language en --sha256 DIGEST > report.ht
 
 HTML uses the bundle's summary and event history when available. It excludes console logs and artifact contents even when the bundle includes them. The workflow fingerprint is omitted because it is not part of the portable summary.
 
+New bundles preserve known interruption reasons. Both the saved Markdown report and the HTML rendered from the bundle show the reason. Older bundles remain readable and may lack this detail.
+
 Verification works without the project and without extracting the ZIP. It checks hashes, structure and journal consistency. Packages allow up to 16 MiB per file and 64 MiB in total. The destination must be a new file. Hashes detect accidental changes and do not establish who created the package.
 
 ## Cancel a running workflow

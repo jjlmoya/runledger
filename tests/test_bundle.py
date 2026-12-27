@@ -19,6 +19,26 @@ from runledger.model import WorkflowError, load_workflow
 
 
 class BundleTests(unittest.TestCase):
+    def test_interruption_reason_survives_portable_reports_and_is_validated(self):
+        manifest = self.root / "slow.json"
+        manifest.write_text(json.dumps({"tasks": {"slow": {"argv": [sys.executable, "-c", "import time; time.sleep(10)"]}}}))
+        record = run_workflow(load_workflow(manifest), run_timeout=0.3)
+        archive = self.root / "interrupted.zip"
+        digest = export_bundle(record["id"], archive, self.root, language="en")["sha256"]
+        with zipfile.ZipFile(archive) as source:
+            summary = json.loads(source.read("summary.json"))
+        self.assertEqual(summary["schema_version"], 5)
+        self.assertEqual(summary["interruption"], "run_timeout")
+        (self.root / ".runledger").rename(self.root / "hidden-history")
+        self.assertIn("Run time limit reached", report_bundle(archive, expected_sha256=digest)["report"])
+        self.assertIn("Run time limit reached", report_bundle(archive, html=True, language="en")["report"])
+        for reason in ("unknown", {"private": "value"}):
+            summary["interruption"] = reason
+            invalid = self.root / "invalid.zip"
+            self.rewrite(archive, invalid, {"summary.json": json.dumps(summary).encode()}, update_manifest=True)
+            with self.assertRaises(WorkflowError):
+                verify_bundle(invalid)
+
     def test_run_timeout_is_preserved_in_portable_timing_conditions(self):
         manifest = self.root / "workflow.json"
         workflow = load_workflow(manifest)
