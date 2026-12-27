@@ -974,7 +974,8 @@ function renderTaskBudget(result) {
   for (const task of result.tasks) {
     const delta = task.delta_seconds;
     target.append(element("p", task.regressed ? "compare-summary task-budget-regressed" : "log-note",
-      task.name + " · " + (delta > 0 ? "+" : "") + delta + " s" + (task.regressed ? " · " + tr("Presupuesto superado") : "")));
+      task.name + " · " + (delta > 0 ? "+" : delta < 0 ? "−" : "") + duration(Math.abs(delta))
+      + (task.regressed ? " · " + tr("Presupuesto superado") : "")));
   }
 }
 

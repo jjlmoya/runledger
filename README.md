@@ -99,6 +99,18 @@ Load **Historical timings** in the dashboard to see median and p95 durations for
 
 *Demo measurements from two fresh runs and one cached run. Larger samples make percentiles more informative.*
 
+## Catch a slow task before it hides in the total
+
+Compare two runs and set a maximum duration increase per task. The dashboard highlights tasks over the limit, and the same check can fail a GitHub Actions step. Runledger checks the workflow filename, task dependencies and execution conditions before evaluating the budget.
+
+![Runledger comparing two fresh runs and highlighting a task over the selected timing budget](docs/screenshots/task-budget.jpg)
+
+*The demo uses a zero-second allowance to make small timing differences visible. Choose a practical allowance for your own workload.*
+
+~~~sh
+runledger timing AFTER_ID --baseline BEFORE_ID --root PROJECT_DIR --max-task-regression 0.5 --json
+~~~
+
 ## Try it in a minute
 
 You need Python 3.11 or newer. The core uses the standard library. Clone the repository, activate a virtual environment, and open the interactive demo.

@@ -97,6 +97,29 @@ try {
   const freshDuration = await evaluate("document.querySelector('#metric-time').textContent");
   const capture = async () => (await client.send("Page.captureScreenshot", {format: "jpeg", quality: 90})).data;
   const overview = await capture();
+  await evaluate(`(() => {
+    const fresh = runs.filter(r => r.status === "succeeded" && r.tasks.every(t => t.status === "succeeded"));
+    if (fresh.length < 2) throw new Error("Two fresh runs are required");
+    const [first, second] = fresh;
+    const delta = Math.max(...second.tasks.map(t => t.elapsed_seconds - first.tasks.find(p => p.name === t.name).elapsed_seconds));
+    const [before, after] = delta > 0 ? [first, second] : [second, first];
+    document.querySelector('#compare-before').value = before.id;
+    document.querySelector('#compare-after').value = after.id;
+    document.querySelector('#compare-after').dispatchEvent(new Event('change'));
+    document.querySelector('#compare-form').requestSubmit();
+  })()`);
+  await until(() => evaluate("document.querySelector('#task-budget-form')?.hidden === false"), "fresh run comparison");
+  await evaluate(`document.querySelector('#task-budget-limit').value = '0'; document.querySelector('#task-budget-form').requestSubmit()`);
+  await until(() => evaluate("document.querySelector('#task-budget-result .compare-summary') !== null"), "task timing budget");
+  await sleep(400);
+  const budgetBounds = await evaluate(`(() => {
+    const r = document.querySelector('.comparison-panel').getBoundingClientRect();
+    return {x: 0, y: Math.max(0, r.top + scrollY - 16), width: 1422, height: Math.ceil(r.height + 32), scale: 1};
+  })()`);
+  const taskBudget = (await client.send("Page.captureScreenshot", {
+    format: "jpeg", quality: 90, captureBeyondViewport: true, clip: budgetBounds,
+  })).data;
+  await evaluate("resetComparison(); window.scrollTo(0, 0)");
   await evaluate("document.querySelector('#doctor-button').click()");
   await until(() => evaluate("document.querySelector('#doctor-result')?.textContent.includes('Workflow ready')"), "workflow readiness");
   const doctorBounds = await evaluate(`(() => {
@@ -173,6 +196,7 @@ try {
   })).data;
   await mkdir(output, {recursive: true});
   await writeFile(join(output, "overview.jpg"), Buffer.from(overview, "base64"));
+  await writeFile(join(output, "task-budget.jpg"), Buffer.from(taskBudget, "base64"));
   await writeFile(join(output, "readiness.jpg"), Buffer.from(doctor, "base64"));
   await writeFile(join(output, "cache.jpg"), Buffer.from(cache, "base64"));
   await writeFile(join(output, "timeline.jpg"), Buffer.from(timeline, "base64"));

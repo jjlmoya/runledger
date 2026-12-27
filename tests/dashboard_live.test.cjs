@@ -45,8 +45,8 @@ test("task budget shows regressions and ignores stale responses", async () => {
     {name: "build", delta_seconds: 2, regressed: true}, {name: "other", delta_seconds: -1, regressed: false}]})});
   await f.evaluate("requestTaskBudget()");
   assert.match(target.children[0].textContent, /Budget exceeded/);
-  assert.match(target.children[1].textContent, /build · \+2 s · Budget exceeded/);
-  assert.match(target.children[2].textContent, /other · -1 s/);
+  assert.match(target.children[1].textContent, /build · \+2.00 s · Budget exceeded/);
+  assert.match(target.children[2].textContent, /other · −1.00 s/);
 });
 
 test("workflow readiness shows localized hints and ignores stale responses", async () => {
