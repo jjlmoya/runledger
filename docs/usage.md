@@ -621,10 +621,13 @@ Para exportar un resumen de una ejecución en Markdown
 python -m runledger report ID --root DIRECTORIO > informe.md
 python -m runledger report ID --root DIRECTORIO --language en > report-en.md
 python -m runledger report ID --root DIRECTORIO --html --language en > informe.html
+python -m runledger report ID --root DIRECTORIO --junit > junit.xml
 python -m runledger diff ANTES DESPUÉS --root DIRECTORIO --markdown --language en
 python -m runledger bundle export ID paquete.zip --root DIRECTORIO --language en
 python -m runledger bundle diff antes.zip después.zip --markdown --language en
 ```
+
+El XML JUnit representa cada tarea planificada como un caso de prueba. Los fallos, interrupciones y tareas omitidas se reflejan en el informe. Los resultados reutilizados cuentan como casos correctos. Incluye duraciones e ID de ejecución y excluye comandos, variables de entorno y registros de consola. Exporta cuando termine la ejecución. El comando de exportación termina correctamente si genera un informe válido, aunque el flujo haya fallado.
 
 El informe incluye estados, decisiones de caché, dependencias, rutas declaradas y huellas guardadas. Omite los argumentos de los comandos, las variables de entorno y las salidas de consola. Revisa las rutas antes de compartir el archivo. El informe refleja el registro histórico. Usa `verify ID` para contrastarlo con los archivos actuales.
 

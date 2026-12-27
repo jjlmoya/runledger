@@ -24,6 +24,7 @@ from .events import make_event, run_journal
 from .explain import explain_workflow
 from .graph import render_dot
 from .html_report import render_html_report
+from .junit import render_junit
 from .cli_help import help_text
 from .impact import analyze_impact, git_changed_paths, select_affected
 from .logs import attempt_log_ranges, follow_task_log, task_log_paths
@@ -263,7 +264,9 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("id", help=help_text("Identificador completo o prefijo único"))
     sub.add_argument("--root", default=".", help=help_text("Directorio del proyecto"))
     sub.add_argument("--language", choices=("es", "en"), default="es", help=help_text("Idioma del informe"))
-    sub.add_argument("--html", action="store_true", help=help_text("Exportar un informe HTML autónomo"))
+    formats = sub.add_mutually_exclusive_group()
+    formats.add_argument("--html", action="store_true", help=help_text("Exportar un informe HTML autónomo"))
+    formats.add_argument("--junit", action="store_true", help=help_text("Exportar resultados de tareas en XML JUnit"))
     sub = commands.add_parser("timing", help=help_text("Analizar duraciones y ruta crítica de una ejecución"))
     sub.add_argument("id", help=help_text("Identificador completo o prefijo único"))
     sub.add_argument("--root", default=".", help=help_text("Directorio del proyecto"))
@@ -815,8 +818,11 @@ def main(argv: list[str] | None = None) -> int:
                       f"{result['counts']['objects']} artefactos")
             return 0 if result["status"] == "ok" else 1
         if args.command == "report":
-            renderer = render_html_report if args.html else render_report
-            report = renderer(args.id, args.root, language=args.language)
+            if args.junit:
+                report = render_junit(args.id, args.root)
+            else:
+                renderer = render_html_report if args.html else render_report
+                report = renderer(args.id, args.root, language=args.language)
             if hasattr(sys.stdout, "buffer"):
                 sys.stdout.buffer.write(report.encode("utf-8"))
             else:

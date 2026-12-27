@@ -89,6 +89,8 @@ Use **Compare 1–16 workers** to see where additional workers stop saving time.
 
 Download an HTML report from the history panel to share task timings, output fingerprints and the recorded timeline. The file opens in a browser and works offline. Commands, environment values and console logs are excluded.
 
+For CI test dashboards, export task outcomes with `runledger report ID --root PROJECT_DIR --junit > junit.xml`.
+
 ![Standalone Runledger HTML report with a task timeline and fingerprint table](docs/screenshots/report.jpg)
 
 ## Track performance over time
