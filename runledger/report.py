@@ -180,6 +180,9 @@ def render_comparison(result: dict[str, Any], *, language: str = "es") -> str:
              (", ".join(_cell(field) for field in result["run_fields"]) or t("Ninguno"))]
     if result.get("task_filter"):
         lines.append(f"- {t('Tareas sin cambios ocultas')}: {_cell(result['task_filter']['omitted'])}")
+    for field, names in sorted(result.get("context_changes", {}).items()):
+        if names:
+            lines.append(f"- {_cell(field)} · " + ", ".join(_cell(name) for name in names))
     lines.extend(["", f"## {t('Tareas')}", "",
                   f"| {t('Tarea')} | {t('Cambio')} | {t('Anterior')} | {t('Posterior')} | {t('Campos modificados')} |",
                   "| --- | --- | --- | --- | --- |"])

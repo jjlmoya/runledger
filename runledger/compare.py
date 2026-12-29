@@ -177,6 +177,18 @@ def compare_bundles(before_path: str | Path, after_path: str | Path, *,
         else:
             reason = wall_time_budget(before_timing["timing"], after_timing["timing"], 0)["reason"]
     has_outcomes = before["schema_version"] >= 6 and after["schema_version"] >= 6
+    run_fields = [field for field in ("status", "jobs", "planned_tasks") if before[field] != after[field]]
+    context_changes = {}
+    # Timing context also records the workflow filename, dependency graph and
+    # execution options. Compare only when both bundles contain that context.
+    before_context, after_context = before.get("timing_context"), after.get("timing_context")
+    if isinstance(before_context, dict) and isinstance(after_context, dict):
+        for field, label in (("workflow_file", "workflow_file"), ("dependencies", "task_dependencies"),
+                             ("options", "options")):
+            if before_context.get(field, _MISSING) != after_context.get(field, _MISSING):
+                run_fields.append(label)
+                if field in ("dependencies", "options"):
+                    context_changes[label] = _changed_keys(before_context.get(field), after_context.get(field))
     left = _tasks(with_outcomes(before) if has_outcomes else before)
     right = _tasks(with_outcomes(after) if has_outcomes else after)
     tasks = []
@@ -209,7 +221,8 @@ def compare_bundles(before_path: str | Path, after_path: str | Path, *,
         tasks.append(item)
     return {
         "before": before["id"], "after": after["id"], "workflow": {"available": False},
-        "run_fields": [field for field in ("status", "jobs", "planned_tasks") if before[field] != after[field]],
+        "run_fields": run_fields,
+        **({"context_changes": context_changes} if context_changes else {}),
         "tasks": tasks, "timing": timing,
         "timing_comparability": {"comparable": reason is None, "reason": reason},
     }

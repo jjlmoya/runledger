@@ -6,6 +6,15 @@ const vm = require("node:vm");
 
 const source = readFileSync(join(__dirname, "../runledger/dashboard_assets/dashboard.js"), "utf8");
 
+test("portable comparison context fields have localized labels", () => {
+  const f = fixture();
+  f.evaluate('locale = "en"');
+  assert.equal(f.evaluate('tr(fieldLabels.workflow_file)'), "workflow file");
+  assert.equal(f.evaluate('tr(fieldLabels.task_dependencies)'), "task dependencies");
+  f.evaluate('locale = "es"');
+  assert.equal(f.evaluate('tr(fieldLabels.task_dependencies)'), "dependencias de tareas");
+});
+
 test("unrecorded planned tasks have a localized comparison badge", () => {
   const f = fixture();
   f.document.createElement = () => ({});

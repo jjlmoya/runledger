@@ -80,7 +80,7 @@ const fieldLabels = {
   retries: "reintentos", retry_delay: "pausa entre reintentos", retry_codes: "códigos de reintento",
   fingerprint_format: "formato de huella", targets: "tareas solicitadas", jobs: "paralelismo",
   total_timeout: "tiempo límite total", resources: "recursos",
-  options: "opciones", selection: "selección por cambios"
+  options: "opciones", selection: "selección por cambios", workflow_file: "archivo del flujo", task_dependencies: "dependencias de tareas"
 };
 
 const translations = {
@@ -279,6 +279,7 @@ const translations = {
   "tareas solicitadas": "requested tasks",
   "paralelismo": "parallelism",
   "opciones": "options",
+  "archivo del flujo": "workflow file", "dependencias de tareas": "task dependencies",
   "selección por cambios": "change selection",
   "Selecciona una ejecución del historial para ver el flujo.": "Select a run from history to see its workflow.",
   "Algunas dependencias no quedaron registradas en esta ejecución.": "Some dependencies were not recorded for this run.",

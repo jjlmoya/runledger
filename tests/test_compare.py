@@ -187,6 +187,28 @@ class CompareTests(unittest.TestCase):
         self.assertIsNone(result["timing"])
         self.assertNotIn("Cambios de duración", render_comparison(result))
 
+    def test_portable_comparison_includes_recorded_execution_context(self):
+        self.tasks["publish"] = {"argv": [sys.executable, "-c", "pass"]}
+        self.save()
+        first = self.run_flow()
+        self.tasks["publish"]["depends_on"] = ["build"]
+        self.save()
+        alternate = self.root / "alternate.json"
+        alternate.write_bytes(self.manifest.read_bytes())
+        second = run_workflow(load_workflow(alternate), use_cache=False, jobs=2)
+        before, after = self.root / "before.zip", self.root / "after.zip"
+        export_bundle(first["id"], before, self.root)
+        export_bundle(second["id"], after, self.root)
+        (self.root / ".runledger").rename(self.root / "hidden")
+        result = compare_bundles(before, after)
+        self.assertEqual(set(result["run_fields"]), {"jobs", "workflow_file", "task_dependencies", "options"})
+        self.assertEqual(result["context_changes"]["task_dependencies"], ["publish"])
+        self.assertEqual(result["context_changes"]["options"], ["use_cache"])
+        self.assertFalse(result["workflow"]["available"])
+        self.assertIn(r"task\_dependencies", render_comparison(result, language="en"))
+        self.assertNotIn("secret-one", json.dumps(result))
+        self.assertEqual(compare_bundles(before, before)["run_fields"], [])
+
     def test_compare_verified_bundles_without_local_history(self):
         first = self.run_flow()
         (self.root / "source").write_text("two")
