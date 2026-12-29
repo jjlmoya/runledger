@@ -59,9 +59,9 @@ class GitHubActionTests(unittest.TestCase):
         result = self.action()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("status=succeeded", self.output.read_text())
-        self.assertIn("# Runledger execution report", self.summary.read_text())
+        self.assertIn("# Runledger execution report", self.summary.read_text(encoding="utf-8"))
         for secret in ("private-console", "private-value"):
-            self.assertNotIn(secret, result.stdout + result.stderr + self.summary.read_text())
+            self.assertNotIn(secret, result.stdout + result.stderr + self.summary.read_text(encoding="utf-8"))
 
     def test_run_timeout_is_reported_and_invalid_limits_do_not_start(self):
         for value in ("0", "-1", "nan", "inf", "invalid"):
@@ -75,7 +75,7 @@ class GitHubActionTests(unittest.TestCase):
         self.assertEqual(result.returncode, 124, result.stderr)
         self.assertIn("status=interrupted", self.output.read_text())
         self.assertIn("interruption=run_timeout", self.output.read_text())
-        self.assertIn("Runledger execution report", self.summary.read_text())
+        self.assertIn("Runledger execution report", self.summary.read_text(encoding="utf-8"))
 
     def test_workflow_change_is_reported_as_an_interruption(self):
         self.workflow.write_text(json.dumps({"tasks": {"build": {
@@ -84,7 +84,7 @@ class GitHubActionTests(unittest.TestCase):
         result = self.action()
         self.assertEqual(result.returncode, 130, result.stderr)
         self.assertIn("interruption=workflow_changed", self.output.read_text())
-        self.assertIn("Workflow file changed", self.summary.read_text())
+        self.assertIn("Workflow file changed", self.summary.read_text(encoding="utf-8"))
 
     def test_changed_outputs_are_reported_as_an_interruption(self):
         self.workflow.write_text(json.dumps({"tasks": {
@@ -94,8 +94,8 @@ class GitHubActionTests(unittest.TestCase):
         result = self.action(RUNLEDGER_ACTION_TARGETS="build mutate")
         self.assertEqual(result.returncode, 130, result.stderr)
         self.assertIn("interruption=outputs_changed", self.output.read_text())
-        self.assertIn("Outputs changed before the run finished", self.summary.read_text())
-        self.assertIn("Run interruption · Outputs changed before the run finished", self.summary.read_text())
+        self.assertIn("Outputs changed before the run finished", self.summary.read_text(encoding="utf-8"))
+        self.assertIn("Run interruption · Outputs changed before the run finished", self.summary.read_text(encoding="utf-8"))
 
     def test_changed_inputs_are_reported_as_an_interruption(self):
         (self.root / "input").write_text("before", encoding="utf-8")
@@ -106,7 +106,7 @@ class GitHubActionTests(unittest.TestCase):
         result = self.action(RUNLEDGER_ACTION_TARGETS="mutate")
         self.assertEqual(result.returncode, 130, result.stderr)
         self.assertIn("interruption=fingerprint_unverified", self.output.read_text())
-        self.assertIn("Final task fingerprints could not be verified", self.summary.read_text())
+        self.assertIn("Final task fingerprints could not be verified", self.summary.read_text(encoding="utf-8"))
 
     def test_failure_is_reported_and_summary_can_be_disabled(self):
         self.workflow.write_text(json.dumps({"tasks": {
@@ -259,8 +259,8 @@ class GitHubActionTests(unittest.TestCase):
         self.assertEqual(skipped.returncode, 0, skipped.stderr)
         self.assertIn("status=no_tasks", self.output.read_text())
         self.assertIn("run-id=\n", self.output.read_text())
-        self.assertIn("workflow skipped", self.summary.read_text())
-        self.assertIn("Runledger workflow definition comparison", self.summary.read_text())
+        self.assertIn("workflow skipped", self.summary.read_text(encoding="utf-8"))
+        self.assertIn("Runledger workflow definition comparison", self.summary.read_text(encoding="utf-8"))
         self.assertFalse((self.root / ".runledger").exists())
         source.write_text("second")
         workflow["tasks"]["build"]["env"]["TOKEN"] = "private-after"
@@ -268,8 +268,8 @@ class GitHubActionTests(unittest.TestCase):
         run = self.action(RUNLEDGER_ACTION_BASE="HEAD", RUNLEDGER_ACTION_REVIEW_WORKFLOW="true")
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertIn("status=succeeded", self.output.read_text())
-        self.assertIn("| build | changed | env |", self.summary.read_text())
-        self.assertNotIn("private-after", self.summary.read_text())
+        self.assertIn("| build | changed | env |", self.summary.read_text(encoding="utf-8"))
+        self.assertNotIn("private-after", self.summary.read_text(encoding="utf-8"))
         invalid = self.action(RUNLEDGER_ACTION_BASE="--invalid-revision")
         self.assertEqual(invalid.returncode, 2)
 
@@ -298,7 +298,7 @@ class GitHubActionTests(unittest.TestCase):
         self.assertEqual(within.returncode, 0, within.stderr)
         self.assertIn("timing-status=within_budget", self.output.read_text())
         self.assertIn("wall-delta-seconds=", self.output.read_text())
-        self.assertIn("## Timing budget", self.summary.read_text())
+        self.assertIn("## Timing budget", self.summary.read_text(encoding="utf-8"))
         delay.write_text("0.7")
         self.output.unlink()
         regressed = self.action(**{**options, "RUNLEDGER_ACTION_MAX_REGRESSION": "0"})
@@ -308,7 +308,7 @@ class GitHubActionTests(unittest.TestCase):
         unavailable = self.action(**{**options, "RUNLEDGER_ACTION_JOBS": "2"})
         self.assertEqual(unavailable.returncode, 2, unavailable.stderr)
         self.assertIn("timing-status=unavailable", self.output.read_text())
-        self.assertIn("different_execution_conditions", self.summary.read_text())
+        self.assertIn("different_execution_conditions", self.summary.read_text(encoding="utf-8"))
         self.output.unlink()
         task_only = {"RUNLEDGER_ACTION_TIMING_BASELINE": baseline, "RUNLEDGER_ACTION_MAX_TASK_REGRESSION": "0",
                      "RUNLEDGER_ACTION_NO_CACHE": "true"}
@@ -316,7 +316,7 @@ class GitHubActionTests(unittest.TestCase):
         self.assertEqual(regressed.returncode, 1, regressed.stderr)
         self.assertIn("task-timing-status=regressed", self.output.read_text())
         self.assertIn("max-task-delta-seconds=", self.output.read_text())
-        self.assertIn("`build`:", self.summary.read_text())
+        self.assertIn("`build`:", self.summary.read_text(encoding="utf-8"))
         self.output.unlink()
         unavailable = self.action(**{**task_only, "RUNLEDGER_ACTION_JOBS": "2"})
         self.assertEqual(unavailable.returncode, 2, unavailable.stderr)
@@ -348,12 +348,12 @@ class GitHubActionTests(unittest.TestCase):
         self.assertEqual(selected.returncode, 0, selected.stderr)
         self.assertIn(f"timing-baseline-id={baseline}", self.output.read_text())
         self.assertIn("task-timing-status=within_budget", self.output.read_text())
-        self.assertIn(f"Pinned timing baseline: `{baseline}`", self.summary.read_text())
+        self.assertIn(f"Pinned timing baseline: `{baseline}`", self.summary.read_text(encoding="utf-8"))
         self.output.unlink()
         unavailable = self.action(**{**options, "RUNLEDGER_ACTION_JOBS": "2"})
         self.assertEqual(unavailable.returncode, 2, unavailable.stderr)
         self.assertIn("timing-status=unavailable", self.output.read_text())
-        self.assertIn("no_comparable_pinned_run", self.summary.read_text())
+        self.assertIn("no_comparable_pinned_run", self.summary.read_text(encoding="utf-8"))
         self.assertNotIn("timing-baseline-id=", self.output.read_text())
 
     def test_pinned_timing_conflicts_are_rejected_before_execution(self):
@@ -373,7 +373,7 @@ class GitHubActionTests(unittest.TestCase):
                    "RUNLEDGER_ACTION_MAX_TASK_REGRESSION": "30", "RUNLEDGER_ACTION_NO_CACHE": "true"}
         first = self.action(**options)
         self.assertEqual(first.returncode, 2, first.stderr)
-        self.assertIn("insufficient_comparable_history", self.summary.read_text())
+        self.assertIn("insufficient_comparable_history", self.summary.read_text(encoding="utf-8"))
         second = self.action(RUNLEDGER_ACTION_NO_CACHE="true")
         self.assertEqual(second.returncode, 0, second.stderr)
         self.output.unlink()
@@ -383,7 +383,7 @@ class GitHubActionTests(unittest.TestCase):
         self.assertEqual(outputs["task-timing-status"], "within_budget")
         self.assertEqual(len(outputs["timing-baseline-samples"].split(",")), 2)
         self.assertNotIn(outputs["run-id"], outputs["timing-baseline-samples"])
-        self.assertIn("Historical timing baseline: `selected`", self.summary.read_text())
+        self.assertIn("Historical timing baseline: `selected`", self.summary.read_text(encoding="utf-8"))
 
     def test_invalid_historical_timing_options_do_not_start_workflow(self):
         for options in ({"RUNLEDGER_ACTION_TIMING_BASELINE_HISTORY": "0"},
