@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from typing import Any
 
 from .attempts import display_attempts
@@ -25,6 +26,42 @@ def _failure_kind(task: dict[str, Any]) -> str:
     if attempts and attempts[-1]["status"] == "timeout":
         return "timeout"
     return "unknown"
+
+
+def _failure_details(task: dict[str, Any], kind: str) -> dict[str, Any]:
+    """Expose local identifiers only, never raw exception text or environment values."""
+    details = task.get("failure_details")
+    details = details if isinstance(details, dict) else {}
+    if kind == "missing_environment":
+        names = details.get("variables")
+        if isinstance(names, list):
+            valid = [name for name in names if isinstance(name, str)
+                     and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,255}", name)]
+            return {"variables": valid} if valid else {}
+    if kind == "unavailable_file":
+        files = details.get("files")
+        if isinstance(files, list):
+            valid = []
+            for item in files:
+                if not isinstance(item, dict):
+                    continue
+                path, code = item.get("path"), item.get("code")
+                if (isinstance(path, str) and 0 < len(path) <= 4096 and "\\" not in path
+                        and not re.match(r"^[A-Za-z]:", path)
+                        and all(part not in ("", ".", "..") for part in path.split("/"))
+                        and not any(unicodedata.category(char).startswith("C") for char in path)
+                        and code in ("input_missing", "input_not_file")):
+                    valid.append({"path": path, "code": code})
+            return {"files": valid} if valid else {}
+    if kind == "snapshot_changed":
+        fields = task.get("snapshot_changes")
+        allowed = {"root", "platform", "task", "argv", "env", "executable", "cwd", "resolved_cwd",
+                   "inputs", "input_modes", "input_globs", "glob_inputs", "input_excludes", "outputs",
+                   "timeout", "resources", "total_timeout", "retries", "retry_delay", "retry_codes", "dependencies"}
+        if isinstance(fields, list):
+            valid = [field for field in fields if isinstance(field, str) and field in allowed]
+            return {"fields": valid} if valid else {}
+    return {}
 
 
 def diagnose_record(record: dict[str, Any]) -> dict[str, Any]:
@@ -90,6 +127,9 @@ def diagnose_record(record: dict[str, Any]) -> dict[str, Any]:
             item["failure_kind"] = _failure_kind(task)
             code = task.get("returncode")
             item["returncode"] = code if type(code) is int and -(2 ** 31) <= code < 2 ** 32 else None
+            details = _failure_details(task, item["failure_kind"])
+            if details:
+                item["details"] = details
         if status in ("failed", "interrupted", "skipped"):
             item["causes"], item["causes_unresolved"] = causes(name)
         issues.append(item)

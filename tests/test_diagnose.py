@@ -68,6 +68,8 @@ class DiagnoseTests(unittest.TestCase):
         record = run_workflow(flow, keep_going=True)
         kinds = {item["name"]: item["failure_kind"] for item in diagnose_record(record)["issues"]}
         self.assertEqual(kinds, {"timeout": "timeout", "environment": "missing_environment"})
+        issues = {item["name"]: item for item in diagnose_record(record)["issues"]}
+        self.assertEqual(issues["environment"]["details"]["variables"], ["RUNLEDGER_DIAGNOSE_TEST_MISSING_824"])
 
     def test_deadline_missing_file_and_changed_snapshot(self):
         (self.root / "input.txt").write_text("before", encoding="utf-8")
@@ -81,6 +83,24 @@ class DiagnoseTests(unittest.TestCase):
         kinds = {item["name"]: item["failure_kind"] for item in diagnose_record(record)["issues"]}
         self.assertEqual(kinds, {"deadline": "task_deadline", "missing": "unavailable_file",
                                  "changed": "snapshot_changed"})
+        issues = {item["name"]: item for item in diagnose_record(record)["issues"]}
+        self.assertEqual(issues["missing"]["details"]["files"], [{"path": "missing.txt", "code": "input_missing"}])
+        self.assertIn("inputs", issues["changed"]["details"]["fields"])
+
+    def test_local_details_are_validated_and_excluded_from_markdown(self):
+        record = {"id": "a" * 32, "status": "failed", "tasks": [
+            {"name": "env", "status": "failed", "failure_kind": "missing_environment",
+             "failure_details": {"variables": ["API_TOKEN", "bad\nname", "a=b"]}},
+            {"name": "file", "status": "failed", "failure_kind": "unavailable_file",
+             "failure_details": {"files": [{"path": "safe.txt", "code": "input_missing"},
+                                          {"path": "../secret", "code": "input_missing"}]}},
+        ]}
+        result = diagnose_record(record)
+        self.assertEqual(result["issues"][0]["details"], {"variables": ["API_TOKEN"]})
+        self.assertEqual(result["issues"][1]["details"], {"files": [{"path": "safe.txt", "code": "input_missing"}]})
+        markdown = render_diagnosis(result, language="en")
+        self.assertNotIn("API_TOKEN", markdown)
+        self.assertNotIn("safe.txt", markdown)
 
     def test_legacy_and_incomplete_causes_do_not_expose_raw_errors(self):
         record = {"id": "a" * 32, "status": "failed", "tasks": [

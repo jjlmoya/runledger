@@ -30,11 +30,13 @@ test("failure diagnosis discards stale runs and renders localized causes", async
   await pending;
   assert.equal(f.evaluate("lastDiagnosis"), null);
   f.context.fetch = async () => ({ok: true, json: async () => ({issues: [
-    {name: "build", status: "failed", failure_kind: "exit_code", returncode: 7},
+    {name: "build", status: "failed", failure_kind: "exit_code", returncode: 7,
+      details: {files: [{path: "input.csv", code: "input_missing"}]}},
     {name: "report", status: "skipped", causes: ["build"], causes_unresolved: false}
   ]})});
   await f.evaluate("requestDiagnosis()");
   assert.match(target.children[0].children[0].textContent, /build · Failed · Command failed · Exit code 7/);
+  assert.match(target.children[0].children[1].textContent, /Local details · Files · input.csv \(Missing file\)/);
   assert.match(target.children[1].children[1].textContent, /Recorded causes · build/);
   f.evaluate('locale = "es"; renderDiagnosis(lastDiagnosis);');
   assert.match(target.children[1].children[1].textContent, /Causas registradas/);

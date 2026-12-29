@@ -193,6 +193,10 @@ def execute_task(
                 "unavailable_file" if isinstance(exc, UnavailableInputs) else
                 "os_error" if isinstance(exc, OSError) else "task_error")
         result.update(status="failed", failure_kind=kind, error=str(exc))
+        if isinstance(exc, MissingEnvironment):
+            result["failure_details"] = {"variables": exc.names}
+        elif isinstance(exc, UnavailableInputs):
+            result["failure_details"] = {"files": exc.issues}
     finally:
         result["elapsed_seconds"] = round(time.monotonic() - started, 6)
     return result

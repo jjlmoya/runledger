@@ -69,6 +69,8 @@ const translations = {
   "Sin registro": "Not recorded", "Causas registradas": "Recorded causes", "Causas incompletas": "Incomplete causes",
   "Código de salida": "Exit code", "Tiempo límite de tarea": "Task time limit", "Tiempo total de tarea": "Total task time limit",
   "Comando fallido": "Command failed",
+  "Detalles locales": "Local details", "Variables": "Variables", "Archivos": "Files", "Campos": "Fields",
+  "Archivo ausente": "Missing file", "No es un archivo": "Not a file",
   "Entradas modificadas": "Inputs changed", "Error del sistema": "System error", "Error de tarea": "Task error",
   "Entorno ausente": "Missing environment", "Archivo no disponible": "File unavailable", "Causa desconocida": "Unknown cause",
   "Solo fijadas": "Pinned only",
@@ -607,6 +609,14 @@ function renderDiagnosis(result) {
     const detail = issue.failure_kind ? tr(failureLabels[issue.failure_kind] || failureLabels.unknown) : "";
     row.append(element("p", "timeline-task", issue.name + " · " + status + (detail ? " · " + detail : "")
       + (issue.returncode != null ? " · " + tr("Código de salida") + " " + issue.returncode : "")));
+    if (issue.details) {
+      const details = issue.details;
+      const values = details.variables ? tr("Variables") + " · " + details.variables.join(", ")
+        : details.files ? tr("Archivos") + " · " + details.files.map((file) => file.path + " ("
+          + tr(file.code === "input_missing" ? "Archivo ausente" : "No es un archivo") + ")").join(", ")
+        : details.fields ? tr("Campos") + " · " + details.fields.join(", ") : "";
+      if (values) row.append(element("p", "log-note", tr("Detalles locales") + " · " + values));
+    }
     if (issue.status === "skipped") {
       row.append(element("p", "log-note", tr("Causas registradas") + " · " + (issue.causes.join(", ") || "—")
         + (issue.causes_unresolved ? " · " + tr("Causas incompletas") : "")));

@@ -549,6 +549,8 @@ El JSON de versión 1 incluye categorías de fallo y códigos de salida cuando e
 
 El formato Markdown ofrece una tabla de causas. GitHub Actions la incluye en el resumen del trabajo si la ejecución falla o se interrumpe y `summary` está activado.
 
+El texto y el JSON locales muestran los nombres de variables ausentes, rutas de archivos no disponibles y campos modificados cuando constan en el registro. El panel también muestra estos detalles. Los valores de entorno quedan excluidos. Markdown omite los detalles locales.
+
 En el panel, selecciona una ejecución fallida o interrumpida y pulsa **Diagnosticar fallos**. Selecciona una tarea fallida en el resultado para abrir sus detalles y registros. Las tareas omitidas muestran sus causas registradas.
 
 Los registros quedan en `.runledger/runs/` dentro del directorio del flujo. Cada registro incluye el estado, las huellas y las rutas de los archivos de salida estándar y error. Cada ejecución registra la huella del archivo del flujo y las opciones usadas. Cada tarea incluye sus argumentos, huellas y permisos de entrada, dependencias, plataforma y huella del entorno. Las variables de entorno se registran por nombre y huella conjunta, sin guardar sus valores.

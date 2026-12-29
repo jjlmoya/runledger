@@ -908,6 +908,8 @@ def main(argv: list[str] | None = None) -> int:
                             detail += " (incompleto)"
                     print(f"  {issue['name']}: {issue['status']}" + (f" · {detail}" if detail else ""))
                     if issue["status"] == "failed":
+                        if issue.get("details"):
+                            print("    Detalles locales: " + json.dumps(issue["details"], ensure_ascii=True))
                         advice = {"missing_environment": "Comprueba las variables pass_env.",
                                   "unavailable_file": "Comprueba los archivos de entrada y salida.",
                                   "snapshot_changed": "Comprueba qué entradas cambiaron durante la tarea.",
