@@ -25,6 +25,7 @@ Changes to Runledger are recorded here. The project is currently preparing its f
 - Export Markdown, standalone HTML, JUnit XML and verified portable bundles.
 - Diagnose failures and blocking links from verified portable bundles.
 - Reject portable bundles with inconsistent retry outcomes or blocking links.
+- Audit retry log ranges for truncation and overlap.
 - Audit local storage and preview cleanup with count and age limits. Pin important runs to preserve their references.
 - Compare timing budgets against a specific run, a pinned baseline or a median of comparable historical runs.
 

@@ -78,6 +78,25 @@ class AuditTests(unittest.TestCase):
         (run / "record.json").write_text("{")
         self.assertIn("unreadable_json", {i["code"] for i in audit_state(self.root)["issues"]})
 
+    def test_detects_truncated_logs_and_overlapping_attempt_ranges(self):
+        manifest = self.root / "retry.json"
+        manifest.write_text(json.dumps({"tasks": {"build": {
+            "argv": [sys.executable, "-c", "from pathlib import Path; p=Path('seen'); "
+                     "old=p.exists(); p.touch(); print('attempt'); raise SystemExit(0 if old else 1)"],
+            "retries": 1,
+        }}}))
+        record = run_workflow(load_workflow(manifest))
+        run = self.storage / "runs" / record["id"]
+        self.assertEqual(audit_state(self.root)["status"], "ok")
+        log = run / "build.stdout"
+        original = log.read_bytes()
+        log.write_bytes(original[:2])
+        self.assertIn("invalid_attempt_ranges", {i["code"] for i in audit_state(self.root)["issues"]})
+        log.write_bytes(original)
+        record["tasks"][0]["attempts"][1]["log_ranges"]["stdout"][0] = 0
+        (run / "record.json").write_text(json.dumps(record))
+        self.assertIn("invalid_attempt_ranges", {i["code"] for i in audit_state(self.root)["issues"]})
+
     def test_rejects_malformed_cache_and_unfinished_runs(self):
         record = self.run_example()
         path = self.storage / "runs" / record["id"] / "record.json"

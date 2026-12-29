@@ -32,6 +32,28 @@ def attempt_log_ranges(task: dict[str, Any], number: int) -> dict[str, tuple[int
     return {name: (ranges[name][0], ranges[name][1]) for name in _STREAMS}
 
 
+def validate_attempt_ranges(task: dict[str, Any], sizes: dict[str, int]) -> None:
+    """Check recorded attempt slices against each other and available log sizes."""
+    if "attempts" not in task:
+        return
+    attempts = task["attempts"]
+    if not isinstance(attempts, list) or len(attempts) > 11 or any(not isinstance(a, dict) for a in attempts):
+        raise WorkflowError("Los intentos registrados no son válidos")
+    if not any("log_ranges" in attempt for attempt in attempts):
+        return  # Older records may not have byte ranges.
+    if set(sizes) != set(_STREAMS):
+        raise WorkflowError("Faltan registros de salida para los intentos")
+    ends = dict.fromkeys(_STREAMS, 0)
+    for number, attempt in enumerate(attempts, 1):
+        if type(attempt.get("number")) is not int or attempt["number"] != number:
+            raise WorkflowError("La secuencia de intentos no es válida")
+        ranges = attempt_log_ranges(task, number)
+        for stream, (start, end) in ranges.items():
+            if start < ends[stream] or end > sizes[stream]:
+                raise WorkflowError("Los rangos de salida de los intentos no coinciden con los registros")
+            ends[stream] = end
+
+
 def task_log_paths(
     identifier: str,
     task_name: str,

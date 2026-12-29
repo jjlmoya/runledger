@@ -332,6 +332,8 @@ Cache reuse checks that the fingerprint, outputs and permissions match the origi
 
 To check local state integrity, use `python -m runledger audit --root PROJECT_DIR`. It checks history structure, standard output and error files, cache references and stored artifact hashes. Add `--json` for counts and structured issues. The command returns 1 for issues and 2 if it cannot access the state or another run is active. It holds the project lock during the check and does not modify records. Use `verify ID` to compare current project files with a particular run.
 
+For recorded retry logs, the audit checks that attempt byte ranges are ordered and fit the current stdout and stderr files. Truncated or overlapping ranges are reported as `invalid_attempt_ranges`. Older attempts without ranges remain readable.
+
 The audit also checks planned tasks and the origin of cached, restored and resumed task results. Missing, inconsistent or cyclic task references prevent history pruning.
 
 ### Search run history

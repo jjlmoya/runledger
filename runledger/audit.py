@@ -10,6 +10,7 @@ from typing import Any
 from .events import read_journal
 from .graph import valid_recorded_graph
 from .fingerprint import digest_file
+from .logs import validate_attempt_ranges
 from .model import WorkflowError
 from .pins import read_pins
 from .storage import declared_outputs_match, run_lock, storage_path, valid_record
@@ -140,6 +141,7 @@ def _audit(storage: Path) -> dict[str, Any]:
                     issue("invalid_fingerprint", path / "record.json", "La huella de la tarea no es válida.")
                 if task["status"] == "succeeded" and isinstance(fingerprint, str) and _DIGEST.fullmatch(fingerprint):
                     origins.setdefault((path.name, fingerprint), []).append(task)
+                log_sizes = {}
                 for stream in ("stdout", "stderr"):
                     if stream not in task:
                         continue
@@ -150,6 +152,15 @@ def _audit(storage: Path) -> dict[str, Any]:
                     log = path / expected
                     if log.is_symlink() or not log.is_file():
                         issue("missing_log", log, "Falta el archivo de salida de la tarea.")
+                    else:
+                        try:
+                            log_sizes[stream] = log.stat().st_size
+                        except OSError:
+                            issue("unreadable_log", log, "No se pudo consultar el tamaño del registro.")
+                try:
+                    validate_attempt_ranges(task, log_sizes)
+                except WorkflowError as exc:
+                    issue("invalid_attempt_ranges", path / "record.json", f"{name}: {exc}")
 
             if "planned_tasks" in record:
                 planned = record["planned_tasks"]
