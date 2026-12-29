@@ -229,6 +229,8 @@ The dashboard then runs the configured workflow with one worker. Choose a **Targ
 
 Choose **Preview plan** to see which tasks would run, reuse cached results, or wait on dependencies. Previewing checks local files and cache without executing tasks, including in read-only project mode.
 
+Select a failed or interrupted run to **Preview resume** or **Resume selected run**. Runledger checks the current fingerprints and outputs before reusing completed tasks.
+
 Runledger fits data pipelines, recurring reports, builds, and multi-step experiments. Commands run on your machine, and history and cache stay in the project directory.
 
 ## Explore further

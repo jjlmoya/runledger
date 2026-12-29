@@ -6,6 +6,7 @@ Changes to Runledger are recorded here. The project is currently preparing its f
 
 ### Workflow execution
 
+- Preview and resume failed or interrupted dashboard runs using verified outputs and the original targets.
 - Preview target dependencies and expected cache decisions in the dashboard without executing tasks.
 - Select a target task in the dashboard to run only its dependencies and the task itself.
 - Opt in to running a trusted project workflow from the local dashboard with `--allow-run`.

@@ -217,6 +217,25 @@ test("schedule estimates use selected workers and discard stale responses", asyn
   assert.equal(f.evaluate("lastEstimate"), null);
 });
 
+test("resume preview and execution use the selected run instead of target controls", async () => {
+  const f = fixture();
+  const id = "a".repeat(32);
+  f.context.crypto = {randomUUID: () => "b".repeat(32)};
+  f.evaluate(`locale = "en"; canAnalyze = true; targetsReady = true; runs = [{id: "${id}", status: "failed"}]; selectedRun = "${id}"; load = async () => {};`);
+  f.element("run-target").value = "other";
+  f.element("fresh").checked = true;
+  const requests = [];
+  f.document.createElement = () => ({append() {}});
+  f.context.fetch = async (url, options) => {
+    requests.push({url, options});
+    return {ok: true, json: async () => url.startsWith("/api/plan") ? {tasks: []} : {id, status: "succeeded"}};
+  };
+  await f.listeners.get("resume-preview:click")();
+  assert.equal(requests[0].url, "/api/plan?fresh=0&resume=" + id);
+  await f.listeners.get("resume-button:click")();
+  assert.equal(requests[1].options.body, JSON.stringify({fresh: false, resume: id}));
+});
+
 test("plan preview uses the selected target and discards stale results", async () => {
   const f = fixture();
   class Element {

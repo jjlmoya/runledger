@@ -568,6 +568,63 @@ class ProjectDashboardTests(unittest.TestCase):
                 thread.join()
                 self.server = original
 
+    def test_dashboard_resume_verifies_outputs_and_keeps_original_scope(self):
+        manifest = self.root / "workflow.json"
+        tasks = {
+            "build": {"argv": [sys.executable, "-c", "from pathlib import Path; Path('build.txt').write_text('good')"],
+                      "outputs": ["build.txt"]},
+            "publish": {"argv": [sys.executable, "-c", "from pathlib import Path; import sys; sys.exit(0 if Path('ready').exists() else 1)"],
+                        "depends_on": ["build"]},
+            "other": {"argv": [sys.executable, "-c", "from pathlib import Path; Path('other').touch()"]},
+        }
+        manifest.write_text(json.dumps({"tasks": tasks}))
+        source = run_workflow(load_workflow(manifest), ["publish"])
+        self.assertEqual(source["status"], "failed")
+        (self.root / "ready").touch()
+        with DashboardServer(("127.0.0.1", 0), root=self.root, workflow_path=manifest, allow_run=True) as server:
+            original = self.server
+            self.server = server
+            thread = Thread(target=server.serve_forever)
+            thread.start()
+            headers = {"Content-Type": "application/json", "X-Runledger-Token": server.token}
+            body = {"fresh": False, "resume": source["id"]}
+            try:
+                status, preview = self.request("GET", "/api/plan?resume=" + source["id"])
+                self.assertEqual(status, 200)
+                self.assertEqual([task["status"] for task in preview["tasks"]], ["resumed", "execute"])
+                for invalid in ({**body, "fresh": True}, {**body, "targets": ["other"]}, {**body, "resume": "bad"}):
+                    self.assertEqual(self.request("POST", "/api/run", json.dumps(invalid), headers)[0], 400)
+                for query in ("resume=bad", "resume=" + source["id"] + "&fresh=1", "resume=" + source["id"] + "&target=other"):
+                    self.assertEqual(self.request("GET", "/api/plan?" + query)[0], 400)
+                status, result = self.request("POST", "/api/run", json.dumps(body), headers)
+                self.assertEqual((status, result["status"]), (200, "succeeded"))
+                self.assertEqual([task["status"] for task in result["tasks"]], ["resumed", "succeeded"])
+                self.assertFalse((self.root / "other").exists())
+                self.assertEqual(self.request("POST", "/api/run", json.dumps({**body, "resume": result["id"]}), headers)[0], 400)
+                (self.root / "build.txt").write_text("changed")
+                status, result = self.request("POST", "/api/run", json.dumps(body), headers)
+                self.assertEqual(status, 200)
+                self.assertNotEqual(result["tasks"][0]["status"], "resumed")
+                self.assertEqual((self.root / "build.txt").read_text(), "good")
+                other = self.root / "different.json"
+                other.write_text(json.dumps({"tasks": {"fail": {"argv": [sys.executable, "-c", "raise SystemExit(1)"]}}}))
+                foreign = run_workflow(load_workflow(other))
+                self.assertEqual(self.request("POST", "/api/run", json.dumps({**body, "resume": foreign["id"]}), headers)[0], 400)
+                (self.root / "ready").unlink()
+                all_source = run_workflow(load_workflow(manifest))
+                self.assertEqual(all_source["status"], "failed")
+                tasks["new"] = {"argv": [sys.executable, "-c", "from pathlib import Path; Path('new').touch()"]}
+                manifest.write_text(json.dumps({"tasks": tasks}))
+                (self.root / "ready").touch()
+                status, result = self.request("POST", "/api/run", json.dumps({**body, "resume": all_source["id"]}), headers)
+                self.assertEqual((status, result["status"]), (200, "succeeded"))
+                self.assertTrue((self.root / "other").exists())
+                self.assertFalse((self.root / "new").exists())
+            finally:
+                server.shutdown()
+                thread.join()
+                self.server = original
+
     def test_history_pages_and_status_filter_are_read_only(self):
         runs = storage_path(self.root) / "runs"
         for index in range(35):

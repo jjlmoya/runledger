@@ -184,6 +184,22 @@ class DashboardServer(ThreadingHTTPServer):
             raise WorkflowError("El flujo debe estar en el directorio del proyecto")
         return workflow
 
+    def resume_targets(self, identifier: str, workflow: Workflow) -> list[str]:
+        source = show_run(identifier, self.root)
+        if source.get("status") not in ("failed", "interrupted"):
+            raise WorkflowError("Solo se pueden reanudar ejecuciones fallidas o interrumpidas")
+        source_workflow = source.get("workflow")
+        if not isinstance(source_workflow, dict) or source_workflow.get("file") != workflow.source_name:
+            raise WorkflowError("La ejecución pertenece a otro flujo")
+        targets = source.get("targets")
+        if targets == []:
+            targets = source.get("planned_tasks")
+        if not isinstance(targets, list) or not targets or any(
+            not isinstance(name, str) or name not in workflow.tasks for name in targets
+        ):
+            raise WorkflowError("Las tareas solicitadas ya no están disponibles en el flujo")
+        return targets
+
     @property
     def allowed_origins(self) -> set[str]:
         port = self.server_address[1]
@@ -239,14 +255,17 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return
         if route.path == "/api/plan":
             try:
-                query = parse_qs(route.query, keep_blank_values=True, strict_parsing=True, max_num_fields=2)
-                if (set(query) - {"target", "fresh"} or query.get("fresh", ["0"]) not in (["0"], ["1"])
+                query = parse_qs(route.query, keep_blank_values=True, strict_parsing=True, max_num_fields=3)
+                if (set(query) - {"target", "fresh", "resume"} or query.get("fresh", ["0"]) not in (["0"], ["1"])
                         or ("target" in query and (len(query["target"]) != 1 or
-                            not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", query["target"][0])))):
+                            not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", query["target"][0])))
+                        or ("resume" in query and ("target" in query or query.get("fresh", ["0"]) != ["0"]
+                            or len(query["resume"]) != 1 or not re.fullmatch(r"[0-9a-f]{32}", query["resume"][0])))):
                     raise ValueError("Solicitud inválida")
                 workflow = self.server.configured_workflow()
-                targets = query.get("target")
-                decisions = preview_workflow(workflow, targets, use_cache=query.get("fresh", ["0"]) != ["1"])
+                resume = query.get("resume", [None])[0]
+                targets = self.server.resume_targets(resume, workflow) if resume else query.get("target")
+                decisions = preview_workflow(workflow, targets, resume=resume, use_cache=query.get("fresh", ["0"]) != ["1"])
                 tasks = [{"name": item["name"], "status": item["status"], "reason": item.get("reason"),
                           "dependencies": list(workflow.tasks[item["name"]].depends_on)} for item in decisions]
             except (OSError, ValueError) as exc:
@@ -516,7 +535,10 @@ class DashboardHandler(BaseHTTPRequestHandler):
             if not isinstance(body, dict):
                 raise ValueError
             if self.path == "/api/run":
-                if set(body) not in ({"fresh"}, {"fresh", "targets"}) or type(body["fresh"]) is not bool:
+                if set(body) not in ({"fresh"}, {"fresh", "targets"}, {"fresh", "resume"}) or type(body["fresh"]) is not bool:
+                    raise ValueError
+                if "resume" in body and (body["fresh"] or not isinstance(body["resume"], str)
+                                         or not re.fullmatch(r"[0-9a-f]{32}", body["resume"])):
                     raise ValueError
                 if "targets" in body and (not isinstance(body["targets"], list) or not body["targets"]
                     or len(body["targets"]) > 100 or any(not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", name)
@@ -548,8 +570,11 @@ class DashboardHandler(BaseHTTPRequestHandler):
         try:
             try:
                 workflow = self.server.configured_workflow()
-                result = run_workflow(workflow, targets=body.get("targets"), jobs=2 if self.server.is_demo else 1,
-                                      use_cache=not body["fresh"], cancel_event=cancel_event)
+                targets = body.get("targets")
+                if "resume" in body:
+                    targets = self.server.resume_targets(body["resume"], workflow)
+                result = run_workflow(workflow, targets=targets, jobs=2 if self.server.is_demo else 1,
+                                      use_cache=not body["fresh"], resume=body.get("resume"), cancel_event=cancel_event)
             except (OSError, WorkflowError) as exc:
                 self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
                 return

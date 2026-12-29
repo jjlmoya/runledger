@@ -27,6 +27,7 @@ let targetRequest = 0;
 let planRequest = 0;
 let planLoading = false;
 let lastPlan = null;
+let planResume = false;
 let selectedRun = null;
 let selectedTask = null;
 let logRequest = 0;
@@ -146,6 +147,8 @@ const translations = {
   "Tarea final": "Target task", "Todas las tareas": "All tasks",
   "No se pudieron cargar las tareas del flujo.": "Could not load workflow tasks.",
   "Tarea no disponible": "Task unavailable",
+  "Reanudar ejecución seleccionada": "Resume selected run",
+  "Previsualizar reanudación": "Preview resume", "Plan de reanudación": "Resume plan",
   "Previsualizar plan": "Preview plan", "Plan de ejecución": "Execution plan",
   "La previsión consulta archivos y caché sin ejecutar tareas.": "The preview checks files and cache without running tasks.",
   "Consultando plan…": "Loading plan…", "No se pudo consultar el plan.": "Could not load the plan.",
@@ -722,6 +725,7 @@ async function requestTimeline() {
 }
 
 function selectRun(id) {
+  resetPlan();
   selectedRun = id;
   selectedTask = null;
   resetVerification();
@@ -969,6 +973,7 @@ function renderHistoryPage() {
 
 function renderHistory(run) {
   renderHistoryPage();
+  syncResume(run);
   byId("verify-button").disabled = !run || run.status === "running";
   byId("repro-button").hidden = !canAnalyze;
   byId("repro-button").disabled = !canAnalyze || !run || run.status === "running";
@@ -1373,11 +1378,21 @@ function updateRunButton() {
   const unavailable = runningDemo || !targetsReady || Boolean(target && !targetNames.has(target));
   byId("run-button").disabled = !canRun || unavailable;
   byId("plan-button").disabled = !canAnalyze || unavailable || planLoading;
+  syncResume(currentRun());
 }
 
-const planStatuses = {execute: "Se ejecutará", cached: "En caché", deferred: "Pendiente de dependencias", blocked: "Bloqueada"};
+function syncResume(run) {
+  const button = byId("resume-button");
+  button.hidden = !canRun;
+  button.disabled = !canRun || !targetsReady || runningDemo || !run || !["failed", "interrupted"].includes(run.status);
+  const preview = byId("resume-preview");
+  preview.hidden = !canAnalyze;
+  preview.disabled = !canAnalyze || !targetsReady || runningDemo || !run || !["failed", "interrupted"].includes(run.status);
+}
+
+const planStatuses = {execute: "Se ejecutará", cached: "En caché", resumed: "Reanudada", deferred: "Pendiente de dependencias", blocked: "Bloqueada"};
 const planReasons = {
-  hit: "Resultado reutilizado", forced: "Caché ignorada", disabled: "Caché desactivada", missing_entry: "Sin resultado previo",
+  hit: "Resultado reutilizado", resumed: "Reanudada", forced: "Caché ignorada", disabled: "Caché desactivada", missing_entry: "Sin resultado previo",
   dependency_blocked: "Dependencia bloqueada", dependency_pending: "Dependencia pendiente", dependency_will_run: "La dependencia se ejecutará",
   working_directory_missing: "Directorio de trabajo ausente", working_directory_not_directory: "El directorio de trabajo no es un directorio",
   unavailable_executable: "Ejecutable no disponible", missing_environment: "Entorno ausente", unavailable_input: "Entrada no disponible",
@@ -1403,18 +1418,25 @@ function resetPlan() {
   planRequest++;
   planLoading = false;
   lastPlan = null;
+  planResume = false;
   byId("plan-panel").hidden = true;
+  byId("plan-title").textContent = tr("Plan de ejecución");
   updateRunButton();
 }
 
-async function requestPlan() {
+async function requestPlan(resume = null) {
   const request = ++planRequest;
+  planResume = Boolean(resume);
+  lastPlan = null;
   const target = byId("run-target").value;
-  const query = new URLSearchParams({fresh: byId("fresh").checked ? "1" : "0"});
-  if (target) query.set("target", target);
+  const query = new URLSearchParams({fresh: !resume && byId("fresh").checked ? "1" : "0"});
+  if (resume) query.set("resume", resume);
+  else if (target) query.set("target", target);
   planLoading = true;
   updateRunButton();
   byId("plan-panel").hidden = false;
+  byId("plan-title").textContent = tr(resume ? "Plan de reanudación" : "Plan de ejecución");
+  if (resume) byId("plan-panel").scrollIntoView?.({behavior: "smooth", block: "start"});
   byId("plan-result").replaceChildren(element("p", "log-note", tr("Consultando plan…")));
   try {
     const response = await fetch("/api/plan?" + query);
@@ -1470,7 +1492,11 @@ async function loadTargets() {
 
 byId("run-target").addEventListener("change", resetPlan);
 byId("fresh").addEventListener("change", resetPlan);
-byId("plan-button").addEventListener("click", requestPlan);
+byId("plan-button").addEventListener("click", () => requestPlan());
+byId("resume-preview").addEventListener("click", () => {
+  const run = currentRun();
+  if (run && ["failed", "interrupted"].includes(run.status)) return requestPlan(run.id);
+});
 
 async function load(preferred = null, automatic = false) {
   const request = ++stateRequest;
@@ -1643,10 +1669,10 @@ byId("compare-form").addEventListener("submit", async (event) => {
   }
 });
 
-byId("run-button").addEventListener("click", async () => {
+async function startDashboardRun(resume = null) {
   const button = byId("run-button");
   const target = byId("run-target").value;
-  if (!canRun || !targetsReady || (target && !targetNames.has(target))) return;
+  if (!canRun || !targetsReady || runningDemo || (!resume && target && !targetNames.has(target))) return;
   activeRunKey = crypto.randomUUID().replace(/-/g, "");
   runningDemo = true;
   resetPlan();
@@ -1668,7 +1694,8 @@ byId("run-button").addEventListener("click", async () => {
     const response = await fetch("/api/run", {
       method: "POST",
       headers: {"Content-Type": "application/json", "X-Runledger-Token": token, "X-Runledger-Run-Key": activeRunKey},
-      body: JSON.stringify({fresh: byId("fresh").checked, ...(target ? {targets: [target]} : {})})
+      body: JSON.stringify(resume ? {fresh: false, resume} :
+        {fresh: byId("fresh").checked, ...(target ? {targets: [target]} : {})})
     });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || tr("La ejecución falló."));
@@ -1688,6 +1715,12 @@ byId("run-button").addEventListener("click", async () => {
     updateRunButton();
     button.querySelector("span").textContent = tr("Ejecutar flujo");
   }
+}
+
+byId("run-button").addEventListener("click", () => startDashboardRun());
+byId("resume-button").addEventListener("click", () => {
+  const run = currentRun();
+  if (run && ["failed", "interrupted"].includes(run.status)) return startDashboardRun(run.id);
 });
 
 byId("cancel-run").addEventListener("click", async () => {
@@ -1760,6 +1793,7 @@ byId("language").addEventListener("change", (event) => {
     byId("footer").textContent = isDemo ? tr("Runledger · Datos de demostración locales") : canRun ? tr("Runledger · Proyecto local") : tr("Runledger · Proyecto local de solo lectura");
   }
   if (lastPlan) renderPlan(lastPlan);
+  if (planResume) byId("plan-title").textContent = tr("Plan de reanudación");
   byId("run-button").querySelector("span").textContent = tr(runningDemo ? "Ejecutando…" : "Ejecutar flujo");
 });
 applyLocale();
