@@ -71,6 +71,16 @@ def _failure_details(task: dict[str, Any], kind: str) -> dict[str, Any]:
             valid_paths = [path for path in paths if _local_path(path)]
             if valid_paths:
                 result["paths"] = valid_paths
+        dependencies = task.get("snapshot_dependencies")
+        if isinstance(dependencies, dict):
+            valid_dependencies = {}
+            for name, files in dependencies.items():
+                if isinstance(name, str) and _NAME.fullmatch(name) and isinstance(files, list):
+                    valid_files = [path for path in files if _local_path(path)]
+                    if valid_files:
+                        valid_dependencies[name] = valid_files
+            if valid_dependencies:
+                result["dependencies"] = valid_dependencies
         return result
     return {}
 

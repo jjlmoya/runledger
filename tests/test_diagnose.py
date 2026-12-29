@@ -126,6 +126,23 @@ class DiagnoseTests(unittest.TestCase):
         task = run_workflow(flow)["tasks"][0]
         self.assertEqual(task["snapshot_paths"], ["new.txt"])
 
+    def test_changed_dependency_outputs_are_identified_and_filtered(self):
+        flow = self.workflow({
+            "first": {"argv": [sys.executable, "-c", "from pathlib import Path; "
+                "Path('a').write_text('a'); Path('b').write_text('b')"], "outputs": ["a", "b"]},
+            "second": {"argv": [sys.executable, "-c", "open('c','w').close()"], "outputs": ["c"]},
+            "consume": {"argv": [sys.executable, "-c", "from pathlib import Path; "
+                "Path('a').unlink(); Path('c').write_text('changed')"], "depends_on": ["first", "second"]},
+        })
+        record = run_workflow(flow, ["consume"])
+        task = record["tasks"][-1]
+        self.assertEqual(task["snapshot_dependencies"], {"first": ["a"], "second": ["c"]})
+        task["snapshot_dependencies"]["first"] += ["../secret", "bad\npath"]
+        task["snapshot_dependencies"]["bad/name"] = ["secret"]
+        details = diagnose_record(record)["issues"][0]["details"]
+        self.assertEqual(details, {"fields": ["dependencies"], "dependencies": {"first": ["a"], "second": ["c"]}})
+        self.assertNotIn("secret", render_diagnosis(diagnose_record(record), language="en"))
+
     def test_local_details_are_validated_and_excluded_from_markdown(self):
         record = {"id": "a" * 32, "status": "failed", "tasks": [
             {"name": "env", "status": "failed", "failure_kind": "missing_environment",

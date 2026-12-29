@@ -38,19 +38,26 @@ def execute_task(
             raise RunCancelled(getattr(cancelled, "reason", None))
 
         def check_dependencies() -> None:
+            changed = {}
             for dependency in task.depends_on:
                 record = previous[dependency]
                 outputs = record["outputs"]
-                try:
-                    names = tuple(outputs)
-                    matches = (hash_files(workflow, names) == outputs
-                               and (record.get("output_modes") is None
-                                    or file_modes(workflow, names) == record["output_modes"]))
-                except (OSError, WorkflowError):
-                    matches = False
-                if not matches:
-                    result["snapshot_changes"] = ["dependencies"]
-                    raise WorkflowError(f"Las salidas de la dependencia cambiaron: {dependency}")
+                paths = []
+                for path, digest in outputs.items():
+                    try:
+                        matches = (hash_files(workflow, (path,))[path] == digest
+                                   and (record.get("output_modes") is None or
+                                        file_modes(workflow, (path,))[path] == record["output_modes"].get(path)))
+                    except (OSError, WorkflowError):
+                        matches = False
+                    if not matches:
+                        paths.append(path)
+                if paths:
+                    changed[dependency] = sorted(paths)
+            if changed:
+                result["snapshot_changes"] = ["dependencies"]
+                result["snapshot_dependencies"] = changed
+                raise WorkflowError("Las salidas de la dependencia cambiaron: " + ", ".join(changed))
 
         check_dependencies()
         env = task_environment(task)

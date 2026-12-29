@@ -31,6 +31,7 @@ Changes to Runledger are recorded here. The project is currently preparing its f
 
 ### History and evidence
 
+- Identify changed dependency outputs by task and path in local diagnostics.
 - Show affected input paths in local diagnostics when a task's inputs change during execution.
 - Explore runs in a local English or Spanish dashboard, with task logs, timelines and reproducibility checks.
 - Diagnose failed tasks and trace skipped tasks to their recorded causes with `runledger diagnose`.
