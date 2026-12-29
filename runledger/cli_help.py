@@ -84,6 +84,7 @@ _ENGLISH = {
     "Abrir el panel local": "Open the local dashboard",
     "Proyecto existente para consultar en modo de solo lectura": "Existing project to view in read-only mode",
     "Flujo del proyecto para consultar el impacto de cambios": "Project workflow for change-impact analysis",
+    "Permitir ejecutar el flujo configurado desde el panel": "Allow running the configured workflow from the dashboard",
     "Puerto local, 0 elige uno libre": "Local port, or 0 to choose a free port",
     "Mostrar la dirección sin abrir el navegador": "Print the address without opening a browser",
     "Eliminar los artefactos sin referencias": "Delete unreferenced artifacts",

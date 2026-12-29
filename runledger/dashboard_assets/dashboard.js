@@ -16,6 +16,7 @@ const reasonLabels = {
 let runs = [];
 let token = "";
 let isDemo = true;
+let canRun = true;
 let canAnalyze = false;
 let stateLoaded = false;
 let runningDemo = false;
@@ -302,6 +303,8 @@ const translations = {
   "PROYECTO LOCAL · ": "LOCAL PROJECT · ",
   "Consulta las ejecuciones y dependencias de tu proyecto en modo de solo lectura.": "View project runs and dependencies in read-only mode.",
   "Runledger · Proyecto local de solo lectura": "Runledger · Read-only local project",
+  "Consulta y ejecuta el flujo configurado de tu proyecto.": "View and run your configured project workflow.",
+  "Runledger · Proyecto local": "Runledger · Local project",
   "El historial se actualiza cada 3 segundos mientras esta pestaña está visible.": "History refreshes every 3 seconds while this tab is visible.",
   "No se pudo actualizar. Se volverá a intentar.": "Refresh failed. Retrying shortly.",
   "Comparando ejecuciones…": "Comparing runs…",
@@ -1376,7 +1379,8 @@ async function load(preferred = null, automatic = false) {
   stateLoaded = true;
   runs = state.runs;
   token = state.token || "";
-  isDemo = state.can_run !== false;
+  isDemo = state.is_demo ?? (state.can_run !== false);
+  canRun = Boolean(state.can_run);
   canAnalyze = Boolean(state.can_analyze);
   byId("doctor-panel").hidden = !canAnalyze;
   byId("doctor-button").disabled = !canAnalyze || doctorLoading;
@@ -1385,13 +1389,13 @@ async function load(preferred = null, automatic = false) {
   byId("impact-git").hidden = isDemo;
   byId("impact-base-group").hidden = isDemo;
   if (isDemo && !byId("impact-paths").value) byId("impact-paths").value = "measurements.csv";
-  byId("run-actions").hidden = !isDemo;
+  byId("run-actions").hidden = !canRun;
   byId("project-context").dataset.project = state.project || "";
   byId("project-context").textContent = isDemo ? tr("PROYECTO DE DEMOSTRACIÓN") : tr("PROYECTO LOCAL · ") + state.project;
   byId("project-subtitle").textContent = isDemo
     ? tr("Explora el flujo de tareas y el historial de resultados.")
-    : tr("Consulta las ejecuciones y dependencias de tu proyecto en modo de solo lectura.");
-  byId("footer").textContent = isDemo ? tr("Runledger · Datos de demostración locales") : tr("Runledger · Proyecto local de solo lectura");
+    : canRun ? tr("Consulta y ejecuta el flujo configurado de tu proyecto.") : tr("Consulta las ejecuciones y dependencias de tu proyecto en modo de solo lectura.");
+  byId("footer").textContent = isDemo ? tr("Runledger · Datos de demostración locales") : canRun ? tr("Runledger · Proyecto local") : tr("Runledger · Proyecto local de solo lectura");
   const wanted = preferred || selectedRun;
   selectedRun = runs.some((run) => run.id === wanted) ? wanted : runs[0]?.id;
   const selectedChanged = JSON.stringify(oldSelected) !== JSON.stringify(currentRun());
@@ -1582,8 +1586,8 @@ byId("language").addEventListener("change", (event) => {
   scheduleAutoRefresh();
   if (stateLoaded) {
     byId("project-context").textContent = isDemo ? tr("PROYECTO DE DEMOSTRACIÓN") : tr("PROYECTO LOCAL · ") + (byId("project-context").dataset.project || "");
-    byId("project-subtitle").textContent = isDemo ? tr("Explora el flujo de tareas y el historial de resultados.") : tr("Consulta las ejecuciones y dependencias de tu proyecto en modo de solo lectura.");
-    byId("footer").textContent = isDemo ? tr("Runledger · Datos de demostración locales") : tr("Runledger · Proyecto local de solo lectura");
+    byId("project-subtitle").textContent = isDemo ? tr("Explora el flujo de tareas y el historial de resultados.") : canRun ? tr("Consulta y ejecuta el flujo configurado de tu proyecto.") : tr("Consulta las ejecuciones y dependencias de tu proyecto en modo de solo lectura.");
+    byId("footer").textContent = isDemo ? tr("Runledger · Datos de demostración locales") : canRun ? tr("Runledger · Proyecto local") : tr("Runledger · Proyecto local de solo lectura");
   }
   byId("run-button").querySelector("span").textContent = tr(runningDemo ? "Ejecutando…" : "Ejecutar flujo");
 });

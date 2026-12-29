@@ -38,11 +38,19 @@ To enable change-impact analysis, specify the workflow file. Its directory becom
 python -m runledger dashboard --workflow examples/basic/workflow.json
 ```
 
-When you use `--root` and `--workflow` together, they must refer to the same project directory. The project dashboard remains read-only.
+When you use `--root` and `--workflow` together, they must refer to the same project directory. The project dashboard is read-only by default.
+
+To enable execution of a trusted workflow, add `--allow-run`.
+
+```sh
+python -m runledger dashboard --workflow examples/basic/workflow.json --allow-run
+```
+
+Select **Run workflow** to execute the configured workflow with one worker. **Ignore cache** forces a fresh run. The server reloads the workflow before each execution. Commands run locally with your permissions. `--allow-run` requires a workflow file.
 
 Choose **Check prerequisites** under **Workflow readiness** to inspect executables, environment variables, files and working directories. Issues include suggested fixes. The check reloads the workflow and never runs tasks.
 
-The dashboard shows runs newest first, up to 30 per page. Use the status filter and page controls to browse older runs. Select a run in **Compare runs** before changing pages to keep it available for comparison with a run from another page. Active runs and history pruning can change page contents between refreshes. Select **Refresh** to include runs started from the terminal. The server listens only on the local interface and cannot execute commands in project mode.
+The dashboard shows runs newest first, up to 30 per page. Use the status filter and page controls to browse older runs. Select a run in **Compare runs** before changing pages to keep it available for comparison with a run from another page. Active runs and history pruning can change page contents between refreshes. Select **Refresh** to include runs started from the terminal. The server listens only on the local interface. Project execution requires `--allow-run`.
 
 Enable **Auto-refresh** to check history and the selected running task's output every three seconds while the tab is visible. The selection is preserved when available. Logs follow the end of the output if you are already at the bottom and retain your position when you are reading earlier lines. Disable auto-refresh to stop polling. You can also refresh output manually in the logs section.
 

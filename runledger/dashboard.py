@@ -140,11 +140,13 @@ class DashboardServer(ThreadingHTTPServer):
     daemon_threads = False
 
     def __init__(self, address: tuple[str, int], workflow: Workflow | None = None, *, root: Path | None = None,
-                 workflow_path: Path | None = None):
+                 workflow_path: Path | None = None, allow_run: bool = False):
         if workflow is not None and root is not None:
             raise WorkflowError("Indica un flujo de demostración o un proyecto")
         if workflow is None and (root is None or not root.is_dir()):
             raise WorkflowError("El directorio del proyecto no existe")
+        if allow_run and workflow is None and workflow_path is None:
+            raise WorkflowError("Para ejecutar desde el panel, indica --workflow")
         self.workflow = workflow
         self.root = workflow.root if workflow is not None else root.resolve()
         self.workflow_path = (self.root / workflow.source_name if workflow is not None and workflow.source_name
@@ -153,7 +155,8 @@ class DashboardServer(ThreadingHTTPServer):
             raise WorkflowError("El flujo debe estar en el directorio del proyecto")
         storage_path(self.root)
         self.is_demo = workflow is not None
-        self.token = secrets.token_urlsafe(32) if self.is_demo else None
+        self.can_run = self.is_demo or allow_run
+        self.token = secrets.token_urlsafe(32) if self.can_run else None
         self.run_lock = Lock()
         super().__init__(address, DashboardHandler)
 
@@ -230,7 +233,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self.send_json(HTTPStatus.OK, {"runs": [dict(public_run(record), **({"pin": pins[record["id"]]} if record["id"] in pins else {})) for record in records[:30]],
                                          "pin_error": pin_error,
                                          "history_page": {"offset": offset, "size": 30, "has_more": len(records) > 30},
-                                         "token": self.server.token, "can_run": self.server.is_demo,
+                                         "token": self.server.token, "can_run": self.server.can_run,
+                                         "is_demo": self.server.is_demo,
                                          "can_analyze": self.server.workflow_path is not None,
                                          "project": self.server.root.name or "Proyecto"})
             return
@@ -445,7 +449,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
         if self.path != "/api/run":
             self.send_json(HTTPStatus.NOT_FOUND, {"error": "Recurso desconocido"})
             return
-        if not self.server.is_demo:
+        if not self.server.can_run:
             self.send_json(HTTPStatus.FORBIDDEN, {"error": "El proyecto es de solo lectura"})
             return
         if not secrets.compare_digest(self.headers.get("X-Runledger-Token", ""), self.server.token):
@@ -465,20 +469,36 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self.send_json(HTTPStatus.CONFLICT, {"error": "Ya hay una ejecución activa"})
             return
         try:
-            result = run_workflow(self.server.workflow, jobs=2, use_cache=not body["fresh"])
+            if self.server.is_demo:
+                workflow = self.server.workflow
+            else:
+                try:
+                    workflow = load_workflow(self.server.workflow_path)
+                    if workflow.root != self.server.root:
+                        raise WorkflowError("El flujo debe estar en el directorio del proyecto")
+                except (OSError, WorkflowError) as exc:
+                    self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                    return
+            try:
+                result = run_workflow(workflow, jobs=2 if self.server.is_demo else 1, use_cache=not body["fresh"])
+            except (OSError, WorkflowError) as exc:
+                self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                return
             self.send_json(HTTPStatus.OK, public_run(result))
         finally:
             self.server.run_lock.release()
 
 
 def serve_dashboard(port: int = 0, *, browser: bool = True, root: Path | None = None,
-                    workflow_path: Path | None = None) -> None:
+                    workflow_path: Path | None = None, allow_run: bool = False) -> None:
     if not 0 <= port <= 65535:
         raise ValueError("El puerto debe estar entre 0 y 65535")
+    if allow_run and workflow_path is None:
+        raise WorkflowError("Para ejecutar desde el panel, indica --workflow")
     if workflow_path is not None and root is None:
         root = workflow_path.resolve().parent
     with (demo_workflow() if root is None else nullcontext(None)) as workflow:
-        with DashboardServer(("127.0.0.1", port), workflow, root=root, workflow_path=workflow_path) as server:
+        with DashboardServer(("127.0.0.1", port), workflow, root=root, workflow_path=workflow_path, allow_run=allow_run) as server:
             url = f"http://127.0.0.1:{server.server_address[1]}"
             print(f"Panel local: {url}", flush=True)
             print("Pulsa Ctrl+C para cerrar.", flush=True)

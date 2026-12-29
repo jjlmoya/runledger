@@ -40,7 +40,15 @@ Para habilitar también la consulta de impacto, indica el archivo del flujo. El 
 python -m runledger dashboard --workflow examples/basic/workflow.json
 ```
 
-Si usas `--root` junto con `--workflow`, ambos deben señalar el mismo directorio de proyecto. El panel del proyecto sigue siendo de solo lectura.
+Si usas `--root` junto con `--workflow`, ambos deben señalar el mismo directorio de proyecto. El panel es de solo lectura por defecto.
+
+Para ejecutar un flujo de confianza desde el panel, añade `--allow-run`.
+
+```sh
+python -m runledger dashboard --workflow examples/basic/workflow.json --allow-run
+```
+
+Pulsa **Ejecutar flujo** para ejecutar el flujo configurado con un trabajador. **Ignorar caché** fuerza una ejecución nueva. El servidor vuelve a leer el flujo antes de cada ejecución. Los comandos se ejecutan localmente con tus permisos. `--allow-run` requiere un archivo de flujo.
 
 Pulsa **Comprobar requisitos** en **Preparación del flujo** para revisar ejecutables, variables de entorno, archivos y directorios de trabajo. Los problemas incluyen sugerencias. La comprobación vuelve a leer el flujo sin ejecutar tareas.
 
@@ -48,7 +56,7 @@ Selecciona una ejecución correcta con tareas ejecutadas sin caché. En **Estima
 
 Pulsa **Comparar 1–16 trabajadores** en el mismo panel para ver las duraciones estimadas en barras proporcionales, la aceleración y el tiempo ahorrado respecto al número anterior. La comparación usa la ejecución seleccionada sin ejecutar tareas.
 
-El panel muestra las ejecuciones de más a menos recientes, hasta 30 por página. Usa el filtro de estado y los controles de página para consultar ejecuciones antiguas. Selecciona una ejecución en **Comparar ejecuciones** antes de cambiar de página para conservarla y compararla con otra página. Las ejecuciones activas y la limpieza del historial pueden cambiar el contenido entre consultas. Usa «Actualizar» para incorporar ejecuciones realizadas desde la terminal. El servidor escucha únicamente en la interfaz local y no ejecuta comandos en este modo.
+El panel muestra las ejecuciones de más a menos recientes, hasta 30 por página. Usa el filtro de estado y los controles de página para consultar ejecuciones antiguas. Selecciona una ejecución en **Comparar ejecuciones** antes de cambiar de página para conservarla y compararla con otra página. Las ejecuciones activas y la limpieza del historial pueden cambiar el contenido entre consultas. Usa «Actualizar» para incorporar ejecuciones realizadas desde la terminal. El servidor escucha únicamente en la interfaz local. Ejecutar flujos del proyecto requiere `--allow-run`.
 
 Activa **Actualizar automáticamente** para consultar el historial y la salida de la tarea seleccionada en curso cada tres segundos mientras la pestaña esté visible. La selección se conserva cuando sigue disponible. Los registros siguen el final de la salida si estás al final y mantienen tu posición si estás leyendo líneas anteriores. Desactívalo para detener las consultas. También puedes actualizar la salida manualmente desde la sección de registros.
 

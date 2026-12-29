@@ -217,6 +217,23 @@ test("schedule estimates use selected workers and discard stale responses", asyn
   assert.equal(f.evaluate("lastEstimate"), null);
 });
 
+test("an opted-in project can run without showing demo controls", async () => {
+  const f = fixture();
+  f.context.fetch = async () => ({ok: true, json: async () => ({
+    runs: [], can_run: true, is_demo: false, can_analyze: true, project: "example", token: "token"
+  })});
+  await f.evaluate('locale = "en"; load()');
+  assert.equal(f.element("run-actions").hidden, false);
+  assert.equal(f.element("impact-git").hidden, false);
+  assert.equal(f.element("project-context").textContent, "LOCAL PROJECT · example");
+  assert.equal(f.element("project-subtitle").textContent, "View and run your configured project workflow.");
+  f.context.fetch = async () => ({ok: true, json: async () => ({
+    runs: [], can_run: false, is_demo: false, can_analyze: true, project: "example"
+  })});
+  await f.evaluate('load()');
+  assert.equal(f.element("run-actions").hidden, true);
+});
+
 function fixture() {
   const elements = new Map(), timers = new Map(), calls = [], listeners = new Map(), storage = new Map();
   let timerId = 0;

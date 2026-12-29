@@ -189,6 +189,7 @@ def _parser() -> argparse.ArgumentParser:
     sub = commands.add_parser("dashboard", help=help_text("Abrir el panel local"))
     sub.add_argument("--root", help=help_text("Proyecto existente para consultar en modo de solo lectura"))
     sub.add_argument("--workflow", help=help_text("Flujo del proyecto para consultar el impacto de cambios"))
+    sub.add_argument("--allow-run", action="store_true", help=help_text("Permitir ejecutar el flujo configurado desde el panel"))
     sub.add_argument("--port", type=int, default=0, help=help_text("Puerto local, 0 elige uno libre"))
     sub.add_argument("--no-browser", action="store_true", help=help_text("Mostrar la dirección sin abrir el navegador"))
     sub = commands.add_parser("validate", help=help_text("Validar un flujo sin ejecutarlo"))
@@ -527,7 +528,8 @@ def main(argv: list[str] | None = None) -> int:
                 raise WorkflowError("El puerto debe estar entre 0 y 65535")
             serve_dashboard(args.port, browser=not args.no_browser,
                             root=Path(args.root) if args.root is not None else None,
-                            workflow_path=Path(args.workflow) if args.workflow is not None else None)
+                            workflow_path=Path(args.workflow) if args.workflow is not None else None,
+                            allow_run=args.allow_run)
             return 0
         if args.command == "schema":
             name = "events.schema.json" if args.events else "workflow.schema.json"

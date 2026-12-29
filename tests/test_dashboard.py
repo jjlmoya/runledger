@@ -349,6 +349,12 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertIn("puerto", result.stderr)
 
+    def test_cli_requires_a_workflow_to_enable_project_execution(self):
+        result = subprocess.run([sys.executable, "-m", "runledger", "dashboard", "--allow-run", "--no-browser"],
+                                capture_output=True, text=True, timeout=5)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("--workflow", result.stderr)
+
 
 class ProjectDashboardTests(unittest.TestCase):
     def setUp(self):
@@ -414,6 +420,43 @@ class ProjectDashboardTests(unittest.TestCase):
         self.assertEqual(self.request("GET", "/api/impact?path=data.csv")[0], 400)
         self.assertEqual(state["runs"], [])
         self.assertFalse((self.root / ".runledger").exists())
+
+    def test_running_a_configured_project_requires_opt_in_and_reloads_the_workflow(self):
+        manifest = self.root / "workflow.json"
+        def write_workflow(value):
+            manifest.write_text(json.dumps({"tasks": {"build": {
+                "argv": [sys.executable, "-c", f"from pathlib import Path; Path('result').write_text({value!r})"],
+                "outputs": ["result"],
+            }}}), encoding="utf-8")
+        write_workflow("first")
+        with self.assertRaises(WorkflowError):
+            DashboardServer(("127.0.0.1", 0), root=self.root, allow_run=True)
+        with DashboardServer(("127.0.0.1", 0), root=self.root, workflow_path=manifest, allow_run=True) as server:
+            original = self.server
+            self.server = server
+            thread = Thread(target=server.serve_forever)
+            thread.start()
+            try:
+                state = self.request("GET", "/api/state")[1]
+                self.assertTrue(state["can_run"])
+                self.assertFalse(state["is_demo"])
+                self.assertTrue(state["can_analyze"])
+                headers = {"Content-Type": "application/json", "X-Runledger-Token": state["token"]}
+                self.assertEqual(self.request("POST", "/api/run", '{"fresh":true}')[0], 403)
+                self.assertEqual(self.request("POST", "/api/run", '{"fresh":true,"argv":[]}', headers)[0], 400)
+                self.assertEqual(self.request("POST", "/api/run", '{"fresh":true}', {**headers, "Origin": "https://example.com"})[0], 403)
+                status, result = self.request("POST", "/api/run", '{"fresh":true}', headers)
+                self.assertEqual((status, result["status"]), (200, "succeeded"))
+                self.assertEqual((self.root / "result").read_text(), "first")
+                write_workflow("second")
+                self.assertEqual(self.request("POST", "/api/run", '{"fresh":true}', headers)[0], 200)
+                self.assertEqual((self.root / "result").read_text(), "second")
+                manifest.write_text("{", encoding="utf-8")
+                self.assertEqual(self.request("POST", "/api/run", '{"fresh":true}', headers)[0], 400)
+            finally:
+                server.shutdown()
+                thread.join()
+                self.server = original
 
     def test_history_pages_and_status_filter_are_read_only(self):
         runs = storage_path(self.root) / "runs"

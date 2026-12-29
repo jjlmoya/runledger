@@ -219,6 +219,14 @@ python -m runledger run workflow.json report
 python -m runledger dashboard --root .
 ~~~
 
+To run your own trusted workflow from the dashboard, opt in explicitly.
+
+~~~sh
+python -m runledger dashboard --root . --workflow workflow.json --allow-run
+~~~
+
+The dashboard then runs the configured workflow with one worker. **Ignore cache** forces a fresh run. The workflow is reloaded before each run, so edits take effect immediately. Its commands execute locally with your permissions. Without `--allow-run`, the project dashboard stays read-only.
+
 Runledger fits data pipelines, recurring reports, builds, and multi-step experiments. Commands run on your machine, and history and cache stay in the project directory.
 
 ## Explore further
