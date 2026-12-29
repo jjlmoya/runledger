@@ -13,6 +13,19 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class DocumentationTests(unittest.TestCase):
+    def test_readme_quickstart_commands_match_cli(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        commands = []
+        for line in readme.splitlines():
+            words = shlex.split(line) if line.startswith(("python3 -m runledger ", "py -3 -m runledger ")) else []
+            if words:
+                commands.append(words[words.index("runledger") + 1:])
+        self.assertIn(["dashboard"], commands)
+        self.assertIn(["init", "my-project"], commands)
+        for args in commands:
+            with self.subTest(args=args), contextlib.redirect_stderr(io.StringIO()):
+                self.assertIsNotNone(_parser().parse_args(args).command)
+
     def test_english_guide_commands_match_cli(self):
         guide = (ROOT / "docs" / "usage.en.md").read_text(encoding="utf-8")
         commands = 0

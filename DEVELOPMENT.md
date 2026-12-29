@@ -1,6 +1,6 @@
 # Desarrollo incremental
 
-La automatización local de Codex está configurada para revisar Runledger cada 12 horas durante aproximadamente una semana desde el 23 de diciembre de 2026. El dispositivo debe estar disponible para ejecutar las tareas. La programación tiene 14 iteraciones y el límite de trabajo es el 30 de diciembre de 2026.
+La automatización local de Codex está configurada para revisar Runledger cada 12 horas durante aproximadamente una semana desde el 23 de diciembre de 2026. El dispositivo debe estar disponible para ejecutar las tareas. La programación incluye una auditoría final después del límite de desarrollo del 30 de diciembre de 2026. Esa auditoría comprueba la publicación y la CI sin introducir cambios.
 
 Activa un entorno virtual con Python 3.11 o posterior antes de desarrollar. Los comandos de esta guía usan `python` del entorno activo; la creación del entorno está explicada en la [guía de uso](docs/usage.md).
 

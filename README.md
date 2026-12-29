@@ -21,6 +21,55 @@ On each run, it checks the declared inputs and outputs. For cache-enabled tasks,
 
 **The payoff:** less waiting, fewer manual steps, and a clear trail when something fails.
 
+## Try it in a minute
+
+You need Python 3.11 or newer and Git. The demo uses the standard library and runs directly from the checkout.
+
+On macOS or Linux:
+
+~~~sh
+git clone https://github.com/jjlmoya/runledger.git
+cd runledger
+python3 -m runledger dashboard
+~~~
+
+On Windows PowerShell:
+
+~~~powershell
+git clone https://github.com/jjlmoya/runledger.git
+cd runledger
+py -3 -m runledger dashboard
+~~~
+
+The demo opens in your browser with sample data. The dashboard opens in English. Use the language selector to switch to Spanish. Select **Run workflow** to watch the workflow run. Toggle **Ignore cache** to compare a full run with one that reuses results. Press Ctrl+C to close the dashboard and remove the temporary demo files.
+
+Ready to use your own files? [Create a starter project](#create-a-project-and-check-the-cache) and run it twice to see the cache in action.
+
+<details>
+<summary>Install the runledger command</summary>
+
+On macOS or Linux:
+
+~~~sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install .
+runledger --version
+~~~
+
+On Windows PowerShell:
+
+~~~powershell
+py -3 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install .
+runledger --version
+~~~
+
+Run these commands from the cloned repository to use `runledger` anywhere in the activated environment. Installation may download Python build dependencies. Without installation, use `python3 -m runledger` from the checkout, or `py -3 -m runledger` on Windows.
+
+</details>
+
 ## Why use it?
 
 - **Skip work that is already done.** The cache avoids rerunning tasks whose inputs and outputs are still valid.
@@ -147,40 +196,14 @@ For a less noisy reference, use `--baseline-history 10 --min-samples 5` to compa
 
 </details>
 
-## Try it in a minute
+## Create a project and check the cache
 
-You need Python 3.11 or newer. The core uses the standard library. Clone the repository, activate a virtual environment, and open the interactive demo.
-
-On macOS or Linux:
+To create a portable starter project, run this from the cloned repository. On Windows, replace `python3` with `py -3`.
 
 ~~~sh
-git clone https://github.com/jjlmoya/runledger.git
-cd runledger
-python3 -m venv .venv
-. .venv/bin/activate
-python -m runledger dashboard
-~~~
-
-On Windows PowerShell:
-
-~~~powershell
-git clone https://github.com/jjlmoya/runledger.git
-cd runledger
-py -3 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m runledger dashboard
-~~~
-
-The demo opens in your browser with sample data. The dashboard opens in English. Use the language selector to switch to Spanish. Select **Run workflow** to watch the workflow run. Toggle **Ignore cache** to compare a full run with one that reuses results. Press Ctrl+C to close the dashboard and remove the temporary demo files.
-
-### Create a project and check the cache
-
-To create a portable starter project, run this from the cloned repository with the virtual environment active.
-
-~~~sh
-python -m runledger init my-project
-python -m runledger run my-project/workflow.json report --explain
-python -m runledger run my-project/workflow.json report --explain
+python3 -m runledger init my-project
+python3 -m runledger run my-project/workflow.json report --explain
+python3 -m runledger run my-project/workflow.json report --explain
 ~~~
 
 The starter includes a sample CSV, two dependent tasks, and a Git ignore file. Edit `my-project/sales.csv` and run again to see the cache respond to changes. Existing starter files are never overwritten, and an existing `.gitignore` is preserved.
@@ -189,17 +212,17 @@ For scripts and integrations, add `--events` to receive live, versioned JSON Lin
 Use `runledger events ID` to retrieve the saved event history after a run.
 Export a portable evidence package with `runledger bundle export ID run.zip` and check it offline with `runledger bundle verify run.zip`. Use `runledger bundle inspect run.zip` to view its verified task summary, or `runledger bundle report run.zip` to read the Markdown report. Compare two shared packages with `runledger bundle diff before.zip after.zip`. Console logs are excluded by default.
 
-With the virtual environment active, run the same workflow twice:
+From the checkout, run the same workflow twice. On Windows, replace `python3` with `py -3`.
 
 ~~~sh
 # First pass: generate and save the results.
-python -m runledger run examples/basic/workflow.json report --explain
+python3 -m runledger run examples/basic/workflow.json report --explain
 
 # Second pass: reuse results that still match.
-python -m runledger run examples/basic/workflow.json report --explain
+python3 -m runledger run examples/basic/workflow.json report --explain
 
 # Inspect the saved runs.
-python -m runledger history --root examples/basic
+python3 -m runledger history --root examples/basic
 ~~~
 
 ## Connect your own commands
