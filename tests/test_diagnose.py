@@ -68,7 +68,7 @@ class DiagnoseTests(unittest.TestCase):
         self.assertIn("Failed or interrupted prerequisites first", render_diagnosis(result, language="en"))
         cli = subprocess.run([sys.executable, "-m", "runledger", "diagnose", record["id"],
                               "--root", str(self.root)], capture_output=True, check=True)
-        self.assertIn("requisitos previos fallidos o interrumpidos: first", cli.stdout.decode("utf-8"))
+        self.assertIn(b"requisitos previos fallidos o interrumpidos: first", cli.stdout)
 
     def test_unrecorded_prerequisites_handle_cycles_and_missing_links(self):
         record = {"id": "a" * 32, "status": "failed", "planned_tasks": ["failed", "a", "b"],
