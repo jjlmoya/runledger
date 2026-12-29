@@ -448,8 +448,8 @@ class ProjectDashboardTests(unittest.TestCase):
         self.assertEqual(public_run(record)["fingerprint_checks"],
                          [{"name": "build", "status": "changed", "paths": ["data.csv"]}])
 
-    def request(self, method, path, body=None, headers=None):
-        connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=10)
+    def request(self, method, path, body=None, headers=None, *, timeout=10):
+        connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=timeout)
         try:
             connection.request(method, path, body=body, headers=headers or {})
             response = connection.getresponse()
@@ -506,7 +506,8 @@ class ProjectDashboardTests(unittest.TestCase):
 
     def test_dashboard_run_can_be_observed_and_cancelled_by_its_request_key(self):
         manifest = self.root / "workflow.json"
-        manifest.write_text(json.dumps({"tasks": {"slow": {"argv": [sys.executable, "-c", "import time; time.sleep(30)"]}}}))
+        manifest.write_text(json.dumps({"tasks": {"slow": {"argv": [sys.executable, "-c",
+            "from pathlib import Path; import time; Path('started').touch(); time.sleep(90)"]}}}), encoding="utf-8")
         with DashboardServer(("127.0.0.1", 0), root=self.root, workflow_path=manifest, allow_run=True) as server:
             original = self.server
             self.server = server
@@ -515,13 +516,16 @@ class ProjectDashboardTests(unittest.TestCase):
             headers = {"Content-Type": "application/json", "X-Runledger-Token": server.token,
                        "X-Runledger-Run-Key": "a" * 32}
             result = []
-            worker = Thread(target=lambda: result.append(self.request("POST", "/api/run", '{"fresh":true}', headers)))
+            worker = Thread(target=lambda: result.append(self.request("POST", "/api/run", '{"fresh":true}', headers, timeout=60)))
             worker.start()
             try:
-                deadline = time.monotonic() + 8
+                deadline = time.monotonic() + 30
                 while time.monotonic() < deadline:
                     state = self.request("GET", "/api/state")[1]
-                    if any(run["status"] == "running" for run in state["runs"]):
+                    # The run record is written before the child is launched.
+                    # Wait for the child too, since process creation can hold
+                    # up other server threads on a busy Windows runner.
+                    if (self.root / "started").is_file() and any(run["status"] == "running" for run in state["runs"]):
                         break
                     time.sleep(0.05)
                 else:
