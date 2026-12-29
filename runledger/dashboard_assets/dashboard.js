@@ -113,6 +113,7 @@ const translations = {
   "Comprobar reproducibilidad": "Check reproducibility", "Comprobando reproducibilidad…": "Checking reproducibility…",
   "Reproducibilidad": "Reproducibility", "Plan modificado": "Plan changed",
   "Dependencia modificada": "Dependency changed", "Huella modificada": "Fingerprint changed",
+  "Dependencia sin verificar": "Dependency could not be verified",
   "Datos insuficientes": "Insufficient data", "Coincide": "Matches", "Cambió": "Changed",
   "Sin datos suficientes": "Insufficient data",
   "Reproducibilidad comprobada": "Reproducibility verified", "Hay cambios en la ejecución": "Run has changed",
@@ -668,6 +669,10 @@ function renderDiagnosis(result) {
     for (const task of result.interruption_tasks || []) {
       target.append(element("p", "log-note", task.name + (task.paths.length ? " · " + task.paths.join(", ") : "")));
       if (task.variables?.length) target.append(element("p", "log-note", tr("Variables") + " · " + task.variables.join(", ")));
+      if (task.dependencies?.length) target.append(element("p", "log-note", tr("Dependencias") + " · " + task.dependencies.join(", ")));
+      if (task.reason === "dependency_changed" || task.reason === "dependency_unverifiable") {
+        target.append(element("p", "log-note", tr(task.reason === "dependency_changed" ? "Dependencia modificada" : "Dependencia sin verificar")));
+      }
     }
   }
   if (!result.issues.length && !reason) target.append(element("p", "log-note", tr("Sin incidencias registradas")));
@@ -1101,6 +1106,7 @@ async function requestVerification(reproducibility = false) {
     if (result.reproducibility) {
       const check = result.reproducibility;
       const reasons = {plan_changed: "Plan modificado", dependency_changed: "Dependencia modificada",
+        dependency_unverifiable: "Dependencia sin verificar",
         fingerprint_changed: "Huella modificada", missing_plan: "Datos insuficientes",
         missing_environment: "Entorno ausente",
         missing_recorded_result: "Datos insuficientes", snapshot_unavailable: "Datos insuficientes", incomplete_run: "Datos insuficientes"};
@@ -1116,6 +1122,7 @@ async function requestVerification(reproducibility = false) {
         if (detail) card.append(element("small", "log-note", detail));
         if (task.paths?.length) card.append(element("small", "log-note", tr("Entradas") + " · " + task.paths.join(", ")));
         if (task.variables?.length) card.append(element("small", "log-note", tr("Variables") + " · " + task.variables.join(", ")));
+        if (task.dependencies?.length) card.append(element("small", "log-note", tr("Dependencias") + " · " + task.dependencies.join(", ")));
         list.append(card);
       }
       if (check.tasks.length) target.append(list);

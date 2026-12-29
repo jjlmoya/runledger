@@ -57,6 +57,7 @@ class ReproducibilityTests(unittest.TestCase):
         self.assertEqual(result["status"], "changed")
         self.assertIn("argv", checks[0]["fields"])
         self.assertEqual(checks[1]["reason"], "dependency_changed")
+        self.assertEqual(checks[1]["dependencies"], ["build"])
 
     def test_environment_changes_do_not_disclose_values(self):
         with patch.dict(os.environ, {"RUNLEDGER_TEST_SECRET": "secret-after"}):
@@ -71,6 +72,9 @@ class ReproducibilityTests(unittest.TestCase):
             check = result["reproducibility"]["tasks"][0]
             self.assertEqual(check["reason"], "missing_environment")
             self.assertEqual(check["variables"], ["RUNLEDGER_TEST_SECRET"])
+            downstream = result["reproducibility"]["tasks"][1]
+            self.assertEqual(downstream["reason"], "dependency_unverifiable")
+            self.assertEqual(downstream["dependencies"], ["build"])
             cli = subprocess.run([sys.executable, "-m", "runledger", "verify", self.run["id"],
                                   "--root", str(self.root), "--workflow", str(self.manifest)], capture_output=True)
             self.assertIn(b"Variables ausentes: RUNLEDGER_TEST_SECRET", cli.stdout)

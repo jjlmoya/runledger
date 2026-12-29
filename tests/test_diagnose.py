@@ -104,6 +104,16 @@ class DiagnoseTests(unittest.TestCase):
                          "reason": "missing_environment", "variables": ["API_TOKEN"]}])
         self.assertNotIn("API_TOKEN", render_diagnosis(result, language="en"))
 
+    def test_final_dependency_details_are_validated(self):
+        record = {"id": "a" * 32, "status": "interrupted", "interruption": "fingerprint_unverified",
+                  "tasks": [{"name": "build", "status": "succeeded", "outputs": {}}],
+                  "fingerprint_checks": [{"name": "build", "reason": "dependency_unverifiable",
+                                          "dependencies": ["prepare", "bad/name", "bad\nname"]}]}
+        result = diagnose_record(record)
+        self.assertEqual(result["interruption_tasks"], [{"name": "build", "paths": [],
+                         "reason": "dependency_unverifiable", "dependencies": ["prepare"]}])
+        self.assertNotIn("prepare", render_diagnosis(result, language="en"))
+
     def test_timeout_and_missing_environment_are_structured(self):
         flow = self.workflow({
             "timeout": {"argv": [sys.executable, "-c", "import time; time.sleep(5)"], "timeout": 0.1},

@@ -214,6 +214,13 @@ def diagnose_record(record: dict[str, Any]) -> dict[str, Any]:
                 variables = _failure_details({"failure_details": {"variables": item.get("variables")}}, "missing_environment")
                 if variables:
                     task.update(variables)
+            if reason == "fingerprint_unverified" and item.get("reason") in ("dependency_changed", "dependency_unverifiable"):
+                task["reason"] = item["reason"]
+                dependencies = item.get("dependencies")
+                if isinstance(dependencies, list):
+                    valid = [name for name in dependencies if isinstance(name, str) and _NAME.fullmatch(name)]
+                    if valid:
+                        task["dependencies"] = valid
             tasks.append(task)
         if tasks:
             result["interruption_tasks"] = tasks

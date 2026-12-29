@@ -517,6 +517,13 @@ test("reproducibility checks use the configured workflow and discard stale respo
   assert.equal(card.children[1].textContent, "Changed");
   assert.equal(card.children[2].textContent, "command");
   assert.equal(card.children[3].textContent, "Inputs · source.csv");
+  f.context.fetch = async () => ({ok: true, json: async () => ({status: "unverifiable", inputs: [], files: [],
+    unavailable_inputs: [], reproducibility: {status: "unverifiable", tasks: [{name: "report", status: "unverifiable",
+      reason: "dependency_unverifiable", dependencies: ["build"]}]}})});
+  await f.evaluate("requestVerification(true)");
+  const unavailable = target.children[3].children[0];
+  assert.equal(unavailable.children[2].textContent, "Dependency could not be verified");
+  assert.equal(unavailable.children[3].textContent, "Dependencies · build");
   f.evaluate("canAnalyze = false");
   f.context.fetch = () => {throw Error("must not fetch");};
   await f.evaluate("requestVerification(true)");

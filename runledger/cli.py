@@ -783,10 +783,14 @@ def main(argv: list[str] | None = None) -> int:
                     print("  No se pudieron verificar las huellas finales")
                     for task in result.get("fingerprint_checks", []):
                         print(f"    {task['name']}: {task['status']}")
+                        if task.get("reason") in ("dependency_changed", "dependency_unverifiable"):
+                            print("      Dependencia modificada" if task["reason"] == "dependency_changed" else "      Dependencia sin verificar")
                         if task.get("paths"):
                             print("      Entradas: " + ", ".join(task["paths"]))
                         if task.get("variables"):
                             print("      Variables ausentes: " + ", ".join(task["variables"]))
+                        if task.get("dependencies"):
+                            print("      Dependencias: " + ", ".join(task["dependencies"]))
                 if selection is not None and args.explain:
                     print("  Selección por cambios: " + ", ".join(selection["impact"]["paths"]))
                     if selection["impact"]["unmatched"]:
@@ -966,8 +970,12 @@ def main(argv: list[str] | None = None) -> int:
                     print("  Motivo de interrupción: " + reason)
                     for task in result.get("interruption_tasks", []):
                         print("    " + task["name"] + (" · " + ", ".join(task["paths"]) if task["paths"] else ""))
+                        if task.get("reason") in ("dependency_changed", "dependency_unverifiable"):
+                            print("      Dependencia modificada" if task["reason"] == "dependency_changed" else "      Dependencia sin verificar")
                         if task.get("variables"):
                             print("      Variables ausentes: " + ", ".join(task["variables"]))
+                        if task.get("dependencies"):
+                            print("      Dependencias: " + ", ".join(task["dependencies"]))
                 if not result["issues"] and not reason:
                     print("Sin incidencias registradas")
                 for issue in result["issues"]:
@@ -1104,6 +1112,8 @@ def main(argv: list[str] | None = None) -> int:
                             print("      Entradas: " + ", ".join(task["paths"]))
                         if task.get("variables"):
                             print("      Variables ausentes: " + ", ".join(task["variables"]))
+                        if task.get("dependencies"):
+                            print("      Dependencias: " + ", ".join(task["dependencies"]))
             return 0 if result["status"] == "verified" else 1
         _json(show_run(args.id, args.root))
         return 0

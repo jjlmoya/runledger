@@ -36,14 +36,18 @@ def check_reproducibility(record: dict[str, Any], workflow: Workflow) -> dict[st
         previous = recorded.get(name)
         check: dict[str, Any] = {"name": name}
         checks.append(check)
-        if any(dep in changed for dep in task.depends_on):
-            check.update(status="changed", reason="dependency_changed")
+        changed_dependencies = [dep for dep in task.depends_on if dep in changed]
+        if changed_dependencies:
+            check.update(status="changed", reason="dependency_changed", dependencies=changed_dependencies)
             changed.add(name)
+            continue
+        unavailable_dependencies = [dep for dep in task.depends_on if dep not in accepted]
+        if unavailable_dependencies:
+            check.update(status="unverifiable", reason="dependency_unverifiable", dependencies=unavailable_dependencies)
             continue
         if (previous is None or previous.get("status") not in ("succeeded", "cached", "restored", "resumed")
                 or not isinstance(previous.get("fingerprint"), str)
-                or not isinstance(previous.get("provenance"), dict)
-                or any(dep not in accepted for dep in task.depends_on)):
+                or not isinstance(previous.get("provenance"), dict)):
             check.update(status="unverifiable", reason="missing_recorded_result")
             continue
         try:
