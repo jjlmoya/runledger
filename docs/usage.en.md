@@ -46,7 +46,7 @@ To enable execution of a trusted workflow, add `--allow-run`.
 python -m runledger dashboard --workflow examples/basic/workflow.json --allow-run
 ```
 
-Select **Run workflow** to execute the configured workflow with one worker. **Ignore cache** forces a fresh run. The server reloads the workflow before each execution. Commands run locally with your permissions. `--allow-run` requires a workflow file.
+Select **Run workflow** to execute the configured workflow with one worker. **Ignore cache** forces a fresh run. While the panel's run is active, history refreshes automatically. Choose **Cancel run** to request cancellation and retain the interrupted run in history. This button only cancels the run started by that request. Stopping the server also requests cancellation of its active run. The server reloads the workflow before each execution. Commands run locally with your permissions. `--allow-run` requires a workflow file.
 
 Choose **Check prerequisites** under **Workflow readiness** to inspect executables, environment variables, files and working directories. Issues include suggested fixes. The check reloads the workflow and never runs tasks.
 

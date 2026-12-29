@@ -12,7 +12,7 @@ import re
 import secrets
 import sys
 import tempfile
-from threading import Lock, Timer
+from threading import Event, Lock, Timer
 from typing import Any, Iterator
 from urllib.parse import parse_qs, urlsplit
 import webbrowser
@@ -158,7 +158,20 @@ class DashboardServer(ThreadingHTTPServer):
         self.can_run = self.is_demo or allow_run
         self.token = secrets.token_urlsafe(32) if self.can_run else None
         self.run_lock = Lock()
+        self.control_lock = Lock()
+        self.cancel_event: Event | None = None
+        self.cancel_key: str | None = None
         super().__init__(address, DashboardHandler)
+
+    def request_cancel(self, key: str | None = None, *, shutdown: bool = False) -> bool:
+        with self.control_lock:
+            if self.cancel_event is None or (not shutdown and (
+                self.cancel_key is None or key is None or not re.fullmatch(r"[0-9a-f]{32}", key)
+                or not secrets.compare_digest(key, self.cancel_key)
+            )):
+                return False
+            self.cancel_event.set()
+            return True
 
     @property
     def allowed_origins(self) -> set[str]:
@@ -214,22 +227,21 @@ class DashboardHandler(BaseHTTPRequestHandler):
             except ValueError:
                 self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Solicitud inválida"})
                 return
-            with self.server.run_lock:
-                try:
-                    pins = list_pins(self.server.root)
-                except (OSError, WorkflowError):
-                    pins, pin_error = {}, True
+            try:
+                pins = list_pins(self.server.root)
+            except (OSError, WorkflowError):
+                pins, pin_error = {}, True
+            else:
+                pin_error = False
+            try:
+                if "pinned" in query:
+                    records = [record for record in query_history(self.server.root, statuses=[status] if status else None)
+                               if record["id"] in pins][offset:offset + 31]
                 else:
-                    pin_error = False
-                try:
-                    if "pinned" in query:
-                        records = [record for record in query_history(self.server.root, statuses=[status] if status else None)
-                                   if record["id"] in pins][offset:offset + 31]
-                    else:
-                        records = query_history(self.server.root, statuses=[status] if status else None, limit=31, offset=offset)
-                except (OSError, WorkflowError) as exc:
-                    self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
-                    return
+                    records = query_history(self.server.root, statuses=[status] if status else None, limit=31, offset=offset)
+            except (OSError, WorkflowError) as exc:
+                self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                return
             self.send_json(HTTPStatus.OK, {"runs": [dict(public_run(record), **({"pin": pins[record["id"]]} if record["id"] in pins else {})) for record in records[:30]],
                                          "pin_error": pin_error,
                                          "history_page": {"offset": offset, "size": 30, "has_more": len(records) > 30},
@@ -242,12 +254,11 @@ class DashboardHandler(BaseHTTPRequestHandler):
             if route.query:
                 self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Solicitud inválida"})
                 return
-            with self.server.run_lock:
-                try:
-                    result = run_stats(self.server.root)
-                except (OSError, WorkflowError) as exc:
-                    self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
-                    return
+            try:
+                result = run_stats(self.server.root)
+            except (OSError, WorkflowError) as exc:
+                self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                return
             self.send_json(HTTPStatus.OK, result)
             return
         if route.path == "/api/impact":
@@ -446,13 +457,14 @@ class DashboardHandler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         if not self.allowed():
             return
-        if self.path != "/api/run":
+        if self.path not in ("/api/run", "/api/cancel-run"):
             self.send_json(HTTPStatus.NOT_FOUND, {"error": "Recurso desconocido"})
             return
         if not self.server.can_run:
             self.send_json(HTTPStatus.FORBIDDEN, {"error": "El proyecto es de solo lectura"})
             return
-        if not secrets.compare_digest(self.headers.get("X-Runledger-Token", ""), self.server.token):
+        token = self.headers.get("X-Runledger-Token", "")
+        if not token.isascii() or not secrets.compare_digest(token, self.server.token):
             self.send_json(HTTPStatus.FORBIDDEN, {"error": "Token inválido"})
             return
         try:
@@ -460,14 +472,32 @@ class DashboardHandler(BaseHTTPRequestHandler):
             if not 0 < length <= 1024 or self.headers.get_content_type() != "application/json":
                 raise ValueError
             body = json.loads(self.rfile.read(length))
-            if not isinstance(body, dict) or set(body) != {"fresh"} or type(body["fresh"]) is not bool:
+            if not isinstance(body, dict):
+                raise ValueError
+            if self.path == "/api/run" and (set(body) != {"fresh"} or type(body["fresh"]) is not bool):
+                raise ValueError
+            if self.path == "/api/cancel-run" and body:
                 raise ValueError
         except (ValueError, UnicodeError):
             self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Solicitud inválida"})
             return
-        if not self.server.run_lock.acquire(blocking=False):
-            self.send_json(HTTPStatus.CONFLICT, {"error": "Ya hay una ejecución activa"})
+        if self.path == "/api/cancel-run":
+            if not self.server.request_cancel(self.headers.get("X-Runledger-Run-Key")):
+                self.send_json(HTTPStatus.CONFLICT, {"error": "No hay una ejecución activa para esta solicitud"})
+            else:
+                self.send_json(HTTPStatus.OK, {"status": "cancellation_requested"})
             return
+        run_key = self.headers.get("X-Runledger-Run-Key")
+        if run_key is not None and not re.fullmatch(r"[0-9a-f]{32}", run_key):
+            self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Solicitud inválida"})
+            return
+        cancel_event = Event()
+        with self.server.control_lock:
+            if not self.server.run_lock.acquire(blocking=False):
+                self.send_json(HTTPStatus.CONFLICT, {"error": "Ya hay una ejecución activa"})
+                return
+            self.server.cancel_event = cancel_event
+            self.server.cancel_key = run_key
         try:
             if self.server.is_demo:
                 workflow = self.server.workflow
@@ -480,12 +510,16 @@ class DashboardHandler(BaseHTTPRequestHandler):
                     self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
                     return
             try:
-                result = run_workflow(workflow, jobs=2 if self.server.is_demo else 1, use_cache=not body["fresh"])
+                result = run_workflow(workflow, jobs=2 if self.server.is_demo else 1,
+                                      use_cache=not body["fresh"], cancel_event=cancel_event)
             except (OSError, WorkflowError) as exc:
                 self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
                 return
             self.send_json(HTTPStatus.OK, public_run(result))
         finally:
+            with self.server.control_lock:
+                self.server.cancel_event = None
+                self.server.cancel_key = None
             self.server.run_lock.release()
 
 
@@ -510,3 +544,5 @@ def serve_dashboard(port: int = 0, *, browser: bool = True, root: Path | None = 
                 server.serve_forever()
             except KeyboardInterrupt:
                 pass
+            finally:
+                server.request_cancel(shutdown=True)

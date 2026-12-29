@@ -217,6 +217,28 @@ test("schedule estimates use selected workers and discard stale responses", asyn
   assert.equal(f.evaluate("lastEstimate"), null);
 });
 
+test("a running workflow can be cancelled with its own request key", async () => {
+  const f = fixture();
+  f.context.crypto = {randomUUID: () => "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"};
+  f.evaluate('locale = "en"; token = "token"; load = async (id) => calls.push(id)');
+  let finish;
+  const requests = [];
+  f.context.fetch = (url, options) => {
+    requests.push({url, options});
+    if (url === "/api/run") return new Promise((resolve) => {finish = resolve;});
+    return Promise.resolve({ok: true, json: async () => ({status: "cancellation_requested"})});
+  };
+  const running = f.listeners.get("run-button:click")();
+  assert.equal(f.element("cancel-run").hidden, false);
+  await f.listeners.get("cancel-run:click")();
+  assert.equal(requests[0].options.headers["X-Runledger-Run-Key"], "a".repeat(32));
+  assert.equal(requests[1].options.headers["X-Runledger-Run-Key"], "a".repeat(32));
+  finish({ok: true, json: async () => ({id: "run-id", status: "interrupted"})});
+  await running;
+  assert.equal(f.element("cancel-run").hidden, true);
+  assert.equal(f.element("notice").textContent, "Run interrupted and saved to history.");
+});
+
 test("an opted-in project can run without showing demo controls", async () => {
   const f = fixture();
   f.context.fetch = async () => ({ok: true, json: async () => ({

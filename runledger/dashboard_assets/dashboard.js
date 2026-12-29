@@ -20,6 +20,7 @@ let canRun = true;
 let canAnalyze = false;
 let stateLoaded = false;
 let runningDemo = false;
+let activeRunKey = "";
 let selectedRun = null;
 let selectedTask = null;
 let logRequest = 0;
@@ -136,6 +137,9 @@ const translations = {
   "Panel de ejecuciones": "Run dashboard",
   "Explora el flujo de tareas y el historial de resultados.": "Explore the task workflow and its execution history.",
   "Ejecutar flujo": "Run workflow",
+  "Cancelar ejecución": "Cancel run", "Cancelación solicitada.": "Cancellation requested.",
+  "Ejecución interrumpida y guardada en el historial.": "Run interrupted and saved to history.",
+  "Ejecución fallida y guardada en el historial.": "Run failed and saved to history.",
   "Ignorar caché": "Ignore cache",
   "Resumen de la ejecución seleccionada": "Selected run summary",
   "Estado": "Status",
@@ -1352,7 +1356,7 @@ async function load(preferred = null, automatic = false) {
   const response = await fetch("/api/state" + (query.toString() ? "?" + query : ""));
   if (!response.ok) throw new Error(tr("No se pudo cargar el historial."));
   const state = await response.json();
-  if (request !== stateRequest || (automatic && !byId("auto-refresh").checked)) return;
+  if (request !== stateRequest || (automatic && !byId("auto-refresh").checked && !runningDemo)) return;
   if (state.pin_error && byId("history-pinned").checked) {
     byId("history-pinned").checked = false;
     historyOffset = 0;
@@ -1514,27 +1518,60 @@ byId("compare-form").addEventListener("submit", async (event) => {
 
 byId("run-button").addEventListener("click", async () => {
   const button = byId("run-button");
+  activeRunKey = crypto.randomUUID().replace(/-/g, "");
   runningDemo = true;
   button.disabled = true;
   button.querySelector("span").textContent = tr("Ejecutando…");
+  const cancel = byId("cancel-run");
+  cancel.hidden = false;
+  cancel.disabled = false;
+  let refreshTimer;
+  const refreshRunning = async () => {
+    if (!runningDemo) return;
+    try { await load(null, true); } catch (_) { /* A later refresh can retry. */ }
+    if (runningDemo) refreshTimer = setTimeout(refreshRunning, 2000);
+  };
+  refreshTimer = setTimeout(refreshRunning, 1000);
   notice("");
   try {
     const response = await fetch("/api/run", {
       method: "POST",
-      headers: {"Content-Type": "application/json", "X-Runledger-Token": token},
+      headers: {"Content-Type": "application/json", "X-Runledger-Token": token, "X-Runledger-Run-Key": activeRunKey},
       body: JSON.stringify({fresh: byId("fresh").checked})
     });
     const result = await response.json();
-    if (!response.ok || result.status !== "succeeded") throw new Error(result.error || tr("La ejecución falló."));
+    if (!response.ok) throw new Error(result.error || tr("La ejecución falló."));
     selectedTask = null;
     await load(result.id);
-    notice(tr("Ejecución completada y guardada en el historial."));
+    notice(tr(result.status === "succeeded" ? "Ejecución completada y guardada en el historial."
+      : result.status === "interrupted" ? "Ejecución interrumpida y guardada en el historial."
+      : "Ejecución fallida y guardada en el historial."));
   } catch (error) {
     notice(error.message);
   } finally {
     runningDemo = false;
+    activeRunKey = "";
+    clearTimeout(refreshTimer);
+    cancel.hidden = true;
     button.disabled = false;
     button.querySelector("span").textContent = tr("Ejecutar flujo");
+  }
+});
+
+byId("cancel-run").addEventListener("click", async () => {
+  const button = byId("cancel-run");
+  button.disabled = true;
+  try {
+    const response = await fetch("/api/cancel-run", {
+      method: "POST", headers: {"Content-Type": "application/json", "X-Runledger-Token": token,
+        "X-Runledger-Run-Key": activeRunKey}, body: "{}"
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || tr("La ejecución falló."));
+    notice(tr("Cancelación solicitada."));
+  } catch (error) {
+    notice(error.message);
+    button.disabled = false;
   }
 });
 

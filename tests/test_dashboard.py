@@ -4,6 +4,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 from threading import Thread
 from urllib.parse import urlencode
 import unittest
@@ -456,6 +457,46 @@ class ProjectDashboardTests(unittest.TestCase):
             finally:
                 server.shutdown()
                 thread.join()
+                self.server = original
+
+    def test_dashboard_run_can_be_observed_and_cancelled_by_its_request_key(self):
+        manifest = self.root / "workflow.json"
+        manifest.write_text(json.dumps({"tasks": {"slow": {"argv": [sys.executable, "-c", "import time; time.sleep(30)"]}}}))
+        with DashboardServer(("127.0.0.1", 0), root=self.root, workflow_path=manifest, allow_run=True) as server:
+            original = self.server
+            self.server = server
+            serving = Thread(target=server.serve_forever)
+            serving.start()
+            headers = {"Content-Type": "application/json", "X-Runledger-Token": server.token,
+                       "X-Runledger-Run-Key": "a" * 32}
+            result = []
+            worker = Thread(target=lambda: result.append(self.request("POST", "/api/run", '{"fresh":true}', headers)))
+            worker.start()
+            try:
+                deadline = time.monotonic() + 8
+                while time.monotonic() < deadline:
+                    state = self.request("GET", "/api/state")[1]
+                    if any(run["status"] == "running" for run in state["runs"]):
+                        break
+                    time.sleep(0.05)
+                else:
+                    self.fail("No se observó la ejecución activa")
+                self.assertEqual(self.request("GET", "/api/stats")[0], 200)
+                self.assertEqual(self.request("POST", "/api/run", '{"fresh":true}', headers)[0], 409)
+                self.assertEqual(self.request("POST", "/api/cancel-run", "{}", {**headers, "X-Runledger-Run-Key": "b" * 32})[0], 409)
+                self.assertEqual(self.request("POST", "/api/cancel-run", "{}")[0], 403)
+                self.assertEqual(self.request("POST", "/api/cancel-run", '{"extra":1}', headers)[0], 400)
+                self.assertEqual(self.request("POST", "/api/cancel-run", "{}", headers)[0], 200)
+                worker.join(8)
+                self.assertFalse(worker.is_alive())
+                self.assertEqual(result[0][1]["status"], "interrupted")
+                self.assertEqual(result[0][1]["interruption"], "cancel_requested")
+                self.assertEqual(self.request("POST", "/api/cancel-run", "{}", headers)[0], 409)
+            finally:
+                server.request_cancel(shutdown=True)
+                worker.join(10)
+                server.shutdown()
+                serving.join()
                 self.server = original
 
     def test_history_pages_and_status_filter_are_read_only(self):

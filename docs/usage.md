@@ -48,7 +48,7 @@ Para ejecutar un flujo de confianza desde el panel, añade `--allow-run`.
 python -m runledger dashboard --workflow examples/basic/workflow.json --allow-run
 ```
 
-Pulsa **Ejecutar flujo** para ejecutar el flujo configurado con un trabajador. **Ignorar caché** fuerza una ejecución nueva. El servidor vuelve a leer el flujo antes de cada ejecución. Los comandos se ejecutan localmente con tus permisos. `--allow-run` requiere un archivo de flujo.
+Pulsa **Ejecutar flujo** para ejecutar el flujo configurado con un trabajador. **Ignorar caché** fuerza una ejecución nueva. Mientras el panel ejecuta el flujo, el historial se actualiza automáticamente. Pulsa **Cancelar ejecución** para solicitar la cancelación y conservar el registro interrumpido. El botón solo cancela la ejecución iniciada por esa solicitud. Al cerrar el servidor también se solicita cancelar su ejecución activa. El servidor vuelve a leer el flujo antes de cada ejecución. Los comandos se ejecutan localmente con tus permisos. `--allow-run` requiere un archivo de flujo.
 
 Pulsa **Comprobar requisitos** en **Preparación del flujo** para revisar ejecutables, variables de entorno, archivos y directorios de trabajo. Los problemas incluyen sugerencias. La comprobación vuelve a leer el flujo sin ejecutar tareas.
 
