@@ -20,6 +20,23 @@ from runledger.model import WorkflowError, load_workflow
 
 
 class BundleTests(unittest.TestCase):
+    def test_portable_outcomes_accept_real_retry_and_timeout_sequences(self):
+        manifest = self.root / "retries.json"
+        manifest.write_text(json.dumps({"tasks": {
+            "flaky": {"argv": [sys.executable, "-c", "from pathlib import Path; p=Path('seen'); "
+                               "old=p.exists(); p.touch(); raise SystemExit(0 if old else 1)"], "retries": 1},
+            "timed": {"argv": [sys.executable, "-c", "import time; time.sleep(10)"],
+                      "timeout": 0.3, "retries": 1},
+            "after": {"argv": [sys.executable, "-c", "pass"], "depends_on": ["timed"]},
+        }}))
+        record = run_workflow(load_workflow(manifest), keep_going=True)
+        archive = self.root / "retries.zip"
+        export_bundle(record["id"], archive, self.root)
+        outcomes = inspect_bundle(archive)["summary"]["task_outcomes"]
+        self.assertEqual([a["status"] for a in outcomes["flaky"]["attempts"]], ["failed", "succeeded"])
+        self.assertEqual([a["status"] for a in outcomes["timed"]["attempts"]], ["timeout", "timeout"])
+        self.assertEqual(outcomes["after"]["blocked_by"], ["timed"])
+
     def test_portable_diagnosis_preserves_failures_without_private_details(self):
         manifest = self.root / "failed.json"
         manifest.write_text(json.dumps({"tasks": {
@@ -61,6 +78,18 @@ class BundleTests(unittest.TestCase):
         self.rewrite(archive, damaged, {"summary.json": json.dumps(modified).encode()}, update_manifest=True)
         with self.assertRaises(WorkflowError):
             verify_bundle(damaged)
+        for attempts in (
+            [{"number": 1, "status": "failed", "returncode": 0}],
+            [{"number": 1, "status": "succeeded", "returncode": 0},
+             {"number": 2, "status": "failed", "returncode": 7}],
+            [{"number": 1, "status": "failed", "returncode": 9}],
+        ):
+            modified = json.loads(raw)
+            modified["task_outcomes"]["build"]["attempts"] = attempts
+            damaged = self.root / "bad-attempts.zip"
+            self.rewrite(archive, damaged, {"summary.json": json.dumps(modified).encode()}, update_manifest=True)
+            with self.assertRaises(WorkflowError):
+                verify_bundle(damaged)
 
     def test_interruption_reason_survives_portable_reports_and_is_validated(self):
         manifest = self.root / "slow.json"
