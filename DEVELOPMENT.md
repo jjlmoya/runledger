@@ -64,6 +64,8 @@ La comprobación ejecuta las pruebas desde una copia temporal del paquete fuente
 
 Después de instalar el paquete en un entorno virtual con `python -m pip install .`, comprueba el ejecutable y los recursos instalados desde un directorio temporal.
 
+La comprobación también ejecuta el proyecto inicial con un `PATH` sin Python y verifica el resumen en inglés.
+
 ```sh
 python tools/check_install.py
 ```

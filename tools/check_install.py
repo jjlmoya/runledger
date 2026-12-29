@@ -24,8 +24,8 @@ def main() -> None:
     with tempfile.TemporaryDirectory(prefix="runledger-install-") as temporary:
         root = Path(temporary)
 
-        def invoke(*args: str) -> object:
-            result = subprocess.run([str(executable), *args], cwd=root, env=env,
+        def invoke(*args: str, environment: dict[str, str] | None = None) -> object:
+            result = subprocess.run([str(executable), *args], cwd=root, env=environment or env,
                                     capture_output=True, text=True, encoding="utf-8")
             if result.returncode:
                 raise RuntimeError(f"{args}: {result.stderr or result.stdout}")
@@ -75,11 +75,16 @@ def main() -> None:
                 or preview[0]["status"] != "restorable" or (root / "out.txt").exists()):
             raise AssertionError("La verificación instalada falló")
         starter = invoke("init", "starter", "--json")
-        starter_run = invoke("run", "starter/workflow.json", "report", "--json")
-        starter_cached = invoke("run", "starter/workflow.json", "report", "--json")
+        # A console script can run without a separate `python` command on PATH.
+        isolated = {**env, "PATH": str(root / "no-tools"), "PYTHONIOENCODING": "utf-8"}
+        starter_run = invoke("run", "starter/workflow.json", "report", "--json", environment=isolated)
+        starter_cached = invoke("run", "starter/workflow.json", "report", "--json", environment=isolated)
+        english = subprocess.run([str(executable), "run", "starter/workflow.json", "report", "--language", "en", "--explain"],
+                                 cwd=root, env=isolated, capture_output=True, text=True, encoding="utf-8", check=True)
         if ("workflow.json" not in starter["files"] or starter_run["status"] != "succeeded"
                 or any(task["status"] != "cached" for task in starter_cached["tasks"])
-                or not (root / "starter/build/report.md").is_file()):
+                or not (root / "starter/build/report.md").is_file()
+                or "Cache: Reused verified result" not in english.stdout):
             raise AssertionError("El proyecto inicial instalado falló")
         event_run = subprocess.run([str(executable), "run", "starter/workflow.json", "--events"],
                                    cwd=root, env=env, capture_output=True, text=True, encoding="utf-8", check=True)

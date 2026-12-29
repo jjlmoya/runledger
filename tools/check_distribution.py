@@ -42,7 +42,7 @@ def main():
     if len(wheels) != 1 or len(sources) != 1:
         raise SystemExit("Expected one wheel and one source distribution")
     with zipfile.ZipFile(wheels[0]) as wheel:
-        required = {"runledger/__init__.py", "runledger/junit.py", "runledger/pins.py",
+        required = {"runledger/__init__.py", "runledger/junit.py", "runledger/pins.py", "runledger/run_summary.py",
                     "runledger/workflow.schema.json", "runledger/events.schema.json",
                     "runledger/dashboard_assets/index.html", "runledger/dashboard_assets/dashboard.js",
                     "runledger/dashboard_assets/dashboard.css", "runledger/demo_tasks.py"}
@@ -75,6 +75,7 @@ def main():
                     "examples/inventory/workflow.json", "examples/inventory/receipts/day-01.csv",
                     "examples/monorepo/workflow.json", "examples/monorepo/build.py",
                     "examples/monorepo/services/api/component.json", "examples/monorepo/services/worker/component.json",
+                    "examples/failure-recovery/workflow.json", "tests/test_basic_example.py",
                     "tools/check_install.py", "tools/check_distribution.py", "tests/dashboard_live.test.cjs",
                     ".github/actions/runledger/action.yml", ".github/workflows/tests.yml"}
         names = {member.name.removeprefix(root + "/") for member in members}
