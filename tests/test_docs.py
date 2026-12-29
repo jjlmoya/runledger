@@ -2,6 +2,9 @@ import contextlib
 import io
 import re
 import shlex
+import subprocess
+import sys
+import tempfile
 import unittest
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -13,6 +16,26 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class DocumentationTests(unittest.TestCase):
+    def test_readme_starter_cache_example_matches_output(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        example = re.search(r"On the second run,.*?~~~text\n(.*?)\n~~~", readme, re.S)
+        self.assertIsNotNone(example)
+        with tempfile.TemporaryDirectory() as directory:
+            project = Path(directory) / "my-project"
+
+            def run_cli(*args):
+                return subprocess.run(
+                    [sys.executable, "-m", "runledger", *map(str, args)],
+                    cwd=ROOT, check=True, capture_output=True, text=True,
+                ).stdout
+
+            run_cli("init", project, "--language", "en")
+            args = ("run", project / "workflow.json", "report", "--explain", "--language", "en")
+            first = run_cli(*args)
+            second = run_cli(*args)
+            self.assertIn("Cache: No cached result", first)
+            self.assertEqual("\n".join(second.splitlines()[1:]), example.group(1))
+
     def test_readme_quickstart_commands_match_cli(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         commands = []

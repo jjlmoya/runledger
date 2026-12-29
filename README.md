@@ -208,6 +208,17 @@ python3 -m runledger run my-project/workflow.json report --explain --language en
 
 The starter includes a sample CSV, two dependent tasks, and a Git ignore file. Edit `my-project/sales.csv` and run again to see the cache respond to changes. The `--language en` option prints the run summary in English. Existing starter files are never overwritten, and an existing `.gitignore` is preserved.
 
+On the second run, both tasks reuse their verified results. The run ID above these lines will be different each time.
+
+~~~text
+  summarize: cached
+    Cache: Reused verified result
+  report: cached
+    Cache: Reused verified result
+~~~
+
+Change the CSV and run again to see the affected tasks execute. Every run keeps its own record, including the reason a cached result was reused or rejected.
+
 For scripts and integrations, add `--events` to receive live, versioned JSON Lines as tasks start and finish.
 Use `runledger events ID` to retrieve the saved event history after a run.
 Export a portable evidence package with `runledger bundle export ID run.zip` and check it offline with `runledger bundle verify run.zip`. Use `runledger bundle inspect run.zip` to view its verified task summary, or `runledger bundle report run.zip` to read the Markdown report. Compare two shared packages with `runledger bundle diff before.zip after.zip`. Console logs are excluded by default.
