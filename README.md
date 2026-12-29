@@ -235,6 +235,8 @@ Set **Workers** to run independent tasks in parallel. **Preview plan** also show
 
 For incremental work, use **Change impact** to inspect file or Git changes, then choose **Run affected tasks**. The selection is recorded in history and checked again before execution.
 
+Choose **Preview affected plan** to inspect cache decisions and resource-aware rounds for that selection before running.
+
 Runledger fits data pipelines, recurring reports, builds, and multi-step experiments. Commands run on your machine, and history and cache stay in the project directory.
 
 ## Explore further

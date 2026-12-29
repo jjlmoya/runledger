@@ -58,6 +58,8 @@ Set **Workers** to 1–16 for a new run or resume. The demo defaults to 2 and pr
 
 With `--allow-run`, consult **Change impact** using paths, Git changes or a Git reference, then choose **Run affected tasks**. The panel recomputes the selection before execution and asks you to preview again if the workflow or selection changed. The run records the selected paths and affected tasks in history. If no tasks are affected, no run is created. The target control does not apply to change selection. Workers and cache settings still apply.
 
+Choose **Preview affected plan** after checking impact to see the selected tasks, their prerequisites, expected cache decisions and possible resource-aware rounds. This preview is available in read-only mode. Changing the paths, workflow or Git selection requires a new impact check.
+
 Choose **Check prerequisites** under **Workflow readiness** to inspect executables, environment variables, files and working directories. Issues include suggested fixes. The check reloads the workflow and never runs tasks.
 
 The dashboard shows runs newest first, up to 30 per page. Use the status filter and page controls to browse older runs. Select a run in **Compare runs** before changing pages to keep it available for comparison with a run from another page. Active runs and history pruning can change page contents between refreshes. Select **Refresh** to include runs started from the terminal. The server listens only on the local interface. Project execution requires `--allow-run`.

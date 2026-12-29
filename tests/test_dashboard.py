@@ -673,12 +673,21 @@ class ProjectDashboardTests(unittest.TestCase):
             try:
                 preview = self.request("GET", "/api/impact?path=input.txt")[1]
                 body = {"fresh": True, "impact": {"paths": ["input.txt"]}, "impact_sha256": preview["selection_sha256"]}
+                plan_query = urlencode({"path": "input.txt", "impact_sha256": preview["selection_sha256"], "fresh": "1", "jobs": "3"})
+                status, plan = self.request("GET", "/api/plan?" + plan_query)
+                self.assertEqual(status, 200)
+                self.assertEqual([task["name"] for task in plan["tasks"]], ["build", "publish"])
+                self.assertEqual(plan["schedule"]["jobs"], 3)
+                self.assertFalse((self.root / ".runledger").exists())
+                for invalid in (plan_query + "&target=other", plan_query + "&git=1", "path=input.txt", "impact_sha256=bad"):
+                    self.assertEqual(self.request("GET", "/api/plan?" + invalid)[0], 400)
                 for invalid in ({**body, "targets": ["other"]}, {**body, "impact": {"git": False}},
                                 {**body, "impact_sha256": "bad"}, {**body, "impact": {"paths": []}}):
                     self.assertEqual(self.request("POST", "/api/run", json.dumps(invalid), headers)[0], 400)
                 tasks["publish"]["depends_on"] = ["build", "other"]
                 manifest.write_text(json.dumps({"tasks": tasks}))
                 self.assertEqual(self.request("POST", "/api/run", json.dumps(body), headers)[0], 400)
+                self.assertEqual(self.request("GET", "/api/plan?" + plan_query)[0], 400)
                 self.assertFalse((self.root / "build").exists())
                 tasks["publish"]["depends_on"] = ["build"]
                 manifest.write_text(json.dumps({"tasks": tasks}))
@@ -690,6 +699,9 @@ class ProjectDashboardTests(unittest.TestCase):
                 history = self.request("GET", "/api/state")[1]["runs"][0]
                 self.assertEqual(history["selection"], result["selection"])
                 empty = self.request("GET", "/api/impact?path=unrelated.txt")[1]
+                status, empty_plan = self.request("GET", "/api/plan?" + urlencode({
+                    "path": "unrelated.txt", "impact_sha256": empty["selection_sha256"]}))
+                self.assertEqual((status, empty_plan["tasks"], empty_plan["schedule"]["waves"]), (200, [], []))
                 count = len(self.request("GET", "/api/state")[1]["runs"])
                 status, result = self.request("POST", "/api/run", json.dumps({"fresh": True,
                     "impact": {"paths": ["unrelated.txt"]}, "impact_sha256": empty["selection_sha256"]}), headers)
@@ -700,8 +712,13 @@ class ProjectDashboardTests(unittest.TestCase):
                          patch("runledger.impact.git_changed_paths", return_value=["input.txt"]) as run_git:
                         preview = self.request("GET", "/api/impact?" + query)[1]
                         request = {"fresh": True, "impact": spec, "impact_sha256": preview["selection_sha256"]}
+                        plan_query = query + "&impact_sha256=" + preview["selection_sha256"] + "&jobs=2"
+                        status, plan = self.request("GET", "/api/plan?" + plan_query)
+                        self.assertEqual((status, plan["schedule"]["jobs"]), (200, 2))
+                        self.assertEqual([task["name"] for task in plan["tasks"]], ["build", "publish"])
                         run_git.return_value = ["unrelated.txt"]
                         self.assertEqual(self.request("POST", "/api/run", json.dumps(request), headers)[0], 400)
+                        self.assertEqual(self.request("GET", "/api/plan?" + plan_query)[0], 400)
                         run_git.return_value = ["input.txt"]
                         status, result = self.request("POST", "/api/run", json.dumps(request), headers)
                         self.assertEqual((status, result["status"]), (200, "succeeded"))

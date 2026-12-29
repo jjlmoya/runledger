@@ -222,19 +222,29 @@ test("affected execution requires a current impact preview", async () => {
   f.document.createElement = () => ({append() {}});
   f.element("impact-result").append = () => {};
   f.element("impact-paths").value = "input.txt";
-  f.evaluate('canRun = true; startDashboardRun = async (_, impact) => calls.push(impact);');
+  f.evaluate('canRun = true; canAnalyze = true; startDashboardRun = async (_, impact) => calls.push(impact);');
   f.context.fetch = async (url) => {
+    if (url.startsWith("/api/plan?")) {
+      const query = new URLSearchParams(url.split("?")[1]);
+      assert.equal(query.get("path"), "input.txt");
+      assert.equal(query.get("impact_sha256"), "a".repeat(64));
+      return {ok: true, json: async () => ({tasks: []})};
+    }
     assert.equal(url, "/api/impact?path=input.txt");
     return {ok: true, json: async () => ({tasks: [{name: "build", inputs: ["input.txt"], outputs: [], dependencies: []}],
       unmatched: [], selection_sha256: "a".repeat(64)})};
   };
   await f.evaluate("requestImpact()");
   assert.equal(f.element("run-affected").hidden, false);
+  assert.equal(f.element("preview-affected").hidden, false);
+  await f.listeners.get("preview-affected:click")();
+  assert.equal(f.element("plan-panel").hidden, false);
   await f.listeners.get("run-affected:click")();
   assert.equal(f.calls[0].spec.paths[0], "input.txt");
   assert.equal(f.calls[0].sha, "a".repeat(64));
   f.listeners.get("impact-paths:input")();
   assert.equal(f.element("run-affected").hidden, true);
+  assert.equal(f.element("plan-panel").hidden, true);
 });
 
 test("worker changes invalidate plans and reject invalid limits", () => {

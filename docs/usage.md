@@ -60,6 +60,8 @@ Indica de 1 a 16 **Trabajadores** para ejecutar o reanudar. La demo usa 2 por de
 
 Con `--allow-run`, consulta **Impacto de cambios** mediante rutas, cambios de Git o una referencia Git y pulsa **Ejecutar tareas afectadas**. El panel recalcula la selección antes de ejecutar y pide otra consulta si cambió el flujo o la selección. El historial conserva las rutas y tareas afectadas. Si no hay tareas afectadas, no se crea una ejecución. La tarea final no se aplica a esta selección. Los trabajadores y la caché sí se aplican.
 
+Tras consultar el impacto, pulsa **Previsualizar plan afectado** para ver las tareas, sus requisitos, las decisiones previstas de caché y las rondas posibles según los recursos. La vista está disponible en modo de solo lectura. Si cambian las rutas, el flujo o la selección de Git, vuelve a consultar el impacto.
+
 Pulsa **Comprobar requisitos** en **Preparación del flujo** para revisar ejecutables, variables de entorno, archivos y directorios de trabajo. Los problemas incluyen sugerencias. La comprobación vuelve a leer el flujo sin ejecutar tareas.
 
 Selecciona una ejecución correcta con tareas ejecutadas sin caché. En **Estimar planificación**, elige el número de trabajadores y pulsa **Estimar tiempos**. Los intervalos simulados respetan las dependencias y los recursos exclusivos. Si cambió el flujo o se reutilizaron tareas, la estimación no estará disponible.

@@ -79,6 +79,17 @@ def impact_digest(workflow: Workflow, selection: dict[str, Any]) -> str:
     return digest_json({"workflow": workflow.source_sha256, "selection": selection})
 
 
+def impact_spec(query: dict[str, list[str]]) -> dict[str, Any]:
+    keys = set(query) & {"path", "git", "base"}
+    if keys == {"path"} and 1 <= len(query["path"]) <= 100 and all(0 < len(path) <= 4096 for path in query["path"]):
+        return {"paths": query["path"]}
+    if keys == {"git"} and query["git"] == ["1"]:
+        return {"git": True}
+    if keys == {"base"} and len(query["base"]) == 1 and 0 < len(query["base"][0]) <= 1024:
+        return {"base": query["base"][0]}
+    raise ValueError("Solicitud inválida")
+
+
 def public_run(record: dict[str, Any]) -> dict[str, Any]:
     """Expose only display fields to the browser."""
     tasks = []
@@ -269,9 +280,13 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return
         if route.path == "/api/plan":
             try:
-                query = parse_qs(route.query, keep_blank_values=True, strict_parsing=True, max_num_fields=4)
-                if (set(query) - {"target", "fresh", "resume", "jobs"} or query.get("fresh", ["0"]) not in (["0"], ["1"])
+                query = parse_qs(route.query, keep_blank_values=True, strict_parsing=True, max_num_fields=105)
+                impact_fields = {"path", "git", "base", "impact_sha256"}
+                has_impact = bool(set(query) & impact_fields)
+                if (set(query) - ({"target", "fresh", "resume", "jobs"} | impact_fields) or query.get("fresh", ["0"]) not in (["0"], ["1"])
                         or ("jobs" in query and (len(query["jobs"]) != 1 or not re.fullmatch(r"(?:[1-9]|1[0-6])", query["jobs"][0])))
+                        or (has_impact and ("target" in query or "resume" in query or len(query.get("impact_sha256", [])) != 1
+                            or not re.fullmatch(r"[0-9a-f]{64}", query["impact_sha256"][0])))
                         or ("target" in query and (len(query["target"]) != 1 or
                             not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", query["target"][0])))
                         or ("resume" in query and ("target" in query or query.get("fresh", ["0"]) != ["0"]
@@ -281,10 +296,19 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 resume = query.get("resume", [None])[0]
                 targets = self.server.resume_targets(resume, workflow) if resume else query.get("target")
                 jobs = int(query.get("jobs", [str(self.server.default_jobs)])[0])
-                decisions = preview_workflow(workflow, targets, resume=resume, use_cache=query.get("fresh", ["0"]) != ["1"])
-                tasks = [{"name": item["name"], "status": item["status"], "reason": item.get("reason"),
-                          "dependencies": list(workflow.tasks[item["name"]].depends_on)} for item in decisions]
-                schedule = plan_schedule(workflow, targets, jobs=jobs)
+                if has_impact:
+                    spec = impact_spec(query)
+                    selection = select_affected(workflow, None, spec.get("paths"), git=spec.get("git", False), base=spec.get("base"))
+                    if selection is None or impact_digest(workflow, selection) != query["impact_sha256"][0]:
+                        raise WorkflowError("El impacto cambió. Consulta de nuevo antes de previsualizar")
+                    targets = [task["name"] for task in selection["impact"]["tasks"]]
+                if has_impact and not targets:
+                    tasks, schedule = [], {"jobs": jobs, "task_count": 0, "waves": []}
+                else:
+                    decisions = preview_workflow(workflow, targets, resume=resume, use_cache=query.get("fresh", ["0"]) != ["1"])
+                    tasks = [{"name": item["name"], "status": item["status"], "reason": item.get("reason"),
+                              "dependencies": list(workflow.tasks[item["name"]].depends_on)} for item in decisions]
+                    schedule = plan_schedule(workflow, targets, jobs=jobs)
             except (OSError, ValueError) as exc:
                 self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc) or "Solicitud inválida"})
                 return

@@ -28,6 +28,7 @@ let planRequest = 0;
 let planLoading = false;
 let lastPlan = null;
 let planResume = false;
+let planImpact = false;
 let selectedRun = null;
 let selectedTask = null;
 let logRequest = 0;
@@ -151,6 +152,7 @@ const translations = {
   "Reanudar ejecución seleccionada": "Resume selected run",
   "Previsualizar reanudación": "Preview resume", "Plan de reanudación": "Resume plan",
   "Ejecutar tareas afectadas": "Run affected tasks", "Ninguna tarea afectada.": "No affected tasks.",
+  "Previsualizar plan afectado": "Preview affected plan", "Plan de tareas afectadas": "Affected task plan",
   "Selección por cambios": "Change selection", "Rutas": "Paths",
   "Rondas posibles": "Possible rounds", "Ronda": "Round", "Recursos": "Resources",
   "Las rondas respetan dependencias y recursos. No consideran la caché ni las duraciones reales.": "Rounds respect dependencies and resources. They exclude cache decisions and actual durations.",
@@ -1337,6 +1339,7 @@ function render() {
 
 async function requestImpact(mode = "paths") {
   const target = byId("impact-result");
+  if (planImpact) resetPlan();
   impactSelection = null;
   syncAffectedButton();
   const paths = byId("impact-paths").value.split(/\r?\n/).filter((path) => path.length > 0);
@@ -1404,6 +1407,9 @@ function syncAffectedButton() {
   const button = byId("run-affected");
   button.hidden = !canRun || !impactSelection;
   button.disabled = !canRun || !impactSelection || runningDemo || !validJobs();
+  const preview = byId("preview-affected");
+  preview.hidden = !canAnalyze || !impactSelection;
+  preview.disabled = !canAnalyze || !impactSelection || runningDemo || !validJobs() || planLoading;
 }
 
 function validJobs() {
@@ -1457,24 +1463,32 @@ function resetPlan() {
   planLoading = false;
   lastPlan = null;
   planResume = false;
+  planImpact = false;
   byId("plan-panel").hidden = true;
   byId("plan-title").textContent = tr("Plan de ejecución");
   updateRunButton();
 }
 
-async function requestPlan(resume = null) {
+async function requestPlan(resume = null, impact = null) {
   const request = ++planRequest;
   planResume = Boolean(resume);
+  planImpact = Boolean(impact);
   lastPlan = null;
   const target = byId("run-target").value;
   const query = new URLSearchParams({fresh: !resume && byId("fresh").checked ? "1" : "0", jobs: String(Number(byId("run-jobs").value))});
   if (resume) query.set("resume", resume);
+  else if (impact) {
+    query.set("impact_sha256", impact.sha);
+    if (impact.spec.git) query.set("git", "1");
+    else if (impact.spec.base) query.set("base", impact.spec.base);
+    else for (const path of impact.spec.paths) query.append("path", path);
+  }
   else if (target) query.set("target", target);
   planLoading = true;
   updateRunButton();
   byId("plan-panel").hidden = false;
-  byId("plan-title").textContent = tr(resume ? "Plan de reanudación" : "Plan de ejecución");
-  if (resume) byId("plan-panel").scrollIntoView?.({behavior: "smooth", block: "start"});
+  byId("plan-title").textContent = tr(resume ? "Plan de reanudación" : impact ? "Plan de tareas afectadas" : "Plan de ejecución");
+  if (resume || impact) byId("plan-panel").scrollIntoView?.({behavior: "smooth", block: "start"});
   byId("plan-result").replaceChildren(element("p", "log-note", tr("Consultando plan…")));
   try {
     const response = await fetch("/api/plan?" + query);
@@ -1675,11 +1689,15 @@ byId("impact-form").addEventListener("submit", (event) => {
 byId("impact-git").addEventListener("click", () => requestImpact("git"));
 byId("impact-compare-base").addEventListener("click", () => requestImpact("base"));
 function resetImpact() {
+  if (planImpact) resetPlan();
   impactRequest++;
   impactSelection = null;
   syncAffectedButton();
   byId("impact-result").replaceChildren();
 }
+byId("preview-affected").addEventListener("click", () => {
+  if (impactSelection) return requestPlan(null, impactSelection);
+});
 byId("run-affected").addEventListener("click", () => {
   if (impactSelection) return startDashboardRun(null, impactSelection);
 });
@@ -1844,6 +1862,7 @@ byId("language").addEventListener("change", (event) => {
   }
   if (lastPlan) renderPlan(lastPlan);
   if (planResume) byId("plan-title").textContent = tr("Plan de reanudación");
+  if (planImpact) byId("plan-title").textContent = tr("Plan de tareas afectadas");
   byId("run-button").querySelector("span").textContent = tr(runningDemo ? "Ejecutando…" : "Ejecutar flujo");
 });
 applyLocale();
