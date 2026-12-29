@@ -10,7 +10,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from runledger.audit import audit_state
-from runledger.bundle import export_bundle, inspect_bundle
+from runledger.bundle import diagnose_bundle, export_bundle, inspect_bundle
 from runledger.control import Cancellation, RunCancelled, _process_alive, cancel_run
 from runledger.engine import run_workflow
 from runledger.model import WorkflowError, load_workflow
@@ -129,6 +129,9 @@ class CancellationTests(unittest.TestCase):
                 archive = self.root / f"outputs-{jobs}.zip"
                 export_bundle(record["id"], archive, self.root)
                 self.assertEqual(inspect_bundle(archive)["summary"]["interruption"], "outputs_changed")
+                portable = diagnose_bundle(archive)
+                self.assertEqual(portable["interruption"], "outputs_changed")
+                self.assertNotIn("interruption_tasks", portable)
 
     def test_cancellation_during_final_output_check_is_respected(self):
         path = self.manifest({"task": {"argv": [sys.executable, "-c", "pass"]}})

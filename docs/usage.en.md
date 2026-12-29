@@ -634,6 +634,8 @@ python -m runledger diagnose ID --root PROJECT_DIR --markdown --language en
 
 The diagnosis lists failed, interrupted, skipped and unrecorded tasks. For skipped tasks it follows recorded blocking dependencies back to their failed or interrupted causes. A `causes_unresolved` value of `true` means some links could not be established. `not_recorded` means the task was in the plan but has no task record, as can happen after a fail-fast stop. Older runs without a saved plan report only recorded tasks and set `plan_recorded` to `false`.
 
+For an interrupted run, the diagnosis also shows the recorded run-level reason, even if every task finished. Local diagnostics can list affected tasks and paths for final integrity checks. Portable Markdown includes the reason and omits local paths.
+
 When a saved plan is available, unrecorded tasks also list `prerequisite_failures` found by following the recorded dependency graph. These are failed or interrupted prerequisites, and do not imply that the task was explicitly skipped. `prerequisites_unresolved` indicates incomplete links or cycles. Older runs without a dependency graph omit these fields.
 
 Use `runledger bundle diagnose run.zip --sha256 EXPECTED_DIGEST --markdown --language en` to diagnose a verified package without local history. Use `--json` for structured output. New packages include failure categories, retry outcomes and recorded blocking links. Commands, environment values, exception text and local diagnostic details are excluded from this metadata. Older packages remain readable with fewer details.

@@ -33,6 +33,23 @@ test("diagnosis distinguishes failed prerequisites from recorded skips", () => {
   assert.match(target.children[0].children[1].textContent, /Failed or interrupted prerequisites · build · Incomplete causes/);
 });
 
+test("diagnosis explains a run-level interruption without failed tasks", () => {
+  const f = fixture();
+  class Element {
+    constructor() {this.children = [];}
+    append(...items) {this.children.push(...items);}
+    replaceChildren(...items) {this.children = items;}
+  }
+  const target = new Element();
+  f.element("diagnose-result").append = (...items) => target.append(...items);
+  f.element("diagnose-result").replaceChildren = (...items) => target.replaceChildren(...items);
+  f.document.createElement = () => new Element();
+  f.context.sample = {issues: [], interruption: "fingerprint_unverified", interruption_tasks: [{name: "build", paths: ["source.csv"]}]};
+  f.evaluate('locale = "en"; renderDiagnosis(sample)');
+  assert.equal(target.children[0].textContent, "Run interruption · Final task fingerprints could not be verified");
+  assert.equal(target.children[1].textContent, "build · source.csv");
+});
+
 test("failure diagnosis discards stale runs and renders localized causes", async () => {
   const f = fixture();
   class Element {

@@ -95,6 +95,7 @@ class GitHubActionTests(unittest.TestCase):
         self.assertEqual(result.returncode, 130, result.stderr)
         self.assertIn("interruption=outputs_changed", self.output.read_text())
         self.assertIn("Outputs changed before the run finished", self.summary.read_text())
+        self.assertIn("Run interruption · Outputs changed before the run finished", self.summary.read_text())
 
     def test_changed_inputs_are_reported_as_an_interruption(self):
         (self.root / "input").write_text("before", encoding="utf-8")

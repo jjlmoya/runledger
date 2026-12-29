@@ -70,6 +70,19 @@ class DiagnoseTests(unittest.TestCase):
                               "--root", str(self.root)], capture_output=True, check=True)
         self.assertIn(b"requisitos previos fallidos o interrumpidos: first", cli.stdout)
 
+    def test_run_level_interruption_is_explained_without_sharing_local_paths(self):
+        record = {"id": "a" * 32, "status": "interrupted", "interruption": "fingerprint_unverified",
+                  "tasks": [{"name": "build", "status": "succeeded", "outputs": {}}],
+                  "fingerprint_checks": [{"name": "build", "paths": ["private.csv", "../secret", "bad\npath"]}]}
+        result = diagnose_record(record)
+        self.assertEqual(result["issues"], [])
+        self.assertEqual(result["interruption"], "fingerprint_unverified")
+        self.assertEqual(result["interruption_tasks"], [{"name": "build", "paths": ["private.csv"]}])
+        markdown = render_diagnosis(result, language="en")
+        self.assertIn("Final task fingerprints could not be verified", markdown)
+        self.assertNotIn("No recorded issues", markdown)
+        self.assertNotIn("private.csv", markdown)
+
     def test_unrecorded_prerequisites_handle_cycles_and_missing_links(self):
         record = {"id": "a" * 32, "status": "failed", "planned_tasks": ["failed", "a", "b"],
                   "tasks": [{"name": "failed", "status": "failed", "returncode": 1}],

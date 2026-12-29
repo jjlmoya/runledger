@@ -6,6 +6,7 @@ import re
 from typing import Any
 
 from .attempts import display_attempts
+from .control import interruption_description
 from .model import WorkflowError, is_local_path
 from .storage import show_run
 
@@ -192,8 +193,25 @@ def diagnose_record(record: dict[str, Any]) -> dict[str, Any]:
         if status == "not_recorded" and has_plan and isinstance(record.get("task_dependencies"), dict):
             item["prerequisite_failures"], item["prerequisites_unresolved"] = prerequisite_failures(name)
         issues.append(item)
-    return {"version": 1, "run_id": record["id"], "status": record["status"],
-            "plan_recorded": has_plan, "issues": issues}
+    result = {"version": 1, "run_id": record["id"], "status": record["status"],
+              "plan_recorded": has_plan, "issues": issues}
+    reason = record.get("interruption") if record["status"] == "interrupted" else None
+    if interruption_description(reason, "en"):
+        result["interruption"] = reason
+        local = []
+        if reason == "outputs_changed" and isinstance(record.get("changed_outputs"), dict):
+            local = [{"name": name, "paths": paths} for name, paths in record["changed_outputs"].items()]
+        elif reason == "fingerprint_unverified" and isinstance(record.get("fingerprint_checks"), list):
+            local = record["fingerprint_checks"]
+        tasks = []
+        for item in local:
+            if not isinstance(item, dict) or not isinstance(item.get("name"), str) or not _NAME.fullmatch(item["name"]):
+                continue
+            paths = item.get("paths") if isinstance(item.get("paths"), list) else []
+            tasks.append({"name": item["name"], "paths": [path for path in paths if is_local_path(path)]})
+        if tasks:
+            result["interruption_tasks"] = tasks
+    return result
 
 
 def diagnose_run(identifier: str, root: str = ".") -> dict[str, Any]:
@@ -227,8 +245,12 @@ def render_diagnosis(result: dict[str, Any], *, language: str = "es") -> str:
         return labels.get(key, labels["unknown"])[language == "en"]
 
     lines = [f"## {label('title')}", ""]
+    interruption = interruption_description(result.get("interruption"), language)
+    if interruption:
+        lines.extend([("Run interruption" if language == "en" else "Motivo de interrupción") + " · " + interruption, ""])
     if not result["issues"]:
-        lines.append(label("empty"))
+        if not interruption:
+            lines.append(label("empty"))
     else:
         lines.extend([f"| {label('name')} | {label('status')} | {label('cause')} |",
                       "| --- | --- | --- |"])

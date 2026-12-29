@@ -17,7 +17,7 @@ from .bundle import bundle_timing, bundle_trace, diagnose_bundle, export_bundle,
 from .cache import validate_forced_tasks
 from .cache_retention import prune_cache
 from .compare import changed_tasks_only, compare_bundle_timing, compare_bundles, compare_runs
-from .control import cancel_run
+from .control import cancel_run, interruption_description
 from .doctor import inspect_prerequisites
 from .diagnose import diagnose_run, render_diagnosis
 from .engine import run_workflow, validate_run_timeout
@@ -959,7 +959,12 @@ def main(argv: list[str] | None = None) -> int:
                 write_bytes(render_diagnosis(result, language=args.language).encode("utf-8"))
             else:
                 print(f"Ejecución {result['run_id']}: {result['status']}")
-                if not result["issues"]:
+                reason = interruption_description(result.get("interruption"), "es")
+                if reason:
+                    print("  Motivo de interrupción: " + reason)
+                    for task in result.get("interruption_tasks", []):
+                        print("    " + task["name"] + (" · " + ", ".join(task["paths"]) if task["paths"] else ""))
+                if not result["issues"] and not reason:
                     print("Sin incidencias registradas")
                 for issue in result["issues"]:
                     detail = issue.get("failure_kind", "")

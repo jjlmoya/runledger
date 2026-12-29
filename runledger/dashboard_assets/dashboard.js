@@ -6,6 +6,10 @@ const labels = {
   resumed: "Reanudada", failed: "Fallida", running: "En curso", interrupted: "Interrumpida", skipped: "Omitida",
   not_recorded: "Sin registro"
 };
+const interruptionLabels = {run_timeout: "Límite global agotado", cancel_requested: "Cancelación solicitada",
+  abandoned_run: "Ejecución abandonada", workflow_changed: "El archivo del flujo cambió",
+  outputs_changed: "Las salidas cambiaron antes de cerrar la ejecución",
+  fingerprint_unverified: "No se pudieron verificar las huellas finales"};
 const taskLabels = {
   read_data: "Leer datos", aggregate: "Agregar", check_quality: "Validar calidad", publish_report: "Publicar informe"
 };
@@ -87,6 +91,7 @@ const translations = {
   "No se pudo explicar el plan.": "Could not explain the plan.",
   "Diagnosticar fallos": "Diagnose failures", "Consultando diagnóstico…": "Loading diagnosis…",
   "No se pudo consultar el diagnóstico.": "Diagnosis unavailable.", "Sin incidencias registradas": "No recorded issues",
+  "Motivo de interrupción": "Run interruption",
   "Sin registro": "Not recorded", "Causas registradas": "Recorded causes", "Causas incompletas": "Incomplete causes",
   "Requisitos previos fallidos o interrumpidos": "Failed or interrupted prerequisites",
   "Código de salida": "Exit code", "Tiempo límite de tarea": "Task time limit", "Tiempo total de tarea": "Total task time limit",
@@ -657,7 +662,14 @@ function syncDiagnosis(run) {
 function renderDiagnosis(result) {
   const target = byId("diagnose-result");
   target.replaceChildren();
-  if (!result.issues.length) target.append(element("p", "log-note", tr("Sin incidencias registradas")));
+  const reason = interruptionLabels[result.interruption];
+  if (reason) {
+    target.append(element("p", "log-note", tr("Motivo de interrupción") + " · " + tr(reason)));
+    for (const task of result.interruption_tasks || []) {
+      target.append(element("p", "log-note", task.name + (task.paths.length ? " · " + task.paths.join(", ") : "")));
+    }
+  }
+  if (!result.issues.length && !reason) target.append(element("p", "log-note", tr("Sin incidencias registradas")));
   for (const issue of result.issues) {
     const row = element("div", "diagnosis-issue");
     const status = issue.status === "not_recorded" ? tr("Sin registro") : tr(labels[issue.status] || issue.status);
@@ -756,12 +768,8 @@ function selectRun(id) {
 
 function renderMetrics(run) {
   byId("metric-status").textContent = run ? tr(labels[run.status] || run.status) : "—";
-  const interruptions = {run_timeout: "Límite global agotado", cancel_requested: "Cancelación solicitada",
-    abandoned_run: "Ejecución abandonada", workflow_changed: "El archivo del flujo cambió",
-    outputs_changed: "Las salidas cambiaron antes de cerrar la ejecución",
-    fingerprint_unverified: "No se pudieron verificar las huellas finales"};
-  byId("metric-status-detail").textContent = tr(run?.status === "interrupted" && interruptions[run.interruption]
-    ? interruptions[run.interruption] : "Ejecución seleccionada");
+  byId("metric-status-detail").textContent = tr(run?.status === "interrupted" && interruptionLabels[run.interruption]
+    ? interruptionLabels[run.interruption] : "Ejecución seleccionada");
   if (run?.status === "interrupted" && run.interruption === "outputs_changed") {
     const outputs = Object.entries(run.changed_outputs || {}).map(([name, paths]) => name + " · " + paths.join(", "));
     if (outputs.length) byId("metric-status-detail").textContent += " · " + outputs.join("; ");
