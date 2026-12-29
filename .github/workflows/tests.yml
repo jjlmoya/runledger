@@ -9,7 +9,7 @@ on:
       macos_runner:
         description: Ejecutor de macOS para la prueba manual
         type: choice
-        default: macos-latest
+        default: macos-15-intel
         options:
           - macos-latest
           - macos-15-intel
@@ -174,7 +174,7 @@ jobs:
           test "$STATUS" = within_budget
           python -c 'import os; ids = os.environ["SAMPLES"].split(","); assert len(ids) == 3 and os.environ["PINNED_RUN"] in ids'
   test:
-    runs-on: ${{ matrix.os == 'macos' && (inputs.macos_runner || 'macos-latest') || matrix.os }}
+    runs-on: ${{ matrix.os == 'macos' && (inputs.macos_runner || 'macos-15-intel') || matrix.os }}
     strategy:
       fail-fast: false
       matrix:
