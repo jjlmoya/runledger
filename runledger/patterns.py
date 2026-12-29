@@ -47,9 +47,10 @@ def matches_input(patterns: tuple[str, ...] | list[str], excludes: tuple[str, ..
 
 
 def expand_patterns(workflow: Workflow, patterns: tuple[str, ...] | list[str],
-                    excludes: tuple[str, ...] | list[str] = ()) -> tuple[str, ...]:
+                    excludes: tuple[str, ...] | list[str] = (), *,
+                    available_paths: set[str] | None = None) -> tuple[str, ...]:
     """List matching regular files without traversing symlink directories."""
-    from .model import WorkflowError
+    from .model import WorkflowError, _path_key
 
     if not patterns:
         return ()
@@ -78,6 +79,6 @@ def expand_patterns(workflow: Workflow, patterns: tuple[str, ...] | list[str],
             relative = prefix + name
             if matches_input(patterns, excludes, relative):
                 path = workflow.path(relative)
-                if path.is_file():
+                if path.is_file() or (available_paths and _path_key(path) in available_paths):
                     found.add(relative)
     return tuple(sorted(found))

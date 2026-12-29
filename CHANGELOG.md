@@ -6,6 +6,7 @@ Changes to Runledger are recorded here. The project is currently preparing its f
 
 ### Workflow execution
 
+- Predict downstream cache hits after verified artifact restoration without modifying the project.
 - Preview cache decisions and resource schedules for a checked change selection before running it.
 - Run tasks affected by file or Git changes from the dashboard, rechecking and recording the selection.
 - Configure dashboard worker counts and preview resource-aware rounds before running or resuming.

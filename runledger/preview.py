@@ -6,8 +6,9 @@ from typing import Any
 
 from .artifacts import ArtifactStore, prepare_restore
 from .cache import OriginRecords, inspect_entry, validate_forced_tasks
+from .executable import restored_executable_possible
 from .fingerprint import MissingEnvironment, UnavailableInputs, digest_json, file_modes, task_environment, task_snapshot
-from .model import Workflow, WorkflowError
+from .model import Workflow, WorkflowError, _path_key
 from .resume import load_candidates, matches
 from .storage import storage_path
 
@@ -25,6 +26,7 @@ def preview_workflow(workflow: Workflow, targets: list[str] | None = None, *,
     store = ArtifactStore(storage)
     origins = OriginRecords(workflow.root)
     known: dict[str, dict[str, Any]] = {}
+    restored_files: dict[str, tuple[str, int]] = {}
     blocked: set[str] = set()
     results = []
     for name in order:
@@ -44,11 +46,28 @@ def preview_workflow(workflow: Workflow, targets: list[str] | None = None, *,
         try:
             cwd = workflow.working_directory(task)
             if not cwd.is_dir():
+                # Restoring a dependency may create this directory. Its
+                # executable lookup must wait until the directory exists.
+                creators = [dep for dep in task.depends_on if any(
+                    cwd in workflow.path(path).parents and path in restored_files
+                    for ancestor in workflow.plan([dep]) if ancestor in known
+                    for path in known[ancestor]["outputs"]
+                )]
+                if not cwd.exists() and creators:
+                    result.update(status="deferred", reason="dependency_pending", dependencies=creators)
+                    continue
                 result.update(status="blocked", reason="working_directory_not_directory" if cwd.exists() else "working_directory_missing",
                               path=task.cwd)
                 blocked.add(name)
                 continue
-            snapshot = task_snapshot(workflow, task, known, task_environment(task))
+            env = task_environment(task)
+            if restored_files:
+                restored_keys = {_path_key(workflow.path(path)) for path in restored_files}
+                # Lookup may change when a dependency restores an executable.
+                if restored_executable_possible(cwd, task.argv[0], env, restored_keys):
+                    result.update(status="deferred", reason="dependency_pending")
+                    continue
+            snapshot = task_snapshot(workflow, task, known, env, restored_files=restored_files)
             if snapshot["executable"]["path"] is None:
                 result.update(status="blocked", reason="unavailable_executable",
                               error=f"Ejecutable no encontrado o no ejecutable: {task.argv[0]}")
@@ -95,6 +114,10 @@ def preview_workflow(workflow: Workflow, targets: list[str] | None = None, *,
                     result.update(status="execute", reason="artifact_unavailable")
                 else:
                     result.update(status="restorable", reason="restored")
+                    known[name] = {"fingerprint": fingerprint, "outputs": entry["outputs"],
+                                   "output_modes": entry["modes"]}
+                    restored_files.update({path: (digest, entry["modes"][path])
+                                           for path, digest in entry["outputs"].items()})
             else:
                 result["status"] = "execute"
         except MissingEnvironment as exc:

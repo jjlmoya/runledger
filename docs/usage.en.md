@@ -422,7 +422,7 @@ Use `--no-cache` to preview a forced run. Cache-enabled tasks receive the reason
 
 To repeat a specific task, add `--force TASK` to `run` or `preview`. Repeat the option for multiple tasks. For example, `runledger run workflow.json report --force summarize` reruns `summarize` and reuses other results when their fingerprints still match. Forced tasks also bypass resume and restoration. Each must be in the selected plan, and `--force` cannot be combined with `--no-cache`.
 
-Add `--restore` to preview to check artifacts that `run --restore` could recover. The `restorable` status indicates a viable restoration without writing files. Dependent tasks wait until their inputs are available. If a valid artifact is unavailable, the task is marked for execution.
+Add `--restore` to preview to check artifacts that `run --restore` could recover. The `restorable` status indicates a viable restoration without writing files. The preview uses verified artifact fingerprints and permissions to predict downstream cache hits, including inputs matched by globs. Tasks whose dependencies must execute remain deferred. If a valid artifact is unavailable, the task is marked for execution.
 
 To see cache decisions during a run, use
 

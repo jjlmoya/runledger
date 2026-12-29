@@ -11,7 +11,7 @@ from typing import Any
 
 from .model import Task, Workflow, WorkflowError, _path_key
 from .executable import resolve_executable
-from .patterns import expand_patterns
+from .patterns import expand_patterns, matches_input
 
 
 def digest_file(path: Path) -> str:
@@ -83,12 +83,20 @@ def executable_snapshot(root: Path, argv0: str, env: dict[str, str]) -> dict[str
 
 
 def task_snapshot(
-    workflow: Workflow, task: Task, previous: dict[str, dict[str, Any]], env: dict[str, str]
+    workflow: Workflow, task: Task, previous: dict[str, dict[str, Any]], env: dict[str, str],
+    *, restored_files: dict[str, tuple[str, int]] | None = None,
 ) -> dict[str, Any]:
     cwd = workflow.working_directory(task)
     if not cwd.is_dir():
         raise WorkflowError(f"Directorio de trabajo ausente o no válido: {task.cwd}")
-    glob_inputs = expand_patterns(workflow, task.input_globs, task.input_excludes)
+    # Preview can supply verified artifacts that would be restored before this
+    # task starts. Keep their fingerprints in memory without touching the tree.
+    restored_files = restored_files or {}
+    restored_by_path = {_path_key(workflow.path(name)): value for name, value in restored_files.items()}
+    glob_inputs = tuple(sorted(set(expand_patterns(workflow, task.input_globs, task.input_excludes,
+                                                  available_paths=set(restored_by_path))) |
+                               {name for name in restored_files
+                                if matches_input(task.input_globs, task.input_excludes, name)}))
     if glob_inputs:
         owners = {_path_key(workflow.path(output)): owner.name
                   for owner in workflow.tasks.values() for output in owner.outputs}
@@ -98,6 +106,14 @@ def task_snapshot(
             if owner and owner not in ancestors:
                 raise WorkflowError(f"{task.name} debe depender de {owner} para leer {path}")
     inputs = tuple(dict.fromkeys((*task.inputs, *glob_inputs)))
+    on_disk = (tuple(name for name in inputs if _path_key(workflow.path(name)) not in restored_by_path)
+               if restored_by_path else inputs)
+    hashes = hash_files(workflow, on_disk)
+    modes = file_modes(workflow, on_disk)
+    for name in (inputs if restored_by_path else ()):
+        restored = restored_by_path.get(_path_key(workflow.path(name)))
+        if restored is not None:
+            hashes[name], modes[name] = restored
     return {
         "format": 4,
         "root": str(workflow.root),
@@ -107,8 +123,8 @@ def task_snapshot(
         "env": env,
         "executable": executable_snapshot(cwd, task.argv[0], env),
         **({"cwd": task.cwd, "resolved_cwd": cwd.relative_to(workflow.root).as_posix()} if task.cwd else {}),
-        "inputs": hash_files(workflow, inputs),
-        "input_modes": file_modes(workflow, inputs),
+        "inputs": hashes,
+        "input_modes": modes,
         **({"input_globs": task.input_globs, "glob_inputs": glob_inputs} if task.input_globs else {}),
         **({"input_excludes": task.input_excludes} if task.input_excludes else {}),
         "outputs": task.outputs,

@@ -393,7 +393,7 @@ Si falta el directorio de trabajo o la ruta no es un directorio, `preview` bloqu
 
 Para `unavailable_input`, la salida JSON incluye una lista `issues` con cada ruta y su código `input_missing` o `input_not_file`. La vista de texto también muestra esas rutas.
 
-Añade `--restore` a `preview` para comprobar los artefactos que podría recuperar `run --restore`. El estado `restorable` indica una restauración viable sin escribir archivos. Las tareas dependientes quedan pendientes hasta que sus entradas estén disponibles. Si falta un artefacto válido, la tarea se marca para ejecución.
+Añade `--restore` a `preview` para comprobar los artefactos que podría recuperar `run --restore`. El estado `restorable` indica una restauración viable sin escribir archivos. La vista previa usa las huellas y los permisos verificados para predecir la reutilización de tareas posteriores, incluidas las entradas por patrones. Las tareas cuyas dependencias deben ejecutarse quedan pendientes. Si falta un artefacto válido, la tarea se marca para ejecución.
 
 Para ver las decisiones de caché durante una ejecución
 

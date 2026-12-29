@@ -282,7 +282,7 @@ def run_case(seed: int, jobs: int, max_tasks: int) -> None:
         preview = preview_workflow(failure_workflow, restore=True)
         preview_statuses = {task["name"]: task["status"] for task in preview}
         if preview_statuses != {"fail": "execute", "blocked": "deferred",
-                                "independent": "restorable", "later": "deferred", "transient": "cached"}:
+                                "independent": "restorable", "later": "cached", "transient": "cached"}:
             raise AssertionError(f"Restore preview is incorrect: {preview_statuses}")
         restored = run_workflow(failure_workflow, jobs=jobs, restore=True)
         restored_statuses = {task["name"]: task["status"] for task in restored["tasks"]}

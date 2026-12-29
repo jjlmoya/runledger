@@ -1,4 +1,5 @@
 import json
+import os
 import sys
 import subprocess
 import tempfile
@@ -174,8 +175,8 @@ class PreviewTests(unittest.TestCase):
         first = run_workflow(self.workflow, ["read"])
         (self.root / "out").unlink()
         result = preview_workflow(self.workflow, ["read"], restore=True)
-        self.assertEqual([task["status"] for task in result], ["restorable", "deferred"])
-        self.assertEqual(result[1]["reason"], "dependency_pending")
+        self.assertEqual([task["status"] for task in result], ["restorable", "cached"])
+        self.assertEqual(result[1]["reason"], "hit")
         self.assertFalse((self.root / "out").exists())
         cli = subprocess.run([sys.executable, "-m", "runledger", "preview", str(self.root / "flow.json"),
                               "read", "--restore", "--json"], capture_output=True, text=True)
@@ -184,6 +185,108 @@ class PreviewTests(unittest.TestCase):
         restored = run_workflow(self.workflow, ["read"], restore=True)
         self.assertEqual([task["status"] for task in restored["tasks"]], ["restored", "cached"])
         self.assertEqual(restored["tasks"][0]["cached_from"], first["id"])
+
+    def test_restore_preview_simulates_nested_glob_inputs_and_modes(self):
+        manifest = self.root / "glob.json"
+        manifest.write_text(json.dumps({"tasks": {
+            "build": {"argv": [sys.executable, "-c",
+                "from pathlib import Path; p=Path('generated/a.txt'); p.parent.mkdir(exist_ok=True); p.write_text('ok')"],
+                "outputs": ["generated/a.txt"], "cache": True},
+            "read": {"argv": [sys.executable, "-c", "open('report','w').write('done')"],
+                "depends_on": ["build"], "input_globs": ["generated/*.txt"],
+                "outputs": ["report"], "cache": True},
+            "finish": {"argv": [sys.executable, "-c", "open('final','w').write('done')"],
+                "depends_on": ["read"], "inputs": ["report"], "outputs": ["final"], "cache": True},
+        }}), encoding="utf-8")
+        workflow = load_workflow(manifest)
+        run_workflow(workflow)
+        (self.root / "generated/a.txt").unlink()
+        (self.root / "generated").rmdir()
+        preview = preview_workflow(workflow, restore=True)
+        self.assertEqual([task["status"] for task in preview], ["restorable", "cached", "cached"])
+        self.assertFalse((self.root / "generated").exists())
+        actual = run_workflow(workflow, restore=True)
+        self.assertEqual([task["status"] for task in actual["tasks"]], ["restored", "cached", "cached"])
+        self.assertEqual([task["fingerprint"] for task in preview], [task["fingerprint"] for task in actual["tasks"]])
+
+        (self.root / "generated/a.txt").write_text("changed", encoding="utf-8")
+        (self.root / "generated/extra.txt").write_text("new", encoding="utf-8")
+        preview = preview_workflow(workflow, restore=True)
+        self.assertEqual([task["status"] for task in preview], ["restorable", "execute", "deferred"])
+        self.assertEqual((self.root / "generated/a.txt").read_text(), "changed")
+
+    def test_restore_preview_still_blocks_unrelated_missing_executable(self):
+        manifest = self.root / "missing-tool.json"
+        manifest.write_text(json.dumps({"tasks": {
+            "build": {"argv": [sys.executable, "-c", "open('out', 'w').write('ok')"],
+                      "outputs": ["out"], "cache": True},
+            "missing": {"argv": [str(self.root / "missing-program")], "depends_on": ["build"]},
+        }}), encoding="utf-8")
+        workflow = load_workflow(manifest)
+        run_workflow(workflow, ["build"])
+        (self.root / "out").unlink()
+        preview = preview_workflow(workflow, restore=True)
+        self.assertEqual([(t["status"], t["reason"]) for t in preview],
+                         [("restorable", "restored"), ("blocked", "unavailable_executable")])
+
+    def test_restore_preview_includes_glob_alias_to_missing_output(self):
+        (self.root / "links").mkdir()
+        symlink(self.root / "links/alias.txt", self.root / "out")
+        manifest = self.root / "alias.json"
+        manifest.write_text(json.dumps({"tasks": {
+            "build": {"argv": [sys.executable, "-c", "open('out','w').write('ok')"],
+                      "outputs": ["out"], "cache": True},
+            "read": {"argv": [sys.executable, "-c", "open('report','w').write('done')"],
+                     "depends_on": ["build"], "input_globs": ["links/*.txt"],
+                     "outputs": ["report"], "cache": True},
+        }}), encoding="utf-8")
+        workflow = load_workflow(manifest)
+        run_workflow(workflow)
+        (self.root / "out").unlink()
+        preview = preview_workflow(workflow, restore=True)
+        self.assertEqual([task["status"] for task in preview], ["restorable", "cached"])
+        self.assertFalse((self.root / "out").exists())
+        actual = run_workflow(workflow, restore=True)
+        self.assertEqual([task["fingerprint"] for task in preview], [task["fingerprint"] for task in actual["tasks"]])
+
+    def test_restore_preview_defers_working_directory_created_by_dependency(self):
+        manifest = self.root / "cwd.json"
+        manifest.write_text(json.dumps({"tasks": {
+            "build": {"argv": [sys.executable, "-c",
+                "from pathlib import Path; Path('generated').mkdir(); Path('generated/out').touch()"],
+                "outputs": ["generated/out"], "cache": True},
+            "read": {"argv": [sys.executable, "-c", "open('report','w').write('ok')"],
+                     "depends_on": ["build"], "cwd": "generated", "outputs": ["generated/report"], "cache": True},
+        }}), encoding="utf-8")
+        workflow = load_workflow(manifest)
+        run_workflow(workflow)
+        (self.root / "generated/out").unlink()
+        (self.root / "generated/report").unlink()
+        (self.root / "generated").rmdir()
+        preview = preview_workflow(workflow, restore=True)
+        self.assertEqual([(t["status"], t["reason"]) for t in preview],
+                         [("restorable", "restored"), ("deferred", "dependency_pending")])
+        self.assertFalse((self.root / "generated").exists())
+        actual = run_workflow(workflow, restore=True)
+        self.assertEqual([t["status"] for t in actual["tasks"]], ["restored", "restored"])
+
+    @unittest.skipIf(os.name == "nt", "POSIX executable script")
+    def test_restore_preview_defers_generated_executable_lookup(self):
+        script = "#!" + sys.executable + "\nprint('ok')\n"
+        manifest = self.root / "tool.json"
+        manifest.write_text(json.dumps({"tasks": {
+            "build": {"argv": [sys.executable, "-c",
+                f"from pathlib import Path; p=Path('tool'); p.write_text({script!r}); p.chmod(0o755)"],
+                "outputs": ["tool"], "cache": True},
+            "use": {"argv": ["./tool"], "depends_on": ["build"], "inputs": ["tool"]},
+        }}), encoding="utf-8")
+        workflow = load_workflow(manifest)
+        self.assertEqual(run_workflow(workflow)["status"], "succeeded")
+        (self.root / "tool").unlink()
+        preview = preview_workflow(workflow, restore=True)
+        self.assertEqual([t["status"] for t in preview], ["restorable", "deferred"])
+        self.assertFalse((self.root / "tool").exists())
+        self.assertEqual(run_workflow(workflow, restore=True)["status"], "succeeded")
 
     def test_restore_preview_falls_back_when_object_is_corrupt(self):
         first = run_workflow(self.workflow, ["build"])
