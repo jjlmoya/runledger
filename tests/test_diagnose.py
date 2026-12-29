@@ -132,6 +132,15 @@ class DiagnoseTests(unittest.TestCase):
         self.assertNotIn("directory_status", tasks[2])
         self.assertNotIn("source", render_diagnosis(result, language="en"))
 
+    def test_final_executable_details_reject_paths(self):
+        record = {"id": "a" * 32, "status": "interrupted", "interruption": "fingerprint_unverified",
+                  "tasks": [{"name": "build", "status": "succeeded", "outputs": {}}],
+                  "fingerprint_checks": [{"name": "build", "reason": "unavailable_executable", "executable": "python.exe"},
+                                         {"name": "other", "reason": "unavailable_executable", "executable": "/private/tool"}]}
+        tasks = diagnose_record(record)["interruption_tasks"]
+        self.assertEqual(tasks[0]["executable"], "python.exe")
+        self.assertNotIn("executable", tasks[1])
+
     def test_timeout_and_missing_environment_are_structured(self):
         flow = self.workflow({
             "timeout": {"argv": [sys.executable, "-c", "import time; time.sleep(5)"], "timeout": 0.1},

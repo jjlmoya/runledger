@@ -527,10 +527,13 @@ test("reproducibility checks use the configured workflow and discard stale respo
   f.context.fetch = async () => ({ok: true, json: async () => ({status: "unverifiable", inputs: [], files: [],
     unavailable_inputs: [], reproducibility: {status: "unverifiable", tasks: [
       {name: "build", status: "unverifiable", reason: "snapshot_unavailable", files: [{path: "source", code: "input_not_file"}]},
-      {name: "report", status: "unverifiable", reason: "working_directory_unavailable", directory_status: "missing", directory: "work"}]}})});
+      {name: "report", status: "unverifiable", reason: "working_directory_unavailable", directory_status: "missing", directory: "work"},
+      {name: "compile", status: "unverifiable", reason: "unavailable_executable", executable: "compiler"}]}})});
   await f.evaluate("requestVerification(true)");
   assert.equal(target.children[3].children[0].children[3].textContent, "source · Not a file");
   assert.equal(target.children[3].children[1].children[3].textContent, "Missing working directory · work");
+  assert.equal(target.children[3].children[2].children[2].textContent, "Executable unavailable");
+  assert.equal(target.children[3].children[2].children[3].textContent, "compiler");
   f.evaluate("canAnalyze = false");
   f.context.fetch = () => {throw Error("must not fetch");};
   await f.evaluate("requestVerification(true)");

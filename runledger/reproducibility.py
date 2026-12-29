@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from .executable import executable_label
 from .fingerprint import (MissingEnvironment, UnavailableInputs, UnavailableWorkingDirectory, digest_json,
                           snapshot_provenance, task_environment, task_snapshot)
 from .model import Workflow, WorkflowError, is_local_path
@@ -54,13 +55,23 @@ def check_reproducibility(record: dict[str, Any], workflow: Workflow) -> dict[st
         try:
             snapshot = task_snapshot(workflow, task, accepted, task_environment(task))
             current = snapshot_provenance(task, snapshot)
-            if digest_json(snapshot) == previous["fingerprint"]:
+            missing_executable = snapshot["executable"]["path"] is None
+            if not missing_executable and digest_json(snapshot) == previous["fingerprint"]:
                 check.update(status="match")
                 accepted[name] = previous
                 continue
             old = previous["provenance"]
             fields = sorted({"environment" if key.startswith("environment_") else key
                              for key in old.keys() | current.keys() if old.get(key) != current.get(key)})
+            if missing_executable:
+                check["executable_unavailable"] = True
+                label = executable_label(task.argv[0])
+                if label:
+                    check["executable"] = label
+                # Other changed fields remain observable even if the tool is absent.
+                if not set(fields) - {"executable"}:
+                    check.update(status="unverifiable", reason="unavailable_executable")
+                    continue
             check.update(status="changed", reason="fingerprint_changed", fields=fields or ["fingerprint"])
             old_inputs, new_inputs = old.get("inputs"), current["inputs"]
             old_modes, new_modes = old.get("input_modes"), current["input_modes"]

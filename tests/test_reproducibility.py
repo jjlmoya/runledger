@@ -132,6 +132,26 @@ class ReproducibilityTests(unittest.TestCase):
         self.assertNotIn("paths", result["tasks"][1])
         self.assertNotIn("secret-before", json.dumps(result))
 
+    def test_missing_executable_is_unverifiable_and_names_the_local_tool(self):
+        with patch("runledger.fingerprint.resolve_executable", return_value=None):
+            result = self.verify()["reproducibility"]
+        self.assertEqual(result["status"], "unverifiable")
+        self.assertEqual(result["tasks"][0]["reason"], "unavailable_executable")
+        self.assertEqual(result["tasks"][1]["reason"], "dependency_unverifiable")
+        self.assertNotIn(str(Path(sys.executable).parent), json.dumps(result["tasks"][0]))
+
+    def test_missing_executable_does_not_hide_changed_commands(self):
+        self.tasks["build"]["argv"][0] = "missing-compiler"
+        self.write_manifest()
+        with patch("runledger.fingerprint.resolve_executable", return_value=None):
+            result = self.verify()["reproducibility"]
+        check = result["tasks"][0]
+        self.assertEqual(check["status"], "changed")
+        self.assertIn("argv", check["fields"])
+        self.assertTrue(check["executable_unavailable"])
+        self.assertEqual(check["executable"], "missing-compiler")
+        self.assertEqual(result["tasks"][1]["reason"], "dependency_changed")
+
     def test_rejects_workflow_from_another_root(self):
         other = self.root / "other"
         other.mkdir()

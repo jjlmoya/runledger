@@ -673,6 +673,7 @@ function renderDiagnosis(result) {
       if (task.dependencies?.length) target.append(element("p", "log-note", tr("Dependencias") + " · " + task.dependencies.join(", ")));
       for (const file of task.files || []) target.append(element("p", "log-note", file.path + " · " + tr(file.code === "input_missing" ? "Archivo ausente" : "No es un archivo")));
       if (task.directory_status) target.append(element("p", "log-note", tr(task.directory_status === "missing" ? "Directorio de trabajo ausente" : "Directorio de trabajo no válido") + (task.directory ? " · " + task.directory : "")));
+      if (task.reason === "unavailable_executable" || task.executable_unavailable) target.append(element("p", "log-note", tr("Ejecutable no disponible") + (task.executable ? " · " + task.executable : "")));
       if (task.reason === "dependency_changed" || task.reason === "dependency_unverifiable") {
         target.append(element("p", "log-note", tr(task.reason === "dependency_changed" ? "Dependencia modificada" : "Dependencia sin verificar")));
       }
@@ -1110,6 +1111,7 @@ async function requestVerification(reproducibility = false) {
       const check = result.reproducibility;
       const reasons = {plan_changed: "Plan modificado", dependency_changed: "Dependencia modificada",
         dependency_unverifiable: "Dependencia sin verificar",
+        unavailable_executable: "Ejecutable no disponible",
         working_directory_unavailable: "Directorio de trabajo no disponible",
         fingerprint_changed: "Huella modificada", missing_plan: "Datos insuficientes",
         missing_environment: "Entorno ausente",
@@ -1128,6 +1130,8 @@ async function requestVerification(reproducibility = false) {
           for (const file of task.files) card.append(element("small", "log-note", file.path + " · " + tr(file.code === "input_missing" ? "Archivo ausente" : "No es un archivo")));
         } else if (task.paths?.length) card.append(element("small", "log-note", tr("Entradas") + " · " + task.paths.join(", ")));
         if (task.directory_status) card.append(element("small", "log-note", tr(task.directory_status === "missing" ? "Directorio de trabajo ausente" : "Directorio de trabajo no válido") + (task.directory ? " · " + task.directory : "")));
+        if (task.reason === "unavailable_executable" && task.executable) card.append(element("small", "log-note", task.executable));
+        if (task.executable_unavailable && task.reason !== "unavailable_executable") card.append(element("small", "log-note", tr("Ejecutable no disponible") + (task.executable ? " · " + task.executable : "")));
         if (task.variables?.length) card.append(element("small", "log-note", tr("Variables") + " · " + task.variables.join(", ")));
         if (task.dependencies?.length) card.append(element("small", "log-note", tr("Dependencias") + " · " + task.dependencies.join(", ")));
         list.append(card);

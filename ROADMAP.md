@@ -4,6 +4,7 @@ Las prioridades pueden cambiar cuando las pruebas o el uso del ejemplo revelen u
 
 ## Próximas mejoras
 
+- [x] Identificar ejecutables no disponibles al verificar reproducibilidad sin mostrar sus rutas completas.
 - [x] Distinguir entradas ausentes, rutas que no son archivos y directorios de trabajo no disponibles al verificar reproducibilidad.
 - [x] Explicar qué dependencias cambiaron o no pudieron verificarse en las comprobaciones locales.
 - [x] Identificar variables de entorno ausentes en las comprobaciones y diagnósticos locales sin revelar sus valores.

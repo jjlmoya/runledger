@@ -60,6 +60,8 @@ def _print_fingerprint_details(task: dict) -> None:
     if task.get("directory_status") in ("missing", "not_directory"):
         label = "Directorio de trabajo ausente" if task["directory_status"] == "missing" else "Directorio de trabajo no válido"
         print("      " + label + (": " + task["directory"] if task.get("directory") else ""))
+    if task.get("reason") == "unavailable_executable" or task.get("executable_unavailable"):
+        print("      Ejecutable no disponible" + (": " + task["executable"] if task.get("executable") else ""))
     if task.get("variables"):
         print("      Variables ausentes: " + ", ".join(task["variables"]))
     if task.get("dependencies"):

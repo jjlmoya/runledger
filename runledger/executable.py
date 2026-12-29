@@ -4,10 +4,17 @@ from __future__ import annotations
 
 import ntpath
 import os
+import re
 import shutil
 from pathlib import Path
 
 from .model import WorkflowError, _path_key
+
+
+def executable_label(name: str) -> str | None:
+    """Return a safe executable basename for local diagnostics."""
+    label = ntpath.basename(name)
+    return label if re.fullmatch(r"[A-Za-z0-9._+-]{1,255}", label) and label not in (".", "..") else None
 
 
 def executable_path_keys(root: Path, name: str, env: dict[str, str]) -> set[str]:

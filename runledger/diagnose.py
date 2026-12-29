@@ -7,6 +7,7 @@ from typing import Any
 
 from .attempts import display_attempts
 from .control import interruption_description
+from .executable import executable_label
 from .model import WorkflowError, is_local_path
 from .storage import show_run
 
@@ -231,6 +232,13 @@ def diagnose_record(record: dict[str, Any]) -> dict[str, Any]:
                     task["directory_status"] = item["directory_status"]
                 if is_local_path(item.get("directory")):
                     task["directory"] = item["directory"]
+            if reason == "fingerprint_unverified" and (item.get("reason") == "unavailable_executable" or item.get("executable_unavailable") is True):
+                task["executable_unavailable"] = True
+                if item.get("reason") == "unavailable_executable":
+                    task["reason"] = "unavailable_executable"
+                executable = item.get("executable")
+                if isinstance(executable, str) and executable_label(executable) == executable:
+                    task["executable"] = executable
             tasks.append(task)
         if tasks:
             result["interruption_tasks"] = tasks
