@@ -210,6 +210,44 @@ def run_case(seed: int, jobs: int, max_tasks: int) -> None:
         if prune_artifacts(root)["files"]:
             raise AssertionError("Referenced artifacts were marked for pruning")
 
+        # Change a source after every task has finished, while the run is
+        # still being sealed. The recorded fingerprints must catch the drift.
+        def after_tasks(action):
+            finished = set()
+
+            def on_event(event):
+                if event["event"] == "task_finished":
+                    finished.add(event["task"])
+                    if len(finished) == count:
+                        action()
+            return on_event
+
+        drifted = run_workflow(workflow, jobs=jobs, use_cache=False,
+                               on_event=after_tasks(lambda: (root / "value.txt").write_text("3", encoding="utf-8")))
+        checks = drifted.get("fingerprint_checks", [])
+        if (drifted.get("interruption") != "fingerprint_unverified"
+                or not any("value.txt" in check.get("paths", []) for check in checks)):
+            raise AssertionError("Final fingerprint check missed a changed input")
+        recovered = run_workflow(workflow, jobs=jobs, resume=drifted["id"])
+        if recovered["status"] != "succeeded":
+            raise AssertionError("Run could not recover from changed input")
+        check_values(3)
+
+        # A completed output can also change after its producer has finished.
+        damaged_name = rng.choice(list(graph))
+        damaged_path = f"out/{damaged_name}.txt"
+        damaged = run_workflow(workflow, jobs=jobs, use_cache=False,
+                               on_event=after_tasks(lambda: (root / damaged_path).write_text("damaged", encoding="utf-8")))
+        if (damaged.get("interruption") != "outputs_changed"
+                or damaged.get("changed_outputs") != {damaged_name: [damaged_path]}):
+            raise AssertionError("Final output check missed a changed output")
+        recovered = run_workflow(workflow, jobs=jobs, resume=damaged["id"])
+        if recovered["status"] != "succeeded" or verify_run(recovered["id"], root, inputs=True)["status"] != "verified":
+            raise AssertionError("Run could not recover from changed output")
+        check_values(3)
+        if audit_state(root)["status"] != "ok":
+            raise AssertionError("Interrupted runs failed their integrity audit")
+
         failure_root = root / "failure-case"
         failure_root.mkdir()
         failure_tasks = {

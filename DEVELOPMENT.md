@@ -80,6 +80,8 @@ El generador crea flujos temporales y compara los resultados con una referencia 
 
 Las tareas que comparten recursos se ejecutan desde directorios de trabajo distintos. El generador comprueba el directorio real de cada proceso y verifica sus entradas registradas.
 
+El ensayo también modifica una entrada y una salida después de terminar las tareas, antes de cerrar la ejecución. Comprueba que Runledger detecta cada cambio, que la reanudación recupera los resultados y que el historial sigue siendo válido.
+
 ```sh
 python -m tools.soak --cases 100 --seed 1000 --jobs 4 --max-tasks 10
 ```
@@ -110,4 +112,10 @@ El 24 de diciembre de 2026, la versión ampliada superó las semillas 12000–12
 
 ```sh
 python -m tools.soak --cases 25 --seed 12000 --jobs 6 --max-tasks 15
+```
+
+El 29 de diciembre de 2026, la versión con comprobaciones al cerrar la ejecución superó las 100 semillas 13000–13099 en macOS con Python 3.11.10, seis tareas simultáneas y hasta quince tareas por flujo.
+
+```sh
+python -m tools.soak --cases 100 --seed 13000 --jobs 6 --max-tasks 15
 ```
