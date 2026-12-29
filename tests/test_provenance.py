@@ -7,7 +7,7 @@ from pathlib import Path
 
 from runledger.engine import run_workflow
 from runledger.fingerprint import digest_file, digest_json, task_environment, task_snapshot
-from runledger.model import load_workflow
+from runledger.model import WorkflowError, load_workflow
 from runledger.storage import show_run
 
 
@@ -25,7 +25,6 @@ class ProvenanceTests(unittest.TestCase):
             workflow = load_workflow(manifest)
             task = workflow.tasks["task"]
             snapshot = task_snapshot(workflow, task, {}, task_environment(task))
-            manifest.write_text("changed after loading", encoding="utf-8")
             result = run_workflow(workflow)
             record = show_run(result["id"], root)
             self.assertEqual(record["workflow"], {"file": "flow.json", "sha256": manifest_hash})
@@ -35,6 +34,9 @@ class ProvenanceTests(unittest.TestCase):
             self.assertEqual(entry["provenance"]["argv"], list(task.argv))
             self.assertIn("TOKEN", entry["provenance"]["environment_keys"])
             self.assertNotIn("private-value", json.dumps(record))
+            manifest.write_text("changed after loading", encoding="utf-8")
+            with self.assertRaisesRegex(WorkflowError, "flujo cambió"):
+                run_workflow(workflow)
 
 
 if __name__ == "__main__":

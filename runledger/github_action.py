@@ -243,7 +243,7 @@ def main() -> int:
         if output:
             with open(output, "a", encoding="utf-8") as stream:
                 stream.write(f"run-id={run_id}\nstatus={status}\n")
-                if result.get("interruption") in ("run_timeout", "cancel_requested"):
+                if result.get("interruption") in ("run_timeout", "cancel_requested", "workflow_changed"):
                     stream.write(f"interruption={result['interruption']}\n")
         print(f"Runledger run {run_id}: {status}")
         if junit_path:

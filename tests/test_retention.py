@@ -127,7 +127,7 @@ class RetentionTests(unittest.TestCase):
         config = json.loads(manifest.read_text(encoding="utf-8"))
         config["tasks"]["finish"] = {"argv": [sys.executable, "-c", "raise SystemExit(1)"], "depends_on": ["build"]}
         manifest.write_text(json.dumps(config), encoding="utf-8")
-        workflow = load_workflow(manifest)
+        self.workflow = workflow = load_workflow(manifest)
         old = self.run_task("plain")
         first = run_workflow(workflow, ["finish"])
         second = run_workflow(workflow, ["finish"], resume=first["id"])

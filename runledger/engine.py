@@ -12,6 +12,7 @@ from .cache import OriginRecords, validate_forced_tasks
 from .control import Cancellation
 from .events import EventSink, append_event, make_event
 from .execution import execute_task
+from .fingerprint import digest_file
 from .model import Workflow, WorkflowError
 from .resume import load_candidates
 from .scheduler import new_result, run_parallel
@@ -27,6 +28,16 @@ def validate_run_timeout(run_timeout: float | None) -> None:
         valid = False
     if not valid:
         raise WorkflowError("El tiempo límite de ejecución debe ser un número finito positivo")
+
+
+def _workflow_source_current(workflow: Workflow) -> bool:
+    if not workflow.source_name or not workflow.source_sha256:
+        return True  # Programmatically constructed workflows have no source file.
+    path = workflow.root / workflow.source_name
+    try:
+        return not path.is_symlink() and path.is_file() and digest_file(path) == workflow.source_sha256
+    except OSError:
+        return False
 
 
 def run_workflow(
@@ -45,9 +56,13 @@ def run_workflow(
         raise WorkflowError("No se puede reanudar con --no-cache")
     order = workflow.plan(targets)
     forced = validate_forced_tasks(order, force, use_cache=use_cache)
+    if not _workflow_source_current(workflow):
+        raise WorkflowError("El archivo del flujo cambió. Vuelve a cargarlo antes de ejecutar")
     storage = storage_path(workflow.root)
     run_id = uuid.uuid4().hex
     with run_lock(storage, run_id=run_id):
+        if not _workflow_source_current(workflow):
+            raise WorkflowError("El archivo del flujo cambió. Vuelve a cargarlo antes de ejecutar")
         # Retention also holds this lock. Keep the source run alive while its
         # results are selected and recorded as references in the new run.
         candidates = load_candidates(resume, workflow.root)
@@ -59,7 +74,8 @@ def run_workflow(
         cache.mkdir(exist_ok=True)
         run_dir = runs / run_id
         run_dir.mkdir()
-        cancelled = Cancellation(run_dir / "cancel.request", timeout=run_timeout, external=cancel_event)
+        cancelled = Cancellation(run_dir / "cancel.request", timeout=run_timeout, external=cancel_event,
+                                 source_check=lambda: _workflow_source_current(workflow))
         record_path = run_dir / "record.json"
         record: dict[str, Any] = {
             "id": run_id, "status": "running", "started_at": now(),
@@ -145,6 +161,10 @@ def run_workflow(
                     task["status"] = "interrupted"
             raise
         finally:
+            if record["status"] == "succeeded":
+                cancelled.check_source(force=True)
+                if cancelled.reason == "workflow_changed":
+                    record.update(status="interrupted", interruption="workflow_changed")
             record["finished_at"] = now()
             write_json(record_path, record)
             if not journal_failed:

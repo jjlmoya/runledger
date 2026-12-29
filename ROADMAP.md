@@ -4,6 +4,7 @@ Las prioridades pueden cambiar cuando las pruebas o el uso del ejemplo revelen u
 
 ## Próximas mejoras
 
+- [x] Interrumpir ejecuciones si cambia el archivo del flujo y conservar el motivo en los informes.
 - [x] Explicar desde el panel las diferencias entre un plan y una ejecución guardada.
 - [x] Explicar cambios frente a una ejecución cuando se prevé restaurar artefactos verificados.
 - [x] Reconocer ejecutables y directorios de trabajo generados por dependencias en `doctor`.

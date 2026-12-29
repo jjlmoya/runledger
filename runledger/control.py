@@ -6,7 +6,7 @@ import os
 import time
 from pathlib import Path
 from threading import Event, Lock
-from typing import Any
+from typing import Any, Callable
 
 from .model import WorkflowError
 from .storage import host_fingerprint, show_run, storage_path
@@ -18,23 +18,41 @@ def interruption_description(reason: Any, language: str) -> str | None:
         "run_timeout": ("Límite global agotado", "Run time limit reached"),
         "cancel_requested": ("Cancelación solicitada", "Cancellation requested"),
         "abandoned_run": ("Ejecución abandonada", "Abandoned run"),
+        "workflow_changed": ("El archivo del flujo cambió", "Workflow file changed"),
     }
     return labels[reason][1 if language == "en" else 0] if isinstance(reason, str) and reason in labels else None
 
 
 class RunCancelled(WorkflowError):
     def __init__(self, reason: str | None = None) -> None:
-        super().__init__("Tiempo límite de ejecución agotado" if reason == "run_timeout" else "Ejecución cancelada")
+        super().__init__("Tiempo límite de ejecución agotado" if reason == "run_timeout" else
+                         "El archivo del flujo cambió" if reason == "workflow_changed" else "Ejecución cancelada")
 
 
 class Cancellation:
-    def __init__(self, request: Path, *, timeout: float | None = None, external: Event | None = None) -> None:
+    def __init__(self, request: Path, *, timeout: float | None = None, external: Event | None = None,
+                 source_check: Callable[[], bool] | None = None) -> None:
         self.request = request
         self.event = Event()
         self.external = external
         self.deadline = time.monotonic() + timeout if timeout is not None else None
         self.reason: str | None = None
         self.lock = Lock()
+        self.source_check = source_check
+        self.source_lock = Lock()
+        self.next_source_check = 0.0
+
+    def check_source(self, *, force: bool = False) -> None:
+        """Stop when the loaded workflow no longer matches its source file."""
+        if self.source_check is None or self.event.is_set():
+            return
+        with self.source_lock:
+            now = time.monotonic()
+            if not force and now < self.next_source_check:
+                return
+            self.next_source_check = now + 0.25
+            if not self.source_check():
+                self.set("workflow_changed")
 
     def set(self, reason: str = "cancel_requested") -> None:
         with self.lock:
@@ -50,6 +68,8 @@ class Cancellation:
                 self.set("cancel_requested")
             elif self.deadline is not None and time.monotonic() >= self.deadline:
                 self.set("run_timeout")
+            else:
+                self.check_source()
         return self.event.is_set()
 
     def wait(self, timeout: float) -> bool:

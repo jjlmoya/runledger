@@ -3,13 +3,14 @@ import os
 import subprocess
 import sys
 import tempfile
-from threading import Event
+from threading import Event, Thread
 import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 from runledger.audit import audit_state
+from runledger.bundle import export_bundle, inspect_bundle
 from runledger.control import Cancellation, RunCancelled, _process_alive, cancel_run
 from runledger.engine import run_workflow
 from runledger.model import WorkflowError, load_workflow
@@ -42,6 +43,71 @@ class CancellationTests(unittest.TestCase):
         request.unlink()
         self.assertTrue(cancellation.is_set())
         self.assertTrue(cancellation.wait(0))
+
+    def test_stale_workflow_is_rejected_before_creating_state(self):
+        path = self.manifest({"task": {"argv": [sys.executable, "-c", "pass"]}})
+        workflow = load_workflow(path)
+        path.write_text('{"tasks": {}}', encoding="utf-8")
+        with self.assertRaisesRegex(WorkflowError, "flujo cambió"):
+            run_workflow(workflow)
+        self.assertFalse((self.root / ".runledger").exists())
+        path.unlink()
+        with self.assertRaises(WorkflowError):
+            run_workflow(workflow)
+
+    def test_workflow_changes_interrupt_active_runs_and_preserve_evidence(self):
+        for jobs in (1, 2):
+            with self.subTest(jobs=jobs):
+                marker = self.root / "started"
+                marker.unlink(missing_ok=True)
+                path = self.manifest({
+                    "slow": {"argv": [sys.executable, "-c",
+                        "from pathlib import Path; import time; Path('started').touch(); time.sleep(20)"]},
+                    "after": {"argv": [sys.executable, "-c", "open('unexpected','w').close()"],
+                              "depends_on": ["slow"]},
+                })
+                workflow = load_workflow(path)
+                results, errors = [], []
+
+                def run():
+                    try:
+                        results.append(run_workflow(workflow, jobs=jobs))
+                    except BaseException as exc:
+                        errors.append(exc)
+
+                thread = Thread(target=run)
+                thread.start()
+                try:
+                    deadline = time.monotonic() + 8
+                    while not marker.exists() and thread.is_alive() and time.monotonic() < deadline:
+                        time.sleep(0.02)
+                    self.assertTrue(marker.exists())
+                    path.write_text('{"tasks": {}}', encoding="utf-8")
+                    thread.join(timeout=8)
+                    self.assertFalse(thread.is_alive())
+                    self.assertEqual(errors, [])
+                    record = results[0]
+                    self.assertEqual((record["status"], record["interruption"]), ("interrupted", "workflow_changed"))
+                    self.assertEqual(record["tasks"][0]["status"], "interrupted")
+                    self.assertFalse((self.root / "unexpected").exists())
+                    self.assertEqual(audit_state(self.root)["status"], "ok")
+                    archive = self.root / f"run-{jobs}.zip"
+                    export_bundle(record["id"], archive, self.root)
+                    self.assertEqual(inspect_bundle(archive)["summary"]["interruption"], "workflow_changed")
+                finally:
+                    thread.join(timeout=22)
+
+    def test_final_source_check_catches_changes_after_last_task(self):
+        path = self.manifest({"task": {"argv": [sys.executable, "-c", "pass"]}})
+
+        def change_on_finish(event):
+            if event["event"] == "task_finished":
+                path.write_text('{"tasks": {}}', encoding="utf-8")
+
+        record = run_workflow(load_workflow(path), on_event=change_on_finish)
+        self.assertEqual((record["status"], record["interruption"]), ("interrupted", "workflow_changed"))
+        self.assertEqual(record["tasks"][0]["status"], "succeeded")
+        self.assertEqual(audit_state(self.root)["status"], "ok")
 
     def test_external_cancel_event_stops_serial_and_parallel_runs_before_start(self):
         path = self.manifest({"task": {"argv": [sys.executable, "-c", "open('unexpected', 'w').close()"]}})

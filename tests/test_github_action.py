@@ -77,6 +77,15 @@ class GitHubActionTests(unittest.TestCase):
         self.assertIn("interruption=run_timeout", self.output.read_text())
         self.assertIn("Runledger execution report", self.summary.read_text())
 
+    def test_workflow_change_is_reported_as_an_interruption(self):
+        self.workflow.write_text(json.dumps({"tasks": {"build": {
+            "argv": [sys.executable, "-c", "from pathlib import Path; import time; "
+                     "Path('flow.json').write_text('{}'); time.sleep(10)"]}}}), encoding="utf-8")
+        result = self.action()
+        self.assertEqual(result.returncode, 130, result.stderr)
+        self.assertIn("interruption=workflow_changed", self.output.read_text())
+        self.assertIn("Workflow file changed", self.summary.read_text())
+
     def test_failure_is_reported_and_summary_can_be_disabled(self):
         self.workflow.write_text(json.dumps({"tasks": {
             "build": {"argv": [sys.executable, "-c", "raise SystemExit(4)"]},

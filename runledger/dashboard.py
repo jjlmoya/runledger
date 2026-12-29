@@ -128,7 +128,7 @@ def public_run(record: dict[str, Any]) -> dict[str, Any]:
                              "tasks": [item["name"] for item in affected if isinstance(item, dict) and isinstance(item.get("name"), str)]}
     return {key: record.get(key) for key in ("id", "status", "started_at", "finished_at", "jobs")} | {
         "interruption": interruption if record.get("status") == "interrupted" and isinstance(interruption, str)
-        and interruption in ("run_timeout", "cancel_requested", "abandoned_run") else None,
+        and interruption in ("run_timeout", "cancel_requested", "abandoned_run", "workflow_changed") else None,
         "tasks": tasks, "critical_path": critical, "selection": selection_summary,
     }
 

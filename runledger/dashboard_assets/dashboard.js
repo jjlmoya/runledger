@@ -184,6 +184,7 @@ const translations = {
   "Estado": "Status",
   "Ejecución seleccionada": "Selected run",
   "Límite global agotado": "Run time limit reached", "Cancelación solicitada": "Cancellation requested",
+  "El archivo del flujo cambió": "Workflow file changed",
   "Ejecución abandonada": "Abandoned run",
   "Tareas": "Tasks",
   "En el flujo": "In workflow",
@@ -749,7 +750,8 @@ function selectRun(id) {
 
 function renderMetrics(run) {
   byId("metric-status").textContent = run ? tr(labels[run.status] || run.status) : "—";
-  const interruptions = {run_timeout: "Límite global agotado", cancel_requested: "Cancelación solicitada", abandoned_run: "Ejecución abandonada"};
+  const interruptions = {run_timeout: "Límite global agotado", cancel_requested: "Cancelación solicitada",
+    abandoned_run: "Ejecución abandonada", workflow_changed: "El archivo del flujo cambió"};
   byId("metric-status-detail").textContent = tr(run?.status === "interrupted" && interruptions[run.interruption]
     ? interruptions[run.interruption] : "Ejecución seleccionada");
   byId("metric-tasks").textContent = run ? run.tasks.length : "—";

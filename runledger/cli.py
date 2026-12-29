@@ -773,6 +773,8 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"{result['id']}  {result['status']}")
                 if result.get("interruption") == "run_timeout":
                     print("  Tiempo límite de ejecución agotado")
+                elif result.get("interruption") == "workflow_changed":
+                    print("  El archivo del flujo cambió. Vuelve a cargarlo antes de reanudar")
                 if selection is not None and args.explain:
                     print("  Selección por cambios: " + ", ".join(selection["impact"]["paths"]))
                     if selection["impact"]["unmatched"]:
