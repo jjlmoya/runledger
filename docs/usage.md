@@ -540,11 +540,14 @@ Para revisar qué tareas se reanudarían sin ejecutar comandos, usa `python -m r
 ~~~sh
 python -m runledger diagnose ID --root PROJECT_DIR
 python -m runledger diagnose ID --root PROJECT_DIR --json
+python -m runledger diagnose ID --root PROJECT_DIR --markdown --language es
 ~~~
 
 El diagnóstico muestra tareas fallidas, interrumpidas, omitidas o sin registro. Para las tareas omitidas sigue las dependencias registradas hasta sus causas. `causes_unresolved` indica que faltan enlaces o existe un ciclo. `not_recorded` identifica tareas del plan sin registro. Los flujos antiguos sin plan guardado devuelven `plan_recorded: false`.
 
 El JSON de versión 1 incluye categorías de fallo y códigos de salida cuando están disponibles. Excluye argumentos, mensajes de error y registros de consola. Consulta `logs ID TASK --stream stderr` para ver la salida local. El comando devuelve éxito cuando puede leer el diagnóstico, aunque el flujo haya fallado.
+
+El formato Markdown ofrece una tabla de causas. GitHub Actions la incluye en el resumen del trabajo si la ejecución falla o se interrumpe y `summary` está activado.
 
 En el panel, selecciona una ejecución fallida o interrumpida y pulsa **Diagnosticar fallos**. Selecciona una tarea fallida en el resultado para abrir sus detalles y registros. Las tareas omitidas muestran sus causas registradas.
 

@@ -13,6 +13,7 @@ import unicodedata
 from pathlib import Path
 
 from .bundle import bundle_timing, export_bundle
+from .diagnose import diagnose_record, render_diagnosis
 from .junit import render_junit_record
 from .logs import task_log_paths
 from .model import WorkflowError, load_workflow
@@ -304,6 +305,8 @@ def main() -> int:
         if summary and summary_path:
             with open(summary_path, "a", encoding="utf-8") as stream:
                 stream.write(render_report(run_id, path.parent, language="en"))
+                if status != "succeeded":
+                    stream.write("\n" + render_diagnosis(diagnose_record(result), language="en"))
                 stream.write(review)
                 if selection and selection.get("mode") == "history":
                     stream.write(f"\nHistorical timing baseline: `{selection['status']}`  \n"

@@ -87,6 +87,21 @@ class GitHubActionTests(unittest.TestCase):
         self.assertFalse(self.summary.exists())
         self.assertIn("::error title=Runledger task build::build failed (exit code 4)", result.stdout)
 
+    def test_failed_summary_includes_redacted_causal_diagnosis(self):
+        self.workflow.write_text(json.dumps({"tasks": {
+            "build": {"argv": [sys.executable, "-c", "print('private-console'); raise SystemExit(4)"],
+                      "env": {"TOKEN": "private-value"}},
+            "report": {"argv": [sys.executable, "-c", "pass"], "depends_on": ["build"]},
+        }}), encoding="utf-8")
+        result = self.action(RUNLEDGER_ACTION_TARGETS="report", RUNLEDGER_ACTION_KEEP_GOING="true")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        summary = self.summary.read_text(encoding="utf-8")
+        self.assertIn("## Runledger failure diagnosis", summary)
+        self.assertIn("| `build` | Failed | Command failed · Exit code 4 |", summary)
+        self.assertIn("| `report` | Skipped | Causes build |", summary)
+        for secret in ("private-console", "private-value"):
+            self.assertNotIn(secret, summary)
+
     def test_annotations_can_be_disabled_and_do_not_expose_errors(self):
         self.workflow.write_text(json.dumps({"tasks": {
             "build": {"argv": [sys.executable, "-c", "raise SystemExit(4)"]},

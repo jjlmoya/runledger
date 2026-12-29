@@ -99,3 +99,52 @@ def diagnose_record(record: dict[str, Any]) -> dict[str, Any]:
 
 def diagnose_run(identifier: str, root: str = ".") -> dict[str, Any]:
     return diagnose_record(show_run(identifier, root))
+
+
+def render_diagnosis(result: dict[str, Any], *, language: str = "es") -> str:
+    """Render a diagnosis without including command arguments or console output."""
+    if language not in ("es", "en"):
+        raise ValueError("Unsupported diagnosis language")
+    labels = {
+        "title": ("Diagnóstico de Runledger", "Runledger failure diagnosis"),
+        "empty": ("Sin incidencias registradas.", "No recorded issues."),
+        "name": ("Tarea", "Task"), "status": ("Estado", "Status"),
+        "cause": ("Causa", "Cause"), "causes": ("Causas", "Causes"),
+        "code": ("Código de salida", "Exit code"), "incomplete": ("Enlaces incompletos", "Incomplete links"),
+        "failed": ("Fallida", "Failed"), "interrupted": ("Interrumpida", "Interrupted"),
+        "skipped": ("Omitida", "Skipped"), "running": ("En curso", "Running"),
+        "not_recorded": ("Sin registro", "Not recorded"),
+        "task_deadline": ("Tiempo total agotado", "Total task time limit reached"),
+        "timeout": ("Tiempo límite agotado", "Task time limit reached"),
+        "snapshot_changed": ("Entradas modificadas", "Inputs changed"),
+        "exit_code": ("Comando fallido", "Command failed"),
+        "os_error": ("Error del sistema", "System error"), "task_error": ("Error de tarea", "Task error"),
+        "missing_environment": ("Entorno ausente", "Missing environment"),
+        "unavailable_file": ("Archivo no disponible", "File unavailable"), "unknown": ("Desconocida", "Unknown"),
+    }
+
+    def label(key: str) -> str:
+        return labels.get(key, labels["unknown"])[language == "en"]
+
+    lines = [f"## {label('title')}", ""]
+    if not result["issues"]:
+        lines.append(label("empty"))
+    else:
+        lines.extend([f"| {label('name')} | {label('status')} | {label('cause')} |",
+                      "| --- | --- | --- |"])
+        for issue in result["issues"]:
+            name = issue["name"]
+            if not isinstance(name, str) or not _NAME.fullmatch(name):
+                raise WorkflowError("Nombre de tarea no válido")
+            detail = label(issue.get("failure_kind", "unknown")) if issue["status"] == "failed" else "—"
+            if type(issue.get("returncode")) is int:
+                detail += f" · {label('code')} {issue['returncode']}"
+            if issue["status"] == "skipped":
+                causes = issue.get("causes", [])
+                if any(not isinstance(n, str) or not _NAME.fullmatch(n) for n in causes):
+                    raise WorkflowError("Nombre de tarea no válido")
+                detail = f"{label('causes')} " + (", ".join(causes) or "—")
+                if issue.get("causes_unresolved"):
+                    detail += f" · {label('incomplete')}"
+            lines.append(f"| `{name}` | {label(issue['status'])} | {detail} |")
+    return "\n".join(lines) + "\n"

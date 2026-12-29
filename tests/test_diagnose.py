@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from runledger.diagnose import diagnose_record, diagnose_run
+from runledger.diagnose import diagnose_record, diagnose_run, render_diagnosis
 from runledger.engine import run_workflow
 from runledger.model import WorkflowError, load_workflow
 
@@ -44,6 +44,12 @@ class DiagnoseTests(unittest.TestCase):
         cli = subprocess.run([sys.executable, "-m", "runledger", "diagnose", record["id"],
                               "--root", str(self.root), "--json"], capture_output=True, check=True)
         self.assertEqual(json.loads(cli.stdout), result)
+        markdown = subprocess.run([sys.executable, "-m", "runledger", "diagnose", record["id"],
+                                   "--root", str(self.root), "--markdown", "--language", "en"],
+                                  capture_output=True, check=True)
+        self.assertEqual(markdown.stdout.decode(), render_diagnosis(result, language="en"))
+        self.assertIn("| `end` | Skipped | Causes a, b |", markdown.stdout.decode())
+        self.assertIn("Diagnóstico de Runledger", render_diagnosis(result))
 
     def test_fail_fast_distinguishes_unrecorded_from_skipped(self):
         flow = self.workflow({"first": {"argv": [sys.executable, "-c", "raise SystemExit(1)"]},

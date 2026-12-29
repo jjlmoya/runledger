@@ -3,6 +3,7 @@
 import os
 
 _ENGLISH = {
+    "Exportar el diagnóstico en Markdown": "Export the diagnosis as Markdown",
     "Diagnosticar fallos y bloqueos registrados": "Diagnose recorded failures and blocked tasks",
     "Eliminar solo ejecuciones anteriores a este número de días": "Remove only runs older than this many days",
     "Exportar resultados de tareas en XML JUnit": "Export task results as JUnit XML",
