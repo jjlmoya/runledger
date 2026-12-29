@@ -700,7 +700,7 @@ The watcher accepts `--no-cache`, `--restore`, `--keep-going` and `--run-timeout
 
 When embedding the watcher, set its `stop` threading event to interrupt an active task and stop watching. The run is recorded as interrupted and can be resumed. The Python `run_workflow` API also accepts a `cancel_event` threading event.
 
-`--json` emits one object per line with `watch_run_started`, `watch_run_finished` or `watch_error` as its `event`. Started events include changed `paths` and selected `targets`. Finished events include `run_id` and `status`.
+`--json` emits one object per line with `schema_version` set to `1` and `watch_run_started`, `watch_run_finished` or `watch_error` as its `event`. Started events include changed `paths` and selected `targets`. Finished events include `run_id` and `status`. Errors include an `error` message. Obtain the JSON Schema with `python -m runledger schema --watch` and validate each line separately.
 
 ## Check the impact of changes
 

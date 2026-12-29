@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Runledger watch event v1",
+  "type": "object",
+  "required": ["schema_version", "event"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "event": {"type": "string"}
+  },
+  "oneOf": [
+    {
+      "required": ["paths", "targets"],
+      "properties": {
+        "event": {"const": "watch_run_started"},
+        "paths": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "targets": {"type": "array", "items": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"}}
+      }
+    },
+    {
+      "required": ["run_id", "status"],
+      "properties": {
+        "event": {"const": "watch_run_finished"},
+        "run_id": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
+        "status": {"enum": ["succeeded", "failed", "interrupted"]}
+      }
+    },
+    {
+      "required": ["error"],
+      "properties": {
+        "event": {"const": "watch_error"},
+        "error": {"type": "string", "minLength": 1}
+      }
+    }
+  ],
+  "unevaluatedProperties": false
+}

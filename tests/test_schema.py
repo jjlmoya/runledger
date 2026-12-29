@@ -5,11 +5,13 @@ import tempfile
 import unittest
 from importlib.resources import files
 from pathlib import Path
+from threading import Event
 
 from runledger.control import cancel_run
 from runledger.engine import run_workflow
 from runledger.events import make_event
 from runledger.model import load_workflow
+from runledger.watch import watch_workflow
 
 try:
     from jsonschema import Draft202012Validator
@@ -26,6 +28,42 @@ def event_schema():
 
 
 class SchemaTests(unittest.TestCase):
+    def test_watch_schema_cli_returns_packaged_schema(self):
+        document = json.loads(files("runledger").joinpath("watch.schema.json").read_text(encoding="utf-8"))
+        result = subprocess.run([sys.executable, "-m", "runledger", "schema", "--watch"],
+                                capture_output=True, check=True)
+        self.assertEqual(json.loads(result.stdout), document)
+        conflict = subprocess.run([sys.executable, "-m", "runledger", "schema", "--watch", "--events"],
+                                  capture_output=True)
+        self.assertEqual(conflict.returncode, 2)
+
+    @unittest.skipIf(Draft202012Validator is None, "Instala el extra test para validar el esquema")
+    def test_watch_schema_validates_real_events_and_rejects_invalid_events(self):
+        document = json.loads(files("runledger").joinpath("watch.schema.json").read_text(encoding="utf-8"))
+        Draft202012Validator.check_schema(document)
+        validator = Draft202012Validator(document)
+        events = []
+        stop = Event()
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "workflow.json"
+            path.write_text(json.dumps({"tasks": {"build": {"argv": [sys.executable, "-c", "pass"]}}}))
+
+            def receive(event):
+                events.append(event)
+                if event["event"] == "watch_run_finished":
+                    path.write_text("{", encoding="utf-8")
+                elif event["event"] == "watch_error":
+                    stop.set()
+
+            watch_workflow(path, interval=0.01, debounce=0, stop=stop, on_event=receive)
+        self.assertEqual([event["event"] for event in events],
+                         ["watch_run_started", "watch_run_finished", "watch_error"])
+        for event in events:
+            validator.validate(event)
+        for invalid in ({**events[0], "schema_version": 2}, {**events[1], "status": "running"},
+                        {**events[2], "extra": True}, {"event": "watch_error", "error": "x"}):
+            self.assertFalse(validator.is_valid(invalid))
+
     def test_event_schema_cli_returns_packaged_schema(self):
         result = subprocess.run([sys.executable, "-m", "runledger", "schema", "--events"],
                                 capture_output=True, check=True)

@@ -206,7 +206,9 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--target", action="append", help=help_text("Limitar a una tarea final; se puede repetir"))
     sub.add_argument("--json", action="store_true")
     sub = commands.add_parser("schema", help=help_text("Mostrar un esquema JSON"))
-    sub.add_argument("--events", action="store_true", help=help_text("Mostrar el esquema de eventos"))
+    schema_kind = sub.add_mutually_exclusive_group()
+    schema_kind.add_argument("--events", action="store_true", help=help_text("Mostrar el esquema de eventos"))
+    schema_kind.add_argument("--watch", action="store_true", help=help_text("Mostrar el esquema de eventos de seguimiento"))
     sub = commands.add_parser("dashboard", help=help_text("Abrir el panel local"))
     sub.add_argument("--root", help=help_text("Proyecto existente para consultar en modo de solo lectura"))
     sub.add_argument("--workflow", help=help_text("Flujo del proyecto para consultar el impacto de cambios"))
@@ -560,7 +562,7 @@ def main(argv: list[str] | None = None) -> int:
                             allow_run=args.allow_run)
             return 0
         if args.command == "schema":
-            name = "events.schema.json" if args.events else "workflow.schema.json"
+            name = "watch.schema.json" if args.watch else "events.schema.json" if args.events else "workflow.schema.json"
             write_bytes(files("runledger").joinpath(name).read_bytes())
             return 0
         if args.command == "cancel":

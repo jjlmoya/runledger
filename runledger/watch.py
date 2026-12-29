@@ -48,7 +48,11 @@ def watch_workflow(filename: str | Path, targets: list[str] | None = None, *, in
     if restore and not use_cache:
         raise WorkflowError("No se puede restaurar con la caché desactivada")
     stop = stop if stop is not None else Event()
-    emit = on_event or (lambda event: None)
+    sink = on_event or (lambda event: None)
+
+    def emit(event: dict[str, Any]) -> None:
+        sink({"schema_version": 1, **event})
+
     path = Path(filename).resolve()
     workflow = load_workflow(path)
     workflow.plan(targets)

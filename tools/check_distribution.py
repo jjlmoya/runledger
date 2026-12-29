@@ -43,7 +43,7 @@ def main():
         raise SystemExit("Expected one wheel and one source distribution")
     with zipfile.ZipFile(wheels[0]) as wheel:
         required = {"runledger/__init__.py", "runledger/junit.py", "runledger/pins.py", "runledger/run_summary.py",
-                    "runledger/workflow.schema.json", "runledger/events.schema.json",
+                    "runledger/workflow.schema.json", "runledger/events.schema.json", "runledger/watch.schema.json",
                     "runledger/dashboard_assets/index.html", "runledger/dashboard_assets/dashboard.js",
                     "runledger/dashboard_assets/dashboard.css", "runledger/demo_tasks.py"}
         if not required <= set(wheel.namelist()):

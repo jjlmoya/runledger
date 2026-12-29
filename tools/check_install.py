@@ -46,6 +46,8 @@ def main() -> None:
         event_schema = invoke("schema", "--events")
         if event_schema.get("title") != "Runledger lifecycle event v1":
             raise AssertionError("Esquema de eventos instalado inválido")
+        if invoke("schema", "--watch").get("title") != "Runledger watch event v1":
+            raise AssertionError("Esquema de seguimiento instalado inválido")
         workflow = {"tasks": {"write": {
             "argv": [sys.executable, "-c",
                      "from pathlib import Path; Path('out.txt').write_text('ok'); print('generated')"],
