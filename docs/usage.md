@@ -52,6 +52,8 @@ Pulsa **Ejecutar flujo** para ejecutar el flujo configurado con un trabajador. *
 
 Elige una **Tarea final** para ejecutar esa tarea y todas sus dependencias. **Todas las tareas** ejecuta el flujo completo. Usa **Actualizar** para recargar las tareas después de editar el flujo. Si una tarea desaparece, debes elegir otra opción antes de ejecutar.
 
+Pulsa **Previsualizar plan** para consultar las tareas seleccionadas, sus dependencias y las decisiones previstas de caché. **Ignorar caché** adapta la previsión a una ejecución nueva. La vista está disponible con `--workflow` en modo de solo lectura y no ejecuta tareas ni crea estado. Las decisiones dependen de los archivos actuales. Las tareas con dependencias pendientes se muestran en espera.
+
 Pulsa **Comprobar requisitos** en **Preparación del flujo** para revisar ejecutables, variables de entorno, archivos y directorios de trabajo. Los problemas incluyen sugerencias. La comprobación vuelve a leer el flujo sin ejecutar tareas.
 
 Selecciona una ejecución correcta con tareas ejecutadas sin caché. En **Estimar planificación**, elige el número de trabajadores y pulsa **Estimar tiempos**. Los intervalos simulados respetan las dependencias y los recursos exclusivos. Si cambió el flujo o se reutilizaron tareas, la estimación no estará disponible.

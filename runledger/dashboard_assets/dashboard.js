@@ -24,6 +24,9 @@ let activeRunKey = "";
 let targetNames = new Set();
 let targetsReady = false;
 let targetRequest = 0;
+let planRequest = 0;
+let planLoading = false;
+let lastPlan = null;
 let selectedRun = null;
 let selectedTask = null;
 let logRequest = 0;
@@ -143,6 +146,18 @@ const translations = {
   "Tarea final": "Target task", "Todas las tareas": "All tasks",
   "No se pudieron cargar las tareas del flujo.": "Could not load workflow tasks.",
   "Tarea no disponible": "Task unavailable",
+  "Previsualizar plan": "Preview plan", "Plan de ejecución": "Execution plan",
+  "La previsión consulta archivos y caché sin ejecutar tareas.": "The preview checks files and cache without running tasks.",
+  "Consultando plan…": "Loading plan…", "No se pudo consultar el plan.": "Could not load the plan.",
+  "Se ejecutará": "Will run", "Pendiente de dependencias": "Depends on pending tasks", "Bloqueada": "Blocked",
+  "Dependencia bloqueada": "Blocked dependency", "Dependencia pendiente": "Pending dependency",
+  "La dependencia se ejecutará": "Dependency will run", "Directorio de trabajo ausente": "Missing working directory",
+  "El directorio de trabajo no es un directorio": "Working directory is not a directory",
+  "Ejecutable no disponible": "Executable unavailable", "Entorno ausente": "Missing environment",
+  "Entrada no disponible": "Input unavailable", "Entrada de caché no válida": "Invalid cache entry",
+  "Entrada de caché no legible": "Unreadable cache entry", "Salidas ausentes": "Missing outputs",
+  "Salidas modificadas": "Changed outputs", "Salidas no legibles": "Unreadable outputs",
+  "Sin dependencias": "No dependencies", "Depende de": "Depends on",
   "Cancelar ejecución": "Cancel run", "Cancelación solicitada.": "Cancellation requested.",
   "Ejecución interrumpida y guardada en el historial.": "Run interrupted and saved to history.",
   "Ejecución fallida y guardada en el historial.": "Run failed and saved to history.",
@@ -1355,10 +1370,66 @@ function notice(message) {
 
 function updateRunButton() {
   const target = byId("run-target").value;
-  byId("run-button").disabled = runningDemo || !targetsReady || Boolean(target && !targetNames.has(target));
+  const unavailable = runningDemo || !targetsReady || Boolean(target && !targetNames.has(target));
+  byId("run-button").disabled = !canRun || unavailable;
+  byId("plan-button").disabled = !canAnalyze || unavailable || planLoading;
+}
+
+const planStatuses = {execute: "Se ejecutará", cached: "En caché", deferred: "Pendiente de dependencias", blocked: "Bloqueada"};
+const planReasons = {
+  hit: "Resultado reutilizado", forced: "Caché ignorada", disabled: "Caché desactivada", missing_entry: "Sin resultado previo",
+  dependency_blocked: "Dependencia bloqueada", dependency_pending: "Dependencia pendiente", dependency_will_run: "La dependencia se ejecutará",
+  working_directory_missing: "Directorio de trabajo ausente", working_directory_not_directory: "El directorio de trabajo no es un directorio",
+  unavailable_executable: "Ejecutable no disponible", missing_environment: "Entorno ausente", unavailable_input: "Entrada no disponible",
+  invalid_entry: "Entrada de caché no válida", unreadable_entry: "Entrada de caché no legible", missing_outputs: "Salidas ausentes",
+  changed_outputs: "Salidas modificadas", unreadable_outputs: "Salidas no legibles"
+};
+
+function renderPlan(result) {
+  const target = byId("plan-result");
+  target.replaceChildren();
+  for (const task of result.tasks) {
+    const row = element("div", "plan-row");
+    row.append(element("strong", "", task.name));
+    row.append(element("span", "plan-status " + task.status, tr(planStatuses[task.status] || task.status)));
+    if (task.reason) row.append(element("small", "log-note", tr(planReasons[task.reason] || task.reason)));
+    row.append(element("small", "log-note", task.dependencies.length
+      ? tr("Depende de") + " · " + task.dependencies.join(", ") : tr("Sin dependencias")));
+    target.append(row);
+  }
+}
+
+function resetPlan() {
+  planRequest++;
+  planLoading = false;
+  lastPlan = null;
+  byId("plan-panel").hidden = true;
+  updateRunButton();
+}
+
+async function requestPlan() {
+  const request = ++planRequest;
+  const target = byId("run-target").value;
+  const query = new URLSearchParams({fresh: byId("fresh").checked ? "1" : "0"});
+  if (target) query.set("target", target);
+  planLoading = true;
+  updateRunButton();
+  byId("plan-panel").hidden = false;
+  byId("plan-result").replaceChildren(element("p", "log-note", tr("Consultando plan…")));
+  try {
+    const response = await fetch("/api/plan?" + query);
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || tr("No se pudo consultar el plan."));
+    if (request === planRequest) { lastPlan = result; renderPlan(result); }
+  } catch (error) {
+    if (request === planRequest) byId("plan-result").replaceChildren(element("p", "log-note", error.message));
+  } finally {
+    if (request === planRequest) { planLoading = false; updateRunButton(); }
+  }
 }
 
 async function loadTargets() {
+  resetPlan();
   const request = ++targetRequest;
   targetsReady = false;
   byId("run-target").disabled = true;
@@ -1397,7 +1468,9 @@ async function loadTargets() {
   }
 }
 
-byId("run-target").addEventListener("change", updateRunButton);
+byId("run-target").addEventListener("change", resetPlan);
+byId("fresh").addEventListener("change", resetPlan);
+byId("plan-button").addEventListener("click", requestPlan);
 
 async function load(preferred = null, automatic = false) {
   const request = ++stateRequest;
@@ -1445,7 +1518,9 @@ async function load(preferred = null, automatic = false) {
   byId("impact-git").hidden = isDemo;
   byId("impact-base-group").hidden = isDemo;
   if (isDemo && !byId("impact-paths").value) byId("impact-paths").value = "measurements.csv";
-  byId("run-actions").hidden = !canRun;
+  byId("run-actions").hidden = !canAnalyze && !canRun;
+  byId("run-button").hidden = !canRun;
+  updateRunButton();
   byId("project-context").dataset.project = state.project || "";
   byId("project-context").textContent = isDemo ? tr("PROYECTO DE DEMOSTRACIÓN") : tr("PROYECTO LOCAL · ") + state.project;
   byId("project-subtitle").textContent = isDemo
@@ -1571,9 +1646,10 @@ byId("compare-form").addEventListener("submit", async (event) => {
 byId("run-button").addEventListener("click", async () => {
   const button = byId("run-button");
   const target = byId("run-target").value;
-  if (!targetsReady || (target && !targetNames.has(target))) return;
+  if (!canRun || !targetsReady || (target && !targetNames.has(target))) return;
   activeRunKey = crypto.randomUUID().replace(/-/g, "");
   runningDemo = true;
+  resetPlan();
   button.disabled = true;
   byId("run-target").disabled = true;
   button.querySelector("span").textContent = tr("Ejecutando…");
@@ -1637,7 +1713,7 @@ byId("refresh").addEventListener("click", async () => {
   notice("");
   try {
     await load();
-    if (canRun && !runningDemo) await loadTargets();
+    if (canAnalyze && !runningDemo) await loadTargets();
   } catch (error) {
     notice(error.message);
   } finally {
@@ -1683,9 +1759,10 @@ byId("language").addEventListener("change", (event) => {
     byId("project-subtitle").textContent = isDemo ? tr("Explora el flujo de tareas y el historial de resultados.") : canRun ? tr("Consulta y ejecuta el flujo configurado de tu proyecto.") : tr("Consulta las ejecuciones y dependencias de tu proyecto en modo de solo lectura.");
     byId("footer").textContent = isDemo ? tr("Runledger · Datos de demostración locales") : canRun ? tr("Runledger · Proyecto local") : tr("Runledger · Proyecto local de solo lectura");
   }
+  if (lastPlan) renderPlan(lastPlan);
   byId("run-button").querySelector("span").textContent = tr(runningDemo ? "Ejecutando…" : "Ejecutar flujo");
 });
 applyLocale();
 byId("run-button").disabled = true;
-load().then(async () => { if (canRun) await loadTargets(); }).catch((error) => notice(error.message));
+load().then(async () => { if (canAnalyze) await loadTargets(); }).catch((error) => notice(error.message));
 new ResizeObserver(() => requestAnimationFrame(drawEdges)).observe(byId("graph"));

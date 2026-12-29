@@ -26,6 +26,7 @@ from .html_report import render_html_report
 from .logs import attempt_log_ranges, task_log_paths
 from .attempts import display_attempts
 from .model import Workflow, WorkflowError, load_workflow
+from .preview import preview_workflow
 from .report import render_comparison
 from .storage import query_history, show_run, storage_path
 from .pins import list_pins
@@ -224,8 +225,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return
         route = urlsplit(self.path)
         if route.path == "/api/targets":
-            if not self.server.can_run:
-                self.send_json(HTTPStatus.FORBIDDEN, {"error": "El proyecto es de solo lectura"})
+            if self.server.workflow_path is None:
+                self.send_json(HTTPStatus.FORBIDDEN, {"error": "Configura un flujo para consultar tareas"})
                 return
             try:
                 if route.query:
@@ -235,6 +236,23 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc) or "Solicitud inválida"})
                 return
             self.send_json(HTTPStatus.OK, {"targets": list(workflow.tasks)})
+            return
+        if route.path == "/api/plan":
+            try:
+                query = parse_qs(route.query, keep_blank_values=True, strict_parsing=True, max_num_fields=2)
+                if (set(query) - {"target", "fresh"} or query.get("fresh", ["0"]) not in (["0"], ["1"])
+                        or ("target" in query and (len(query["target"]) != 1 or
+                            not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", query["target"][0])))):
+                    raise ValueError("Solicitud inválida")
+                workflow = self.server.configured_workflow()
+                targets = query.get("target")
+                decisions = preview_workflow(workflow, targets, use_cache=query.get("fresh", ["0"]) != ["1"])
+                tasks = [{"name": item["name"], "status": item["status"], "reason": item.get("reason"),
+                          "dependencies": list(workflow.tasks[item["name"]].depends_on)} for item in decisions]
+            except (OSError, ValueError) as exc:
+                self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc) or "Solicitud inválida"})
+                return
+            self.send_json(HTTPStatus.OK, {"tasks": tasks})
             return
         if route.path == "/api/state":
             try:

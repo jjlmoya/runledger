@@ -217,6 +217,41 @@ test("schedule estimates use selected workers and discard stale responses", asyn
   assert.equal(f.evaluate("lastEstimate"), null);
 });
 
+test("plan preview uses the selected target and discards stale results", async () => {
+  const f = fixture();
+  class Element {
+    constructor() {this.children = [];}
+    append(...items) {this.children.push(...items);}
+    replaceChildren(...items) {this.children = items;}
+  }
+  f.document.createElement = () => new Element();
+  const result = new Element();
+  f.element("plan-result").append = (...items) => result.append(...items);
+  f.element("plan-result").replaceChildren = (...items) => result.replaceChildren(...items);
+  f.element("run-target").value = "publish";
+  f.element("fresh").checked = true;
+  f.evaluate('locale = "en"; canAnalyze = true; targetsReady = true; targetNames = new Set(["publish"])');
+  let resolve;
+  f.context.fetch = (url) => {
+    assert.equal(url, "/api/plan?fresh=1&target=publish");
+    return new Promise((done) => {resolve = done;});
+  };
+  const pending = f.evaluate("requestPlan()");
+  assert.equal(f.element("plan-panel").hidden, false);
+  f.listeners.get("run-target:change")();
+  resolve({ok: true, json: async () => ({tasks: [{name: "publish", status: "execute", dependencies: ["build"]}]})});
+  await pending;
+  assert.equal(f.element("plan-panel").hidden, true);
+  assert.equal(f.evaluate("lastPlan"), null);
+  f.context.fetch = async () => ({ok: true, json: async () => ({tasks: [
+    {name: "publish", status: "execute", reason: "forced", dependencies: ["build"]}
+  ]})});
+  await f.evaluate("requestPlan()");
+  const row = result.children[0];
+  assert.equal(row.children[1].textContent, "Will run");
+  assert.match(row.children[3].textContent, /Depends on · build/);
+});
+
 test("a running workflow can be cancelled with its own request key", async () => {
   const f = fixture();
   f.context.crypto = {randomUUID: () => "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"};
@@ -271,7 +306,8 @@ test("an opted-in project can run without showing demo controls", async () => {
     runs: [], can_run: false, is_demo: false, can_analyze: true, project: "example"
   })});
   await f.evaluate('load()');
-  assert.equal(f.element("run-actions").hidden, true);
+  assert.equal(f.element("run-actions").hidden, false);
+  assert.equal(f.element("run-button").hidden, true);
 });
 
 function fixture() {

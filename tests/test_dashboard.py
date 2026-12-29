@@ -533,6 +533,41 @@ class ProjectDashboardTests(unittest.TestCase):
                 thread.join()
                 self.server = original
 
+    def test_dashboard_plan_is_read_only_and_reflects_cache_and_targets(self):
+        manifest = self.root / "workflow.json"
+        tasks = {name: {"argv": [sys.executable, "-c", f"from pathlib import Path; Path('{name}').touch()"],
+                        "outputs": [name], "cache": True, "env": {"TOKEN": "secret-value"}}
+                 for name in ("build", "publish", "other")}
+        tasks["publish"]["depends_on"] = ["build"]
+        manifest.write_text(json.dumps({"tasks": tasks}))
+        with DashboardServer(("127.0.0.1", 0), root=self.root, workflow_path=manifest) as server:
+            original = self.server
+            self.server = server
+            thread = Thread(target=server.serve_forever)
+            thread.start()
+            try:
+                self.assertEqual(self.request("GET", "/api/targets")[1]["targets"], list(tasks))
+                status, result = self.request("GET", "/api/plan?target=publish")
+                self.assertEqual(status, 200)
+                self.assertEqual([task["name"] for task in result["tasks"]], ["build", "publish"])
+                self.assertEqual([task["status"] for task in result["tasks"]], ["execute", "deferred"])
+                self.assertEqual(result["tasks"][1]["dependencies"], ["build"])
+                self.assertNotIn("secret-value", json.dumps(result))
+                self.assertFalse((self.root / ".runledger").exists())
+                self.assertFalse((self.root / "build").exists())
+                run_workflow(load_workflow(manifest), ["publish"])
+                cached = self.request("GET", "/api/plan?target=publish")[1]["tasks"]
+                self.assertEqual([task["status"] for task in cached], ["cached", "cached"])
+                fresh = self.request("GET", "/api/plan?target=publish&fresh=1")[1]["tasks"]
+                self.assertEqual([task["status"] for task in fresh], ["execute", "deferred"])
+                for query in ("target=unknown", "target=../bad", "target=build&target=publish", "fresh=2", "extra=1"):
+                    self.assertEqual(self.request("GET", "/api/plan?" + query)[0], 400)
+                self.assertEqual(self.request("POST", "/api/run", '{"fresh":true}')[0], 403)
+            finally:
+                server.shutdown()
+                thread.join()
+                self.server = original
+
     def test_history_pages_and_status_filter_are_read_only(self):
         runs = storage_path(self.root) / "runs"
         for index in range(35):

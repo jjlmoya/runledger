@@ -33,6 +33,7 @@
         <label class="run-target"><span data-i18n="Tarea final">Tarea final</span>
           <select id="run-target" disabled><option value="" data-i18n="Todas las tareas">Todas las tareas</option></select>
         </label>
+        <button id="plan-button" class="secondary" type="button" disabled data-i18n="Previsualizar plan">Previsualizar plan</button>
         <button id="run-button" class="primary" type="button">
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6 3 11 7-11 7z" fill="currentColor"/></svg>
           <span data-i18n="Ejecutar flujo">Ejecutar flujo</span>
@@ -42,6 +43,11 @@
       </div>
     </section>
     <p id="notice" class="notice" role="status" aria-live="polite"></p>
+    <section id="plan-panel" class="panel timeline-panel" aria-labelledby="plan-title" hidden>
+      <div class="panel-heading"><div><p class="eyebrow" data-i18n="FLUJO">FLUJO</p><h2 id="plan-title" data-i18n="Plan de ejecución">Plan de ejecución</h2></div></div>
+      <p class="panel-description" data-i18n="La previsión consulta archivos y caché sin ejecutar tareas.">La previsión consulta archivos y caché sin ejecutar tareas.</p>
+      <div id="plan-result" class="timeline-result" role="status" aria-live="polite"></div>
+    </section>
     <section class="metrics" aria-label="Resumen de la ejecución seleccionada" data-i18n-aria="Resumen de la ejecución seleccionada">
       <article class="metric"><span class="metric-icon"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m6.8 10 2.2 2.3 4.4-4.6"/></svg></span><span class="metric-label" data-i18n="Estado">Estado</span><strong id="metric-status">—</strong><small id="metric-status-detail">Ejecución seleccionada</small></article>
       <article class="metric"><span class="metric-icon"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="11" y="3" width="6" height="6" rx="1.5"/><rect x="3" y="11" width="6" height="6" rx="1.5"/><rect x="11" y="11" width="6" height="6" rx="1.5"/></svg></span><span class="metric-label" data-i18n="Tareas">Tareas</span><strong id="metric-tasks">—</strong><small data-i18n="En el flujo">En el flujo</small></article>
