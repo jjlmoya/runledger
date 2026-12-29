@@ -79,6 +79,8 @@ test("failure diagnosis discards stale runs and renders localized causes", async
       details: {files: [{path: "input.csv", code: "input_missing"}]}},
     {name: "changed", status: "failed", failure_kind: "snapshot_changed",
       details: {fields: ["inputs"], paths: ["data.csv"], dependencies: {build: ["out.csv"]}}},
+    {name: "compile", status: "failed", failure_kind: "unavailable_executable",
+      details: {executable: "compiler.exe"}},
     {name: "report", status: "skipped", causes: ["build"], causes_unresolved: false}
   ]})});
   await f.evaluate("requestDiagnosis()");
@@ -86,9 +88,12 @@ test("failure diagnosis discards stale runs and renders localized causes", async
   assert.match(target.children[0].children[1].textContent, /Local details · Files · input.csv \(Missing file\)/);
   assert.match(target.children[1].children[2].textContent, /Files · data.csv/);
   assert.match(target.children[1].children[3].textContent, /Dependencies · build · out.csv/);
-  assert.match(target.children[2].children[1].textContent, /Recorded causes · build/);
+  assert.match(target.children[2].children[0].textContent, /compile · Failed · Executable unavailable/);
+  assert.match(target.children[2].children[1].textContent, /Local details · Executable unavailable · compiler.exe/);
+  assert.match(target.children[3].children[1].textContent, /Recorded causes · build/);
   f.evaluate('locale = "es"; renderDiagnosis(lastDiagnosis);');
-  assert.match(target.children[2].children[1].textContent, /Causas registradas/);
+  assert.match(target.children[2].children[1].textContent, /Ejecutable no disponible · compiler.exe/);
+  assert.match(target.children[3].children[1].textContent, /Causas registradas/);
   assert.equal(f.element("diagnose-button").disabled, false);
 });
 

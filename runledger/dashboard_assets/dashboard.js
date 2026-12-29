@@ -100,7 +100,6 @@ const translations = {
   "Archivo ausente": "Missing file", "No es un archivo": "Not a file",
   "Entradas modificadas": "Inputs changed", "Error del sistema": "System error", "Error de tarea": "Task error",
   "Entorno ausente": "Missing environment", "Archivo no disponible": "File unavailable", "Causa desconocida": "Unknown cause",
-  "Ejecutable no disponible": "Executable unavailable",
   "Solo fijadas": "Pinned only",
   "Límite global": "Run time limit",
   "Tareas forzadas": "Forced tasks",
@@ -691,6 +690,7 @@ function renderDiagnosis(result) {
     if (issue.details) {
       const details = issue.details;
       const values = details.variables ? tr("Variables") + " · " + details.variables.join(", ")
+        : details.executable ? tr("Ejecutable no disponible") + " · " + details.executable
         : details.files ? tr("Archivos") + " · " + details.files.map((file) => file.path + " ("
           + tr(file.code === "input_missing" ? "Archivo ausente" : "No es un archivo") + ")").join(", ")
         : details.fields ? tr("Campos") + " · " + details.fields.join(", ") : "";
