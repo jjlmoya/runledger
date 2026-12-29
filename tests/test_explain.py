@@ -74,3 +74,27 @@ class ExplainTests(unittest.TestCase):
         self.assertEqual(result["tasks"][0]["preview"], "blocked")
         self.assertEqual(result["tasks"][0]["comparison"], "unavailable")
         self.assertEqual(result["tasks"][1]["preview"], "blocked")
+
+    def test_restore_explains_downstream_using_verified_artifacts_without_writes(self):
+        (self.root / "out").unlink()
+        state = self.root / ".runledger"
+        before = {p.relative_to(state): p.read_bytes() for p in state.rglob("*") if p.is_file()}
+        ordinary = explain_workflow(self.workflow, self.baseline, ["report"])
+        self.assertEqual([t["preview"] for t in ordinary["tasks"]], ["execute", "deferred"])
+        result = explain_workflow(self.workflow, self.baseline, ["report"], restore=True)
+        self.assertEqual([(t["preview"], t["comparison"]) for t in result["tasks"]],
+                         [("restorable", "same"), ("cached", "same")])
+        cli = subprocess.run([sys.executable, "-m", "runledger", "explain", str(self.manifest), "report",
+                              "--against", self.baseline, "--restore", "--json"],
+                             check=True, capture_output=True, text=True, timeout=10)
+        self.assertEqual(json.loads(cli.stdout), result)
+        self.assertNotIn("first-secret", cli.stdout)
+        self.assertFalse((self.root / "out").exists())
+        self.assertEqual(before, {p.relative_to(state): p.read_bytes() for p in state.rglob("*") if p.is_file()})
+
+    def test_restore_does_not_predict_unknown_outputs_after_input_changes(self):
+        (self.root / "out").unlink()
+        (self.root / "input").write_text("changed", encoding="utf-8")
+        result = explain_workflow(self.workflow, self.baseline, ["report"], restore=True)
+        self.assertEqual([(t["preview"], t["comparison"]) for t in result["tasks"]],
+                         [("execute", "different"), ("deferred", "unavailable")])

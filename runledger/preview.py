@@ -7,7 +7,8 @@ from typing import Any
 from .artifacts import ArtifactStore, prepare_restore
 from .cache import OriginRecords, inspect_entry, validate_forced_tasks
 from .executable import executable_path_keys
-from .fingerprint import MissingEnvironment, UnavailableInputs, digest_json, file_modes, task_environment, task_snapshot
+from .fingerprint import (MissingEnvironment, UnavailableInputs, digest_json, file_modes, snapshot_provenance,
+                          task_environment, task_snapshot)
 from .model import Workflow, WorkflowError, _path_key
 from .resume import load_candidates, matches
 from .storage import storage_path
@@ -16,6 +17,13 @@ from .storage import storage_path
 def preview_workflow(workflow: Workflow, targets: list[str] | None = None, *,
                      restore: bool = False, resume: str | None = None,
                      use_cache: bool = True, force: list[str] | None = None) -> list[dict[str, Any]]:
+    return _preview_workflow(workflow, targets, restore=restore, resume=resume, use_cache=use_cache, force=force)
+
+
+def _preview_workflow(workflow: Workflow, targets: list[str] | None = None, *,
+                      restore: bool = False, resume: str | None = None, use_cache: bool = True,
+                      force: list[str] | None = None,
+                      provenance: dict[str, dict[str, Any]] | None = None) -> list[dict[str, Any]]:
     if not use_cache and (restore or resume):
         raise WorkflowError("No se puede restaurar ni reanudar con la caché desactivada")
     order = workflow.plan(targets)
@@ -73,6 +81,9 @@ def preview_workflow(workflow: Workflow, targets: list[str] | None = None, *,
                               error=f"Ejecutable no encontrado o no ejecutable: {task.argv[0]}")
                 blocked.add(name)
                 continue
+            if provenance is not None:
+                # Keep environment values out of the comparison data.
+                provenance[name] = snapshot_provenance(task, snapshot)
             fingerprint = digest_json(snapshot)
             result["fingerprint"] = fingerprint
             candidate = candidates.get(name)

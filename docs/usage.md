@@ -409,6 +409,8 @@ Runledger repite la comprobación antes de aceptar un resultado de caché, resta
 
 ### Explicar cambios antes de ejecutar
 
+Usa `explain --against ID --restore` para comparar también las tareas que reutilizarían resultados después de restaurar artefactos verificados. La consulta no escribe archivos.
+
 Compara el flujo actual con una ejecución guardada sin ejecutar comandos ni escribir estado.
 
 ```sh

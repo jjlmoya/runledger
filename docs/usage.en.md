@@ -443,9 +443,10 @@ Compare the current workflow with a recorded run without executing commands or w
 ```sh
 python -m runledger explain examples/basic/workflow.json report --against ID
 python -m runledger explain examples/basic/workflow.json report --against ID --json
+python -m runledger explain examples/basic/workflow.json report --against ID --restore
 ```
 
-The comparison lists changed fingerprint fields and input paths. Environment and command values are omitted. A dependent task is deferred when its predecessor would run, because its new outputs are unknown. Missing inputs or older records without provenance can make comparison unavailable. The baseline must belong to the workflow's project directory.
+The comparison lists changed fingerprint fields and input paths. Environment and command values are omitted. With `--restore`, the comparison uses verified artifact fingerprints to predict downstream reuse without writing files. A dependent task is deferred when its predecessor would run, because its new outputs are unknown. Missing inputs or older records without provenance can make comparison unavailable. The baseline must belong to the workflow's project directory.
 
 Caching depends on declaring all relevant inputs. Tasks that depend on the clock, external services or other changing state generally need `cache: false`. Use `--no-cache` to force a run.
 

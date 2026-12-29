@@ -6,6 +6,7 @@ Changes to Runledger are recorded here. The project is currently preparing its f
 
 ### Workflow execution
 
+- Explain predicted downstream reuse after artifact restoration with `explain --restore`.
 - Recognize dependency-generated executables and working directories in `doctor`.
 - Predict downstream cache hits after verified artifact restoration without modifying the project.
 - Preview cache decisions and resource schedules for a checked change selection before running it.

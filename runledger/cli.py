@@ -176,6 +176,7 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("workflow", help=help_text("Archivo JSON del flujo"))
     sub.add_argument("targets", nargs="*", help=help_text("Tareas finales, opcionales"))
     sub.add_argument("--against", required=True, help=help_text("Ejecución de referencia"))
+    sub.add_argument("--restore", action="store_true", help=help_text("Prever la restauración de artefactos"))
     sub.add_argument("--json", action="store_true")
     sub = commands.add_parser("impact", help=help_text("Consultar tareas afectadas por cambios de archivos"))
     sub.add_argument("workflow", help=help_text("Archivo JSON del flujo"))
@@ -652,7 +653,7 @@ def main(argv: list[str] | None = None) -> int:
                 write_bytes(render_timeline(result).encode("utf-8"))
             return 0
         if args.command == "explain":
-            result = explain_workflow(load_workflow(args.workflow), args.against, args.targets)
+            result = explain_workflow(load_workflow(args.workflow), args.against, args.targets, restore=args.restore)
             if args.json:
                 _json(result)
             else:
