@@ -56,6 +56,8 @@ Pulsa **Previsualizar plan** para consultar las tareas seleccionadas, sus depend
 
 Selecciona una ejecución fallida o interrumpida en **Historial** y pulsa **Previsualizar reanudación** para consultar qué resultados se reutilizarían. Con `--allow-run`, **Reanudar ejecución seleccionada** inicia una ejecución nueva con los objetivos originales. Se comprueban las huellas y salidas actuales antes de reutilizar tareas. La ejecución debe pertenecer al flujo configurado. Las dependencias nuevas pueden añadir tareas al plan. Los controles de caché y tarea final no se aplican a la reanudación.
 
+Indica de 1 a 16 **Trabajadores** para ejecutar o reanudar. La demo usa 2 por defecto y los proyectos usan 1. Ambas vistas previas muestran rondas posibles que respetan las dependencias y los recursos exclusivos. Las rondas omiten las decisiones de caché y las duraciones reales. El motor puede iniciar una tarea en cuanto estén disponibles un trabajador y sus recursos.
+
 Pulsa **Comprobar requisitos** en **Preparación del flujo** para revisar ejecutables, variables de entorno, archivos y directorios de trabajo. Los problemas incluyen sugerencias. La comprobación vuelve a leer el flujo sin ejecutar tareas.
 
 Selecciona una ejecución correcta con tareas ejecutadas sin caché. En **Estimar planificación**, elige el número de trabajadores y pulsa **Estimar tiempos**. Los intervalos simulados respetan las dependencias y los recursos exclusivos. Si cambió el flujo o se reutilizaron tareas, la estimación no estará disponible.

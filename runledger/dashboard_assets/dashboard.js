@@ -149,6 +149,8 @@ const translations = {
   "Tarea no disponible": "Task unavailable",
   "Reanudar ejecución seleccionada": "Resume selected run",
   "Previsualizar reanudación": "Preview resume", "Plan de reanudación": "Resume plan",
+  "Rondas posibles": "Possible rounds", "Ronda": "Round", "Recursos": "Resources",
+  "Las rondas respetan dependencias y recursos. No consideran la caché ni las duraciones reales.": "Rounds respect dependencies and resources. They exclude cache decisions and actual durations.",
   "Previsualizar plan": "Preview plan", "Plan de ejecución": "Execution plan",
   "La previsión consulta archivos y caché sin ejecutar tareas.": "The preview checks files and cache without running tasks.",
   "Consultando plan…": "Loading plan…", "No se pudo consultar el plan.": "Could not load the plan.",
@@ -1375,19 +1377,24 @@ function notice(message) {
 
 function updateRunButton() {
   const target = byId("run-target").value;
-  const unavailable = runningDemo || !targetsReady || Boolean(target && !targetNames.has(target));
+  const unavailable = runningDemo || !targetsReady || !validJobs() || Boolean(target && !targetNames.has(target));
   byId("run-button").disabled = !canRun || unavailable;
   byId("plan-button").disabled = !canAnalyze || unavailable || planLoading;
   syncResume(currentRun());
 }
 
+function validJobs() {
+  const jobs = Number(byId("run-jobs").value);
+  return Number.isInteger(jobs) && jobs >= 1 && jobs <= 16;
+}
+
 function syncResume(run) {
   const button = byId("resume-button");
   button.hidden = !canRun;
-  button.disabled = !canRun || !targetsReady || runningDemo || !run || !["failed", "interrupted"].includes(run.status);
+  button.disabled = !canRun || !targetsReady || !validJobs() || runningDemo || !run || !["failed", "interrupted"].includes(run.status);
   const preview = byId("resume-preview");
   preview.hidden = !canAnalyze;
-  preview.disabled = !canAnalyze || !targetsReady || runningDemo || !run || !["failed", "interrupted"].includes(run.status);
+  preview.disabled = !canAnalyze || !targetsReady || !validJobs() || runningDemo || !run || !["failed", "interrupted"].includes(run.status);
 }
 
 const planStatuses = {execute: "Se ejecutará", cached: "En caché", resumed: "Reanudada", deferred: "Pendiente de dependencias", blocked: "Bloqueada"};
@@ -1403,6 +1410,14 @@ const planReasons = {
 function renderPlan(result) {
   const target = byId("plan-result");
   target.replaceChildren();
+  if (result.schedule) {
+    target.append(element("h3", "", tr("Rondas posibles")));
+    target.append(element("p", "log-note", tr("Las rondas respetan dependencias y recursos. No consideran la caché ni las duraciones reales.")));
+    result.schedule.waves.forEach((wave, index) => {
+      target.append(element("p", "log-note", `${tr("Ronda")} ${index + 1} · ${wave.tasks.join(", ")}`
+        + (wave.resources.length ? ` · ${tr("Recursos")} ${wave.resources.join(", ")}` : "")));
+    });
+  }
   for (const task of result.tasks) {
     const row = element("div", "plan-row");
     row.append(element("strong", "", task.name));
@@ -1429,7 +1444,7 @@ async function requestPlan(resume = null) {
   planResume = Boolean(resume);
   lastPlan = null;
   const target = byId("run-target").value;
-  const query = new URLSearchParams({fresh: !resume && byId("fresh").checked ? "1" : "0"});
+  const query = new URLSearchParams({fresh: !resume && byId("fresh").checked ? "1" : "0", jobs: String(Number(byId("run-jobs").value))});
   if (resume) query.set("resume", resume);
   else if (target) query.set("target", target);
   planLoading = true;
@@ -1492,6 +1507,7 @@ async function loadTargets() {
 
 byId("run-target").addEventListener("change", resetPlan);
 byId("fresh").addEventListener("change", resetPlan);
+byId("run-jobs").addEventListener("input", resetPlan);
 byId("plan-button").addEventListener("click", () => requestPlan());
 byId("resume-preview").addEventListener("click", () => {
   const run = currentRun();
@@ -1531,6 +1547,7 @@ async function load(preferred = null, automatic = false) {
     }
     return;
   }
+  if (!stateLoaded) byId("run-jobs").value = String(state.default_jobs || 1);
   stateLoaded = true;
   runs = state.runs;
   token = state.token || "";
@@ -1672,12 +1689,13 @@ byId("compare-form").addEventListener("submit", async (event) => {
 async function startDashboardRun(resume = null) {
   const button = byId("run-button");
   const target = byId("run-target").value;
-  if (!canRun || !targetsReady || runningDemo || (!resume && target && !targetNames.has(target))) return;
+  if (!canRun || !targetsReady || !validJobs() || runningDemo || (!resume && target && !targetNames.has(target))) return;
   activeRunKey = crypto.randomUUID().replace(/-/g, "");
   runningDemo = true;
   resetPlan();
   button.disabled = true;
   byId("run-target").disabled = true;
+  byId("run-jobs").disabled = true;
   button.querySelector("span").textContent = tr("Ejecutando…");
   const cancel = byId("cancel-run");
   cancel.hidden = false;
@@ -1694,8 +1712,8 @@ async function startDashboardRun(resume = null) {
     const response = await fetch("/api/run", {
       method: "POST",
       headers: {"Content-Type": "application/json", "X-Runledger-Token": token, "X-Runledger-Run-Key": activeRunKey},
-      body: JSON.stringify(resume ? {fresh: false, resume} :
-        {fresh: byId("fresh").checked, ...(target ? {targets: [target]} : {})})
+      body: JSON.stringify(resume ? {fresh: false, resume, jobs: Number(byId("run-jobs").value)} :
+        {fresh: byId("fresh").checked, jobs: Number(byId("run-jobs").value), ...(target ? {targets: [target]} : {})})
     });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || tr("La ejecución falló."));
@@ -1712,6 +1730,7 @@ async function startDashboardRun(resume = null) {
     clearTimeout(refreshTimer);
     cancel.hidden = true;
     byId("run-target").disabled = false;
+    byId("run-jobs").disabled = false;
     updateRunButton();
     button.querySelector("span").textContent = tr("Ejecutar flujo");
   }

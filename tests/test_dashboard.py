@@ -625,6 +625,37 @@ class ProjectDashboardTests(unittest.TestCase):
                 thread.join()
                 self.server = original
 
+    def test_dashboard_worker_limit_and_resource_schedule(self):
+        manifest = self.root / "workflow.json"
+        tasks = {name: {"argv": [sys.executable, "-c", "pass"], "resources": resources}
+                 for name, resources in (("a", ["db"]), ("b", ["db"]), ("c", []), ("final", []))}
+        tasks["final"]["depends_on"] = ["a", "b", "c"]
+        manifest.write_text(json.dumps({"tasks": tasks}))
+        with DashboardServer(("127.0.0.1", 0), root=self.root, workflow_path=manifest, allow_run=True) as server:
+            original = self.server
+            self.server = server
+            thread = Thread(target=server.serve_forever)
+            thread.start()
+            headers = {"Content-Type": "application/json", "X-Runledger-Token": server.token}
+            try:
+                self.assertEqual(self.request("GET", "/api/state")[1]["default_jobs"], 1)
+                status, result = self.request("GET", "/api/plan?jobs=3&target=final")
+                self.assertEqual(status, 200)
+                self.assertEqual(result["schedule"]["jobs"], 3)
+                self.assertEqual([wave["tasks"] for wave in result["schedule"]["waves"]], [["a", "c"], ["b"], ["final"]])
+                self.assertEqual(result["schedule"]["waves"][0]["resources"], ["db"])
+                self.assertFalse((self.root / ".runledger").exists())
+                for jobs in ("0", "17", "1.5", "2&jobs=3", ""):
+                    self.assertEqual(self.request("GET", "/api/plan?jobs=" + jobs)[0], 400)
+                for jobs in (0, 17, True, 1.5, "2"):
+                    self.assertEqual(self.request("POST", "/api/run", json.dumps({"fresh": True, "jobs": jobs}), headers)[0], 400)
+                status, result = self.request("POST", "/api/run", '{"fresh":true,"jobs":3,"targets":["final"]}', headers)
+                self.assertEqual((status, result["status"], result["jobs"]), (200, "succeeded", 3))
+            finally:
+                server.shutdown()
+                thread.join()
+                self.server = original
+
     def test_history_pages_and_status_filter_are_read_only(self):
         runs = storage_path(self.root) / "runs"
         for index in range(35):

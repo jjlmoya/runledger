@@ -35,6 +35,7 @@ h1 { margin-bottom: 5px; font-size: clamp(29px, 3.2vw, 43px); letter-spacing: -1
 .actions { display: grid; justify-items: center; gap: 8px; }
 .run-target { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
 .run-target select { max-width: 220px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: white; color: var(--ink); }
+.run-target input { width: 58px; padding: 5px 6px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); }
 .plan-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 14px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .plan-status { color: var(--green); font-size: 13px; font-weight: 650; }
 .plan-status.blocked { color: #a3342d; }

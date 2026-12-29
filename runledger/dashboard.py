@@ -30,7 +30,7 @@ from .preview import preview_workflow
 from .report import render_comparison
 from .storage import query_history, show_run, storage_path
 from .pins import list_pins
-from .schedule import estimate_scaling, estimate_schedule
+from .schedule import estimate_scaling, estimate_schedule, plan_schedule
 from .stats import run_stats
 from .timing import analyze_timing, task_time_budget
 from .timeline import run_timeline
@@ -157,6 +157,7 @@ class DashboardServer(ThreadingHTTPServer):
         storage_path(self.root)
         self.is_demo = workflow is not None
         self.can_run = self.is_demo or allow_run
+        self.default_jobs = 2 if self.is_demo else 1
         self.token = secrets.token_urlsafe(32) if self.can_run else None
         self.run_lock = Lock()
         self.control_lock = Lock()
@@ -255,8 +256,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return
         if route.path == "/api/plan":
             try:
-                query = parse_qs(route.query, keep_blank_values=True, strict_parsing=True, max_num_fields=3)
-                if (set(query) - {"target", "fresh", "resume"} or query.get("fresh", ["0"]) not in (["0"], ["1"])
+                query = parse_qs(route.query, keep_blank_values=True, strict_parsing=True, max_num_fields=4)
+                if (set(query) - {"target", "fresh", "resume", "jobs"} or query.get("fresh", ["0"]) not in (["0"], ["1"])
+                        or ("jobs" in query and (len(query["jobs"]) != 1 or not re.fullmatch(r"(?:[1-9]|1[0-6])", query["jobs"][0])))
                         or ("target" in query and (len(query["target"]) != 1 or
                             not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", query["target"][0])))
                         or ("resume" in query and ("target" in query or query.get("fresh", ["0"]) != ["0"]
@@ -265,13 +267,15 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 workflow = self.server.configured_workflow()
                 resume = query.get("resume", [None])[0]
                 targets = self.server.resume_targets(resume, workflow) if resume else query.get("target")
+                jobs = int(query.get("jobs", [str(self.server.default_jobs)])[0])
                 decisions = preview_workflow(workflow, targets, resume=resume, use_cache=query.get("fresh", ["0"]) != ["1"])
                 tasks = [{"name": item["name"], "status": item["status"], "reason": item.get("reason"),
                           "dependencies": list(workflow.tasks[item["name"]].depends_on)} for item in decisions]
+                schedule = plan_schedule(workflow, targets, jobs=jobs)
             except (OSError, ValueError) as exc:
                 self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc) or "Solicitud inválida"})
                 return
-            self.send_json(HTTPStatus.OK, {"tasks": tasks})
+            self.send_json(HTTPStatus.OK, {"tasks": tasks, "schedule": schedule})
             return
         if route.path == "/api/state":
             try:
@@ -307,6 +311,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
                                          "history_page": {"offset": offset, "size": 30, "has_more": len(records) > 30},
                                          "token": self.server.token, "can_run": self.server.can_run,
                                          "is_demo": self.server.is_demo,
+                                         "default_jobs": self.server.default_jobs,
                                          "can_analyze": self.server.workflow_path is not None,
                                          "project": self.server.root.name or "Proyecto"})
             return
@@ -535,7 +540,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
             if not isinstance(body, dict):
                 raise ValueError
             if self.path == "/api/run":
-                if set(body) not in ({"fresh"}, {"fresh", "targets"}, {"fresh", "resume"}) or type(body["fresh"]) is not bool:
+                if (set(body) - {"fresh", "targets", "resume", "jobs"} or "fresh" not in body
+                        or type(body["fresh"]) is not bool or ("targets" in body and "resume" in body)
+                        or ("jobs" in body and (type(body["jobs"]) is not int or not 1 <= body["jobs"] <= 16))):
                     raise ValueError
                 if "resume" in body and (body["fresh"] or not isinstance(body["resume"], str)
                                          or not re.fullmatch(r"[0-9a-f]{32}", body["resume"])):
@@ -573,7 +580,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 targets = body.get("targets")
                 if "resume" in body:
                     targets = self.server.resume_targets(body["resume"], workflow)
-                result = run_workflow(workflow, targets=targets, jobs=2 if self.server.is_demo else 1,
+                result = run_workflow(workflow, targets=targets, jobs=body.get("jobs", self.server.default_jobs),
                                       use_cache=not body["fresh"], resume=body.get("resume"), cancel_event=cancel_event)
             except (OSError, WorkflowError) as exc:
                 self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})

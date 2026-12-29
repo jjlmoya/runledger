@@ -231,6 +231,8 @@ Choose **Preview plan** to see which tasks would run, reuse cached results, or w
 
 Select a failed or interrupted run to **Preview resume** or **Resume selected run**. Runledger checks the current fingerprints and outputs before reusing completed tasks.
 
+Set **Workers** to run independent tasks in parallel. **Preview plan** also shows possible rounds that respect dependencies and exclusive resources.
+
 Runledger fits data pipelines, recurring reports, builds, and multi-step experiments. Commands run on your machine, and history and cache stay in the project directory.
 
 ## Explore further

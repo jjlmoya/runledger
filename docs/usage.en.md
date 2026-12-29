@@ -54,6 +54,8 @@ Choose **Preview plan** to inspect the selected tasks, their dependencies and ex
 
 Select a failed or interrupted run in **History** and choose **Preview resume** to inspect reuse decisions. With `--allow-run`, **Resume selected run** starts a new run using the original targets. Completed tasks are reused only when their fingerprints and current outputs match. The source must belong to the configured workflow. Changed dependencies may add tasks to the new plan. The **Ignore cache** and target controls do not apply to resuming.
 
+Set **Workers** to 1–16 for a new run or resume. The demo defaults to 2 and project mode to 1. Both previews show a possible schedule in rounds, respecting dependencies and exclusive resources. Rounds describe a feasible order and exclude cache decisions and actual task durations. The executor can start a ready task as soon as a worker and its resources are available.
+
 Choose **Check prerequisites** under **Workflow readiness** to inspect executables, environment variables, files and working directories. Issues include suggested fixes. The check reloads the workflow and never runs tasks.
 
 The dashboard shows runs newest first, up to 30 per page. Use the status filter and page controls to browse older runs. Select a run in **Compare runs** before changing pages to keep it available for comparison with a run from another page. Active runs and history pruning can change page contents between refreshes. Select **Refresh** to include runs started from the terminal. The server listens only on the local interface. Project execution requires `--allow-run`.

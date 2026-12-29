@@ -217,6 +217,28 @@ test("schedule estimates use selected workers and discard stale responses", asyn
   assert.equal(f.evaluate("lastEstimate"), null);
 });
 
+test("worker changes invalidate plans and reject invalid limits", () => {
+  const f = fixture();
+  f.evaluate('canAnalyze = true; targetsReady = true;');
+  f.element("run-jobs").value = "17";
+  f.listeners.get("run-jobs:input")();
+  assert.equal(f.element("run-button").disabled, true);
+  assert.equal(f.element("plan-button").disabled, true);
+  f.element("run-jobs").value = "3";
+  f.listeners.get("run-jobs:input")();
+  assert.equal(f.element("run-button").disabled, false);
+  assert.equal(f.element("plan-button").disabled, false);
+});
+
+test("plan renders resource-aware rounds separately from cache decisions", () => {
+  const f = fixture();
+  f.document.createElement = () => ({append() {}});
+  const rows = [];
+  f.element("plan-result").append = (...items) => rows.push(...items);
+  f.evaluate('locale = "en"; renderPlan({tasks: [], schedule: {waves: [{tasks: ["a", "c"], resources: ["db"]}]}})');
+  assert.equal(rows[2].textContent, "Round 1 · a, c · Resources db");
+});
+
 test("resume preview and execution use the selected run instead of target controls", async () => {
   const f = fixture();
   const id = "a".repeat(32);
@@ -231,9 +253,9 @@ test("resume preview and execution use the selected run instead of target contro
     return {ok: true, json: async () => url.startsWith("/api/plan") ? {tasks: []} : {id, status: "succeeded"}};
   };
   await f.listeners.get("resume-preview:click")();
-  assert.equal(requests[0].url, "/api/plan?fresh=0&resume=" + id);
+  assert.equal(requests[0].url, "/api/plan?fresh=0&jobs=1&resume=" + id);
   await f.listeners.get("resume-button:click")();
-  assert.equal(requests[1].options.body, JSON.stringify({fresh: false, resume: id}));
+  assert.equal(requests[1].options.body, JSON.stringify({fresh: false, resume: id, jobs: 1}));
 });
 
 test("plan preview uses the selected target and discards stale results", async () => {
@@ -252,7 +274,7 @@ test("plan preview uses the selected target and discards stale results", async (
   f.evaluate('locale = "en"; canAnalyze = true; targetsReady = true; targetNames = new Set(["publish"])');
   let resolve;
   f.context.fetch = (url) => {
-    assert.equal(url, "/api/plan?fresh=1&target=publish");
+    assert.equal(url, "/api/plan?fresh=1&jobs=1&target=publish");
     return new Promise((done) => {resolve = done;});
   };
   const pending = f.evaluate("requestPlan()");
@@ -287,7 +309,7 @@ test("a running workflow can be cancelled with its own request key", async () =>
   assert.equal(f.element("cancel-run").hidden, false);
   await f.listeners.get("cancel-run:click")();
   assert.equal(requests[0].options.headers["X-Runledger-Run-Key"], "a".repeat(32));
-  assert.equal(requests[0].options.body, '{"fresh":false,"targets":["publish"]}');
+  assert.equal(requests[0].options.body, '{"fresh":false,"jobs":1,"targets":["publish"]}');
   assert.equal(requests[1].options.headers["X-Runledger-Run-Key"], "a".repeat(32));
   finish({ok: true, json: async () => ({id: "run-id", status: "interrupted"})});
   await running;
@@ -334,7 +356,7 @@ function fixture() {
   let timerId = 0;
   const element = (id) => {
     if (!elements.has(id)) elements.set(id, {
-      checked: false, value: "", textContent: "", dataset: {},
+      checked: false, value: id === "run-jobs" ? "1" : "", textContent: "", dataset: {},
       addEventListener(type, callback) { listeners.set(id + ":" + type, callback); },
       setAttribute() {}, querySelector() { return element(id + ":child"); },
       contains() { return false; }, querySelectorAll() { return []; },
