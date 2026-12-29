@@ -7,10 +7,13 @@ import json
 import random
 import sys
 import tempfile
+import zipfile
 from pathlib import Path
 
 from runledger.engine import run_workflow
 from runledger.audit import audit_state
+from runledger.bundle import diagnose_bundle, export_bundle, unpack_bundle, verify_bundle
+from runledger.fingerprint import digest_file
 from runledger.impact import select_affected
 from runledger.logs import attempt_log_ranges
 from runledger.maintenance import prune_artifacts
@@ -248,6 +251,20 @@ def run_case(seed: int, jobs: int, max_tasks: int) -> None:
         if audit_state(root)["status"] != "ok":
             raise AssertionError("Interrupted runs failed their integrity audit")
 
+        # Share the recovered run and validate the extracted files independently
+        # of the local artifact store and run history.
+        archive = root / "recovered.zip"
+        exported = export_bundle(recovered["id"], archive, root, include_artifacts=True)
+        verified = verify_bundle(archive, expected_sha256=exported["sha256"])
+        if verified["status"] != "verified" or not verified["includes_artifacts"]:
+            raise AssertionError("Portable recovery bundle failed verification")
+        destination = root / "portable-output"
+        unpack_bundle(archive, destination, expected_sha256=exported["sha256"])
+        for task in recovered["tasks"]:
+            for name, expected_digest in task["outputs"].items():
+                if digest_file(destination / name) != expected_digest:
+                    raise AssertionError(f"Portable output differs: {name}")
+
         failure_root = root / "failure-case"
         failure_root.mkdir()
         failure_tasks = {
@@ -264,7 +281,8 @@ def run_case(seed: int, jobs: int, max_tasks: int) -> None:
                          "Path('out/transient.txt').write_text('ok')\n"],
                 "outputs": ["out/transient.txt"], "cache": True, "retries": 1, "retry_codes": [7],
             },
-            "fail": {"argv": [sys.executable, "-c", "pass"], "inputs": ["gate.txt"]},
+            "fail": {"argv": [sys.executable, "-c", "pass"], "inputs": ["gate.txt"],
+                     "env": {"SOAK_PRIVATE": "private-soak-value"}},
             "blocked": {
                 "argv": [sys.executable, "-c",
                          "from pathlib import Path; Path('out').mkdir(exist_ok=True); Path('out/blocked.txt').write_text('bad')"],
@@ -307,6 +325,17 @@ def run_case(seed: int, jobs: int, max_tasks: int) -> None:
             raise AssertionError(f"Blocked task was executed: {blocked}")
         if audit_state(failure_root)["status"] != "ok":
             raise AssertionError("Keep-going history failed its integrity audit")
+
+        failure_archive = root / "failure.zip"
+        exported_failure = export_bundle(failed["id"], failure_archive, failure_root)
+        portable = diagnose_bundle(failure_archive, expected_sha256=exported_failure["sha256"])
+        issues = {issue["name"]: issue for issue in portable["issues"]}
+        if (issues["fail"]["failure_kind"] != "unavailable_file" or "details" in issues["fail"]
+                or issues["blocked"]["causes"] != ["fail"]):
+            raise AssertionError(f"Portable failure diagnosis differs: {issues}")
+        with zipfile.ZipFile(failure_archive) as bundle:
+            if any(b"private-soak-value" in bundle.read(name) for name in bundle.namelist()):
+                raise AssertionError("Portable failure bundle exposed a local environment value")
 
         (failure_root / "gate.txt").write_text("ready", encoding="utf-8")
         resumed = run_workflow(failure_workflow, jobs=jobs, resume=failed["id"], keep_going=True)

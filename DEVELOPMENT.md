@@ -84,6 +84,8 @@ Las tareas que comparten recursos se ejecutan desde directorios de trabajo disti
 
 El ensayo también modifica una entrada y una salida después de terminar las tareas, antes de cerrar la ejecución. Comprueba que Runledger detecta cada cambio, que la reanudación recupera los resultados y que el historial sigue siendo válido.
 
+Cada caso exporta la ejecución recuperada con sus artefactos, verifica la huella del paquete y comprueba los archivos extraídos. También exporta una ejecución fallida y verifica que el diagnóstico conserva las causas y omite los detalles locales y los valores de entorno.
+
 ```sh
 python -m tools.soak --cases 100 --seed 1000 --jobs 4 --max-tasks 10
 ```
@@ -120,4 +122,10 @@ El 29 de diciembre de 2026, la versión con comprobaciones al cerrar la ejecuci�
 
 ```sh
 python -m tools.soak --cases 100 --seed 13000 --jobs 6 --max-tasks 15
+```
+
+El 29 de diciembre de 2026, la versión con verificación de paquetes portátiles superó las 100 semillas 14000–14099 en macOS con Python 3.11.10, seis tareas simultáneas y hasta quince tareas por flujo.
+
+```sh
+python -m tools.soak --cases 100 --seed 14000 --jobs 6 --max-tasks 15
 ```
