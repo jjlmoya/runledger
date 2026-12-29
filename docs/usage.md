@@ -50,6 +50,8 @@ python -m runledger dashboard --workflow examples/basic/workflow.json --allow-ru
 
 Pulsa **Ejecutar flujo** para ejecutar el flujo configurado con un trabajador. **Ignorar caché** fuerza una ejecución nueva. Mientras el panel ejecuta el flujo, el historial se actualiza automáticamente. Pulsa **Cancelar ejecución** para solicitar la cancelación y conservar el registro interrumpido. El botón solo cancela la ejecución iniciada por esa solicitud. Al cerrar el servidor también se solicita cancelar su ejecución activa. El servidor vuelve a leer el flujo antes de cada ejecución. Los comandos se ejecutan localmente con tus permisos. `--allow-run` requiere un archivo de flujo.
 
+Elige una **Tarea final** para ejecutar esa tarea y todas sus dependencias. **Todas las tareas** ejecuta el flujo completo. Usa **Actualizar** para recargar las tareas después de editar el flujo. Si una tarea desaparece, debes elegir otra opción antes de ejecutar.
+
 Pulsa **Comprobar requisitos** en **Preparación del flujo** para revisar ejecutables, variables de entorno, archivos y directorios de trabajo. Los problemas incluyen sugerencias. La comprobación vuelve a leer el flujo sin ejecutar tareas.
 
 Selecciona una ejecución correcta con tareas ejecutadas sin caché. En **Estimar planificación**, elige el número de trabajadores y pulsa **Estimar tiempos**. Los intervalos simulados respetan las dependencias y los recursos exclusivos. Si cambió el flujo o se reutilizaron tareas, la estimación no estará disponible.

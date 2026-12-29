@@ -220,7 +220,8 @@ test("schedule estimates use selected workers and discard stale responses", asyn
 test("a running workflow can be cancelled with its own request key", async () => {
   const f = fixture();
   f.context.crypto = {randomUUID: () => "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"};
-  f.evaluate('locale = "en"; token = "token"; load = async (id) => calls.push(id)');
+  f.evaluate('locale = "en"; token = "token"; targetsReady = true; targetNames = new Set(["publish"]); load = async (id) => calls.push(id)');
+  f.element("run-target").value = "publish";
   let finish;
   const requests = [];
   f.context.fetch = (url, options) => {
@@ -232,11 +233,28 @@ test("a running workflow can be cancelled with its own request key", async () =>
   assert.equal(f.element("cancel-run").hidden, false);
   await f.listeners.get("cancel-run:click")();
   assert.equal(requests[0].options.headers["X-Runledger-Run-Key"], "a".repeat(32));
+  assert.equal(requests[0].options.body, '{"fresh":false,"targets":["publish"]}');
   assert.equal(requests[1].options.headers["X-Runledger-Run-Key"], "a".repeat(32));
   finish({ok: true, json: async () => ({id: "run-id", status: "interrupted"})});
   await running;
   assert.equal(f.element("cancel-run").hidden, true);
   assert.equal(f.element("notice").textContent, "Run interrupted and saved to history.");
+});
+
+test("target refresh preserves missing selections and prevents running them", async () => {
+  const f = fixture();
+  let options;
+  f.document.createElement = () => ({dataset: {}});
+  f.element("run-target").replaceChildren = (...items) => {options = items;};
+  f.element("run-target").value = "removed";
+  f.context.fetch = async () => ({ok: true, json: async () => ({targets: ["build"]})});
+  await f.evaluate('locale = "en"; loadTargets()');
+  assert.equal(options[2].value, "removed");
+  assert.equal(options[2].disabled, true);
+  assert.equal(f.element("run-button").disabled, true);
+  f.element("run-target").value = "build";
+  f.listeners.get("run-target:change")();
+  assert.equal(f.element("run-button").disabled, false);
 });
 
 test("an opted-in project can run without showing demo controls", async () => {

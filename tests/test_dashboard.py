@@ -499,6 +499,40 @@ class ProjectDashboardTests(unittest.TestCase):
                 serving.join()
                 self.server = original
 
+    def test_dashboard_runs_only_selected_targets_and_dependencies(self):
+        manifest = self.root / "workflow.json"
+        tasks = {name: {"argv": [sys.executable, "-c", f"from pathlib import Path; Path('{name}').touch()"]}
+                 for name in ("build", "publish", "other")}
+        tasks["publish"]["depends_on"] = ["build"]
+        manifest.write_text(json.dumps({"tasks": tasks}))
+        self.assertEqual(self.request("GET", "/api/targets")[0], 403)
+        with DashboardServer(("127.0.0.1", 0), root=self.root, workflow_path=manifest, allow_run=True) as server:
+            original = self.server
+            self.server = server
+            thread = Thread(target=server.serve_forever)
+            thread.start()
+            headers = {"Content-Type": "application/json", "X-Runledger-Token": server.token}
+            try:
+                self.assertEqual(self.request("GET", "/api/targets")[1]["targets"], list(tasks))
+                self.assertEqual(self.request("GET", "/api/targets?extra=1")[0], 400)
+                for targets in ([], ["../bad"], ["publish", "publish"], [1], ["unknown"]):
+                    status, _ = self.request("POST", "/api/run", json.dumps({"fresh": True, "targets": targets}), headers)
+                    self.assertEqual(status, 400)
+                self.assertFalse((self.root / "build").exists())
+                status, result = self.request("POST", "/api/run", '{"fresh":true,"targets":["publish"]}', headers)
+                self.assertEqual((status, result["status"]), (200, "succeeded"))
+                self.assertEqual([task["name"] for task in result["tasks"]], ["build", "publish"])
+                self.assertTrue((self.root / "build").exists())
+                self.assertTrue((self.root / "publish").exists())
+                self.assertFalse((self.root / "other").exists())
+                tasks.pop("publish")
+                manifest.write_text(json.dumps({"tasks": tasks}))
+                self.assertEqual(self.request("POST", "/api/run", '{"fresh":true,"targets":["publish"]}', headers)[0], 400)
+            finally:
+                server.shutdown()
+                thread.join()
+                self.server = original
+
     def test_history_pages_and_status_filter_are_read_only(self):
         runs = storage_path(self.root) / "runs"
         for index in range(35):

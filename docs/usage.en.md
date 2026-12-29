@@ -48,6 +48,8 @@ python -m runledger dashboard --workflow examples/basic/workflow.json --allow-ru
 
 Select **Run workflow** to execute the configured workflow with one worker. **Ignore cache** forces a fresh run. While the panel's run is active, history refreshes automatically. Choose **Cancel run** to request cancellation and retain the interrupted run in history. This button only cancels the run started by that request. Stopping the server also requests cancellation of its active run. The server reloads the workflow before each execution. Commands run locally with your permissions. `--allow-run` requires a workflow file.
 
+Choose a **Target task** to run that task and its transitive dependencies. The default **All tasks** runs the entire workflow. Use **Refresh** to reload available targets after editing the workflow. A target removed from the workflow must be selected again before running.
+
 Choose **Check prerequisites** under **Workflow readiness** to inspect executables, environment variables, files and working directories. Issues include suggested fixes. The check reloads the workflow and never runs tasks.
 
 The dashboard shows runs newest first, up to 30 per page. Use the status filter and page controls to browse older runs. Select a run in **Compare runs** before changing pages to keep it available for comparison with a run from another page. Active runs and history pruning can change page contents between refreshes. Select **Refresh** to include runs started from the terminal. The server listens only on the local interface. Project execution requires `--allow-run`.

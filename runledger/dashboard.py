@@ -173,6 +173,16 @@ class DashboardServer(ThreadingHTTPServer):
             self.cancel_event.set()
             return True
 
+    def configured_workflow(self) -> Workflow:
+        if self.is_demo:
+            return self.workflow
+        if self.workflow_path is None:
+            raise WorkflowError("Configura un flujo para ejecutarlo")
+        workflow = load_workflow(self.workflow_path)
+        if workflow.root != self.root:
+            raise WorkflowError("El flujo debe estar en el directorio del proyecto")
+        return workflow
+
     @property
     def allowed_origins(self) -> set[str]:
         port = self.server_address[1]
@@ -213,6 +223,19 @@ class DashboardHandler(BaseHTTPRequestHandler):
         if not self.allowed():
             return
         route = urlsplit(self.path)
+        if route.path == "/api/targets":
+            if not self.server.can_run:
+                self.send_json(HTTPStatus.FORBIDDEN, {"error": "El proyecto es de solo lectura"})
+                return
+            try:
+                if route.query:
+                    raise ValueError
+                workflow = self.server.configured_workflow()
+            except (OSError, ValueError) as exc:
+                self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc) or "Solicitud inválida"})
+                return
+            self.send_json(HTTPStatus.OK, {"targets": list(workflow.tasks)})
+            return
         if route.path == "/api/state":
             try:
                 query = (parse_qs(route.query, keep_blank_values=True, strict_parsing=True, max_num_fields=3)
@@ -474,8 +497,14 @@ class DashboardHandler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(length))
             if not isinstance(body, dict):
                 raise ValueError
-            if self.path == "/api/run" and (set(body) != {"fresh"} or type(body["fresh"]) is not bool):
-                raise ValueError
+            if self.path == "/api/run":
+                if set(body) not in ({"fresh"}, {"fresh", "targets"}) or type(body["fresh"]) is not bool:
+                    raise ValueError
+                if "targets" in body and (not isinstance(body["targets"], list) or not body["targets"]
+                    or len(body["targets"]) > 100 or any(not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", name)
+                                                        for name in body["targets"])
+                    or len(set(body["targets"])) != len(body["targets"])):
+                    raise ValueError
             if self.path == "/api/cancel-run" and body:
                 raise ValueError
         except (ValueError, UnicodeError):
@@ -499,18 +528,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self.server.cancel_event = cancel_event
             self.server.cancel_key = run_key
         try:
-            if self.server.is_demo:
-                workflow = self.server.workflow
-            else:
-                try:
-                    workflow = load_workflow(self.server.workflow_path)
-                    if workflow.root != self.server.root:
-                        raise WorkflowError("El flujo debe estar en el directorio del proyecto")
-                except (OSError, WorkflowError) as exc:
-                    self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
-                    return
             try:
-                result = run_workflow(workflow, jobs=2 if self.server.is_demo else 1,
+                workflow = self.server.configured_workflow()
+                result = run_workflow(workflow, targets=body.get("targets"), jobs=2 if self.server.is_demo else 1,
                                       use_cache=not body["fresh"], cancel_event=cancel_event)
             except (OSError, WorkflowError) as exc:
                 self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})

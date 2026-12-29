@@ -21,6 +21,9 @@ let canAnalyze = false;
 let stateLoaded = false;
 let runningDemo = false;
 let activeRunKey = "";
+let targetNames = new Set();
+let targetsReady = false;
+let targetRequest = 0;
 let selectedRun = null;
 let selectedTask = null;
 let logRequest = 0;
@@ -137,6 +140,9 @@ const translations = {
   "Panel de ejecuciones": "Run dashboard",
   "Explora el flujo de tareas y el historial de resultados.": "Explore the task workflow and its execution history.",
   "Ejecutar flujo": "Run workflow",
+  "Tarea final": "Target task", "Todas las tareas": "All tasks",
+  "No se pudieron cargar las tareas del flujo.": "Could not load workflow tasks.",
+  "Tarea no disponible": "Task unavailable",
   "Cancelar ejecución": "Cancel run", "Cancelación solicitada.": "Cancellation requested.",
   "Ejecución interrumpida y guardada en el historial.": "Run interrupted and saved to history.",
   "Ejecución fallida y guardada en el historial.": "Run failed and saved to history.",
@@ -1347,6 +1353,52 @@ function notice(message) {
   byId("notice").textContent = message;
 }
 
+function updateRunButton() {
+  const target = byId("run-target").value;
+  byId("run-button").disabled = runningDemo || !targetsReady || Boolean(target && !targetNames.has(target));
+}
+
+async function loadTargets() {
+  const request = ++targetRequest;
+  targetsReady = false;
+  byId("run-target").disabled = true;
+  updateRunButton();
+  try {
+    const response = await fetch("/api/targets");
+    const result = await response.json();
+    if (!response.ok || !Array.isArray(result.targets)) throw new Error(result.error || tr("No se pudieron cargar las tareas del flujo."));
+    if (request !== targetRequest) return;
+    const select = byId("run-target"), previous = select.value;
+    targetNames = new Set(result.targets);
+    const all = document.createElement("option");
+    all.value = "";
+    all.dataset.i18n = "Todas las tareas";
+    all.textContent = tr("Todas las tareas");
+    const options = [all, ...result.targets.map((name) => {
+      const option = document.createElement("option");
+      option.value = name;
+      option.textContent = name;
+      return option;
+    })];
+    if (previous && !targetNames.has(previous)) {
+      const missing = document.createElement("option");
+      missing.value = previous;
+      missing.textContent = previous + " · " + tr("Tarea no disponible");
+      missing.disabled = true;
+      options.push(missing);
+    }
+    select.replaceChildren(...options);
+    select.value = previous;
+    select.disabled = runningDemo;
+    targetsReady = true;
+    updateRunButton();
+  } catch (error) {
+    if (request === targetRequest) notice(error.message);
+  }
+}
+
+byId("run-target").addEventListener("change", updateRunButton);
+
 async function load(preferred = null, automatic = false) {
   const request = ++stateRequest;
   const query = new URLSearchParams();
@@ -1518,9 +1570,12 @@ byId("compare-form").addEventListener("submit", async (event) => {
 
 byId("run-button").addEventListener("click", async () => {
   const button = byId("run-button");
+  const target = byId("run-target").value;
+  if (!targetsReady || (target && !targetNames.has(target))) return;
   activeRunKey = crypto.randomUUID().replace(/-/g, "");
   runningDemo = true;
   button.disabled = true;
+  byId("run-target").disabled = true;
   button.querySelector("span").textContent = tr("Ejecutando…");
   const cancel = byId("cancel-run");
   cancel.hidden = false;
@@ -1537,7 +1592,7 @@ byId("run-button").addEventListener("click", async () => {
     const response = await fetch("/api/run", {
       method: "POST",
       headers: {"Content-Type": "application/json", "X-Runledger-Token": token, "X-Runledger-Run-Key": activeRunKey},
-      body: JSON.stringify({fresh: byId("fresh").checked})
+      body: JSON.stringify({fresh: byId("fresh").checked, ...(target ? {targets: [target]} : {})})
     });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || tr("La ejecución falló."));
@@ -1553,7 +1608,8 @@ byId("run-button").addEventListener("click", async () => {
     activeRunKey = "";
     clearTimeout(refreshTimer);
     cancel.hidden = true;
-    button.disabled = false;
+    byId("run-target").disabled = false;
+    updateRunButton();
     button.querySelector("span").textContent = tr("Ejecutar flujo");
   }
 });
@@ -1581,6 +1637,7 @@ byId("refresh").addEventListener("click", async () => {
   notice("");
   try {
     await load();
+    if (canRun && !runningDemo) await loadTargets();
   } catch (error) {
     notice(error.message);
   } finally {
@@ -1630,5 +1687,5 @@ byId("language").addEventListener("change", (event) => {
 });
 applyLocale();
 byId("run-button").disabled = true;
-load().then(() => { byId("run-button").disabled = false; }).catch((error) => notice(error.message));
+load().then(async () => { if (canRun) await loadTargets(); }).catch((error) => notice(error.message));
 new ResizeObserver(() => requestAnimationFrame(drawEdges)).observe(byId("graph"));
