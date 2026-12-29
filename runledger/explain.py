@@ -10,7 +10,7 @@ from .storage import show_run
 
 
 def explain_workflow(workflow: Workflow, baseline: str, targets: list[str] | None = None, *,
-                     restore: bool = False) -> dict[str, Any]:
+                     restore: bool = False, resume: str | None = None, use_cache: bool = True) -> dict[str, Any]:
     """Explain fingerprint changes without running commands or revealing environment values."""
     record = show_run(baseline, workflow.root)
     previous = {}
@@ -20,7 +20,8 @@ def explain_workflow(workflow: Workflow, baseline: str, targets: list[str] | Non
         previous[task["name"]] = task
 
     current_provenance: dict[str, dict[str, Any]] = {}
-    preview = _preview_workflow(workflow, targets, restore=restore, provenance=current_provenance)
+    preview = _preview_workflow(workflow, targets, restore=restore, resume=resume, use_cache=use_cache,
+                                provenance=current_provenance)
     results = []
     for item in preview:
         name = item["name"]

@@ -326,6 +326,45 @@ test("plan preview uses the selected target and discards stale results", async (
   assert.match(row.children[3].textContent, /Depends on · build/);
 });
 
+test("plan explanations preserve scope, show changed fields and discard stale responses", async () => {
+  const f = fixture();
+  class Element {
+    constructor() {this.children = [];}
+    append(...items) {this.children.push(...items);}
+    replaceChildren(...items) {this.children = items;}
+  }
+  const target = new Element();
+  f.document.createElement = () => new Element();
+  f.element("plan-result").append = (...items) => target.append(...items);
+  f.element("plan-result").replaceChildren = (...items) => target.replaceChildren(...items);
+  f.element("run-target").value = "publish";
+  f.evaluate(`locale = "en"; canAnalyze = true; targetsReady = true; targetNames = new Set(["publish"]);
+    runs = [{id: "${"a".repeat(32)}", status: "succeeded", started_at: "2026-01-01T00:00:00Z"}];`);
+  const tasks = [{name: "publish", status: "execute", reason: "missing_entry", dependencies: []}];
+  const requests = [];
+  f.context.fetch = async (url) => {requests.push(url); return {ok: true, json: async () => ({tasks})};};
+  await f.evaluate("requestPlan()");
+  assert.equal(f.element("plan-explain-form").hidden, false);
+  assert.equal(f.element("plan-baseline").value, "a".repeat(32));
+  const explanation = {baseline: "a".repeat(32), tasks: [{name: "publish", comparison: "different",
+    fields: ["inputs"], paths: {inputs: ["data.csv"]}}]};
+  f.context.fetch = async (url) => {requests.push(url); return {ok: true, json: async () => ({tasks, explanation})};};
+  await f.evaluate("requestPlanExplanation()");
+  const query = new URLSearchParams(requests[1].split("?")[1]);
+  assert.equal(query.get("target"), "publish");
+  assert.equal(query.get("against"), "a".repeat(32));
+  const details = target.children[0].children.find((item) => item.className === "plan-explanation");
+  assert.ok(details.children.some((item) => item.textContent === "Fingerprint changed"));
+  assert.ok(details.children.some((item) => item.textContent.includes("data.csv")));
+  let resolve;
+  f.context.fetch = () => new Promise((done) => {resolve = done;});
+  const pending = f.evaluate("requestPlanExplanation()");
+  f.listeners.get("plan-baseline:change")();
+  resolve({ok: true, json: async () => ({tasks, explanation})});
+  await pending;
+  assert.equal(f.evaluate("lastPlan.explanation"), undefined);
+});
+
 test("a running workflow can be cancelled with its own request key", async () => {
   const f = fixture();
   f.context.crypto = {randomUUID: () => "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"};

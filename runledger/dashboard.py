@@ -21,6 +21,7 @@ from .compare import compare_runs
 from .diagnose import diagnose_run
 from .doctor import readiness_summary
 from .engine import run_workflow
+from .explain import explain_workflow
 from .fingerprint import digest_json
 from .impact import analyze_impact, git_changed_paths, select_affected
 from .html_report import render_html_report
@@ -283,7 +284,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 query = parse_qs(route.query, keep_blank_values=True, strict_parsing=True, max_num_fields=105)
                 impact_fields = {"path", "git", "base", "impact_sha256"}
                 has_impact = bool(set(query) & impact_fields)
-                if (set(query) - ({"target", "fresh", "resume", "jobs"} | impact_fields) or query.get("fresh", ["0"]) not in (["0"], ["1"])
+                if (set(query) - ({"target", "fresh", "resume", "jobs", "against"} | impact_fields) or query.get("fresh", ["0"]) not in (["0"], ["1"])
+                        or ("against" in query and (len(query["against"]) != 1 or not re.fullmatch(r"[0-9a-f]{32}", query["against"][0])))
                         or ("jobs" in query and (len(query["jobs"]) != 1 or not re.fullmatch(r"(?:[1-9]|1[0-6])", query["jobs"][0])))
                         or (has_impact and ("target" in query or "resume" in query or len(query.get("impact_sha256", [])) != 1
                             or not re.fullmatch(r"[0-9a-f]{64}", query["impact_sha256"][0])))
@@ -293,6 +295,11 @@ class DashboardHandler(BaseHTTPRequestHandler):
                             or len(query["resume"]) != 1 or not re.fullmatch(r"[0-9a-f]{32}", query["resume"][0])))):
                     raise ValueError("Solicitud inválida")
                 workflow = self.server.configured_workflow()
+                against = query.get("against", [None])[0]
+                if against:
+                    baseline = show_run(against, self.server.root)
+                    if baseline["status"] == "running":
+                        raise WorkflowError("Espera a que termine la ejecución de referencia")
                 resume = query.get("resume", [None])[0]
                 targets = self.server.resume_targets(resume, workflow) if resume else query.get("target")
                 jobs = int(query.get("jobs", [str(self.server.default_jobs)])[0])
@@ -304,15 +311,22 @@ class DashboardHandler(BaseHTTPRequestHandler):
                     targets = [task["name"] for task in selection["impact"]["tasks"]]
                 if has_impact and not targets:
                     tasks, schedule = [], {"jobs": jobs, "task_count": 0, "waves": []}
+                    explanation = {"baseline": against, "tasks": []} if against else None
                 else:
-                    decisions = preview_workflow(workflow, targets, resume=resume, use_cache=query.get("fresh", ["0"]) != ["1"])
+                    use_cache = query.get("fresh", ["0"]) != ["1"]
+                    explanation = explain_workflow(workflow, against, targets, resume=resume, use_cache=use_cache) if against else None
+                    decisions = (explanation["tasks"] if explanation else
+                                 preview_workflow(workflow, targets, resume=resume, use_cache=use_cache))
+                    if explanation:
+                        decisions = [{"name": item["name"], "status": item["preview"], "reason": item["reason"]} for item in decisions]
                     tasks = [{"name": item["name"], "status": item["status"], "reason": item.get("reason"),
                               "dependencies": list(workflow.tasks[item["name"]].depends_on)} for item in decisions]
                     schedule = plan_schedule(workflow, targets, jobs=jobs)
             except (OSError, ValueError) as exc:
                 self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc) or "Solicitud inválida"})
                 return
-            self.send_json(HTTPStatus.OK, {"tasks": tasks, "schedule": schedule})
+            self.send_json(HTTPStatus.OK, {"tasks": tasks, "schedule": schedule,
+                                         **({"explanation": explanation} if explanation else {})})
             return
         if route.path == "/api/state":
             try:

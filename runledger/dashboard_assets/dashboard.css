@@ -44,6 +44,8 @@ h1 { margin-bottom: 5px; font-size: clamp(29px, 3.2vw, 43px); letter-spacing: -1
 .plan-decisions-title { margin: 8px 0 0; }
 .plan-row { display: grid; grid-template-columns: minmax(110px, 1fr) minmax(85px, 120px) minmax(100px, 1fr) minmax(100px, 1fr); align-items: center; gap: 8px 14px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .plan-row .log-note { margin: 0; }
+.plan-explanation { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; padding: 8px 12px; border-radius: 8px; background: #f2f6ef; overflow-wrap: anywhere; }
+.plan-explanation strong { color: var(--green); font-size: 12px; }
 .plan-status { justify-self: start; color: var(--green); }
 .plan-status.cached, .plan-status.resumed { background: #e6eff9; color: #315e8b; }
 .plan-status.blocked { background: #fbe7e5; color: #923e38; }

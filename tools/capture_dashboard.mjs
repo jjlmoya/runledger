@@ -202,6 +202,20 @@ try {
   const performanceUrl = await until(() => performanceOutput.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0], "performance dashboard", performanceServer);
   await client.send("Page.navigate", {url: performanceUrl});
   await until(() => evaluate("document.querySelectorAll('#compare-before option').length === 2"), "performance history");
+  await until(() => evaluate("document.querySelector('#plan-button')?.disabled === false"), "plan controls");
+  await evaluate("document.querySelector('#plan-button').click()");
+  await until(() => evaluate("document.querySelector('#plan-explain-form')?.hidden === false"), "plan baseline selector");
+  await evaluate(`document.querySelector('#plan-baseline').value = ${JSON.stringify(before)};
+    document.querySelector('#plan-explain-form').requestSubmit()`);
+  await until(() => evaluate("document.querySelector('#plan-result')?.textContent.includes('Fingerprint changed')"), "plan explanation");
+  await sleep(400);
+  const explanationBounds = await evaluate(`(() => {
+    const r = document.querySelector('#plan-panel').getBoundingClientRect();
+    return {x: 0, y: Math.max(0, r.top + scrollY - 16), width: 1422, height: Math.ceil(r.height + 32), scale: 1};
+  })()`);
+  const planExplanation = (await client.send("Page.captureScreenshot", {
+    format: "jpeg", quality: 90, captureBeyondViewport: true, clip: explanationBounds,
+  })).data;
   await evaluate(`(() => {
     document.querySelector('#compare-before').value = ${JSON.stringify(before)};
     document.querySelector('#compare-after').value = ${JSON.stringify(after)};
@@ -258,6 +272,7 @@ try {
   })).data;
   await mkdir(output, {recursive: true});
   await writeFile(join(output, "affected-plan.jpg"), Buffer.from(affectedPlan, "base64"));
+  await writeFile(join(output, "plan-explanation.jpg"), Buffer.from(planExplanation, "base64"));
   await writeFile(join(output, "diagnosis.jpg"), Buffer.from(diagnosis, "base64"));
   await writeFile(join(output, "overview.jpg"), Buffer.from(overview, "base64"));
   await writeFile(join(output, "task-budget.jpg"), Buffer.from(taskBudget, "base64"));

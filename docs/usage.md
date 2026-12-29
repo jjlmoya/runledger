@@ -62,6 +62,8 @@ Con `--allow-run`, consulta **Impacto de cambios** mediante rutas, cambios de Gi
 
 Tras consultar el impacto, pulsa **Previsualizar plan afectado** para ver las tareas, sus requisitos, las decisiones previstas de caché y las rondas posibles según los recursos. La vista está disponible en modo de solo lectura. Si cambian las rutas, el flujo o la selección de Git, vuelve a consultar el impacto.
 
+En la vista previa de un plan, elige una **Ejecución de referencia** y pulsa **Explicar cambios del plan** para consultar las huellas y rutas de entrada que cambiaron. La comparación conserva las opciones del plan y funciona en modo de solo lectura. El selector mantiene la referencia elegida al cambiar de página del historial.
+
 Pulsa **Comprobar requisitos** en **Preparación del flujo** para revisar ejecutables, variables de entorno, archivos y directorios de trabajo. Los problemas incluyen sugerencias. La comprobación vuelve a leer el flujo sin ejecutar tareas.
 
 Selecciona una ejecución correcta con tareas ejecutadas sin caché. En **Estimar planificación**, elige el número de trabajadores y pulsa **Estimar tiempos**. Los intervalos simulados respetan las dependencias y los recursos exclusivos. Si cambió el flujo o se reutilizaron tareas, la estimación no estará disponible.

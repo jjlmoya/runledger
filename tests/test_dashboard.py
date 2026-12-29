@@ -555,12 +555,30 @@ class ProjectDashboardTests(unittest.TestCase):
                 self.assertNotIn("secret-value", json.dumps(result))
                 self.assertFalse((self.root / ".runledger").exists())
                 self.assertFalse((self.root / "build").exists())
-                run_workflow(load_workflow(manifest), ["publish"])
+                baseline = run_workflow(load_workflow(manifest), ["publish"])
                 cached = self.request("GET", "/api/plan?target=publish")[1]["tasks"]
                 self.assertEqual([task["status"] for task in cached], ["cached", "cached"])
                 fresh = self.request("GET", "/api/plan?target=publish&fresh=1")[1]["tasks"]
                 self.assertEqual([task["status"] for task in fresh], ["execute", "deferred"])
+                query = "/api/plan?target=publish&against=" + baseline["id"]
+                status, explained = self.request("GET", query)
+                self.assertEqual(status, 200)
+                self.assertEqual([task["comparison"] for task in explained["explanation"]["tasks"]], ["same", "same"])
+                self.assertNotIn("secret-value", json.dumps(explained))
+                status, fresh_explanation = self.request("GET", query + "&fresh=1")
+                self.assertEqual(status, 200)
+                self.assertEqual([task["status"] for task in fresh_explanation["tasks"]], ["execute", "deferred"])
+                self.assertEqual([task["comparison"] for task in fresh_explanation["explanation"]["tasks"]],
+                                 ["same", "unavailable"])
+                tasks["build"]["env"]["TOKEN"] = "changed-secret"
+                manifest.write_text(json.dumps({"tasks": tasks}))
+                status, changed = self.request("GET", query)
+                self.assertEqual(status, 200)
+                self.assertIn("environment", changed["explanation"]["tasks"][0]["fields"])
+                self.assertNotIn("changed-secret", json.dumps(changed))
                 for query in ("target=unknown", "target=../bad", "target=build&target=publish", "fresh=2", "extra=1"):
+                    self.assertEqual(self.request("GET", "/api/plan?" + query)[0], 400)
+                for query in ("against=bad", "against=" + "a" * 32, "against=" + baseline["id"] + "&against=" + baseline["id"]):
                     self.assertEqual(self.request("GET", "/api/plan?" + query)[0], 400)
                 self.assertEqual(self.request("POST", "/api/run", '{"fresh":true}')[0], 403)
             finally:

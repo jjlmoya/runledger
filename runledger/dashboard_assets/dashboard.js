@@ -27,6 +27,8 @@ let targetRequest = 0;
 let planRequest = 0;
 let planLoading = false;
 let lastPlan = null;
+let lastPlanQuery = null;
+let planBaselineChoices = new Map();
 let planResume = false;
 let planImpact = false;
 let selectedRun = null;
@@ -78,6 +80,11 @@ const fieldLabels = {
 };
 
 const translations = {
+  "Ejecución de referencia": "Baseline run", "Explicar cambios del plan": "Explain plan changes",
+  "Comparando con la referencia…": "Comparing with baseline…", "Sin cambios de huella": "Fingerprint unchanged",
+  "Huella diferente": "Fingerprint changed", "Comparación no disponible": "Comparison unavailable",
+  "Tarea sin referencia": "Task absent from baseline", "Campos modificados": "Changed fields",
+  "No se pudo explicar el plan.": "Could not explain the plan.",
   "Diagnosticar fallos": "Diagnose failures", "Consultando diagnóstico…": "Loading diagnosis…",
   "No se pudo consultar el diagnóstico.": "Diagnosis unavailable.", "Sin incidencias registradas": "No recorded issues",
   "Sin registro": "Not recorded", "Causas registradas": "Recorded causes", "Causas incompletas": "Incomplete causes",
@@ -1455,6 +1462,7 @@ function renderPlan(result) {
     });
     target.append(rounds, element("h3", "plan-decisions-title", tr("Decisiones por tarea")));
   }
+  const explanations = new Map((result.explanation?.tasks || []).map((task) => [task.name, task]));
   for (const task of result.tasks) {
     const row = element("div", "plan-row");
     row.append(element("strong", "", task.name));
@@ -1462,6 +1470,19 @@ function renderPlan(result) {
     if (task.reason) row.append(element("small", "log-note", tr(planReasons[task.reason] || task.reason)));
     row.append(element("small", "log-note", task.dependencies.length
       ? tr("Depende de") + " · " + task.dependencies.join(", ") : tr("Sin dependencias")));
+    const explanation = explanations.get(task.name);
+    if (explanation) {
+      const labels = {same: "Sin cambios de huella", different: "Huella diferente", unavailable: "Comparación no disponible",
+        no_baseline_task: "Tarea sin referencia"};
+      const details = element("div", "plan-explanation");
+      details.append(element("strong", "", tr(labels[explanation.comparison] || "Comparación no disponible")));
+      if (explanation.fields.length) details.append(element("small", "log-note", tr("Campos modificados") + " · "
+        + explanation.fields.map((field) => tr(fieldLabels[field] || field)).join(", ")));
+      for (const [field, paths] of Object.entries(explanation.paths)) {
+        details.append(element("small", "log-note", tr(fieldLabels[field] || field) + " · " + paths.join(", ")));
+      }
+      row.append(details);
+    }
     target.append(row);
   }
 }
@@ -1470,6 +1491,9 @@ function resetPlan() {
   planRequest++;
   planLoading = false;
   lastPlan = null;
+  lastPlanQuery = null;
+  byId("plan-explain-form").hidden = true;
+  byId("plan-explain-status").textContent = "";
   planResume = false;
   planImpact = false;
   byId("plan-panel").hidden = true;
@@ -1479,6 +1503,9 @@ function resetPlan() {
 
 async function requestPlan(resume = null, impact = null) {
   const request = ++planRequest;
+  lastPlanQuery = null;
+  byId("plan-explain-form").hidden = true;
+  byId("plan-explain-status").textContent = "";
   planResume = Boolean(resume);
   planImpact = Boolean(impact);
   lastPlan = null;
@@ -1502,11 +1529,54 @@ async function requestPlan(resume = null, impact = null) {
     const response = await fetch("/api/plan?" + query);
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || tr("No se pudo consultar el plan."));
-    if (request === planRequest) { lastPlan = result; renderPlan(result); }
+    if (request === planRequest) {
+      lastPlan = result; lastPlanQuery = query.toString(); renderPlan(result); syncPlanBaselines();
+    }
   } catch (error) {
     if (request === planRequest) byId("plan-result").replaceChildren(element("p", "log-note", error.message));
   } finally {
-    if (request === planRequest) { planLoading = false; updateRunButton(); }
+    if (request === planRequest) { planLoading = false; syncPlanBaselines(); updateRunButton(); }
+  }
+}
+
+function syncPlanBaselines() {
+  const form = byId("plan-explain-form"), select = byId("plan-baseline");
+  if (!lastPlanQuery) { form.hidden = true; return; }
+  const previous = select.value;
+  const choices = new Map(runs.filter((run) => run.status !== "running").map((run) => [run.id, run]));
+  if (previous && !choices.has(previous) && planBaselineChoices.has(previous)) choices.set(previous, planBaselineChoices.get(previous));
+  planBaselineChoices = choices;
+  const options = Array.from(choices.values(), (run) => {
+    const option = element("option", "", run.id.slice(0, 8) + " · " + dateLabel(run.started_at));
+    option.value = run.id;
+    return option;
+  });
+  select.replaceChildren(...options);
+  select.value = choices.has(previous) ? previous : choices.has(selectedRun) ? selectedRun : options[0]?.value || "";
+  form.hidden = !options.length;
+  byId("plan-explain-button").disabled = !select.value || planLoading;
+}
+
+async function requestPlanExplanation() {
+  const baseline = byId("plan-baseline").value;
+  if (!canAnalyze || !lastPlanQuery || !baseline || planLoading) return;
+  const request = ++planRequest, query = new URLSearchParams(lastPlanQuery);
+  query.set("against", baseline);
+  planLoading = true;
+  byId("plan-explain-button").disabled = true;
+  byId("plan-explain-status").textContent = tr("Comparando con la referencia…");
+  try {
+    const response = await fetch("/api/plan?" + query);
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || tr("No se pudo explicar el plan."));
+    if (request !== planRequest) return;
+    lastPlan = result;
+    renderPlan(result);
+    byId("plan-explain-status").textContent = "";
+  } catch (error) {
+    if (request === planRequest) byId("plan-explain-status").textContent = error.message;
+  } finally {
+    if (request === planRequest) { planLoading = false; byId("plan-explain-button").disabled = !byId("plan-baseline").value; updateRunButton(); }
   }
 }
 
@@ -1554,6 +1624,15 @@ byId("run-target").addEventListener("change", resetPlan);
 byId("fresh").addEventListener("change", resetPlan);
 byId("run-jobs").addEventListener("input", resetPlan);
 byId("plan-button").addEventListener("click", () => requestPlan());
+byId("plan-explain-form").addEventListener("submit", (event) => { event.preventDefault(); requestPlanExplanation(); });
+byId("plan-baseline").addEventListener("change", () => {
+  planRequest++;
+  planLoading = false;
+  byId("plan-explain-status").textContent = "";
+  if (lastPlan?.explanation) { delete lastPlan.explanation; renderPlan(lastPlan); }
+  byId("plan-explain-button").disabled = !byId("plan-baseline").value;
+  updateRunButton();
+});
 byId("resume-preview").addEventListener("click", () => {
   const run = currentRun();
   if (run && ["failed", "interrupted"].includes(run.status)) return requestPlan(run.id);
@@ -1595,6 +1674,7 @@ async function load(preferred = null, automatic = false) {
   if (!stateLoaded) byId("run-jobs").value = String(state.default_jobs || 1);
   stateLoaded = true;
   runs = state.runs;
+  if (lastPlanQuery) syncPlanBaselines();
   token = state.token || "";
   isDemo = state.is_demo ?? (state.can_run !== false);
   canRun = Boolean(state.can_run);

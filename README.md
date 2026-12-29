@@ -71,6 +71,10 @@ In **Change impact**, enter a path such as `measurements.csv`, choose **Check im
 
 *The demo shows a cached plan. Choose **Ignore cache** to preview a fresh run.*
 
+Choose a **Baseline run** in the plan preview and select **Explain plan changes** to see which fingerprints and input paths changed since that run.
+
+![Plan explanation showing changed fingerprints and input paths against a recorded baseline](docs/screenshots/plan-explanation.jpg)
+
 ## Check whether a run is still reproducible
 
 Select a run and click **Check reproducibility**. Runledger compares the current workflow, inputs, executables and environment with the saved run. The panel shows which tasks still match and which need attention. Open **File details** to inspect individual inputs and outputs. The check runs without executing your commands.

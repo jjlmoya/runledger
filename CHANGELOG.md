@@ -6,6 +6,7 @@ Changes to Runledger are recorded here. The project is currently preparing its f
 
 ### Workflow execution
 
+- Compare a dashboard plan with a recorded run and show changed fingerprint fields and input paths.
 - Explain predicted downstream reuse after artifact restoration with `explain --restore`.
 - Recognize dependency-generated executables and working directories in `doctor`.
 - Predict downstream cache hits after verified artifact restoration without modifying the project.

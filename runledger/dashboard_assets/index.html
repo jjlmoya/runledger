@@ -49,6 +49,11 @@
     <section id="plan-panel" class="panel timeline-panel" aria-labelledby="plan-title" hidden>
       <div class="panel-heading"><div><p class="eyebrow" data-i18n="FLUJO">FLUJO</p><h2 id="plan-title" data-i18n="Plan de ejecución">Plan de ejecución</h2></div></div>
       <p class="panel-description" data-i18n="La previsión consulta archivos y caché sin ejecutar tareas.">La previsión consulta archivos y caché sin ejecutar tareas.</p>
+      <form id="plan-explain-form" class="compare-form" hidden>
+        <label><span data-i18n="Ejecución de referencia">Ejecución de referencia</span><select id="plan-baseline" required></select></label>
+        <button id="plan-explain-button" class="secondary" type="submit" data-i18n="Explicar cambios del plan">Explicar cambios del plan</button>
+      </form>
+      <p id="plan-explain-status" class="log-note" role="status" aria-live="polite"></p>
       <div id="plan-result" class="timeline-result" role="status" aria-live="polite"></div>
     </section>
     <section class="metrics" aria-label="Resumen de la ejecución seleccionada" data-i18n-aria="Resumen de la ejecución seleccionada">
