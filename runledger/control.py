@@ -20,6 +20,7 @@ def interruption_description(reason: Any, language: str) -> str | None:
         "abandoned_run": ("Ejecución abandonada", "Abandoned run"),
         "workflow_changed": ("El archivo del flujo cambió", "Workflow file changed"),
         "outputs_changed": ("Las salidas cambiaron antes de cerrar la ejecución", "Outputs changed before the run finished"),
+        "fingerprint_unverified": ("No se pudieron verificar las huellas finales", "Final task fingerprints could not be verified"),
     }
     return labels[reason][1 if language == "en" else 0] if isinstance(reason, str) and reason in labels else None
 

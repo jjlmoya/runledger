@@ -14,6 +14,7 @@ from .events import EventSink, append_event, make_event
 from .execution import execute_task
 from .fingerprint import digest_file
 from .model import Workflow, WorkflowError
+from .reproducibility import check_reproducibility
 from .resume import load_candidates
 from .scheduler import new_result, run_parallel
 from .storage import now, run_lock, storage_path, write_json
@@ -148,7 +149,6 @@ def run_workflow(
                 return record
             for name in order:
                 if cancelled.is_set():
-                    record.pop("changed_outputs", None)
                     record.update(status="interrupted", interruption=cancelled.reason)
                     break
                 task = workflow.tasks[name]
@@ -191,7 +191,16 @@ def run_workflow(
                     cancelled.check_source(force=True)
                     if not cancelled.is_set() and changed:
                         record.update(status="interrupted", interruption="outputs_changed", changed_outputs=changed)
+                    elif not cancelled.is_set():
+                        verification = check_reproducibility(record, workflow)
+                        cancelled.check_source(force=True)
+                        if not cancelled.is_set() and verification["status"] != "verified":
+                            record.update(status="interrupted", interruption="fingerprint_unverified",
+                                          fingerprint_checks=[task for task in verification["tasks"]
+                                                              if task["status"] != "match"])
                 if cancelled.is_set():
+                    record.pop("changed_outputs", None)
+                    record.pop("fingerprint_checks", None)
                     record.update(status="interrupted", interruption=cancelled.reason)
             record["finished_at"] = now()
             write_json(record_path, record)

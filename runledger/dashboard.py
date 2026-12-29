@@ -133,7 +133,7 @@ def public_run(record: dict[str, Any]) -> dict[str, Any]:
                              "tasks": [item["name"] for item in affected if isinstance(item, dict) and isinstance(item.get("name"), str)]}
     return {key: record.get(key) for key in ("id", "status", "started_at", "finished_at", "jobs")} | {
         "interruption": interruption if record.get("status") == "interrupted" and isinstance(interruption, str)
-        and interruption in ("run_timeout", "cancel_requested", "abandoned_run", "workflow_changed", "outputs_changed") else None,
+        and interruption in ("run_timeout", "cancel_requested", "abandoned_run", "workflow_changed", "outputs_changed", "fingerprint_unverified") else None,
         "tasks": tasks, "critical_path": critical, "selection": selection_summary,
         **({"changed_outputs": changed_outputs} if interruption == "outputs_changed" else {}),
     }

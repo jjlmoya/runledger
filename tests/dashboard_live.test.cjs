@@ -84,6 +84,8 @@ test("selected run shows a localized interruption reason", () => {
   assert.equal(f.element("metric-status-detail").textContent, "Workflow file changed");
   f.evaluate('originalMetrics({status: "interrupted", interruption: "outputs_changed", tasks: [], changed_outputs: {build: ["out.txt"]}})');
   assert.equal(f.element("metric-status-detail").textContent, "Outputs changed before the run finished · build · out.txt");
+  f.evaluate('originalMetrics({status: "interrupted", interruption: "fingerprint_unverified", tasks: []})');
+  assert.equal(f.element("metric-status-detail").textContent, "Final task fingerprints could not be verified");
   f.evaluate('locale = "es"; originalMetrics({status: "succeeded", tasks: []})');
   assert.equal(f.element("metric-status-detail").textContent, "Ejecución seleccionada");
 });

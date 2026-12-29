@@ -779,6 +779,10 @@ def main(argv: list[str] | None = None) -> int:
                     print("  Las salidas cambiaron antes de cerrar la ejecución")
                     for name, paths in result.get("changed_outputs", {}).items():
                         print(f"    {name}: " + ", ".join(paths))
+                elif result.get("interruption") == "fingerprint_unverified":
+                    print("  No se pudieron verificar las huellas finales")
+                    for task in result.get("fingerprint_checks", []):
+                        print(f"    {task['name']}: {task['status']}")
                 if selection is not None and args.explain:
                     print("  Selección por cambios: " + ", ".join(selection["impact"]["paths"]))
                     if selection["impact"]["unmatched"]:

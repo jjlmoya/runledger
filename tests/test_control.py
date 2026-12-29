@@ -143,6 +143,31 @@ class CancellationTests(unittest.TestCase):
         self.assertEqual((record["status"], record["interruption"]), ("interrupted", "cancel_requested"))
         self.assertNotIn("changed_outputs", record)
 
+    def test_final_fingerprint_check_detects_inputs_changed_by_later_tasks(self):
+        (self.root / "source").write_text("before", encoding="utf-8")
+        path = self.manifest({
+            "read": {"argv": [sys.executable, "-c", "from pathlib import Path; "
+                "Path('result').write_text(Path('source').read_text())"],
+                "inputs": ["source"], "outputs": ["result"], "cache": True},
+            "change": {"argv": [sys.executable, "-c", "from pathlib import Path; Path('source').write_text('after')"],
+                       "depends_on": ["read"]},
+        })
+        for jobs in (1, 2):
+            with self.subTest(jobs=jobs):
+                (self.root / "source").write_text("before", encoding="utf-8")
+                record = run_workflow(load_workflow(path), jobs=jobs)
+                self.assertEqual((record["status"], record["interruption"]), ("interrupted", "fingerprint_unverified"))
+                checks = {task["name"]: task for task in record["fingerprint_checks"]}
+                self.assertIn("inputs", checks["read"]["fields"])
+                self.assertEqual(checks["change"]["reason"], "dependency_changed")
+                self.assertEqual(audit_state(self.root)["status"], "ok")
+                archive = self.root / f"fingerprints-{jobs}.zip"
+                export_bundle(record["id"], archive, self.root)
+                self.assertEqual(inspect_bundle(archive)["summary"]["interruption"], "fingerprint_unverified")
+                resumed = run_workflow(load_workflow(path), jobs=jobs, resume=record["id"])
+                self.assertEqual(resumed["status"], "succeeded")
+                self.assertEqual((self.root / "result").read_text(encoding="utf-8"), "after")
+
     def test_external_cancel_event_stops_serial_and_parallel_runs_before_start(self):
         path = self.manifest({"task": {"argv": [sys.executable, "-c", "open('unexpected', 'w').close()"]}})
         for jobs in (1, 2):
