@@ -555,6 +555,8 @@ El diagnóstico muestra tareas fallidas, interrumpidas, omitidas o sin registro.
 
 Si existe un plan guardado, las tareas sin registro también muestran `prerequisite_failures` al recorrer las dependencias registradas. Son requisitos previos fallidos o interrumpidos y no indican que la tarea se omitiera explícitamente. `prerequisites_unresolved` señala enlaces incompletos o ciclos. Los registros antiguos sin grafo omiten estos campos.
 
+Usa `runledger bundle diagnose run.zip --sha256 HUELLA_ESPERADA --markdown` para diagnosticar un paquete verificado sin el historial local. Añade `--json` para obtener datos estructurados. Los paquetes nuevos incluyen categorías de fallo, reintentos y enlaces de bloqueo. Estos metadatos excluyen comandos, valores de entorno, excepciones y detalles locales. Los paquetes antiguos siguen siendo legibles con menos información.
+
 El JSON de versión 1 incluye categorías de fallo y códigos de salida cuando están disponibles. Excluye argumentos, mensajes de error y registros de consola. Consulta `logs ID TASK --stream stderr` para ver la salida local. El comando devuelve éxito cuando puede leer el diagnóstico, aunque el flujo haya fallado.
 
 El formato Markdown ofrece una tabla de causas. GitHub Actions la incluye en el resumen del trabajo si la ejecución falla o se interrumpe y `summary` está activado.

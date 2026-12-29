@@ -13,7 +13,7 @@ from importlib.resources import files
 from . import __version__
 from .audit import audit_state
 from .attempts import display_attempts
-from .bundle import bundle_timing, bundle_trace, export_bundle, inspect_bundle, report_bundle, unpack_bundle, verify_bundle
+from .bundle import bundle_timing, bundle_trace, diagnose_bundle, export_bundle, inspect_bundle, report_bundle, unpack_bundle, verify_bundle
 from .cache import validate_forced_tasks
 from .cache_retention import prune_cache
 from .compare import changed_tasks_only, compare_bundle_timing, compare_bundles, compare_runs
@@ -76,6 +76,13 @@ def _parser() -> argparse.ArgumentParser:
     inspect.add_argument("source", help=help_text("Archivo ZIP"))
     inspect.add_argument("--sha256", help=help_text("Comprobar la huella SHA-256 esperada del paquete"))
     inspect.add_argument("--json", action="store_true")
+    diagnosis = bundles.add_parser("diagnose", help=help_text("Diagnosticar fallos y bloqueos registrados"))
+    diagnosis.add_argument("source", help=help_text("Archivo ZIP"))
+    diagnosis.add_argument("--sha256", help=help_text("Comprobar la huella SHA-256 esperada del paquete"))
+    formats = diagnosis.add_mutually_exclusive_group()
+    formats.add_argument("--json", action="store_true")
+    formats.add_argument("--markdown", action="store_true", help=help_text("Exportar el diagnóstico en Markdown"))
+    diagnosis.add_argument("--language", choices=("es", "en"), default="es")
     report = bundles.add_parser("report", help=help_text("Leer el informe de un paquete verificado"))
     report.add_argument("source", help=help_text("Archivo ZIP"))
     report.add_argument("--sha256", help=help_text("Comprobar la huella SHA-256 esperada del paquete"))
@@ -353,6 +360,20 @@ def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
         if args.command == "bundle":
+            if args.bundle_command == "diagnose":
+                try:
+                    result = diagnose_bundle(args.source, expected_sha256=args.sha256)
+                except WorkflowError as exc:
+                    if args.json:
+                        _json({"status": "invalid", "error": str(exc)})
+                    else:
+                        print(f"Paquete no válido: {exc}", file=sys.stderr)
+                    return 1
+                if args.json:
+                    _json(result)
+                else:
+                    write_bytes(render_diagnosis(result, language=args.language).encode("utf-8"))
+                return 0
             if args.bundle_command == "timing":
                 if not args.baseline and (args.baseline_sha256 is not None or args.max_regression is not None
                                           or args.max_task_regression is not None):

@@ -10,15 +10,58 @@ import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
-from runledger.bundle import bundle_timing, bundle_trace, export_bundle, inspect_bundle, report_bundle, unpack_bundle, verify_bundle
+from runledger.bundle import bundle_timing, bundle_trace, diagnose_bundle, export_bundle, inspect_bundle, report_bundle, unpack_bundle, verify_bundle
 from runledger.timeline import run_timeline, timeline_trace
 from runledger.timing import analyze_timing
 from runledger.compare import compare_bundle_timing, compare_bundles
 from runledger.engine import run_workflow
+from runledger.diagnose import diagnose_record, render_diagnosis
 from runledger.model import WorkflowError, load_workflow
 
 
 class BundleTests(unittest.TestCase):
+    def test_portable_diagnosis_preserves_failures_without_private_details(self):
+        manifest = self.root / "failed.json"
+        manifest.write_text(json.dumps({"tasks": {
+            "build": {"argv": [sys.executable, "-c", "raise SystemExit(7)", "secret-argument"],
+                      "env": {"TOKEN": "secret-environment"}, "retries": 1},
+            "publish": {"argv": [sys.executable, "-c", "pass"], "depends_on": ["build"]},
+        }}))
+        record = run_workflow(load_workflow(manifest), keep_going=True)
+        archive = self.root / "failed.zip"
+        digest = export_bundle(record["id"], archive, self.root)["sha256"]
+        with zipfile.ZipFile(archive) as source:
+            raw = source.read("summary.json")
+            summary = json.loads(raw)
+        self.assertNotIn(b"secret-", raw)
+        self.assertEqual(len(summary["task_outcomes"]["build"]["attempts"]), 2)
+        self.assertEqual(summary["task_outcomes"]["publish"]["blocked_by"], ["build"])
+        (self.root / ".runledger").rename(self.root / "hidden-history")
+        result = diagnose_bundle(archive, expected_sha256=digest)
+        self.assertEqual(result, diagnose_record(record))
+        command = [sys.executable, "-m", "runledger", "bundle", "diagnose", str(archive)]
+        cli = subprocess.run([*command, "--sha256", digest, "--json"], capture_output=True, check=True)
+        self.assertEqual(json.loads(cli.stdout), result)
+        markdown = subprocess.run([*command, "--markdown", "--language", "en"], capture_output=True, check=True)
+        self.assertEqual(markdown.stdout.decode(), render_diagnosis(result, language="en"))
+        invalid = subprocess.run([*command, "--sha256", "0" * 64, "--json"], capture_output=True)
+        self.assertEqual(invalid.returncode, 1)
+        self.assertEqual(json.loads(invalid.stdout)["status"], "invalid")
+        for field, value in (("failure_kind", "secret-error"), ("attempts", [{"number": 1, "status": "failed",
+                                                                             "returncode": 7, "error": "secret"}])):
+            modified = json.loads(raw)
+            modified["task_outcomes"]["build"][field] = value
+            damaged = self.root / "damaged.zip"
+            self.rewrite(archive, damaged, {"summary.json": json.dumps(modified).encode()}, update_manifest=True)
+            with self.assertRaises(WorkflowError):
+                diagnose_bundle(damaged)
+        modified = json.loads(raw)
+        modified["task_outcomes"]["publish"]["blocked_by"] = ["publish"]
+        damaged = self.root / "bad-link.zip"
+        self.rewrite(archive, damaged, {"summary.json": json.dumps(modified).encode()}, update_manifest=True)
+        with self.assertRaises(WorkflowError):
+            verify_bundle(damaged)
+
     def test_interruption_reason_survives_portable_reports_and_is_validated(self):
         manifest = self.root / "slow.json"
         manifest.write_text(json.dumps({"tasks": {"slow": {"argv": [sys.executable, "-c", "import time; time.sleep(10)"]}}}))
@@ -27,7 +70,7 @@ class BundleTests(unittest.TestCase):
         digest = export_bundle(record["id"], archive, self.root, language="en")["sha256"]
         with zipfile.ZipFile(archive) as source:
             summary = json.loads(source.read("summary.json"))
-        self.assertEqual(summary["schema_version"], 5)
+        self.assertEqual(summary["schema_version"], 6)
         self.assertEqual(summary["interruption"], "run_timeout")
         (self.root / ".runledger").rename(self.root / "hidden-history")
         self.assertIn("Run time limit reached", report_bundle(archive, expected_sha256=digest)["report"])
@@ -50,8 +93,9 @@ class BundleTests(unittest.TestCase):
         self.assertEqual(timing["execution_conditions"]["run_timeout"], 60)
         with zipfile.ZipFile(archive) as source:
             summary = json.loads(source.read("summary.json"))
-        self.assertEqual(summary["schema_version"], 4)
+        self.assertEqual(summary["schema_version"], 6)
         summary["schema_version"] = 3
+        del summary["task_outcomes"]
         invalid = self.root / "invalid.zip"
         self.rewrite(archive, invalid, {"summary.json": json.dumps(summary).encode()}, update_manifest=True)
         with self.assertRaises(WorkflowError):
@@ -175,9 +219,11 @@ class BundleTests(unittest.TestCase):
             summary = json.loads(source.read("summary.json"))
         summary["schema_version"] = 1
         del summary["timing_context"]
+        del summary["task_outcomes"]
         legacy = self.root / "legacy.zip"
         self.rewrite(archive, legacy, {"summary.json": json.dumps(summary).encode()}, update_manifest=True)
         self.assertEqual(verify_bundle(legacy)["status"], "verified")
+        self.assertEqual(diagnose_bundle(legacy)["issues"], [])
         with self.assertRaisesRegex(WorkflowError, "contexto suficiente"):
             bundle_timing(legacy)
         comparison = compare_bundles(archive, legacy)
@@ -191,6 +237,7 @@ class BundleTests(unittest.TestCase):
             summary = json.loads(source.read("summary.json"))
         summary["schema_version"] = 2
         del summary["timing_context"]["wall_time_known"]
+        del summary["task_outcomes"]
         previous = self.root / "previous.zip"
         self.rewrite(archive, previous, {"summary.json": json.dumps(summary).encode()}, update_manifest=True)
         self.assertEqual(bundle_timing(previous)["timing"], analyze_timing(self.record))

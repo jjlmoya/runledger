@@ -605,6 +605,8 @@ The diagnosis lists failed, interrupted, skipped and unrecorded tasks. For skipp
 
 When a saved plan is available, unrecorded tasks also list `prerequisite_failures` found by following the recorded dependency graph. These are failed or interrupted prerequisites, and do not imply that the task was explicitly skipped. `prerequisites_unresolved` indicates incomplete links or cycles. Older runs without a dependency graph omit these fields.
 
+Use `runledger bundle diagnose run.zip --sha256 EXPECTED_DIGEST --markdown --language en` to diagnose a verified package without local history. Use `--json` for structured output. New packages include failure categories, retry outcomes and recorded blocking links. Commands, environment values, exception text and local diagnostic details are excluded from this metadata. Older packages remain readable with fewer details.
+
 The version 1 JSON output includes failure categories and exit codes where available. It excludes command arguments, error text and console logs. Use `logs ID TASK --stream stderr` to inspect a failed command's output locally. The command exits successfully when the diagnosis can be read, even if the workflow failed.
 
 The Markdown format provides a compact, shareable table of causes. GitHub Actions includes it in the job summary when a run fails or is interrupted and `summary` is enabled.
