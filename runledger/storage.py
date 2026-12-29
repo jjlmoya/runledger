@@ -7,6 +7,7 @@ import hashlib
 import os
 import re
 import socket
+import time
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -25,11 +26,26 @@ def host_fingerprint() -> str:
     return hashlib.sha256(socket.gethostname().encode("utf-8")).hexdigest()
 
 
+def _replace_record(source: Path, destination: Path) -> None:
+    """Retry Windows sharing violations while a reader has the record open."""
+    deadline = time.monotonic() + 2
+    delay = 0.01
+    while True:
+        try:
+            os.replace(source, destination)
+            return
+        except OSError as exc:
+            if getattr(exc, "winerror", None) not in (5, 32, 33) or time.monotonic() >= deadline:
+                raise
+            time.sleep(delay)
+            delay = min(delay * 2, 0.2)
+
+
 def write_json(path: Path, value: Any) -> None:
     temporary = path.with_name(path.name + "." + uuid.uuid4().hex + ".tmp")
     try:
         temporary.write_text(json.dumps(value, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-        os.replace(temporary, path)
+        _replace_record(temporary, path)
     finally:
         temporary.unlink(missing_ok=True)
 

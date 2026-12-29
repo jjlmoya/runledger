@@ -521,6 +521,8 @@ class ProjectDashboardTests(unittest.TestCase):
             try:
                 deadline = time.monotonic() + 30
                 while time.monotonic() < deadline:
+                    if not worker.is_alive():
+                        self.fail(f"La solicitud terminó antes de iniciar la tarea: {result!r}")
                     state = self.request("GET", "/api/state")[1]
                     # The run record is written before the child is launched.
                     # Wait for the child too, since process creation can hold
@@ -529,7 +531,7 @@ class ProjectDashboardTests(unittest.TestCase):
                         break
                     time.sleep(0.05)
                 else:
-                    self.fail("No se observó la ejecución activa")
+                    self.fail(f"No se observó la ejecución activa. Estado: {state['runs']!r}; respuesta: {result!r}")
                 self.assertEqual(self.request("GET", "/api/stats")[0], 200)
                 self.assertEqual(self.request("POST", "/api/run", '{"fresh":true}', headers)[0], 409)
                 self.assertEqual(self.request("POST", "/api/cancel-run", "{}", {**headers, "X-Runledger-Run-Key": "b" * 32})[0], 409)

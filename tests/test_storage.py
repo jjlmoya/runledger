@@ -4,9 +4,10 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from runledger.model import WorkflowError
-from runledger.storage import history, query_history, run_lock, show_run, storage_path, write_json
+from runledger.storage import _replace_record, history, query_history, run_lock, show_run, storage_path, write_json
 
 
 class StorageTests(unittest.TestCase):
@@ -14,6 +15,24 @@ class StorageTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
+
+    def test_record_replace_retries_only_transient_windows_errors(self):
+        sharing = PermissionError("sharing violation")
+        sharing.winerror = 32
+        source, destination = self.root / "tmp", self.root / "record.json"
+        with patch("runledger.storage.os.replace", side_effect=[sharing, None]) as replace, \
+                patch("runledger.storage.time.sleep") as sleep:
+            _replace_record(source, destination)
+        self.assertEqual(replace.call_count, 2)
+        sleep.assert_called_once()
+        with patch("runledger.storage.os.replace", side_effect=OSError("disk error")) as replace:
+            with self.assertRaisesRegex(OSError, "disk error"):
+                _replace_record(source, destination)
+        replace.assert_called_once()
+        with patch("runledger.storage.os.replace", side_effect=sharing), \
+                patch("runledger.storage.time.monotonic", side_effect=[0, 3]):
+            with self.assertRaises(PermissionError):
+                _replace_record(source, destination)
 
     def test_lock_is_exclusive_and_released_after_exception(self):
         storage = storage_path(self.root)
