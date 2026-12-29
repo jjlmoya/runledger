@@ -47,6 +47,14 @@ Check local executables, environment variables, files and working directories be
 
 </details>
 
+## Find the failure and pick up where you left off
+
+A failed validation can block the report that depends on it. Select **Diagnose failures** to see the failed task and the tasks it blocked. Inspect the task's stderr, fix the input, then use `run --resume ID` to reuse verified work.
+
+![Runledger history showing a failed validation and the publish task skipped because of it](docs/screenshots/diagnosis.jpg)
+
+The [failure and recovery example](examples/failure-recovery/README.md) walks through a real failed run, a rule change and a successful resume.
+
 ## See the difference on the next run
 
 In this demo, a fresh pass ran four tasks in 605 ms. A cached pass verified and reused all four results in 13 ms.

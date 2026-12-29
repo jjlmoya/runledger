@@ -67,7 +67,8 @@ async function connect(url) {
 
 const profile = await mkdtemp(join(tmpdir(), "runledger-capture-"));
 const performanceProject = await mkdtemp(join(tmpdir(), "runledger-performance-"));
-let server, performanceServer, browser, client;
+const failureProject = await mkdtemp(join(tmpdir(), "runledger-failure-"));
+let server, performanceServer, failureServer, browser, client;
 try {
   server = launch(python, ["-u", "-m", "runledger", "dashboard", "--no-browser"]);
   let stdout = "";
@@ -216,7 +217,35 @@ try {
   const pinnedHistory = (await client.send("Page.captureScreenshot", {
     format: "jpeg", quality: 90, captureBeyondViewport: true, clip: pinBounds,
   })).data;
+  for (const file of ["workflow.json", "process.py", "sales.csv", "rules.json"]) {
+    await copyFile(join(root, "examples/failure-recovery", file), join(failureProject, file));
+  }
+  const failureWorkflow = join(failureProject, "workflow.json");
+  try {
+    await execute(python, ["-m", "runledger", "run", failureWorkflow, "--keep-going", "--json"], {cwd: root});
+    throw new Error("Failure example unexpectedly succeeded");
+  } catch (error) {
+    if (error.code !== 1 || JSON.parse(error.stdout || "{}").status !== "failed") throw error;
+  }
+  failureServer = launch(python, ["-u", "-m", "runledger", "dashboard", "--root", failureProject,
+    "--workflow", failureWorkflow, "--no-browser"]);
+  let failureOutput = "";
+  failureServer.stdout.on("data", chunk => {failureOutput += chunk;});
+  const failureUrl = await until(() => failureOutput.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0], "failure dashboard", failureServer);
+  await client.send("Page.navigate", {url: failureUrl});
+  await until(() => evaluate("document.querySelector('#diagnose-button')?.disabled === false"), "failed run");
+  await evaluate("document.querySelector('#diagnose-button').click()");
+  await until(() => evaluate("document.querySelector('#diagnose-result')?.textContent.includes('Recorded causes')"), "failure diagnosis");
+  await sleep(400);
+  const diagnosisBounds = await evaluate(`(() => {
+    const r = document.querySelector('.history-panel').getBoundingClientRect();
+    return {x: 0, y: Math.max(0, r.top + scrollY - 16), width: 1422, height: Math.ceil(r.height + 32), scale: 1};
+  })()`);
+  const diagnosis = (await client.send("Page.captureScreenshot", {
+    format: "jpeg", quality: 90, captureBeyondViewport: true, clip: diagnosisBounds,
+  })).data;
   await mkdir(output, {recursive: true});
+  await writeFile(join(output, "diagnosis.jpg"), Buffer.from(diagnosis, "base64"));
   await writeFile(join(output, "overview.jpg"), Buffer.from(overview, "base64"));
   await writeFile(join(output, "task-budget.jpg"), Buffer.from(taskBudget, "base64"));
   await writeFile(join(output, "pins.jpg"), Buffer.from(pinnedHistory, "base64"));
@@ -235,7 +264,9 @@ try {
   browser?.kill();
   server?.kill("SIGINT");
   performanceServer?.kill("SIGINT");
+  failureServer?.kill("SIGINT");
   await sleep(500);
   await rm(profile, {recursive: true, force: true, maxRetries: 5, retryDelay: 200});
   await rm(performanceProject, {recursive: true, force: true, maxRetries: 5, retryDelay: 200});
+  await rm(failureProject, {recursive: true, force: true, maxRetries: 5, retryDelay: 200});
 }
