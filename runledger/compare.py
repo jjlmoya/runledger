@@ -179,6 +179,7 @@ def compare_bundles(before_path: str | Path, after_path: str | Path, *,
     has_outcomes = before["schema_version"] >= 6 and after["schema_version"] >= 6
     run_fields = [field for field in ("status", "jobs", "planned_tasks") if before[field] != after[field]]
     context_changes = {}
+    context_values = {}
     # Timing context also records the workflow filename, dependency graph and
     # execution options. Compare only when both bundles contain that context.
     before_context, after_context = before.get("timing_context"), after.get("timing_context")
@@ -187,8 +188,14 @@ def compare_bundles(before_path: str | Path, after_path: str | Path, *,
                              ("options", "options")):
             if before_context.get(field, _MISSING) != after_context.get(field, _MISSING):
                 run_fields.append(label)
-                if field in ("dependencies", "options"):
-                    context_changes[label] = _changed_keys(before_context.get(field), after_context.get(field))
+                if field == "workflow_file":
+                    context_values[label] = {"before": before_context[field], "after": after_context[field]}
+                else:
+                    old_values, new_values = before_context[field], after_context[field]
+                    keys = _changed_keys(old_values, new_values)
+                    context_changes[label] = keys
+                    context_values[label] = {key: {"before": old_values.get(key), "after": new_values.get(key)}
+                                             for key in keys}
     left = _tasks(with_outcomes(before) if has_outcomes else before)
     right = _tasks(with_outcomes(after) if has_outcomes else after)
     tasks = []
@@ -223,6 +230,7 @@ def compare_bundles(before_path: str | Path, after_path: str | Path, *,
         "before": before["id"], "after": after["id"], "workflow": {"available": False},
         "run_fields": run_fields,
         **({"context_changes": context_changes} if context_changes else {}),
+        **({"context_values": context_values} if context_values else {}),
         "tasks": tasks, "timing": timing,
         "timing_comparability": {"comparable": reason is None, "reason": reason},
     }

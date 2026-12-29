@@ -180,9 +180,20 @@ def render_comparison(result: dict[str, Any], *, language: str = "es") -> str:
              (", ".join(_cell(field) for field in result["run_fields"]) or t("Ninguno"))]
     if result.get("task_filter"):
         lines.append(f"- {t('Tareas sin cambios ocultas')}: {_cell(result['task_filter']['omitted'])}")
-    for field, names in sorted(result.get("context_changes", {}).items()):
-        if names:
-            lines.append(f"- {_cell(field)} · " + ", ".join(_cell(name) for name in names))
+    def context_cell(value: Any) -> str:
+        if isinstance(value, bool):
+            return "true" if value else "false"
+        if isinstance(value, list):
+            return ", ".join(_cell(item) for item in value) or "[]"
+        return _cell(value)
+
+    for field, values in sorted(result.get("context_values", {}).items()):
+        if field == "workflow_file":
+            lines.append(f"- {_cell(field)} · {context_cell(values.get('before'))} → {context_cell(values.get('after'))}")
+        else:
+            for name, change in sorted(values.items()):
+                lines.append(f"- {_cell(field)} · {_cell(name)} · {context_cell(change.get('before'))} → "
+                             f"{context_cell(change.get('after'))}")
     lines.extend(["", f"## {t('Tareas')}", "",
                   f"| {t('Tarea')} | {t('Cambio')} | {t('Anterior')} | {t('Posterior')} | {t('Campos modificados')} |",
                   "| --- | --- | --- | --- | --- |"])
