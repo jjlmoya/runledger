@@ -1,4 +1,6 @@
 import http.client
+from email.message import Message
+from io import BytesIO
 import json
 from pathlib import Path
 import subprocess
@@ -6,16 +8,52 @@ import sys
 import tempfile
 import time
 from threading import Thread
+from types import SimpleNamespace
 from urllib.parse import urlencode
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
-from runledger.dashboard import DashboardServer, demo_workflow, public_run
+from runledger.dashboard import DashboardHandler, DashboardServer, demo_workflow, public_run
 from runledger.engine import run_workflow
 from runledger.model import WorkflowError, load_workflow
 from runledger.compare import compare_runs
 from runledger.report import render_comparison
 from runledger.storage import storage_path, write_json
+
+
+class DashboardRequestTests(unittest.TestCase):
+    def test_denied_posts_consume_bounded_bodies_before_responding(self):
+        for route, allowed, can_run in (("/api/run", False, True), ("/api/run", True, False),
+                                       ("/unknown", True, True)):
+            with self.subTest(route=route, allowed=allowed, can_run=can_run):
+                handler = DashboardHandler.__new__(DashboardHandler)
+                handler.path = route
+                handler.headers = Message()
+                handler.headers["Content-Length"] = "4"
+                handler.rfile = BytesIO(b"test")
+                handler.connection = Mock()
+                handler.server = SimpleNamespace(can_run=can_run)
+                handler.send_json = Mock()
+
+                def check_origin():
+                    self.assertEqual(handler.rfile.tell(), 4)
+                    return allowed
+
+                handler.allowed = check_origin
+                handler.do_POST()
+                if allowed:
+                    handler.send_json.assert_called_once()
+                handler.connection.settimeout.assert_called_once_with(5)
+
+    def test_oversized_denied_body_is_not_read(self):
+        handler = DashboardHandler.__new__(DashboardHandler)
+        handler.headers = Message()
+        handler.headers["Content-Length"] = "16385"
+        handler.rfile = BytesIO(b"unread")
+        handler.connection = Mock()
+        handler.allowed = lambda: False
+        handler.do_POST()
+        self.assertEqual(handler.rfile.tell(), 0)
 
 
 class DashboardTests(unittest.TestCase):

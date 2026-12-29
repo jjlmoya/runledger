@@ -4,6 +4,10 @@ Changes to Runledger are recorded here. The project is currently preparing its f
 
 ## 0.1.0 — Unreleased
 
+### Fixes
+
+- Consume bounded dashboard POST bodies before rejecting requests to avoid connection resets on Windows.
+
 ### Workflow execution
 
 - Compare a dashboard plan with a recorded run and show changed fingerprint fields and input paths.

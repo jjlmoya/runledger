@@ -573,6 +573,18 @@ class DashboardHandler(BaseHTTPRequestHandler):
         self.send_body(HTTPStatus.OK, body, content_type)
 
     def do_POST(self) -> None:
+        # Consume small request bodies before an early rejection. Closing a
+        # socket with unread data can reset the connection on Windows and hide
+        # the HTTP response from the client.
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            length = 0
+        try:
+            self.connection.settimeout(5)
+            payload = self.rfile.read(length) if 0 < length <= 16384 else b""
+        except OSError:
+            return
         if not self.allowed():
             return
         if self.path not in ("/api/run", "/api/cancel-run"):
@@ -586,10 +598,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self.send_json(HTTPStatus.FORBIDDEN, {"error": "Token inválido"})
             return
         try:
-            length = int(self.headers.get("Content-Length", "0"))
-            if not 0 < length <= 16384 or self.headers.get_content_type() != "application/json":
+            if not 0 < length <= 16384 or len(payload) != length or self.headers.get_content_type() != "application/json":
                 raise ValueError
-            body = json.loads(self.rfile.read(length))
+            body = json.loads(payload)
             if not isinstance(body, dict):
                 raise ValueError
             if self.path == "/api/run":
