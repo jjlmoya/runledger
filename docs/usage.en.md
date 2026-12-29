@@ -644,6 +644,8 @@ To compare two runs, use `python -m runledger diff BEFORE_ID AFTER_ID --root PRO
 
 A task included in the recorded plan but without an execution record is shown as `not_recorded`. This can happen when an earlier task failed or the run was interrupted. Added and removed refer to changes in the plan when both plans are available.
 
+When both bundles use the current summary format, `bundle diff` also compares exit codes, failure categories, retry outcomes and recorded blocking links. Older bundles omit these comparisons because the evidence may be unavailable.
+
 Local comparisons also show changed exit codes, failure categories, snapshot fields and retry outcomes. Attempt durations and console output are excluded from outcome comparisons. The dashboard displays the same changes.
 
 ## Watch source files

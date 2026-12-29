@@ -163,6 +163,7 @@ def compare_bundles(before_path: str | Path, after_path: str | Path, *,
                     before_sha256: str | None = None, after_sha256: str | None = None) -> dict[str, Any]:
     """Compare verified portable summaries without a local run ledger."""
     from .bundle import inspect_bundle, summary_timing
+    from .portable_outcomes import with_outcomes
 
     before = inspect_bundle(before_path, expected_sha256=before_sha256)["summary"]
     after = inspect_bundle(after_path, expected_sha256=after_sha256)["summary"]
@@ -175,7 +176,9 @@ def compare_bundles(before_path: str | Path, after_path: str | Path, *,
             reason = "different_workflows"
         else:
             reason = wall_time_budget(before_timing["timing"], after_timing["timing"], 0)["reason"]
-    left, right = _tasks(before), _tasks(after)
+    has_outcomes = before["schema_version"] >= 6 and after["schema_version"] >= 6
+    left = _tasks(with_outcomes(before) if has_outcomes else before)
+    right = _tasks(with_outcomes(after) if has_outcomes else after)
     tasks = []
     for name in sorted(left.keys() | right.keys()):
         old, new = left.get(name), right.get(name)
@@ -188,6 +191,15 @@ def compare_bundles(before_path: str | Path, after_path: str | Path, *,
         else:
             item["fields"] = [field for field in ("status", "fingerprint", "outputs", "output_modes")
                               if old[field] != new[field]]
+            if has_outcomes:
+                if old.get("blocked_by") != new.get("blocked_by"):
+                    item["fields"].append("blocked_by")
+                old_outcome, new_outcome = _outcome(old), _outcome(new)
+                outcome_fields = _changed_keys(old_outcome, new_outcome)
+                if outcome_fields:
+                    item["fields"].extend(outcome_fields)
+                    item["outcomes"] = {"before": {key: old_outcome.get(key) for key in outcome_fields},
+                                        "after": {key: new_outcome.get(key) for key in outcome_fields}}
             for field in ("outputs", "output_modes"):
                 paths = _changed_keys(old[field], new[field])
                 if paths:

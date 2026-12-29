@@ -120,6 +120,13 @@ class CompareTests(unittest.TestCase):
         self.assertEqual(len(task["outcomes"]["after"]["attempts"]), 2)
         report = render_comparison(compare_runs(first["id"], second["id"], self.root), language="en")
         self.assertIn("| returncode | 2 | 3 |", report)
+        before, after = self.root / "before.zip", self.root / "after.zip"
+        export_bundle(first["id"], before, self.root)
+        export_bundle(second["id"], after, self.root)
+        portable = compare_bundles(before, after)
+        self.assertIn("returncode", portable["tasks"][0]["fields"])
+        self.assertIn("attempts", portable["tasks"][0]["fields"])
+        self.assertIn("| returncode | 2 | 3 |", render_comparison(portable, language="en"))
         third = self.run_flow()
         same = compare_runs(second["id"], third["id"], self.root)["tasks"][0]
         self.assertEqual(same["change"], "unchanged")
