@@ -67,7 +67,13 @@ class ReproducibilityTests(unittest.TestCase):
         self.assertNotIn("secret-before", json.dumps(result))
         with patch.dict(os.environ, {}, clear=True):
             result = self.verify()
-        self.assertEqual(result["status"], "unverifiable")
+            self.assertEqual(result["status"], "unverifiable")
+            check = result["reproducibility"]["tasks"][0]
+            self.assertEqual(check["reason"], "missing_environment")
+            self.assertEqual(check["variables"], ["RUNLEDGER_TEST_SECRET"])
+            cli = subprocess.run([sys.executable, "-m", "runledger", "verify", self.run["id"],
+                                  "--root", str(self.root), "--workflow", str(self.manifest)], capture_output=True)
+            self.assertIn(b"Variables ausentes: RUNLEDGER_TEST_SECRET", cli.stdout)
 
     def test_plan_changes_and_legacy_records(self):
         self.tasks["extra"] = {"argv": [sys.executable, "-c", "pass"]}

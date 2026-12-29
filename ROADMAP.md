@@ -4,6 +4,7 @@ Las prioridades pueden cambiar cuando las pruebas o el uso del ejemplo revelen u
 
 ## Próximas mejoras
 
+- [x] Identificar variables de entorno ausentes en las comprobaciones y diagnósticos locales sin revelar sus valores.
 - [x] Explicar en el diagnóstico las interrupciones del cierre aunque todas las tareas hayan terminado.
 - [x] Mostrar rutas de entrada modificadas o ausentes al comprobar las huellas finales.
 - [x] Comprobar las huellas de las tareas al cerrar el flujo para detectar entradas modificadas después de usarse.

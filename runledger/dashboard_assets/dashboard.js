@@ -667,6 +667,7 @@ function renderDiagnosis(result) {
     target.append(element("p", "log-note", tr("Motivo de interrupción") + " · " + tr(reason)));
     for (const task of result.interruption_tasks || []) {
       target.append(element("p", "log-note", task.name + (task.paths.length ? " · " + task.paths.join(", ") : "")));
+      if (task.variables?.length) target.append(element("p", "log-note", tr("Variables") + " · " + task.variables.join(", ")));
     }
   }
   if (!result.issues.length && !reason) target.append(element("p", "log-note", tr("Sin incidencias registradas")));
@@ -1101,6 +1102,7 @@ async function requestVerification(reproducibility = false) {
       const check = result.reproducibility;
       const reasons = {plan_changed: "Plan modificado", dependency_changed: "Dependencia modificada",
         fingerprint_changed: "Huella modificada", missing_plan: "Datos insuficientes",
+        missing_environment: "Entorno ausente",
         missing_recorded_result: "Datos insuficientes", snapshot_unavailable: "Datos insuficientes", incomplete_run: "Datos insuficientes"};
       target.append(element("h3", "", tr("Reproducibilidad")));
       if (check.reason) target.append(element("p", "log-note", tr(reasons[check.reason] || check.reason)));
@@ -1113,6 +1115,7 @@ async function requestVerification(reproducibility = false) {
         card.append(element("strong", "", task.name), element("span", "repro-state " + task.status, tr(status)));
         if (detail) card.append(element("small", "log-note", detail));
         if (task.paths?.length) card.append(element("small", "log-note", tr("Entradas") + " · " + task.paths.join(", ")));
+        if (task.variables?.length) card.append(element("small", "log-note", tr("Variables") + " · " + task.variables.join(", ")));
         list.append(card);
       }
       if (check.tasks.length) target.append(list);

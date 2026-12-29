@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from .fingerprint import UnavailableInputs, digest_json, snapshot_provenance, task_environment, task_snapshot
+from .fingerprint import MissingEnvironment, UnavailableInputs, digest_json, snapshot_provenance, task_environment, task_snapshot
 from .model import Workflow, WorkflowError, is_local_path
 
 
@@ -66,6 +66,8 @@ def check_reproducibility(record: dict[str, Any], workflow: Workflow) -> dict[st
                 if paths:
                     check["paths"] = paths
             changed.add(name)
+        except MissingEnvironment as exc:
+            check.update(status="unverifiable", reason="missing_environment", variables=exc.names)
         except UnavailableInputs as exc:
             check.update(status="unverifiable", reason="snapshot_unavailable")
             paths = sorted({item["path"] for item in exc.issues if is_local_path(item["path"])})

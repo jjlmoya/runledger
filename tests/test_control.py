@@ -12,9 +12,11 @@ from unittest.mock import patch
 from runledger.audit import audit_state
 from runledger.bundle import diagnose_bundle, export_bundle, inspect_bundle
 from runledger.control import Cancellation, RunCancelled, _process_alive, cancel_run
+from runledger.diagnose import diagnose_record
 from runledger.engine import run_workflow
 from runledger.model import WorkflowError, load_workflow
 from runledger.report import render_report
+from runledger.reproducibility import check_reproducibility
 from runledger.storage import history, show_run
 
 
@@ -171,6 +173,26 @@ class CancellationTests(unittest.TestCase):
                 resumed = run_workflow(load_workflow(path), jobs=jobs, resume=record["id"])
                 self.assertEqual(resumed["status"], "succeeded")
                 self.assertEqual((self.root / "result").read_text(encoding="utf-8"), "after")
+
+    def test_final_check_explains_missing_environment_without_sharing_values(self):
+        path = self.manifest({"build": {"argv": [sys.executable, "-c", "pass"],
+                                        "pass_env": ["RUNLEDGER_FINAL_CHECK_TOKEN"]}})
+
+        def verify_without_variable(record, workflow):
+            with patch.dict(os.environ):
+                os.environ.pop("RUNLEDGER_FINAL_CHECK_TOKEN", None)
+                return check_reproducibility(record, workflow)
+
+        with patch.dict(os.environ, {"RUNLEDGER_FINAL_CHECK_TOKEN": "private-value"}), \
+                patch("runledger.engine.check_reproducibility", side_effect=verify_without_variable):
+            record = run_workflow(load_workflow(path))
+        self.assertEqual(record["interruption"], "fingerprint_unverified")
+        self.assertEqual(record["fingerprint_checks"][0]["variables"], ["RUNLEDGER_FINAL_CHECK_TOKEN"])
+        self.assertEqual(diagnose_record(record)["interruption_tasks"][0]["variables"], ["RUNLEDGER_FINAL_CHECK_TOKEN"])
+        archive = self.root / "environment.zip"
+        export_bundle(record["id"], archive, self.root)
+        self.assertNotIn("RUNLEDGER_FINAL_CHECK_TOKEN", json.dumps(diagnose_bundle(archive)))
+        self.assertNotIn("private-value", json.dumps(record))
 
     def test_external_cancel_event_stops_serial_and_parallel_runs_before_start(self):
         path = self.manifest({"task": {"argv": [sys.executable, "-c", "open('unexpected', 'w').close()"]}})

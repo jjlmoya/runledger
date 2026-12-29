@@ -208,7 +208,13 @@ def diagnose_record(record: dict[str, Any]) -> dict[str, Any]:
             if not isinstance(item, dict) or not isinstance(item.get("name"), str) or not _NAME.fullmatch(item["name"]):
                 continue
             paths = item.get("paths") if isinstance(item.get("paths"), list) else []
-            tasks.append({"name": item["name"], "paths": [path for path in paths if is_local_path(path)]})
+            task = {"name": item["name"], "paths": [path for path in paths if is_local_path(path)]}
+            if reason == "fingerprint_unverified" and item.get("reason") == "missing_environment":
+                task["reason"] = "missing_environment"
+                variables = _failure_details({"failure_details": {"variables": item.get("variables")}}, "missing_environment")
+                if variables:
+                    task.update(variables)
+            tasks.append(task)
         if tasks:
             result["interruption_tasks"] = tasks
     return result

@@ -785,6 +785,8 @@ def main(argv: list[str] | None = None) -> int:
                         print(f"    {task['name']}: {task['status']}")
                         if task.get("paths"):
                             print("      Entradas: " + ", ".join(task["paths"]))
+                        if task.get("variables"):
+                            print("      Variables ausentes: " + ", ".join(task["variables"]))
                 if selection is not None and args.explain:
                     print("  Selección por cambios: " + ", ".join(selection["impact"]["paths"]))
                     if selection["impact"]["unmatched"]:
@@ -964,6 +966,8 @@ def main(argv: list[str] | None = None) -> int:
                     print("  Motivo de interrupción: " + reason)
                     for task in result.get("interruption_tasks", []):
                         print("    " + task["name"] + (" · " + ", ".join(task["paths"]) if task["paths"] else ""))
+                        if task.get("variables"):
+                            print("      Variables ausentes: " + ", ".join(task["variables"]))
                 if not result["issues"] and not reason:
                     print("Sin incidencias registradas")
                 for issue in result["issues"]:
@@ -1098,6 +1102,8 @@ def main(argv: list[str] | None = None) -> int:
                         print(f"    {task['name']}: {task['status']}" + (f" ({task['reason']})" if "reason" in task else ""))
                         if task.get("paths"):
                             print("      Entradas: " + ", ".join(task["paths"]))
+                        if task.get("variables"):
+                            print("      Variables ausentes: " + ", ".join(task["variables"]))
             return 0 if result["status"] == "verified" else 1
         _json(show_run(args.id, args.root))
         return 0
