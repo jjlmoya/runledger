@@ -53,11 +53,33 @@ class DiagnoseTests(unittest.TestCase):
 
     def test_fail_fast_distinguishes_unrecorded_from_skipped(self):
         flow = self.workflow({"first": {"argv": [sys.executable, "-c", "raise SystemExit(1)"]},
-                              "next": {"argv": [sys.executable, "-c", "pass"], "depends_on": ["first"]}})
+                              "next": {"argv": [sys.executable, "-c", "pass"], "depends_on": ["first"]},
+                              "last": {"argv": [sys.executable, "-c", "pass"], "depends_on": ["next"]},
+                              "independent": {"argv": [sys.executable, "-c", "pass"]}})
         record = run_workflow(flow)
-        issues = diagnose_record(record)["issues"]
-        self.assertEqual([item["status"] for item in issues], ["failed", "not_recorded"])
+        result = diagnose_record(record)
+        issues = result["issues"]
+        self.assertEqual([item["status"] for item in issues], ["failed", "not_recorded", "not_recorded", "not_recorded"])
         self.assertNotIn("causes", issues[1])
+        self.assertEqual(issues[1]["prerequisite_failures"], ["first"])
+        self.assertEqual(issues[2]["prerequisite_failures"], ["first"])
+        self.assertEqual(issues[3]["prerequisite_failures"], [])
+        self.assertFalse(issues[3]["prerequisites_unresolved"])
+        self.assertIn("Failed or interrupted prerequisites first", render_diagnosis(result, language="en"))
+        cli = subprocess.run([sys.executable, "-m", "runledger", "diagnose", record["id"],
+                              "--root", str(self.root)], capture_output=True, check=True)
+        self.assertIn("requisitos previos fallidos o interrumpidos: first", cli.stdout.decode("utf-8"))
+
+    def test_unrecorded_prerequisites_handle_cycles_and_missing_links(self):
+        record = {"id": "a" * 32, "status": "failed", "planned_tasks": ["failed", "a", "b"],
+                  "tasks": [{"name": "failed", "status": "failed", "returncode": 1}],
+                  "task_dependencies": {"failed": [], "a": ["b", "failed", "missing"], "b": ["a"]}}
+        issues = diagnose_record(record)["issues"]
+        self.assertEqual(issues[1]["prerequisite_failures"], ["failed"])
+        self.assertTrue(issues[1]["prerequisites_unresolved"])
+        self.assertTrue(issues[2]["prerequisites_unresolved"])
+        del record["task_dependencies"]
+        self.assertNotIn("prerequisite_failures", diagnose_record(record)["issues"][1])
 
     def test_timeout_and_missing_environment_are_structured(self):
         flow = self.workflow({

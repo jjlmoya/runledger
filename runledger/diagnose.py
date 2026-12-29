@@ -116,6 +116,50 @@ def diagnose_record(record: dict[str, Any]) -> dict[str, Any]:
                 unresolved = True
         return [n for n in planned if n in found], unresolved
 
+    def prerequisite_failures(name: str) -> tuple[list[str], bool]:
+        # A task without a result has no blocked_by record. Walk the recorded
+        # plan separately so these observations are never presented as a skip.
+        graph = record["task_dependencies"]
+        found, visiting, finished = set(), set(), set()
+        planned_set = set(planned)
+        stack = [(name, False)]
+        unresolved = False
+        while stack:
+            current, leaving = stack.pop()
+            if leaving:
+                visiting.remove(current)
+                finished.add(current)
+                continue
+            if current in visiting or current not in planned_set:
+                unresolved = True
+                continue
+            if current in finished:
+                continue
+            task = by_name.get(current)
+            if task:
+                if task["status"] in ("failed", "interrupted"):
+                    found.add(current)
+                elif task["status"] == "skipped":
+                    linked, incomplete = causes(current)
+                    found.update(linked)
+                    unresolved |= incomplete
+                elif task["status"] not in ("succeeded", "cached", "restored", "resumed"):
+                    unresolved = True
+                finished.add(current)
+                continue
+            dependencies = graph.get(current)
+            if not isinstance(dependencies, list):
+                unresolved = True
+                continue
+            visiting.add(current)
+            stack.append((current, True))
+            for dep in reversed(dependencies):
+                if isinstance(dep, str) and _NAME.fullmatch(dep):
+                    stack.append((dep, False))
+                else:
+                    unresolved = True
+        return [n for n in planned if n in found], unresolved
+
     issues = []
     for name in planned:
         task = by_name.get(name)
@@ -132,6 +176,8 @@ def diagnose_record(record: dict[str, Any]) -> dict[str, Any]:
                 item["details"] = details
         if status in ("failed", "interrupted", "skipped"):
             item["causes"], item["causes_unresolved"] = causes(name)
+        if status == "not_recorded" and has_plan and isinstance(record.get("task_dependencies"), dict):
+            item["prerequisite_failures"], item["prerequisites_unresolved"] = prerequisite_failures(name)
         issues.append(item)
     return {"version": 1, "run_id": record["id"], "status": record["status"],
             "plan_recorded": has_plan, "issues": issues}
@@ -154,6 +200,7 @@ def render_diagnosis(result: dict[str, Any], *, language: str = "es") -> str:
         "failed": ("Fallida", "Failed"), "interrupted": ("Interrumpida", "Interrupted"),
         "skipped": ("Omitida", "Skipped"), "running": ("En curso", "Running"),
         "not_recorded": ("Sin registro", "Not recorded"),
+        "prerequisites": ("Requisitos previos fallidos o interrumpidos", "Failed or interrupted prerequisites"),
         "task_deadline": ("Tiempo total agotado", "Total task time limit reached"),
         "timeout": ("Tiempo límite agotado", "Task time limit reached"),
         "snapshot_changed": ("Entradas modificadas", "Inputs changed"),
@@ -186,5 +233,13 @@ def render_diagnosis(result: dict[str, Any], *, language: str = "es") -> str:
                 detail = f"{label('causes')} " + (", ".join(causes) or "—")
                 if issue.get("causes_unresolved"):
                     detail += f" · {label('incomplete')}"
+            if issue["status"] == "not_recorded" and "prerequisite_failures" in issue:
+                failures = issue["prerequisite_failures"]
+                if any(not isinstance(n, str) or not _NAME.fullmatch(n) for n in failures):
+                    raise WorkflowError("Nombre de tarea no válido")
+                if failures or issue.get("prerequisites_unresolved"):
+                    detail = f"{label('prerequisites')} " + (", ".join(failures) or "—")
+                    if issue.get("prerequisites_unresolved"):
+                        detail += f" · {label('incomplete')}"
             lines.append(f"| `{name}` | {label(issue['status'])} | {detail} |")
     return "\n".join(lines) + "\n"

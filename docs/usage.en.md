@@ -603,6 +603,8 @@ python -m runledger diagnose ID --root PROJECT_DIR --markdown --language en
 
 The diagnosis lists failed, interrupted, skipped and unrecorded tasks. For skipped tasks it follows recorded blocking dependencies back to their failed or interrupted causes. A `causes_unresolved` value of `true` means some links could not be established. `not_recorded` means the task was in the plan but has no task record, as can happen after a fail-fast stop. Older runs without a saved plan report only recorded tasks and set `plan_recorded` to `false`.
 
+When a saved plan is available, unrecorded tasks also list `prerequisite_failures` found by following the recorded dependency graph. These are failed or interrupted prerequisites, and do not imply that the task was explicitly skipped. `prerequisites_unresolved` indicates incomplete links or cycles. Older runs without a dependency graph omit these fields.
+
 The version 1 JSON output includes failure categories and exit codes where available. It excludes command arguments, error text and console logs. Use `logs ID TASK --stream stderr` to inspect a failed command's output locally. The command exits successfully when the diagnosis can be read, even if the workflow failed.
 
 The Markdown format provides a compact, shareable table of causes. GitHub Actions includes it in the job summary when a run fails or is interrupted and `summary` is enabled.

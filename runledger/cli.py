@@ -926,6 +926,12 @@ def main(argv: list[str] | None = None) -> int:
                         detail = "causas: " + (", ".join(issue["causes"]) or "—")
                         if issue["causes_unresolved"]:
                             detail += " (incompleto)"
+                    if issue["status"] == "not_recorded" and "prerequisite_failures" in issue:
+                        failures = issue["prerequisite_failures"]
+                        if failures or issue["prerequisites_unresolved"]:
+                            detail = "requisitos previos fallidos o interrumpidos: " + (", ".join(failures) or "—")
+                            if issue["prerequisites_unresolved"]:
+                                detail += " (incompleto)"
                     print(f"  {issue['name']}: {issue['status']}" + (f" · {detail}" if detail else ""))
                     if issue["status"] == "failed":
                         if issue.get("details"):

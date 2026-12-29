@@ -553,6 +553,8 @@ python -m runledger diagnose ID --root PROJECT_DIR --markdown --language es
 
 El diagnóstico muestra tareas fallidas, interrumpidas, omitidas o sin registro. Para las tareas omitidas sigue las dependencias registradas hasta sus causas. `causes_unresolved` indica que faltan enlaces o existe un ciclo. `not_recorded` identifica tareas del plan sin registro. Los flujos antiguos sin plan guardado devuelven `plan_recorded: false`.
 
+Si existe un plan guardado, las tareas sin registro también muestran `prerequisite_failures` al recorrer las dependencias registradas. Son requisitos previos fallidos o interrumpidos y no indican que la tarea se omitiera explícitamente. `prerequisites_unresolved` señala enlaces incompletos o ciclos. Los registros antiguos sin grafo omiten estos campos.
+
 El JSON de versión 1 incluye categorías de fallo y códigos de salida cuando están disponibles. Excluye argumentos, mensajes de error y registros de consola. Consulta `logs ID TASK --stream stderr` para ver la salida local. El comando devuelve éxito cuando puede leer el diagnóstico, aunque el flujo haya fallado.
 
 El formato Markdown ofrece una tabla de causas. GitHub Actions la incluye en el resumen del trabajo si la ejecución falla o se interrumpe y `summary` está activado.

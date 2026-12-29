@@ -70,6 +70,7 @@ const translations = {
   "Diagnosticar fallos": "Diagnose failures", "Consultando diagnóstico…": "Loading diagnosis…",
   "No se pudo consultar el diagnóstico.": "Diagnosis unavailable.", "Sin incidencias registradas": "No recorded issues",
   "Sin registro": "Not recorded", "Causas registradas": "Recorded causes", "Causas incompletas": "Incomplete causes",
+  "Requisitos previos fallidos o interrumpidos": "Failed or interrupted prerequisites",
   "Código de salida": "Exit code", "Tiempo límite de tarea": "Task time limit", "Tiempo total de tarea": "Total task time limit",
   "Comando fallido": "Command failed",
   "Detalles locales": "Local details", "Variables": "Variables", "Archivos": "Files", "Campos": "Fields",
@@ -625,6 +626,11 @@ function renderDiagnosis(result) {
     if (issue.status === "skipped") {
       row.append(element("p", "log-note", tr("Causas registradas") + " · " + (issue.causes.join(", ") || "—")
         + (issue.causes_unresolved ? " · " + tr("Causas incompletas") : "")));
+    }
+    if (issue.status === "not_recorded" && (issue.prerequisite_failures?.length || issue.prerequisites_unresolved)) {
+      row.append(element("p", "log-note", tr("Requisitos previos fallidos o interrumpidos") + " · "
+        + (issue.prerequisite_failures.join(", ") || "—")
+        + (issue.prerequisites_unresolved ? " · " + tr("Causas incompletas") : "")));
     }
     if (issue.status === "failed" || issue.status === "interrupted") {
       const link = element("button", "secondary", issue.name);

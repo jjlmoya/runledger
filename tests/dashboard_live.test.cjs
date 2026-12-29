@@ -15,6 +15,24 @@ test("unrecorded planned tasks have a localized comparison badge", () => {
   assert.equal(f.evaluate('badge("not_recorded").textContent'), "Sin registro");
 });
 
+test("diagnosis distinguishes failed prerequisites from recorded skips", () => {
+  const f = fixture();
+  class Element {
+    constructor() {this.children = [];}
+    append(...items) {this.children.push(...items);}
+    replaceChildren(...items) {this.children = items;}
+  }
+  const target = new Element();
+  f.element("diagnose-result").append = (...items) => target.append(...items);
+  f.element("diagnose-result").replaceChildren = (...items) => target.replaceChildren(...items);
+  f.document.createElement = () => new Element();
+  f.context.sample = {issues: [{name: "publish", status: "not_recorded", prerequisite_failures: ["build"],
+    prerequisites_unresolved: true}]};
+  f.evaluate('locale = "en"; renderDiagnosis(sample)');
+  assert.match(target.children[0].children[0].textContent, /publish · Not recorded/);
+  assert.match(target.children[0].children[1].textContent, /Failed or interrupted prerequisites · build · Incomplete causes/);
+});
+
 test("failure diagnosis discards stale runs and renders localized causes", async () => {
   const f = fixture();
   class Element {
