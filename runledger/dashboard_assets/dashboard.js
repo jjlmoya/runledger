@@ -100,6 +100,7 @@ const translations = {
   "Archivo ausente": "Missing file", "No es un archivo": "Not a file",
   "Entradas modificadas": "Inputs changed", "Error del sistema": "System error", "Error de tarea": "Task error",
   "Entorno ausente": "Missing environment", "Archivo no disponible": "File unavailable", "Causa desconocida": "Unknown cause",
+  "Ejecutable no disponible": "Executable unavailable",
   "Solo fijadas": "Pinned only",
   "Límite global": "Run time limit",
   "Tareas forzadas": "Forced tasks",
@@ -646,7 +647,8 @@ async function requestEstimate(scaling = false) {
 const failureLabels = {
   task_deadline: "Tiempo total de tarea", timeout: "Tiempo límite de tarea", snapshot_changed: "Entradas modificadas",
   exit_code: "Comando fallido", os_error: "Error del sistema", task_error: "Error de tarea",
-  missing_environment: "Entorno ausente", unavailable_file: "Archivo no disponible", unknown: "Causa desconocida"
+  missing_environment: "Entorno ausente", unavailable_file: "Archivo no disponible",
+  unavailable_executable: "Ejecutable no disponible", unknown: "Causa desconocida"
 };
 
 function syncDiagnosis(run) {

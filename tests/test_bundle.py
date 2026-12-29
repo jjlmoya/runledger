@@ -20,6 +20,26 @@ from runledger.model import WorkflowError, load_workflow
 
 
 class BundleTests(unittest.TestCase):
+    def test_missing_executable_is_local_and_portable_without_paths(self):
+        manifest = self.root / "missing.json"
+        executable = self.root / "private-directory" / "missing-tool.exe"
+        manifest.write_text(json.dumps({"tasks": {"build": {"argv": [str(executable)]}}}))
+        record = run_workflow(load_workflow(manifest))
+        local = diagnose_record(record)
+        issue = local["issues"][0]
+        self.assertEqual(issue["failure_kind"], "unavailable_executable")
+        self.assertEqual(issue["details"], {"executable": "missing-tool.exe"})
+        self.assertIn("Executable unavailable", render_diagnosis(local, language="en"))
+        archive = self.root / "missing.zip"
+        digest = export_bundle(record["id"], archive, self.root, language="en")["sha256"]
+        with zipfile.ZipFile(archive) as source:
+            summary = source.read("summary.json")
+        self.assertNotIn(b"private-directory", summary)
+        self.assertNotIn(b"missing-tool.exe", summary)
+        portable = diagnose_bundle(archive, expected_sha256=digest)["issues"][0]
+        self.assertEqual(portable["failure_kind"], "unavailable_executable")
+        self.assertNotIn("details", portable)
+
     def test_portable_outcomes_accept_real_retry_and_timeout_sequences(self):
         manifest = self.root / "retries.json"
         manifest.write_text(json.dumps({"tasks": {

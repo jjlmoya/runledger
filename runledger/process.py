@@ -10,9 +10,8 @@ from pathlib import Path
 from threading import Event
 from typing import IO
 
-from .model import WorkflowError
 from .control import Cancellation, RunCancelled
-from .executable import resolve_executable
+from .executable import UnavailableExecutable, resolve_executable
 
 
 
@@ -80,7 +79,7 @@ def run_process(argv: tuple[str, ...], *, cwd: Path, env: dict[str, str],
         raise RunCancelled(getattr(cancelled, "reason", None))
     executable = resolve_executable(cwd, argv[0], env)
     if executable is None:
-        raise WorkflowError(f"Ejecutable no encontrado o no ejecutable: {argv[0]}")
+        raise UnavailableExecutable(argv[0])
     deadline = None if timeout is None else time.monotonic() + timeout
     group = os.name == "posix"
     with subprocess.Popen(argv, executable=str(executable), cwd=cwd, env=env,

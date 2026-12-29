@@ -12,6 +12,7 @@ from typing import Any
 from .artifacts import ArtifactStore, capture_outputs, restore_outputs
 from .cache import CacheDecision, OriginRecords, inspect_entry
 from .control import Cancellation, RunCancelled
+from .executable import UnavailableExecutable
 from .fingerprint import (MissingEnvironment, UnavailableInputs, digest_json, file_modes, hash_files,
                           snapshot_provenance, task_environment, task_snapshot)
 from .model import Task, Workflow, WorkflowError
@@ -65,6 +66,8 @@ def execute_task(
         fingerprint = digest_json(snapshot)
         result["fingerprint"] = fingerprint
         result["provenance"] = snapshot_provenance(task, snapshot)
+        if snapshot["executable"]["path"] is None:
+            raise UnavailableExecutable(task.argv[0])
 
         def check_snapshot() -> None:
             check_dependencies()
@@ -207,12 +210,15 @@ def execute_task(
     except (OSError, WorkflowError) as exc:
         kind = ("snapshot_changed" if result.get("snapshot_changes") else
                 "exit_code" if result.get("returncode") not in (None, 0) else
+                "unavailable_executable" if isinstance(exc, UnavailableExecutable) else
                 "missing_environment" if isinstance(exc, MissingEnvironment) else
                 "unavailable_file" if isinstance(exc, UnavailableInputs) else
                 "os_error" if isinstance(exc, OSError) else "task_error")
         result.update(status="failed", failure_kind=kind, error=str(exc))
         if isinstance(exc, MissingEnvironment):
             result["failure_details"] = {"variables": exc.names}
+        elif isinstance(exc, UnavailableExecutable) and exc.label:
+            result["failure_details"] = {"executable": exc.label}
         elif isinstance(exc, UnavailableInputs):
             result["failure_details"] = {"files": exc.issues}
     finally:

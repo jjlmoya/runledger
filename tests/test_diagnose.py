@@ -141,6 +141,13 @@ class DiagnoseTests(unittest.TestCase):
         self.assertEqual(tasks[0]["executable"], "python.exe")
         self.assertNotIn("executable", tasks[1])
 
+    def test_failed_executable_details_reject_paths(self):
+        record = {"id": "a" * 32, "status": "failed", "tasks": [
+            {"name": "build", "status": "failed", "failure_kind": "unavailable_executable",
+             "failure_details": {"executable": "/private/tool"}},
+        ]}
+        self.assertNotIn("details", diagnose_record(record)["issues"][0])
+
     def test_timeout_and_missing_environment_are_structured(self):
         flow = self.workflow({
             "timeout": {"argv": [sys.executable, "-c", "import time; time.sleep(5)"], "timeout": 0.1},

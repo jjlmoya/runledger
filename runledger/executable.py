@@ -11,6 +11,14 @@ from pathlib import Path
 from .model import WorkflowError, _path_key
 
 
+class UnavailableExecutable(WorkflowError):
+    """A task executable could not be resolved before launch."""
+
+    def __init__(self, name: str):
+        super().__init__("Ejecutable no encontrado o no ejecutable")
+        self.label = executable_label(name)
+
+
 def executable_label(name: str) -> str | None:
     """Return a safe executable basename for local diagnostics."""
     label = ntpath.basename(name)

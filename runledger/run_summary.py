@@ -6,12 +6,14 @@ from typing import Any
 
 from .attempts import display_attempts
 from .control import interruption_description
+from .executable import executable_label
 
 
 _FAILURES = {
     "exit_code": "Command failed", "timeout": "Task time limit reached",
     "task_deadline": "Total task time limit reached", "snapshot_changed": "Inputs changed during the task",
     "missing_environment": "Required environment variable missing", "unavailable_file": "File unavailable",
+    "unavailable_executable": "Executable unavailable",
     "os_error": "System error", "task_error": "Task error",
 }
 _CACHE = {
@@ -66,6 +68,10 @@ def render_run_summary(record: dict[str, Any], *, explain: bool = False) -> str:
             if task["failure_kind"] in ("os_error", "task_error") and task.get("error"):
                 lines.append("    Details: " + task["error"])
         details = task.get("failure_details") or {}
+        name = details.get("executable")
+        if (task.get("failure_kind") == "unavailable_executable" and isinstance(name, str)
+                and executable_label(name) == name):
+            lines.append("    Executable: " + name)
         if details.get("variables"):
             lines.append("    Missing variables: " + ", ".join(details["variables"]))
         for item in details.get("files", []):

@@ -85,6 +85,16 @@ class CliTests(unittest.TestCase):
         self.assertIn("Exit code: 7", result.stdout)
         self.assertIn("Blocked by: fail", result.stdout)
 
+    def test_english_run_summary_identifies_missing_executable(self):
+        self.manifest.write_text(json.dumps({"tasks": {
+            "build": {"argv": [str(self.root / "private-directory" / "missing-tool.exe")]},
+        }}), encoding="utf-8")
+        result = self.cli("run", self.manifest, "--language", "en")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("Executable unavailable", result.stdout)
+        self.assertIn("Executable: missing-tool.exe", result.stdout)
+        self.assertNotIn("private-directory", result.stdout)
+
     def test_logs_show_both_streams_or_one_selected_stream(self):
         self.manifest.write_text(json.dumps({"tasks": {
             "hello": {"argv": [sys.executable, "-c",
