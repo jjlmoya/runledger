@@ -3,23 +3,15 @@
 from __future__ import annotations
 
 import re
-import unicodedata
 from typing import Any
 
 from .attempts import display_attempts
-from .model import WorkflowError
+from .model import WorkflowError, is_local_path
 from .storage import show_run
 
 _KINDS = {"task_deadline", "timeout", "snapshot_changed", "exit_code", "os_error", "task_error",
           "missing_environment", "unavailable_file"}
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
-
-
-def _local_path(path: Any) -> bool:
-    return (isinstance(path, str) and 0 < len(path) <= 4096 and "\\" not in path
-            and not re.match(r"^[A-Za-z]:", path)
-            and all(part not in ("", ".", "..") for part in path.split("/"))
-            and not any(unicodedata.category(char).startswith("C") for char in path))
 
 
 def _failure_kind(task: dict[str, Any]) -> str:
@@ -53,7 +45,7 @@ def _failure_details(task: dict[str, Any], kind: str) -> dict[str, Any]:
                 if not isinstance(item, dict):
                     continue
                 path, code = item.get("path"), item.get("code")
-                if _local_path(path) and code in ("input_missing", "input_not_file"):
+                if is_local_path(path) and code in ("input_missing", "input_not_file"):
                     valid.append({"path": path, "code": code})
             return {"files": valid} if valid else {}
     if kind == "snapshot_changed":
@@ -68,7 +60,7 @@ def _failure_details(task: dict[str, Any], kind: str) -> dict[str, Any]:
                 result["fields"] = valid
         paths = task.get("snapshot_paths")
         if isinstance(paths, list):
-            valid_paths = [path for path in paths if _local_path(path)]
+            valid_paths = [path for path in paths if is_local_path(path)]
             if valid_paths:
                 result["paths"] = valid_paths
         dependencies = task.get("snapshot_dependencies")
@@ -76,7 +68,7 @@ def _failure_details(task: dict[str, Any], kind: str) -> dict[str, Any]:
             valid_dependencies = {}
             for name, files in dependencies.items():
                 if isinstance(name, str) and _NAME.fullmatch(name) and isinstance(files, list):
-                    valid_files = [path for path in files if _local_path(path)]
+                    valid_files = [path for path in files if is_local_path(path)]
                     if valid_files:
                         valid_dependencies[name] = valid_files
             if valid_dependencies:

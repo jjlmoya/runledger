@@ -159,6 +159,7 @@ class CancellationTests(unittest.TestCase):
                 self.assertEqual((record["status"], record["interruption"]), ("interrupted", "fingerprint_unverified"))
                 checks = {task["name"]: task for task in record["fingerprint_checks"]}
                 self.assertIn("inputs", checks["read"]["fields"])
+                self.assertEqual(checks["read"]["paths"], ["source"])
                 self.assertEqual(checks["change"]["reason"], "dependency_changed")
                 self.assertEqual(audit_state(self.root)["status"], "ok")
                 archive = self.root / f"fingerprints-{jobs}.zip"

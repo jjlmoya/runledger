@@ -86,6 +86,8 @@ test("selected run shows a localized interruption reason", () => {
   assert.equal(f.element("metric-status-detail").textContent, "Outputs changed before the run finished · build · out.txt");
   f.evaluate('originalMetrics({status: "interrupted", interruption: "fingerprint_unverified", tasks: []})');
   assert.equal(f.element("metric-status-detail").textContent, "Final task fingerprints could not be verified");
+  f.evaluate('originalMetrics({status: "interrupted", interruption: "fingerprint_unverified", tasks: [], fingerprint_checks: [{name: "build", paths: ["source.csv"]}]})');
+  assert.equal(f.element("metric-status-detail").textContent, "Final task fingerprints could not be verified · build · source.csv");
   f.evaluate('locale = "es"; originalMetrics({status: "succeeded", tasks: []})');
   assert.equal(f.element("metric-status-detail").textContent, "Ejecución seleccionada");
 });
@@ -489,13 +491,14 @@ test("reproducibility checks use the configured workflow and discard stale respo
   assert.equal(target.children.length, 1);
   f.context.fetch = async () => ({ok: true, json: async () => ({status: "changed", inputs: [], files: [],
     unavailable_inputs: [], reproducibility: {status: "changed", tasks: [{name: "build", status: "changed",
-      reason: "fingerprint_changed", fields: ["argv"]}]}})});
+      reason: "fingerprint_changed", fields: ["argv"], paths: ["source.csv"]}]}})});
   await f.evaluate("requestVerification(true)");
   assert.equal(target.children[2].textContent, "Reproducibility");
   const card = target.children[3].children[0];
   assert.equal(card.children[0].textContent, "build");
   assert.equal(card.children[1].textContent, "Changed");
   assert.equal(card.children[2].textContent, "command");
+  assert.equal(card.children[3].textContent, "Inputs · source.csv");
   f.evaluate("canAnalyze = false");
   f.context.fetch = () => {throw Error("must not fetch");};
   await f.evaluate("requestVerification(true)");

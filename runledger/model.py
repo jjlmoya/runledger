@@ -53,6 +53,14 @@ def _path_key(path: Path) -> str:
     return value
 
 
+def is_local_path(path: Any) -> bool:
+    """Check that a recorded path is safe to display as a project-relative path."""
+    return (isinstance(path, str) and 0 < len(path) <= 4096 and "\\" not in path
+            and not re.match(r"^[A-Za-z]:", path)
+            and all(part not in ("", ".", "..") for part in path.split("/"))
+            and not any(unicodedata.category(char).startswith("C") for char in path))
+
+
 @dataclass(frozen=True)
 class Task:
     name: str

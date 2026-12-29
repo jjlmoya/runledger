@@ -4,6 +4,7 @@ Las prioridades pueden cambiar cuando las pruebas o el uso del ejemplo revelen u
 
 ## Próximas mejoras
 
+- [x] Mostrar rutas de entrada modificadas o ausentes al comprobar las huellas finales.
 - [x] Comprobar las huellas de las tareas al cerrar el flujo para detectar entradas modificadas después de usarse.
 - [x] Comprobar las salidas de todas las tareas antes de registrar el éxito del flujo.
 - [x] Identificar las salidas modificadas de dependencias en el diagnóstico local.

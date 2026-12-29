@@ -305,7 +305,7 @@ Runledger comprueba el archivo del flujo antes de empezar y durante la ejecució
 
 Antes de registrar el éxito, Runledger vuelve a comprobar el contenido y los permisos de las salidas de las tareas completadas. Si una salida cambió o desapareció, la ejecución queda `interrupted` con `interruption: "outputs_changed"` y la CLI devuelve 130. El registro local incluye las tareas y rutas afectadas en `changed_outputs`. Al reanudar solo se reutilizan las salidas que coinciden.
 
-Después comprueba las huellas de las tareas con las entradas, el ejecutable y el entorno actuales. Si una huella cambió o no se pudo comprobar, la ejecución queda `interrupted` con `interruption: "fingerprint_unverified"` y devuelve 130. El registro local incluye las tareas y los motivos en `fingerprint_checks`. Al reanudar se comprueban de nuevo las huellas.
+Después comprueba las huellas de las tareas con las entradas, el ejecutable y el entorno actuales. Si una huella cambió o no se pudo comprobar, la ejecución queda `interrupted` con `interruption: "fingerprint_unverified"` y devuelve 130. El registro local incluye las tareas, los motivos y las rutas de entrada modificadas o ausentes en `fingerprint_checks`. El panel y `verify --workflow` también muestran estas rutas. Al reanudar se comprueban de nuevo las huellas.
 
 El estado de la ejecución seleccionada en el panel y los informes locales Markdown y HTML muestran el motivo de las interrupciones conocidas, como cambios del flujo, límites agotados, cancelaciones y ejecuciones abandonadas.
 

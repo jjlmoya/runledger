@@ -5,8 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from .fingerprint import digest_json, snapshot_provenance, task_environment, task_snapshot
-from .model import Workflow, WorkflowError
+from .fingerprint import UnavailableInputs, digest_json, snapshot_provenance, task_environment, task_snapshot
+from .model import Workflow, WorkflowError, is_local_path
 
 
 def check_reproducibility(record: dict[str, Any], workflow: Workflow) -> dict[str, Any]:
@@ -57,7 +57,20 @@ def check_reproducibility(record: dict[str, Any], workflow: Workflow) -> dict[st
             fields = sorted({"environment" if key.startswith("environment_") else key
                              for key in old.keys() | current.keys() if old.get(key) != current.get(key)})
             check.update(status="changed", reason="fingerprint_changed", fields=fields or ["fingerprint"])
+            old_inputs, new_inputs = old.get("inputs"), current["inputs"]
+            old_modes, new_modes = old.get("input_modes"), current["input_modes"]
+            if isinstance(old_inputs, dict) and isinstance(old_modes, dict):
+                paths = sorted(path for path in old_inputs.keys() | new_inputs.keys()
+                               if is_local_path(path) and (old_inputs.get(path) != new_inputs.get(path)
+                                   or old_modes.get(path) != new_modes.get(path)))
+                if paths:
+                    check["paths"] = paths
             changed.add(name)
+        except UnavailableInputs as exc:
+            check.update(status="unverifiable", reason="snapshot_unavailable")
+            paths = sorted({item["path"] for item in exc.issues if is_local_path(item["path"])})
+            if paths:
+                check["paths"] = paths
         except (OSError, WorkflowError, KeyError):
             check.update(status="unverifiable", reason="snapshot_unavailable")
     status = ("changed" if changed else "unverifiable" if any(c["status"] == "unverifiable" for c in checks)

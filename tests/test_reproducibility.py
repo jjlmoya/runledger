@@ -92,6 +92,14 @@ class ReproducibilityTests(unittest.TestCase):
         result = self.verify()
         self.assertEqual(result["status"], "changed")
         self.assertEqual(result["reproducibility"]["tasks"][0]["status"], "unverifiable")
+        self.assertEqual(result["reproducibility"]["tasks"][0]["paths"], ["source"])
+
+    def test_changed_input_paths_are_reported_without_environment_values(self):
+        (self.root / "source").write_text("changed", encoding="utf-8")
+        result = self.verify()["reproducibility"]
+        self.assertEqual(result["tasks"][0]["paths"], ["source"])
+        self.assertNotIn("paths", result["tasks"][1])
+        self.assertNotIn("secret-before", json.dumps(result))
 
     def test_rejects_workflow_from_another_root(self):
         other = self.root / "other"

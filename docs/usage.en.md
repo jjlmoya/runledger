@@ -332,7 +332,7 @@ Runledger checks the workflow file before starting and while running. If its con
 
 Before recording success, Runledger also rechecks the contents and permissions of all completed task outputs. If an output changed or disappeared, the run is marked `interrupted` with `interruption: "outputs_changed"` and exits with 130. The local record lists affected tasks and paths in `changed_outputs`. Resume reuses only outputs that still match.
 
-Runledger then rechecks task fingerprints against the current inputs, executable and environment. If a fingerprint changed or could not be checked, the run is marked `interrupted` with `interruption: "fingerprint_unverified"` and exits with 130. Inspect `fingerprint_checks` in the local record for affected tasks and reasons. Resume checks fingerprints again.
+Runledger then rechecks task fingerprints against the current inputs, executable and environment. If a fingerprint changed or could not be checked, the run is marked `interrupted` with `interruption: "fingerprint_unverified"` and exits with 130. Inspect `fingerprint_checks` in the local record for affected tasks, reasons and changed or missing input paths. The dashboard and `verify --workflow` also show these paths. Resume checks fingerprints again.
 
 The dashboard's selected-run status and local Markdown and HTML reports show the reason for known interruptions, including workflow changes, time limits, cancellation requests and abandoned runs.
 

@@ -441,6 +441,13 @@ class ProjectDashboardTests(unittest.TestCase):
         record["interruption"] = "run_timeout"
         self.assertIsNone(public_run(record)["interruption"])
 
+    def test_public_run_filters_fingerprint_check_paths(self):
+        record = {"id": "a" * 32, "status": "interrupted", "tasks": [], "interruption": "fingerprint_unverified",
+                  "fingerprint_checks": [{"name": "build", "status": "changed", "paths": ["data.csv", "../secret", "bad\npath"]},
+                                         {"name": "bad/name", "status": "changed", "paths": ["secret"]}]}
+        self.assertEqual(public_run(record)["fingerprint_checks"],
+                         [{"name": "build", "status": "changed", "paths": ["data.csv"]}])
+
     def request(self, method, path, body=None, headers=None):
         connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=10)
         try:

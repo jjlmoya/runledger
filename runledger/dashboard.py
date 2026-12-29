@@ -18,7 +18,7 @@ from urllib.parse import parse_qs, urlsplit
 import webbrowser
 
 from .compare import compare_runs
-from .diagnose import _local_path, diagnose_run
+from .diagnose import diagnose_run
 from .doctor import readiness_summary
 from .engine import run_workflow
 from .explain import explain_workflow
@@ -27,7 +27,7 @@ from .impact import analyze_impact, git_changed_paths, select_affected
 from .html_report import render_html_report
 from .logs import attempt_log_ranges, task_log_paths
 from .attempts import display_attempts
-from .model import Workflow, WorkflowError, load_workflow
+from .model import Workflow, WorkflowError, is_local_path, load_workflow
 from .preview import preview_workflow
 from .report import render_comparison
 from .storage import query_history, show_run, storage_path
@@ -122,7 +122,16 @@ def public_run(record: dict[str, Any]) -> dict[str, Any]:
     if interruption == "outputs_changed" and isinstance(record.get("changed_outputs"), dict):
         for name, paths in record["changed_outputs"].items():
             if isinstance(name, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", name) and isinstance(paths, list):
-                changed_outputs[name] = [path for path in paths if _local_path(path)]
+                changed_outputs[name] = [path for path in paths if is_local_path(path)]
+    fingerprint_checks = []
+    if interruption == "fingerprint_unverified" and isinstance(record.get("fingerprint_checks"), list):
+        for check in record["fingerprint_checks"]:
+            if (isinstance(check, dict) and isinstance(check.get("name"), str)
+                    and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", check["name"])
+                    and check.get("status") in ("changed", "unverifiable")):
+                paths = check.get("paths") if isinstance(check.get("paths"), list) else []
+                fingerprint_checks.append({"name": check["name"], "status": check["status"],
+                                           "paths": [path for path in paths if is_local_path(path)]})
     selection = record.get("selection")
     impact = selection.get("impact") if isinstance(selection, dict) else None
     selection_summary = None
@@ -136,6 +145,7 @@ def public_run(record: dict[str, Any]) -> dict[str, Any]:
         and interruption in ("run_timeout", "cancel_requested", "abandoned_run", "workflow_changed", "outputs_changed", "fingerprint_unverified") else None,
         "tasks": tasks, "critical_path": critical, "selection": selection_summary,
         **({"changed_outputs": changed_outputs} if interruption == "outputs_changed" else {}),
+        **({"fingerprint_checks": fingerprint_checks} if interruption == "fingerprint_unverified" else {}),
     }
 
 

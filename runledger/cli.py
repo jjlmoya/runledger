@@ -783,6 +783,8 @@ def main(argv: list[str] | None = None) -> int:
                     print("  No se pudieron verificar las huellas finales")
                     for task in result.get("fingerprint_checks", []):
                         print(f"    {task['name']}: {task['status']}")
+                        if task.get("paths"):
+                            print("      Entradas: " + ", ".join(task["paths"]))
                 if selection is not None and args.explain:
                     print("  Selección por cambios: " + ", ".join(selection["impact"]["paths"]))
                     if selection["impact"]["unmatched"]:
@@ -1089,6 +1091,8 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"  Reproducibilidad: {check['status']}" + (f" ({check['reason']})" if "reason" in check else ""))
                     for task in check["tasks"]:
                         print(f"    {task['name']}: {task['status']}" + (f" ({task['reason']})" if "reason" in task else ""))
+                        if task.get("paths"):
+                            print("      Entradas: " + ", ".join(task["paths"]))
             return 0 if result["status"] == "verified" else 1
         _json(show_run(args.id, args.root))
         return 0

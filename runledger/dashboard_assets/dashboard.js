@@ -766,6 +766,11 @@ function renderMetrics(run) {
     const outputs = Object.entries(run.changed_outputs || {}).map(([name, paths]) => name + " · " + paths.join(", "));
     if (outputs.length) byId("metric-status-detail").textContent += " · " + outputs.join("; ");
   }
+  if (run?.status === "interrupted" && run.interruption === "fingerprint_unverified") {
+    const checks = (run.fingerprint_checks || []).filter((check) => check.paths?.length)
+      .map((check) => check.name + " · " + check.paths.join(", "));
+    if (checks.length) byId("metric-status-detail").textContent += " · " + checks.join("; ");
+  }
   byId("metric-tasks").textContent = run ? run.tasks.length : "—";
   byId("metric-cache").textContent = run ? run.tasks.filter((task) => statusClass(task.status) === "cached").length : "—";
   byId("metric-time").textContent = run ? duration(runDuration(run)) : "—";
@@ -1099,6 +1104,7 @@ async function requestVerification(reproducibility = false) {
         const card = element("div", "repro-card");
         card.append(element("strong", "", task.name), element("span", "repro-state " + task.status, tr(status)));
         if (detail) card.append(element("small", "log-note", detail));
+        if (task.paths?.length) card.append(element("small", "log-note", tr("Entradas") + " · " + task.paths.join(", ")));
         list.append(card);
       }
       if (check.tasks.length) target.append(list);

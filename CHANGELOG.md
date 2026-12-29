@@ -33,6 +33,7 @@ Changes to Runledger are recorded here. The project is currently preparing its f
 
 ### History and evidence
 
+- Show changed or missing input paths in reproducibility checks and final run diagnostics.
 - Identify changed dependency outputs by task and path in local diagnostics.
 - Show affected input paths in local diagnostics when a task's inputs change during execution.
 - Explore runs in a local English or Spanish dashboard, with task logs, timelines and reproducibility checks.
