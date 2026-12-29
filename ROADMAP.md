@@ -4,6 +4,8 @@ Las prioridades pueden cambiar cuando las pruebas o el uso del ejemplo revelen u
 
 ## Próximas mejoras
 
+- [x] Recuperar entradas temporales intactas tras una limpieza interrumpida, con vista previa y comprobación de orígenes.
+
 - [x] Diagnosticar fallos y seguir las dependencias bloqueadas hasta sus causas registradas.
 
 - [x] Consultar si los archivos actuales coinciden con las huellas guardadas en una ejecución.

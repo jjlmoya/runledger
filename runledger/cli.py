@@ -38,6 +38,7 @@ from .preview import preview_workflow
 from .report import render_comparison, render_report, render_stats, render_workflow_diff
 from .recovery import recover_run
 from .retention import prune_runs
+from .prune_recovery import recover_prune
 from .resume import load_candidates
 from .scaffold import initialize_project
 from .schedule import estimate_scaling, estimate_schedule, plan_schedule
@@ -217,6 +218,10 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--json", action="store_true")
     sub = commands.add_parser("audit", help=help_text("Comprobar la integridad del historial y los artefactos"))
     sub.add_argument("--root", default=".", help=help_text("Directorio del proyecto"))
+    sub.add_argument("--json", action="store_true")
+    sub = commands.add_parser("recover-prune", help=help_text("Prever o recuperar una limpieza interrumpida"))
+    sub.add_argument("--root", default=".")
+    sub.add_argument("--apply", action="store_true", help=help_text("Restaurar las entradas temporales"))
     sub.add_argument("--json", action="store_true")
     sub = commands.add_parser("unlock", help=help_text("Inspeccionar o retirar un bloqueo abandonado"))
     sub.add_argument("--root", default=".", help=help_text("Directorio del proyecto"))
@@ -798,6 +803,17 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"  {digest}")
                 print(f"{len(result['files'])} artefactos, {result['bytes']} bytes")
             return 0
+        if args.command == "recover-prune":
+            result = recover_prune(args.root, apply=args.apply)
+            if args.json:
+                _json(result)
+            else:
+                print("Restauración aplicada" if result["applied"] else "Vista previa")
+                for move in result["moves"]:
+                    print(f"  {move['from']} -> {move['to']}")
+                if "audit" in result:
+                    print("Auditoría:", result["audit"])
+            return 1 if result.get("audit") == "issues" else 0
         if args.command == "recover":
             result = recover_run(args.id, args.root, apply=args.apply, discard_torn_tail=args.discard_torn_tail)
             if args.json:

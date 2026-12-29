@@ -3,6 +3,8 @@
 import os
 
 _ENGLISH = {
+    "Prever o recuperar una limpieza interrumpida": "Preview or recover an interrupted prune",
+    "Restaurar las entradas temporales": "Restore staged entries",
     "Exportar el diagnóstico en Markdown": "Export the diagnosis as Markdown",
     "Diagnosticar fallos y bloqueos registrados": "Diagnose recorded failures and blocked tasks",
     "Eliminar solo ejecuciones anteriores a este número de días": "Remove only runs older than this many days",

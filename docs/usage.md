@@ -344,7 +344,15 @@ En el panel, activa **Solo fijadas** para consultar las referencias y sus notas.
 
 Para liberar orígenes antiguos de caché, consulta `runledger prune-cache --root DIRECTORIO --keep 100` y añade `--apply` para eliminar las entradas seleccionadas. Se ordenan por la fecha de inicio de su ejecución de origen. `--keep 0` vacía la caché. Los registros y las salidas existentes se conservan. Después consulta `prune-runs` y `prune` para liberar el historial y los artefactos sin referencias. Cada paso requiere su propio `--apply` para borrar datos.
 
-El borrado es permanente. Si el proceso se interrumpe durante la limpieza, revisa cualquier directorio `prune-runs-*` o `prune-cache-*` dentro de `.runledger` antes de eliminarlo. Puede contener ejecuciones o entradas de caché que se pueden devolver a su ubicación original. `audit` informa de la limpieza incompleta y se bloquean nuevas limpiezas hasta resolverla.
+El borrado es permanente. Si se interrumpe la limpieza, `audit` detecta los directorios temporales y bloquea nuevas limpiezas. Previsualiza la recuperación y restaura las entradas intactas con
+
+```sh
+runledger recover-prune --root PROJECT_DIR --json
+runledger recover-prune --root PROJECT_DIR --apply
+runledger audit --root PROJECT_DIR
+```
+
+La recuperación comprueba registros y orígenes de caché, rechaza destinos existentes y elimina solo directorios temporales vacíos. No puede recuperar archivos ya borrados. Los archivos desconocidos y conflictos requieren revisión manual. El comando devuelve 1 si la auditoría posterior detecta incidencias.
 
 Para prever la reutilización de caché sin ejecutar comandos usa
 

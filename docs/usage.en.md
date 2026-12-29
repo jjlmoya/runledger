@@ -373,7 +373,15 @@ In the dashboard, enable **Pinned only** to browse the saved references. Pinned 
 
 To release older cache origins, preview `runledger prune-cache --root PROJECT_DIR --keep 100` and add `--apply` to remove the selected cache entries. Entries are ordered by the start time of their source run, and `--keep 0` clears the cache. Existing runs and project outputs remain intact, though removed entries can no longer be reused. Then preview `prune-runs` and `prune` to reclaim unreferenced history and artifacts. Each step requires a separate `--apply` to delete anything.
 
-Deletion is permanent. If the process crashes during cleanup, inspect any `prune-runs-*` or `prune-cache-*` directory under `.runledger` before removing it. These may contain staged run directories or cache entries that can be moved back to their original locations. `audit` reports unfinished cleanup and further pruning is blocked until it is resolved.
+Deletion is permanent. If cleanup is interrupted, `audit` reports unfinished staging directories and blocks further pruning. Preview recovery and then restore any intact staged entries with
+
+```sh
+runledger recover-prune --root PROJECT_DIR --json
+runledger recover-prune --root PROJECT_DIR --apply
+runledger audit --root PROJECT_DIR
+```
+
+Recovery checks staged records and cache origins, refuses existing destinations and removes only empty staging directories after moving entries back. It cannot recreate files already deleted. Unknown files or conflicting destinations require manual review. The apply command returns 1 if the subsequent audit still reports issues.
 
 ## Preview cache decisions
 
