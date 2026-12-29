@@ -3,7 +3,8 @@
 const byId = (id) => document.getElementById(id);
 const labels = {
   succeeded: "Correcta", cached: "En caché", restored: "Restaurada",
-  resumed: "Reanudada", failed: "Fallida", running: "En curso", interrupted: "Interrumpida", skipped: "Omitida"
+  resumed: "Reanudada", failed: "Fallida", running: "En curso", interrupted: "Interrumpida", skipped: "Omitida",
+  not_recorded: "Sin registro"
 };
 const taskLabels = {
   read_data: "Leer datos", aggregate: "Agregar", check_quality: "Validar calidad", publish_report: "Publicar informe"

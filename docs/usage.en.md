@@ -638,6 +638,8 @@ Use `--changed-only` with `diff` or `bundle diff` to hide tasks confirmed unchan
 
 To compare two runs, use `python -m runledger diff BEFORE_ID AFTER_ID --root PROJECT_DIR`. Add `--json` to inspect changed fields and paths or `--markdown` to export a report. Both formats include timing differences for completed records. Positive deltas mean the later run took longer. Missing measurements remain unavailable. Older records may lack provenance and are marked as unknown. Use `bundle diff` to compare portable packages.
 
+A task included in the recorded plan but without an execution record is shown as `not_recorded`. This can happen when an earlier task failed or the run was interrupted. Added and removed refer to changes in the plan when both plans are available.
+
 Local comparisons also show changed exit codes, failure categories, snapshot fields and retry outcomes. Attempt durations and console output are excluded from outcome comparisons. The dashboard displays the same changes.
 
 ## Watch source files

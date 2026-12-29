@@ -586,6 +586,8 @@ Para seguir una salida en la terminal hasta que termine la tarea, usa `python -m
 
 Usa `--changed-only` con `diff` o `bundle diff` para ocultar tareas sin cambios confirmados. Las tareas con información incompleta siguen visibles como desconocidas. JSON incluye el número omitido en `task_filter`. Los campos generales y los tiempos siguen describiendo la comparación completa.
 
+Una tarea incluida en el plan sin registro de ejecución aparece como `not_recorded`. Puede ocurrir si una tarea anterior falló o se interrumpió la ejecución. Añadida y eliminada indican cambios en el plan cuando ambos planes están disponibles.
+
 Para comparar dos ejecuciones usa `python -m runledger diff ID_ANTERIOR ID_NUEVO --root DIRECTORIO`. Añade `--json` para consultar los campos y las rutas que cambiaron o `--markdown` para exportar un informe. Ambos formatos incluyen diferencias de duración para registros finalizados. Los valores positivos indican que la ejecución posterior tardó más. Las mediciones ausentes quedan sin calcular. Los registros antiguos pueden carecer de procedencia y se señalan como desconocidos. Usa `bundle diff` para comparar paquetes portátiles.
 
 Las comparaciones locales muestran también los cambios en códigos de salida, categorías de fallo, campos modificados e intentos. Las duraciones de cada intento y la salida de consola quedan fuera de esta comparación. El panel muestra los mismos cambios.

@@ -64,6 +64,18 @@ def _tasks(record: dict[str, Any]) -> dict[str, dict[str, Any]]:
         if name in tasks:
             raise WorkflowError(f"Tarea duplicada en el registro: {name}")
         tasks[name] = task
+    # A failed or interrupted run may stop before recording every planned task.
+    # Keep those tasks in the comparison so they are not reported as added or
+    # removed when they subsequently run. Older records may have no plan.
+    planned = record.get("planned_tasks")
+    if planned is not None:
+        if (not isinstance(planned, list) or not all(isinstance(name, str) for name in planned)
+                or len(set(planned)) != len(planned) or not tasks.keys() <= set(planned)):
+            raise WorkflowError("El plan de tareas registrado no es válido")
+        for name in planned:
+            if name not in tasks:
+                tasks[name] = {"name": name, "status": "not_recorded", "fingerprint": None,
+                               "outputs": {}, "output_modes": {}}
     return tasks
 
 

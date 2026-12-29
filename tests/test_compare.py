@@ -125,6 +125,33 @@ class CompareTests(unittest.TestCase):
         self.assertEqual(same["change"], "unchanged")
         self.assertNotIn("outcomes", same)
 
+    def test_planned_but_unrecorded_tasks_are_not_added_or_removed(self):
+        (self.root / "code").write_text("1")
+        self.tasks = {
+            "build": {"argv": [sys.executable, "-c", "from pathlib import Path; raise SystemExit(int(Path('code').read_text()))"]},
+            "publish": {"argv": [sys.executable, "-c", "pass"], "depends_on": ["build"]},
+        }
+        self.save()
+        failed = self.run_flow()
+        self.assertEqual([task["name"] for task in failed["tasks"]], ["build"])
+        (self.root / "code").write_text("0")
+        succeeded = self.run_flow()
+        before, after = self.root / "before.zip", self.root / "after.zip"
+        export_bundle(failed["id"], before, self.root)
+        export_bundle(succeeded["id"], after, self.root)
+        for result in (compare_runs(failed["id"], succeeded["id"], self.root), compare_bundles(before, after)):
+            task = next(task for task in result["tasks"] if task["name"] == "publish")
+            self.assertEqual(task["change"], "changed")
+            self.assertEqual(task["before_status"], "not_recorded")
+            self.assertEqual(task["after_status"], "succeeded")
+        for result in (compare_runs(succeeded["id"], failed["id"], self.root), compare_bundles(after, before)):
+            task = next(task for task in result["tasks"] if task["name"] == "publish")
+            self.assertEqual(task["change"], "changed")
+            self.assertEqual(task["after_status"], "not_recorded")
+        task = next(task for task in compare_runs(failed["id"], failed["id"], self.root)["tasks"]
+                    if task["name"] == "publish")
+        self.assertEqual(task["change"], "unknown")
+
     def test_timing_is_shared_by_json_and_bilingual_markdown(self):
         first = self.run_flow()
         self.tasks["other"] = {"argv": [sys.executable, "-c", "pass"]}

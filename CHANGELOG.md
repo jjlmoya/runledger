@@ -18,6 +18,7 @@ Changes to Runledger are recorded here. The project is currently preparing its f
 - Export failure diagnoses as Markdown and include them in failed GitHub Actions summaries.
 - Show missing variable names, file paths and changed fields in local diagnoses.
 - Recover intact staged entries after interrupted pruning with a preview and integrity checks.
+- Distinguish planned tasks without execution records from added or removed tasks in comparisons.
 - Compare exit codes, failure categories and retry outcomes between local runs.
 - Hide confirmed unchanged tasks in local and portable comparisons with `--changed-only`.
 - Export Markdown, standalone HTML, JUnit XML and verified portable bundles.

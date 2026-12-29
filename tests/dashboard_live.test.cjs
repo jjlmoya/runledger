@@ -6,6 +6,15 @@ const vm = require("node:vm");
 
 const source = readFileSync(join(__dirname, "../runledger/dashboard_assets/dashboard.js"), "utf8");
 
+test("unrecorded planned tasks have a localized comparison badge", () => {
+  const f = fixture();
+  f.document.createElement = () => ({});
+  f.evaluate('locale = "en"');
+  assert.equal(f.evaluate('badge("not_recorded").textContent'), "Not recorded");
+  f.evaluate('locale = "es"');
+  assert.equal(f.evaluate('badge("not_recorded").textContent'), "Sin registro");
+});
+
 test("failure diagnosis discards stale runs and renders localized causes", async () => {
   const f = fixture();
   class Element {
