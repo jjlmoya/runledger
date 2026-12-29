@@ -55,6 +55,8 @@ const changeLabels = {
 const fieldLabels = {
   status: "estado", fingerprint: "huella", outputs: "salidas", output_modes: "permisos de salida",
   blocked_by: "bloqueos", inputs: "entradas", input_modes: "permisos de entrada",
+  returncode: "código de salida", failure_kind: "causa del fallo", attempts: "intentos",
+  snapshot_changes: "campos modificados",
   dependencies: "dependencias", environment: "entorno", argv: "comando",
   executable: "ejecutable", platform: "plataforma", timeout: "tiempo límite",
   retries: "reintentos", retry_delay: "pausa entre reintentos", retry_codes: "códigos de reintento",
@@ -204,6 +206,8 @@ const translations = {
   "salidas": "outputs",
   "permisos de salida": "output permissions",
   "bloqueos": "blocks",
+  "causa del fallo": "failure cause", "campos modificados": "changed fields",
+  "código de salida": "exit code", "intentos": "attempts",
   "entradas": "inputs",
   "permisos de entrada": "input permissions",
   "dependencias": "dependencies",
@@ -1191,6 +1195,15 @@ function renderComparison(result) {
     after.append(task.after_status ? badge(task.after_status) : document.createTextNode("—"));
     if (task.fields.length) {
       detail.append(element("div", "", task.fields.map((field) => tr(fieldLabels[field] || field)).join(", ")));
+    }
+    if (task.outcomes) {
+      const describe = (value) => Array.isArray(value) ? value.map((item) =>
+        typeof item === "object" && item !== null ? item.number + " " + item.status + " (" + (item.returncode ?? "—") + ")" : String(item)
+      ).join(", ") || "—" : value == null ? "—" : String(value);
+      for (const field of Object.keys(task.outcomes.before)) {
+        detail.append(element("div", "compare-paths", tr(fieldLabels[field] || field) + " · "
+          + describe(task.outcomes.before[field]) + " → " + describe(task.outcomes.after[field])));
+      }
     }
     for (const [field, paths] of Object.entries(task.paths)) {
       detail.append(element("div", "compare-paths", (tr(fieldLabels[field] || field)) + " · " + paths.join(", ")));

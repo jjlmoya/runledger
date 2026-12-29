@@ -636,6 +636,8 @@ To follow a stream in the terminal until the task finishes, use `python -m runle
 
 To compare two runs, use `python -m runledger diff BEFORE_ID AFTER_ID --root PROJECT_DIR`. Add `--json` to inspect changed fields and paths or `--markdown` to export a report. Both formats include timing differences for completed records. Positive deltas mean the later run took longer. Missing measurements remain unavailable. Older records may lack provenance and are marked as unknown. Use `bundle diff` to compare portable packages.
 
+Local comparisons also show changed exit codes, failure categories, snapshot fields and retry outcomes. Attempt durations and console output are excluded from outcome comparisons. The dashboard displays the same changes.
+
 ## Watch source files
 
 Run the selected workflow once and repeat affected tasks when declared source inputs change.

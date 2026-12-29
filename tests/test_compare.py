@@ -72,6 +72,29 @@ class CompareTests(unittest.TestCase):
         )
         self.assertNotEqual(invalid.returncode, 0)
 
+    def test_failed_runs_compare_exit_codes_and_attempts_without_timing_noise(self):
+        (self.root / "code").write_text("2")
+        self.tasks = {"build": {"argv": [sys.executable, "-c",
+            "from pathlib import Path; raise SystemExit(int(Path('code').read_text()))"], "retries": 1}}
+        self.save()
+        first = self.run_flow()
+        (self.root / "code").write_text("3")
+        second = self.run_flow()
+        task = compare_runs(first["id"], second["id"], self.root)["tasks"][0]
+        self.assertEqual(first["tasks"][0]["fingerprint"], second["tasks"][0]["fingerprint"])
+        self.assertEqual(task["change"], "changed")
+        self.assertIn("returncode", task["fields"])
+        self.assertIn("attempts", task["fields"])
+        self.assertEqual(task["outcomes"]["before"]["returncode"], 2)
+        self.assertEqual(task["outcomes"]["after"]["returncode"], 3)
+        self.assertEqual(len(task["outcomes"]["after"]["attempts"]), 2)
+        report = render_comparison(compare_runs(first["id"], second["id"], self.root), language="en")
+        self.assertIn("| returncode | 2 | 3 |", report)
+        third = self.run_flow()
+        same = compare_runs(second["id"], third["id"], self.root)["tasks"][0]
+        self.assertEqual(same["change"], "unchanged")
+        self.assertNotIn("outcomes", same)
+
     def test_timing_is_shared_by_json_and_bilingual_markdown(self):
         first = self.run_flow()
         self.tasks["other"] = {"argv": [sys.executable, "-c", "pass"]}

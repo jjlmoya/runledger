@@ -185,9 +185,23 @@ def render_comparison(result: dict[str, Any], *, language: str = "es") -> str:
         lines.append(f"| {_cell(task['name'])} | {_cell(task['change'])} | "
                      f"{_cell(task['before_status'])} | {_cell(task['after_status'])} | {fields} |")
     for task in result["tasks"]:
-        if not task["paths"] and not task.get("provenance_unavailable"):
+        if not task["paths"] and not task.get("provenance_unavailable") and not task.get("outcomes"):
             continue
         lines.extend(["", f"### {_cell(task['name'])}", ""])
+        if "outcomes" in task:
+            outcomes = task["outcomes"]
+            lines.extend([f"| {t('Campos modificados')} | {t('Anterior')} | {t('Posterior')} |",
+                          "| --- | --- | --- |"])
+            for field in sorted(outcomes["before"].keys() | outcomes["after"].keys()):
+                def describe(value: Any) -> str:
+                    if field == "attempts" and isinstance(value, list):
+                        return ", ".join(f"{_cell(a.get('number'))} {_cell(a.get('status'))} "
+                                         f"({_cell(a.get('returncode'))})" for a in value if isinstance(a, dict)) or "—"
+                    if isinstance(value, list):
+                        return ", ".join(_cell(v) for v in value) or "—"
+                    return _cell(value)
+                lines.append(f"| {_cell(field)} | {describe(outcomes['before'].get(field))} | "
+                             f"{describe(outcomes['after'].get(field))} |")
         for field, paths in sorted(task["paths"].items()):
             lines.append(f"- {_cell(field)} · " + ", ".join(_cell(path) for path in paths))
         if task.get("provenance_unavailable"):

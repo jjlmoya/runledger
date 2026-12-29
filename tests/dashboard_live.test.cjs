@@ -362,7 +362,8 @@ test("comparison displays measured timing changes and omits unavailable deltas",
   f.element("compare-result").replaceChildren = (...items) => target.replaceChildren(...items);
   f.element("compare-result").append = (...items) => target.append(...items);
   f.evaluate(`renderComparison({before: "a", after: "b", workflow: {available: true}, run_fields: [],
-    tasks: [{name: "build", change: "unchanged", fields: [], paths: {}}],
+    tasks: [{name: "build", change: "changed", fields: ["returncode"], paths: {},
+      outcomes: {before: {returncode: 2}, after: {returncode: 3}}}],
     timing: {wall_delta_seconds: 1.5, critical_path_delta_seconds: null,
       tasks: [{name: "build", delta_seconds: -0.2}]}})`);
   const summary = target.childNodes.find((item) => item.className === "timing-deltas");
@@ -370,7 +371,8 @@ test("comparison displays measured timing changes and omits unavailable deltas",
   assert.match(summary.childNodes[0].textContent, /Wall time change · \+1.50 s/);
   const wrap = target.childNodes.find((item) => item.className === "table-wrap");
   const table = wrap.childNodes[0], row = table.childNodes[1].childNodes[0];
-  assert.match(row.childNodes[4].childNodes[0].textContent, /Duration change · −200 ms/);
+  assert.ok(row.childNodes[4].childNodes.some((item) => /exit code · 2 → 3/i.test(item.textContent)));
+  assert.ok(row.childNodes[4].childNodes.some((item) => /Duration change · −200 ms/.test(item.textContent)));
 });
 
 test("live logs preserve scroll position and follow the end only when already there", async () => {

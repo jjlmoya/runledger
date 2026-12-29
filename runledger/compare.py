@@ -5,6 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from .attempts import display_attempts
+from .diagnose import _failure_details, _failure_kind
 from .model import WorkflowError
 from .storage import show_run
 from .timing import analyze_timing, compare_timing, task_time_budget, wall_time_budget
@@ -55,6 +57,21 @@ def _tasks(record: dict[str, Any]) -> dict[str, dict[str, Any]]:
     return tasks
 
 
+def _outcome(task: dict[str, Any]) -> dict[str, Any]:
+    """Compare execution outcomes without timing noise, logs or raw errors."""
+    code = task.get("returncode")
+    result: dict[str, Any] = {"returncode": code if type(code) is int and -(2 ** 31) <= code < 2 ** 32 else None}
+    if task.get("status") == "failed":
+        kind = _failure_kind(task)
+        result["failure_kind"] = kind
+        fields = _failure_details(task, kind).get("fields")
+        if fields:
+            result["snapshot_changes"] = fields
+    result["attempts"] = [{key: attempt[key] for key in ("number", "status", "returncode")}
+                          for attempt in display_attempts(task.get("attempts"))]
+    return result
+
+
 def compare_runs(before_id: str, after_id: str, root: str | Path = ".") -> dict[str, Any]:
     before, after = show_run(before_id, root), show_run(after_id, root)
     left, right = _tasks(before), _tasks(after)
@@ -75,6 +92,12 @@ def compare_runs(before_id: str, after_id: str, root: str | Path = ".") -> dict[
         for field in ("status", "fingerprint", "outputs", "output_modes", "blocked_by"):
             if old.get(field, _MISSING) != new.get(field, _MISSING):
                 fields.append(field)
+        old_outcome, new_outcome = _outcome(old), _outcome(new)
+        outcome_fields = _changed_keys(old_outcome, new_outcome)
+        if outcome_fields:
+            fields.extend(outcome_fields)
+            item["outcomes"] = {"before": {key: old_outcome.get(key) for key in outcome_fields},
+                                "after": {key: new_outcome.get(key) for key in outcome_fields}}
         for field in ("outputs", "output_modes"):
             paths = _changed_keys(old.get(field), new.get(field))
             if paths:
