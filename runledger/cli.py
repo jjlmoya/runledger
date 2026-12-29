@@ -40,6 +40,7 @@ from .recovery import recover_run
 from .retention import prune_runs
 from .prune_recovery import recover_prune
 from .resume import load_candidates
+from .run_summary import render_run_summary
 from .scaffold import initialize_project
 from .schedule import estimate_scaling, estimate_schedule, plan_schedule
 from .stats import run_stats
@@ -150,6 +151,7 @@ def _parser() -> argparse.ArgumentParser:
             sub.add_argument("--jobs", type=int, help=help_text("Máximo de tareas por ronda"))
         if command == "run":
             output.add_argument("--events", action="store_true", help=help_text("Emitir eventos JSON por línea en tiempo real"))
+            sub.add_argument("--language", choices=("es", "en"), default="es", help=help_text("Idioma del resumen de ejecución"))
             cache_mode = sub.add_mutually_exclusive_group()
             cache_mode.add_argument("--no-cache", action="store_true", help=help_text("Ejecutar también las tareas en caché"))
             cache_mode.add_argument("--restore", action="store_true", help=help_text("Restaurar salidas desde el almacén local"))
@@ -772,6 +774,8 @@ def main(argv: list[str] | None = None) -> int:
                         _event(make_event("run_skipped", None, status="no_tasks"))
                     elif args.json:
                         _json(result)
+                    elif args.language == "en":
+                        write_bytes(render_run_summary(result, explain=args.explain).encode("utf-8"))
                     else:
                         print("Ninguna tarea afectada")
                         if args.explain and impact["unmatched"]:
@@ -786,6 +790,8 @@ def main(argv: list[str] | None = None) -> int:
                 pass
             elif args.json:
                 _json(result)
+            elif args.language == "en":
+                write_bytes(render_run_summary(result, explain=args.explain).encode("utf-8"))
             else:
                 print(f"{result['id']}  {result['status']}")
                 if result.get("interruption") == "run_timeout":

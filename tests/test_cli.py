@@ -56,6 +56,35 @@ class CliTests(unittest.TestCase):
         show = self.cli("show", record["id"][:8], "--root", self.root)
         self.assertEqual(json.loads(show.stdout), record)
 
+    def test_english_run_summary_preserves_machine_output(self):
+        self.manifest.write_text(json.dumps({"tasks": {"build": {
+            "argv": [sys.executable, "-c", "open('out','w').write('ok')"], "outputs": ["out"], "cache": True,
+        }}}), encoding="utf-8")
+        first = self.cli("run", self.manifest, "--language", "en", "--explain")
+        self.assertEqual(first.returncode, 0, first.stderr)
+        self.assertIn("build: succeeded", first.stdout)
+        self.assertIn("Cache: No cached result", first.stdout)
+        second = self.cli("run", self.manifest, "--language", "en", "--explain")
+        self.assertIn("build: cached", second.stdout)
+        self.assertIn("Cache: Reused verified result", second.stdout)
+        skipped = self.cli("run", self.manifest, "--affected", "unrelated.txt", "--language", "en", "--explain")
+        self.assertEqual(skipped.returncode, 0, skipped.stderr)
+        self.assertIn("No affected tasks", skipped.stdout)
+        self.assertIn("No matching task: unrelated.txt", skipped.stdout)
+        machine = self.cli("run", self.manifest, "--language", "en", "--json")
+        self.assertEqual(json.loads(machine.stdout)["status"], "succeeded")
+
+    def test_english_run_summary_explains_failures_and_blocked_tasks(self):
+        self.manifest.write_text(json.dumps({"tasks": {
+            "fail": {"argv": [sys.executable, "-c", "raise SystemExit(7)"]},
+            "report": {"argv": [sys.executable, "-c", "pass"], "depends_on": ["fail"]},
+        }}), encoding="utf-8")
+        result = self.cli("run", self.manifest, "--language", "en", "--keep-going")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("Command failed", result.stdout)
+        self.assertIn("Exit code: 7", result.stdout)
+        self.assertIn("Blocked by: fail", result.stdout)
+
     def test_logs_show_both_streams_or_one_selected_stream(self):
         self.manifest.write_text(json.dumps({"tasks": {
             "hello": {"argv": [sys.executable, "-c",

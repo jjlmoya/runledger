@@ -10,6 +10,7 @@ Changes to Runledger are recorded here. The project is currently preparing its f
 
 ### Workflow execution
 
+- Print human-readable run summaries in English with `run --language en`.
 - Recheck task fingerprints before recording success when later tasks may have changed earlier inputs.
 - Recheck completed outputs before recording success and report any changed paths.
 - Interrupt runs when the workflow file changes and retain the reason in reports and portable evidence.

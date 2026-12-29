@@ -202,11 +202,11 @@ To create a portable starter project, run this from the cloned repository. On Wi
 
 ~~~sh
 python3 -m runledger init my-project
-python3 -m runledger run my-project/workflow.json report --explain
-python3 -m runledger run my-project/workflow.json report --explain
+python3 -m runledger run my-project/workflow.json report --explain --language en
+python3 -m runledger run my-project/workflow.json report --explain --language en
 ~~~
 
-The starter includes a sample CSV, two dependent tasks, and a Git ignore file. Edit `my-project/sales.csv` and run again to see the cache respond to changes. Existing starter files are never overwritten, and an existing `.gitignore` is preserved.
+The starter includes a sample CSV, two dependent tasks, and a Git ignore file. Edit `my-project/sales.csv` and run again to see the cache respond to changes. The `--language en` option prints the run summary in English. Existing starter files are never overwritten, and an existing `.gitignore` is preserved.
 
 For scripts and integrations, add `--events` to receive live, versioned JSON Lines as tasks start and finish.
 Use `runledger events ID` to retrieve the saved event history after a run.
@@ -216,10 +216,10 @@ From the checkout, run the same workflow twice. On Windows, replace `python3` wi
 
 ~~~sh
 # First pass: generate and save the results.
-python3 -m runledger run examples/basic/workflow.json report --explain
+python3 -m runledger run examples/basic/workflow.json report --explain --language en
 
 # Second pass: reuse results that still match.
-python3 -m runledger run examples/basic/workflow.json report --explain
+python3 -m runledger run examples/basic/workflow.json report --explain --language en
 
 # Inspect the saved runs.
 python3 -m runledger history --root examples/basic

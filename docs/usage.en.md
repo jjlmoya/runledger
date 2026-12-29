@@ -2,7 +2,7 @@
 
 Runledger runs task workflows on your machine and keeps a searchable execution history. It is designed for small data pipelines, builds and experiments where you need to know what ran and which files changed.
 
-Runledger requires Python 3.11 or newer. The core uses the standard library. The dashboard and Markdown exports support English and Spanish. CLI help defaults to English. Other CLI messages currently use Spanish.
+Runledger requires Python 3.11 or newer. The core uses the standard library. The dashboard and Markdown exports support English and Spanish. CLI help defaults to English. Use `run --language en` for an English run summary. Other CLI messages currently use Spanish.
 
 ## Set up your environment
 
