@@ -63,6 +63,14 @@ In this demo, a fresh pass ran four tasks in 605 ms. A cached pass verified and 
 
 *Local demo: 4 results reused in 13 ms. Savings depend on how long your own commands take.*
 
+## Preview the work before running it
+
+In **Change impact**, enter a path such as `measurements.csv`, choose **Check impact**, then **Preview affected plan**. Runledger shows the tasks and prerequisites, expected cache decisions, and possible execution rounds. Choose **Run affected tasks** when the selection looks right. The run records the paths and tasks in history.
+
+![Affected task plan showing three possible rounds and four cached task decisions](docs/screenshots/affected-plan.jpg)
+
+*The demo shows a cached plan. Choose **Ignore cache** to preview a fresh run.*
+
 ## Check whether a run is still reproducible
 
 Select a run and click **Check reproducibility**. Runledger compares the current workflow, inputs, executables and environment with the saved run. The panel shows which tasks still match and which need attention. Open **File details** to inspect individual inputs and outputs. The check runs without executing your commands.

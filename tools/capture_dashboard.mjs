@@ -101,6 +101,18 @@ try {
   const freshDuration = await evaluate("document.querySelector('#metric-time').textContent");
   const capture = async () => (await client.send("Page.captureScreenshot", {format: "jpeg", quality: 90})).data;
   const overview = await capture();
+  await evaluate("document.querySelector('#impact-form').requestSubmit()");
+  await until(() => evaluate("document.querySelector('#preview-affected')?.hidden === false"), "change impact");
+  await evaluate("document.querySelector('#preview-affected').click()");
+  await until(() => evaluate("document.querySelectorAll('#plan-result .plan-row').length === 4"), "affected plan");
+  const planBounds = await evaluate(`(() => {
+    const r = document.querySelector('#plan-panel').getBoundingClientRect();
+    return {x: 0, y: Math.max(0, r.top + scrollY - 10), width: 1422, height: Math.ceil(r.height + 10), scale: 1};
+  })()`);
+  const affectedPlan = (await client.send("Page.captureScreenshot", {
+    format: "jpeg", quality: 90, captureBeyondViewport: true, clip: planBounds,
+  })).data;
+  await evaluate("document.querySelector('#impact-paths').dispatchEvent(new Event('input'))");
   await evaluate("document.querySelector('#doctor-button').click()");
   await until(() => evaluate("document.querySelector('#doctor-result')?.textContent.includes('Workflow ready')"), "workflow readiness");
   const doctorBounds = await evaluate(`(() => {
@@ -245,6 +257,7 @@ try {
     format: "jpeg", quality: 90, captureBeyondViewport: true, clip: diagnosisBounds,
   })).data;
   await mkdir(output, {recursive: true});
+  await writeFile(join(output, "affected-plan.jpg"), Buffer.from(affectedPlan, "base64"));
   await writeFile(join(output, "diagnosis.jpg"), Buffer.from(diagnosis, "base64"));
   await writeFile(join(output, "overview.jpg"), Buffer.from(overview, "base64"));
   await writeFile(join(output, "task-budget.jpg"), Buffer.from(taskBudget, "base64"));

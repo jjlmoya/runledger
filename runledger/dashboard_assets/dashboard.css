@@ -36,10 +36,19 @@ h1 { margin-bottom: 5px; font-size: clamp(29px, 3.2vw, 43px); letter-spacing: -1
 .run-target { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
 .run-target select { max-width: 220px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: white; color: var(--ink); }
 .run-target input { width: 58px; padding: 5px 6px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); }
-.plan-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 14px; padding: 10px 0; border-bottom: 1px solid var(--line); }
-.plan-status { color: var(--green); font-size: 13px; font-weight: 650; }
-.plan-status.blocked { color: #a3342d; }
+.plan-rounds { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.plan-round { border: 1px solid #dce8da; background: #f5f9f2; border-radius: 12px; padding: 12px; }
+.plan-round-title { display: block; color: var(--green); font-size: 12px; margin-bottom: 8px; }
+.plan-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.plan-chip { padding: 4px 8px; border: 1px solid #d9e5d7; border-radius: 7px; background: white; font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+.plan-decisions-title { margin: 8px 0 0; }
+.plan-row { display: grid; grid-template-columns: minmax(110px, 1fr) minmax(85px, 120px) minmax(100px, 1fr) minmax(100px, 1fr); align-items: center; gap: 8px 14px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.plan-row .log-note { margin: 0; }
+.plan-status { justify-self: start; color: var(--green); }
+.plan-status.cached, .plan-status.resumed { background: #e6eff9; color: #315e8b; }
+.plan-status.blocked { background: #fbe7e5; color: #923e38; }
 .plan-status.deferred { color: var(--muted); }
+@media (max-width: 700px) { .plan-row { grid-template-columns: 1fr 1fr; } }
 .primary { display: flex; align-items: center; gap: 9px; border: 0; border-radius: 10px; padding: 12px 18px; color: white; background: #236449; font-weight: 650; box-shadow: 0 2px 3px #17312625; white-space: nowrap; }
 .primary:hover { background: #194f37; }
 .primary:disabled { opacity: .65; cursor: wait; }

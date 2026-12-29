@@ -262,11 +262,14 @@ test("worker changes invalidate plans and reject invalid limits", () => {
 
 test("plan renders resource-aware rounds separately from cache decisions", () => {
   const f = fixture();
-  f.document.createElement = () => ({append() {}});
+  f.document.createElement = () => ({children: [], append(...items) {this.children.push(...items);}});
   const rows = [];
   f.element("plan-result").append = (...items) => rows.push(...items);
   f.evaluate('locale = "en"; renderPlan({tasks: [], schedule: {waves: [{tasks: ["a", "c"], resources: ["db"]}]}})');
-  assert.equal(rows[2].textContent, "Round 1 · a, c · Resources db");
+  const card = rows[2].children[0];
+  assert.equal(card.children[0].textContent, "Round 1");
+  assert.deepEqual(card.children[1].children.map((chip) => chip.textContent), ["a", "c"]);
+  assert.equal(card.children[2].textContent, "Resources · db");
 });
 
 test("resume preview and execution use the selected run instead of target controls", async () => {

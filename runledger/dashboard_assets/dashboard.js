@@ -155,6 +155,7 @@ const translations = {
   "Previsualizar plan afectado": "Preview affected plan", "Plan de tareas afectadas": "Affected task plan",
   "Selección por cambios": "Change selection", "Rutas": "Paths",
   "Rondas posibles": "Possible rounds", "Ronda": "Round", "Recursos": "Resources",
+  "Decisiones por tarea": "Task decisions",
   "Las rondas respetan dependencias y recursos. No consideran la caché ni las duraciones reales.": "Rounds respect dependencies and resources. They exclude cache decisions and actual durations.",
   "Previsualizar plan": "Preview plan", "Plan de ejecución": "Execution plan",
   "La previsión consulta archivos y caché sin ejecutar tareas.": "The preview checks files and cache without running tasks.",
@@ -1442,15 +1443,22 @@ function renderPlan(result) {
   if (result.schedule) {
     target.append(element("h3", "", tr("Rondas posibles")));
     target.append(element("p", "log-note", tr("Las rondas respetan dependencias y recursos. No consideran la caché ni las duraciones reales.")));
+    const rounds = element("div", "plan-rounds");
     result.schedule.waves.forEach((wave, index) => {
-      target.append(element("p", "log-note", `${tr("Ronda")} ${index + 1} · ${wave.tasks.join(", ")}`
-        + (wave.resources.length ? ` · ${tr("Recursos")} ${wave.resources.join(", ")}` : "")));
+      const card = element("div", "plan-round");
+      card.append(element("strong", "plan-round-title", `${tr("Ronda")} ${index + 1}`));
+      const names = element("div", "plan-chips");
+      for (const task of wave.tasks) names.append(element("span", "plan-chip", task));
+      card.append(names);
+      if (wave.resources.length) card.append(element("small", "log-note", `${tr("Recursos")} · ${wave.resources.join(", ")}`));
+      rounds.append(card);
     });
+    target.append(rounds, element("h3", "plan-decisions-title", tr("Decisiones por tarea")));
   }
   for (const task of result.tasks) {
     const row = element("div", "plan-row");
     row.append(element("strong", "", task.name));
-    row.append(element("span", "plan-status " + task.status, tr(planStatuses[task.status] || task.status)));
+    row.append(element("span", "badge plan-status " + task.status, tr(planStatuses[task.status] || task.status)));
     if (task.reason) row.append(element("small", "log-note", tr(planReasons[task.reason] || task.reason)));
     row.append(element("small", "log-note", task.dependencies.length
       ? tr("Depende de") + " · " + task.dependencies.join(", ") : tr("Sin dependencias")));

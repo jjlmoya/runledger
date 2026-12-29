@@ -24,6 +24,8 @@ Puedes indicar la ruta de Chrome mediante `CHROME_BIN` y pasar un directorio de 
 
 También captura el historial filtrado a una referencia fijada mediante la CLI y el diagnóstico del ejemplo de recuperación.
 
+La captura `affected-plan.jpg` muestra la previsión de tareas afectadas, sus decisiones de caché y las rondas posibles en la demo.
+
 GitHub Actions ejecuta las pruebas en cambios a main y en solicitudes de incorporación. También admite ejecución manual. La matriz incluye Linux, macOS y Windows y requiere ejecutores disponibles. Un cambio nuevo cancela las pruebas pendientes de la misma rama o solicitud para concentrar los recursos en la versión más reciente.
 
 En macOS, ambas versiones de Python se prueban consecutivamente en el mismo ejecutor para reducir la demanda de capacidad. Linux y Windows mantienen un trabajo por versión.
