@@ -102,9 +102,9 @@ class Workflow:
             candidate = self.root / relative
             try:
                 resolved = candidate.resolve(strict=True)
-            except FileNotFoundError:
-                # Outputs may not exist yet. Strict resolution first detects link loops
-                # on Python versions that ignore them with strict=False.
+            except (FileNotFoundError, NotADirectoryError):
+                # Missing outputs and invalid parent directories can be diagnosed
+                # by doctor. Strict resolution still detects link loops.
                 resolved = candidate.resolve(strict=False)
         except (OSError, RuntimeError) as exc:
             raise WorkflowError(f"No se pudo resolver la ruta: {value!r}", code="unsafe_path", english=f"Could not resolve path: {value!r}") from exc

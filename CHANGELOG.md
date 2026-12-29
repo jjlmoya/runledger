@@ -6,6 +6,7 @@ Changes to Runledger are recorded here. The project is currently preparing its f
 
 ### Workflow execution
 
+- Recognize dependency-generated executables and working directories in `doctor`.
 - Predict downstream cache hits after verified artifact restoration without modifying the project.
 - Preview cache decisions and resource schedules for a checked change selection before running it.
 - Run tasks affected by file or Git changes from the dashboard, rechecking and recording the selection.

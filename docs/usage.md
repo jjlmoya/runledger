@@ -430,7 +430,7 @@ python -m runledger doctor examples/basic/workflow.json report --json
 
 La comprobación usa el entorno de cada tarea y las mismas reglas para resolver ejecutables que la ejecución. Las entradas externas y los ejecutables ausentes se indican como incidencias. Una entrada que producirá otra tarea seleccionada se marca como `generated` si todavía no existe. También se detectan directorios donde se esperan archivos.
 
-El comando no ejecuta tareas, lee contenidos de archivos ni crea estado local. El estado `ready` describe el sistema de archivos y la búsqueda de ejecutables actuales. No garantiza que los comandos terminen correctamente ni que produzcan sus archivos. Devuelve 0 si está preparado, 1 si hay incidencias y 2 si el flujo o la invocación son inválidos.
+El comando no ejecuta tareas, lee contenidos de archivos ni crea estado local. El estado `ready` describe el sistema de archivos y la búsqueda de ejecutables actuales. Los ejecutables y directorios de trabajo suministrados por dependencias se identifican como generados en los detalles JSON. Su disponibilidad y sus permisos dependen del éxito de la tarea que los produce. Devuelve 0 si está preparado, 1 si hay incidencias y 2 si el flujo o la invocación son inválidos.
 
 ## Validación
 

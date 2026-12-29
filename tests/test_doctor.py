@@ -60,6 +60,37 @@ class DoctorTests(unittest.TestCase):
         self.assertEqual(json.loads(cli.stdout), result)
         self.assertFalse((self.root / ".runledger").exists())
 
+    def test_dependency_can_generate_executable_and_working_directory(self):
+        workflow = self.workflow({
+            "bootstrap": {"argv": [sys.executable, "-c", "raise RuntimeError('must not run')"],
+                          "outputs": ["tools/compiler.exe"]},
+            "compile": {"argv": ["./compiler.exe"], "cwd": "tools", "depends_on": ["bootstrap"]},
+            "search": {"argv": ["compiler.exe"], "env": {"PATH": "tools"}, "depends_on": ["bootstrap"]},
+            "unrelated": {"argv": ["./tools/compiler.exe"]},
+        })
+        result = inspect_prerequisites(workflow)
+        tasks = {task["name"]: task for task in result["tasks"]}
+        self.assertEqual(tasks["compile"]["working_directory"], {"status": "generated", "producers": ["bootstrap"]})
+        self.assertEqual(tasks["compile"]["executable_producers"], ["bootstrap"])
+        self.assertEqual(tasks["search"]["executable_producers"], ["bootstrap"])
+        self.assertEqual(result["issues"], [{"task": "unrelated", "code": "executable_missing"}])
+        self.assertFalse((self.root / "tools").exists())
+        self.assertFalse((self.root / ".runledger").exists())
+        cli = self.cli("compile", "search", "--json")
+        self.assertEqual(cli.returncode, 0, cli.stderr)
+        self.assertEqual(json.loads(cli.stdout)["status"], "ready")
+
+    def test_existing_file_cannot_be_a_generated_working_directory(self):
+        (self.root / "tools").write_text("file", encoding="utf-8")
+        workflow = self.workflow({
+            "bootstrap": {"argv": [sys.executable], "outputs": ["tools/compiler.exe"]},
+            "compile": {"argv": [sys.executable], "cwd": "tools", "depends_on": ["bootstrap"]},
+        })
+        result = inspect_prerequisites(workflow)
+        self.assertIn({"task": "compile", "code": "working_directory_not_directory", "path": "tools"}, result["issues"])
+        self.assertIn({"task": "bootstrap", "code": "output_parent_not_directory", "path": "tools/compiler.exe"},
+                      result["issues"])
+
     def test_invalid_workflow_and_unknown_target_are_invocation_errors(self):
         self.workflow({"a": {"argv": [sys.executable, "-c", "pass"]}})
         self.assertEqual(self.cli("unknown", "--json").returncode, 2)

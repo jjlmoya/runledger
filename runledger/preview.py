@@ -6,7 +6,7 @@ from typing import Any
 
 from .artifacts import ArtifactStore, prepare_restore
 from .cache import OriginRecords, inspect_entry, validate_forced_tasks
-from .executable import restored_executable_possible
+from .executable import executable_path_keys
 from .fingerprint import MissingEnvironment, UnavailableInputs, digest_json, file_modes, task_environment, task_snapshot
 from .model import Workflow, WorkflowError, _path_key
 from .resume import load_candidates, matches
@@ -64,7 +64,7 @@ def preview_workflow(workflow: Workflow, targets: list[str] | None = None, *,
             if restored_files:
                 restored_keys = {_path_key(workflow.path(path)) for path in restored_files}
                 # Lookup may change when a dependency restores an executable.
-                if restored_executable_possible(cwd, task.argv[0], env, restored_keys):
+                if executable_path_keys(cwd, task.argv[0], env) & restored_keys:
                     result.update(status="deferred", reason="dependency_pending")
                     continue
             snapshot = task_snapshot(workflow, task, known, env, restored_files=restored_files)

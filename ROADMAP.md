@@ -4,6 +4,7 @@ Las prioridades pueden cambiar cuando las pruebas o el uso del ejemplo revelen u
 
 ## Próximas mejoras
 
+- [x] Reconocer ejecutables y directorios de trabajo generados por dependencias en `doctor`.
 - [x] Predecir la reutilización de tareas posteriores a una restauración mediante huellas verificadas, incluidas entradas por patrones.
 - [x] Recuperar entradas temporales intactas tras una limpieza interrumpida, con vista previa y comprobación de orígenes.
 

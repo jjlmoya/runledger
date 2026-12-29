@@ -10,25 +10,27 @@ from pathlib import Path
 from .model import WorkflowError, _path_key
 
 
-def restored_executable_possible(root: Path, name: str, env: dict[str, str], restored: set[str]) -> bool:
-    """Check whether restoring a file could change executable lookup."""
+def executable_path_keys(root: Path, name: str, env: dict[str, str]) -> set[str]:
+    """Return possible executable paths, including files that do not exist yet."""
     windows = os.name == "nt"
     has_directory = ntpath.dirname(name) if windows else os.path.dirname(name)
     separator = ";" if windows else os.pathsep
     bases = [root / name] if has_directory else [root / entry / name
              for entry in env.get("PATH", os.defpath).split(separator)]
     extensions = [ext for ext in env.get("PATHEXT", ".COM;.EXE;.BAT;.CMD").split(";") if ext]
+    paths = set()
     for base in bases:
         candidates = [base]
         if windows and base.suffix.casefold() not in {ext.casefold() for ext in extensions}:
             candidates.extend(Path(str(base) + ext) for ext in extensions)
         for candidate in candidates:
+            if windows and candidate.suffix.casefold() in (".bat", ".cmd"):
+                continue
             try:
-                if _path_key(candidate.resolve()) in restored:
-                    return True
+                paths.add(_path_key(candidate.resolve()))
             except (OSError, RuntimeError):
                 continue
-    return False
+    return paths
 
 
 def resolve_executable(root: Path, name: str, env: dict[str, str], *,

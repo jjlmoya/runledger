@@ -462,7 +462,7 @@ The check uses each task's environment and the same executable resolution rules 
 
 Add `--hints` for suggested fixes in text or as a `hint` field on each JSON issue. Use `--language en` or `--language es` to select the hint language. Suggestions do not change files or reveal environment values.
 
-The command does not launch tasks, read file contents or create local state. A `ready` result describes the current filesystem and executable search path. It cannot guarantee that a command will succeed or that generated files will be produced. The command exits with 0 when ready, 1 for prerequisite issues and 2 for an invalid workflow or invocation.
+The command does not launch tasks, read file contents or create local state. A `ready` result describes the current filesystem and executable search path. Executables and working directories supplied by declared dependencies are identified as generated in the JSON task details. Their availability and executable permissions still depend on the producer succeeding. The command exits with 0 when ready, 1 for prerequisite issues and 2 for an invalid workflow or invocation.
 
 ## Validate a workflow
 

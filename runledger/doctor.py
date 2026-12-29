@@ -5,9 +5,9 @@ from __future__ import annotations
 import os
 from typing import Any
 
-from .executable import resolve_executable
+from .executable import executable_path_keys, resolve_executable
 from .fingerprint import task_environment
-from .model import Workflow, WorkflowError
+from .model import Workflow, WorkflowError, _path_key
 from .patterns import expand_patterns, matches_input
 
 
@@ -50,6 +50,8 @@ def inspect_prerequisites(workflow: Workflow, targets: list[str] | None = None, 
         task = workflow.tasks[name]
         entry: dict[str, Any] = {"name": name, "executable": None, "inputs": [], "outputs": []}
         tasks.append(entry)
+        ancestors = set(workflow.plan(list(task.depends_on))) if task.depends_on else set()
+        generated = {path: producer for path, producer in producers.items() if producer in ancestors}
 
         def issue(code: str, path: str | None = None, *, variable: str | None = None) -> None:
             item = {"task": name, "code": code}
@@ -66,11 +68,22 @@ def inspect_prerequisites(workflow: Workflow, targets: list[str] | None = None, 
                 issue("environment_missing", variable=key)
         cwd = workflow.working_directory(task)
         if not cwd.is_dir():
-            issue("working_directory_not_directory" if cwd.exists() else "working_directory_missing", task.cwd)
+            creators = sorted({producer for path, producer in generated.items() if cwd in path.parents})
+            if not cwd.exists() and creators:
+                entry["working_directory"] = {"status": "generated", "producers": creators}
+            else:
+                issue("working_directory_not_directory" if cwd.exists() else "working_directory_missing", task.cwd)
         try:
-            executable = resolve_executable(cwd, task.argv[0], task_environment(task, require_all=False))
+            env = task_environment(task, require_all=False)
+            executable = resolve_executable(cwd, task.argv[0], env)
             if executable is None:
-                issue("executable_missing")
+                candidates = executable_path_keys(cwd, task.argv[0], env) if generated else set()
+                creators = sorted({producer for path, producer in generated.items()
+                                   if _path_key(path) in candidates})
+                if creators:
+                    entry["executable_producers"] = creators
+                else:
+                    issue("executable_missing")
             else:
                 entry["executable"] = str(executable)
         except (OSError, WorkflowError):
