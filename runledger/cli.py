@@ -51,6 +51,21 @@ from .validation import validate_workflow
 from .workflow_diff import compare_workflows, workflow_from_git
 
 
+def _print_fingerprint_details(task: dict) -> None:
+    if task.get("files"):
+        for item in task["files"]:
+            print("      " + ("Archivo ausente" if item["code"] == "input_missing" else "No es un archivo") + ": " + item["path"])
+    elif task.get("paths"):
+        print("      Entradas: " + ", ".join(task["paths"]))
+    if task.get("directory_status") in ("missing", "not_directory"):
+        label = "Directorio de trabajo ausente" if task["directory_status"] == "missing" else "Directorio de trabajo no válido"
+        print("      " + label + (": " + task["directory"] if task.get("directory") else ""))
+    if task.get("variables"):
+        print("      Variables ausentes: " + ", ".join(task["variables"]))
+    if task.get("dependencies"):
+        print("      Dependencias: " + ", ".join(task["dependencies"]))
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="runledger", description=help_text("Ejecuta y registra flujos locales."))
     parser.add_argument("--version", action="version", version=__version__)
@@ -785,12 +800,7 @@ def main(argv: list[str] | None = None) -> int:
                         print(f"    {task['name']}: {task['status']}")
                         if task.get("reason") in ("dependency_changed", "dependency_unverifiable"):
                             print("      Dependencia modificada" if task["reason"] == "dependency_changed" else "      Dependencia sin verificar")
-                        if task.get("paths"):
-                            print("      Entradas: " + ", ".join(task["paths"]))
-                        if task.get("variables"):
-                            print("      Variables ausentes: " + ", ".join(task["variables"]))
-                        if task.get("dependencies"):
-                            print("      Dependencias: " + ", ".join(task["dependencies"]))
+                        _print_fingerprint_details(task)
                 if selection is not None and args.explain:
                     print("  Selección por cambios: " + ", ".join(selection["impact"]["paths"]))
                     if selection["impact"]["unmatched"]:
@@ -969,13 +979,10 @@ def main(argv: list[str] | None = None) -> int:
                 if reason:
                     print("  Motivo de interrupción: " + reason)
                     for task in result.get("interruption_tasks", []):
-                        print("    " + task["name"] + (" · " + ", ".join(task["paths"]) if task["paths"] else ""))
+                        print("    " + task["name"] + (" · " + ", ".join(task["paths"]) if task["paths"] and not task.get("files") else ""))
                         if task.get("reason") in ("dependency_changed", "dependency_unverifiable"):
                             print("      Dependencia modificada" if task["reason"] == "dependency_changed" else "      Dependencia sin verificar")
-                        if task.get("variables"):
-                            print("      Variables ausentes: " + ", ".join(task["variables"]))
-                        if task.get("dependencies"):
-                            print("      Dependencias: " + ", ".join(task["dependencies"]))
+                        _print_fingerprint_details(task)
                 if not result["issues"] and not reason:
                     print("Sin incidencias registradas")
                 for issue in result["issues"]:
@@ -1108,12 +1115,7 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"  Reproducibilidad: {check['status']}" + (f" ({check['reason']})" if "reason" in check else ""))
                     for task in check["tasks"]:
                         print(f"    {task['name']}: {task['status']}" + (f" ({task['reason']})" if "reason" in task else ""))
-                        if task.get("paths"):
-                            print("      Entradas: " + ", ".join(task["paths"]))
-                        if task.get("variables"):
-                            print("      Variables ausentes: " + ", ".join(task["variables"]))
-                        if task.get("dependencies"):
-                            print("      Dependencias: " + ", ".join(task["dependencies"]))
+                        _print_fingerprint_details(task)
             return 0 if result["status"] == "verified" else 1
         _json(show_run(args.id, args.root))
         return 0

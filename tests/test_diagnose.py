@@ -114,6 +114,24 @@ class DiagnoseTests(unittest.TestCase):
                          "reason": "dependency_unverifiable", "dependencies": ["prepare"]}])
         self.assertNotIn("prepare", render_diagnosis(result, language="en"))
 
+    def test_final_file_and_directory_details_are_local_and_validated(self):
+        record = {"id": "a" * 32, "status": "interrupted", "interruption": "fingerprint_unverified",
+                  "tasks": [{"name": "build", "status": "succeeded", "outputs": {}}],
+                  "fingerprint_checks": [
+                      {"name": "build", "reason": "snapshot_unavailable", "files": [
+                          {"path": "source", "code": "input_missing"}, {"path": "../secret", "code": "input_missing"}]},
+                      {"name": "report", "reason": "working_directory_unavailable", "directory_status": "missing",
+                       "directory": "work"},
+                      {"name": "unsafe", "reason": "working_directory_unavailable", "directory_status": "bad",
+                       "directory": "../secret"}]}
+        result = diagnose_record(record)
+        tasks = result["interruption_tasks"]
+        self.assertEqual(tasks[0]["files"], [{"path": "source", "code": "input_missing"}])
+        self.assertEqual((tasks[1]["directory_status"], tasks[1]["directory"]), ("missing", "work"))
+        self.assertNotIn("directory", tasks[2])
+        self.assertNotIn("directory_status", tasks[2])
+        self.assertNotIn("source", render_diagnosis(result, language="en"))
+
     def test_timeout_and_missing_environment_are_structured(self):
         flow = self.workflow({
             "timeout": {"argv": [sys.executable, "-c", "import time; time.sleep(5)"], "timeout": 0.1},

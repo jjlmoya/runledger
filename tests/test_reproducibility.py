@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 from runledger.engine import run_workflow
 from runledger.model import WorkflowError, load_workflow
+from runledger.reproducibility import check_reproducibility
 from runledger.storage import write_json
 from runledger.verify import verify_run
 
@@ -103,6 +104,26 @@ class ReproducibilityTests(unittest.TestCase):
         self.assertEqual(result["status"], "changed")
         self.assertEqual(result["reproducibility"]["tasks"][0]["status"], "unverifiable")
         self.assertEqual(result["reproducibility"]["tasks"][0]["paths"], ["source"])
+        self.assertEqual(result["reproducibility"]["tasks"][0]["files"], [{"path": "source", "code": "input_missing"}])
+
+    def test_input_directory_and_missing_working_directory_are_distinguished(self):
+        (self.root / "source").unlink()
+        (self.root / "source").mkdir()
+        check = self.verify()["reproducibility"]["tasks"][0]
+        self.assertEqual(check["files"], [{"path": "source", "code": "input_not_file"}])
+        work = self.root / "work"
+        work.mkdir()
+        self.tasks = {"task": {"argv": [sys.executable, "-c", "pass"], "cwd": "work"}}
+        self.write_manifest()
+        flow = load_workflow(self.manifest)
+        record = run_workflow(flow)
+        work.rmdir()
+        for expected in ("missing", "not_directory"):
+            check = check_reproducibility(record, flow)["tasks"][0]
+            self.assertEqual((check["reason"], check["directory_status"], check["directory"]),
+                             ("working_directory_unavailable", expected, "work"))
+            if expected == "missing":
+                work.write_text("file", encoding="utf-8")
 
     def test_changed_input_paths_are_reported_without_environment_values(self):
         (self.root / "source").write_text("changed", encoding="utf-8")

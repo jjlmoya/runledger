@@ -221,6 +221,16 @@ def diagnose_record(record: dict[str, Any]) -> dict[str, Any]:
                     valid = [name for name in dependencies if isinstance(name, str) and _NAME.fullmatch(name)]
                     if valid:
                         task["dependencies"] = valid
+            if reason == "fingerprint_unverified" and item.get("reason") == "snapshot_unavailable":
+                files = _failure_details({"failure_details": {"files": item.get("files")}}, "unavailable_file")
+                if files:
+                    task.update(files)
+            if reason == "fingerprint_unverified" and item.get("reason") == "working_directory_unavailable":
+                task["reason"] = "working_directory_unavailable"
+                if item.get("directory_status") in ("missing", "not_directory"):
+                    task["directory_status"] = item["directory_status"]
+                if is_local_path(item.get("directory")):
+                    task["directory"] = item["directory"]
             tasks.append(task)
         if tasks:
             result["interruption_tasks"] = tasks

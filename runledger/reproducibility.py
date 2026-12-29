@@ -5,7 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from .fingerprint import MissingEnvironment, UnavailableInputs, digest_json, snapshot_provenance, task_environment, task_snapshot
+from .fingerprint import (MissingEnvironment, UnavailableInputs, UnavailableWorkingDirectory, digest_json,
+                          snapshot_provenance, task_environment, task_snapshot)
 from .model import Workflow, WorkflowError, is_local_path
 
 
@@ -72,11 +73,17 @@ def check_reproducibility(record: dict[str, Any], workflow: Workflow) -> dict[st
             changed.add(name)
         except MissingEnvironment as exc:
             check.update(status="unverifiable", reason="missing_environment", variables=exc.names)
+        except UnavailableWorkingDirectory as exc:
+            check.update(status="unverifiable", reason="working_directory_unavailable", directory_status=exc.code)
+            if is_local_path(exc.path):
+                check["directory"] = exc.path
         except UnavailableInputs as exc:
             check.update(status="unverifiable", reason="snapshot_unavailable")
-            paths = sorted({item["path"] for item in exc.issues if is_local_path(item["path"])})
+            files = [item for item in exc.issues if is_local_path(item["path"])]
+            paths = sorted({item["path"] for item in files})
             if paths:
                 check["paths"] = paths
+                check["files"] = files
         except (OSError, WorkflowError, KeyError):
             check.update(status="unverifiable", reason="snapshot_unavailable")
     status = ("changed" if changed else "unverifiable" if any(c["status"] == "unverifiable" for c in checks)

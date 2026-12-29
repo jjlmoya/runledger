@@ -114,6 +114,7 @@ const translations = {
   "Reproducibilidad": "Reproducibility", "Plan modificado": "Plan changed",
   "Dependencia modificada": "Dependency changed", "Huella modificada": "Fingerprint changed",
   "Dependencia sin verificar": "Dependency could not be verified",
+  "Directorio de trabajo no disponible": "Working directory unavailable",
   "Datos insuficientes": "Insufficient data", "Coincide": "Matches", "Cambió": "Changed",
   "Sin datos suficientes": "Insufficient data",
   "Reproducibilidad comprobada": "Reproducibility verified", "Hay cambios en la ejecución": "Run has changed",
@@ -667,9 +668,11 @@ function renderDiagnosis(result) {
   if (reason) {
     target.append(element("p", "log-note", tr("Motivo de interrupción") + " · " + tr(reason)));
     for (const task of result.interruption_tasks || []) {
-      target.append(element("p", "log-note", task.name + (task.paths.length ? " · " + task.paths.join(", ") : "")));
+      target.append(element("p", "log-note", task.name + (task.paths.length && !task.files?.length ? " · " + task.paths.join(", ") : "")));
       if (task.variables?.length) target.append(element("p", "log-note", tr("Variables") + " · " + task.variables.join(", ")));
       if (task.dependencies?.length) target.append(element("p", "log-note", tr("Dependencias") + " · " + task.dependencies.join(", ")));
+      for (const file of task.files || []) target.append(element("p", "log-note", file.path + " · " + tr(file.code === "input_missing" ? "Archivo ausente" : "No es un archivo")));
+      if (task.directory_status) target.append(element("p", "log-note", tr(task.directory_status === "missing" ? "Directorio de trabajo ausente" : "Directorio de trabajo no válido") + (task.directory ? " · " + task.directory : "")));
       if (task.reason === "dependency_changed" || task.reason === "dependency_unverifiable") {
         target.append(element("p", "log-note", tr(task.reason === "dependency_changed" ? "Dependencia modificada" : "Dependencia sin verificar")));
       }
@@ -1107,6 +1110,7 @@ async function requestVerification(reproducibility = false) {
       const check = result.reproducibility;
       const reasons = {plan_changed: "Plan modificado", dependency_changed: "Dependencia modificada",
         dependency_unverifiable: "Dependencia sin verificar",
+        working_directory_unavailable: "Directorio de trabajo no disponible",
         fingerprint_changed: "Huella modificada", missing_plan: "Datos insuficientes",
         missing_environment: "Entorno ausente",
         missing_recorded_result: "Datos insuficientes", snapshot_unavailable: "Datos insuficientes", incomplete_run: "Datos insuficientes"};
@@ -1120,7 +1124,10 @@ async function requestVerification(reproducibility = false) {
         const card = element("div", "repro-card");
         card.append(element("strong", "", task.name), element("span", "repro-state " + task.status, tr(status)));
         if (detail) card.append(element("small", "log-note", detail));
-        if (task.paths?.length) card.append(element("small", "log-note", tr("Entradas") + " · " + task.paths.join(", ")));
+        if (task.files?.length) {
+          for (const file of task.files) card.append(element("small", "log-note", file.path + " · " + tr(file.code === "input_missing" ? "Archivo ausente" : "No es un archivo")));
+        } else if (task.paths?.length) card.append(element("small", "log-note", tr("Entradas") + " · " + task.paths.join(", ")));
+        if (task.directory_status) card.append(element("small", "log-note", tr(task.directory_status === "missing" ? "Directorio de trabajo ausente" : "Directorio de trabajo no válido") + (task.directory ? " · " + task.directory : "")));
         if (task.variables?.length) card.append(element("small", "log-note", tr("Variables") + " · " + task.variables.join(", ")));
         if (task.dependencies?.length) card.append(element("small", "log-note", tr("Dependencias") + " · " + task.dependencies.join(", ")));
         list.append(card);

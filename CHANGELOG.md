@@ -33,6 +33,7 @@ Changes to Runledger are recorded here. The project is currently preparing its f
 
 ### History and evidence
 
+- Distinguish missing inputs, non-file inputs and unavailable working directories in local reproducibility checks.
 - Identify dependencies that changed or could not be verified during reproducibility checks.
 - Identify missing environment variables in local reproducibility checks and final diagnostics without exposing their values.
 - Explain run-level interruptions in diagnostics even when all tasks completed.

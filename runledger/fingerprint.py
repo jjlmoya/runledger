@@ -35,6 +35,15 @@ class UnavailableInputs(WorkflowError):
         self.issues = issues
 
 
+class UnavailableWorkingDirectory(WorkflowError):
+    """A task's working directory is missing or is not a directory."""
+
+    def __init__(self, path: str | None, code: str):
+        super().__init__(f"Directorio de trabajo ausente o no válido: {path}")
+        self.path = path
+        self.code = code
+
+
 def hash_files(workflow: Workflow, names: tuple[str, ...]) -> dict[str, str]:
     paths = [(name, workflow.path(name)) for name in names]
     issues = [{"path": name, "code": "input_not_file" if path.exists() else "input_missing"}
@@ -88,7 +97,7 @@ def task_snapshot(
 ) -> dict[str, Any]:
     cwd = workflow.working_directory(task)
     if not cwd.is_dir():
-        raise WorkflowError(f"Directorio de trabajo ausente o no válido: {task.cwd}")
+        raise UnavailableWorkingDirectory(task.cwd, "not_directory" if cwd.exists() else "missing")
     # Preview can supply verified artifacts that would be restored before this
     # task starts. Keep their fingerprints in memory without touching the tree.
     restored_files = restored_files or {}
