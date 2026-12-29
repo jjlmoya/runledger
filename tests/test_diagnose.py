@@ -108,6 +108,23 @@ class DiagnoseTests(unittest.TestCase):
         issues = {item["name"]: item for item in diagnose_record(record)["issues"]}
         self.assertEqual(issues["missing"]["details"]["files"], [{"path": "missing.txt", "code": "input_missing"}])
         self.assertIn("inputs", issues["changed"]["details"]["fields"])
+        self.assertEqual(issues["changed"]["details"]["paths"], ["input.txt"])
+        self.assertNotIn("input.txt", render_diagnosis(diagnose_record(record), language="en"))
+
+    def test_removed_and_added_inputs_are_reported_without_unsafe_paths(self):
+        (self.root / "input.txt").write_text("before", encoding="utf-8")
+        flow = self.workflow({"remove": {"argv": [sys.executable, "-c",
+            "from pathlib import Path; Path('input.txt').unlink()"], "inputs": ["input.txt"]}})
+        record = run_workflow(flow)
+        task = record["tasks"][0]
+        self.assertEqual(task["failure_kind"], "snapshot_changed")
+        self.assertEqual(task["snapshot_paths"], ["input.txt"])
+        task["snapshot_paths"] += ["../secret", "/secret", "C:/secret", "bad\npath", "bad\\path"]
+        self.assertEqual(diagnose_record(record)["issues"][0]["details"]["paths"], ["input.txt"])
+        flow = self.workflow({"add": {"argv": [sys.executable, "-c",
+            "from pathlib import Path; Path('new.txt').write_text('new')"], "input_globs": ["*.txt"]}})
+        task = run_workflow(flow)["tasks"][0]
+        self.assertEqual(task["snapshot_paths"], ["new.txt"])
 
     def test_local_details_are_validated_and_excluded_from_markdown(self):
         record = {"id": "a" * 32, "status": "failed", "tasks": [

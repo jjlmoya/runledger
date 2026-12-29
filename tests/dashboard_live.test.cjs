@@ -59,14 +59,17 @@ test("failure diagnosis discards stale runs and renders localized causes", async
   f.context.fetch = async () => ({ok: true, json: async () => ({issues: [
     {name: "build", status: "failed", failure_kind: "exit_code", returncode: 7,
       details: {files: [{path: "input.csv", code: "input_missing"}]}},
+    {name: "changed", status: "failed", failure_kind: "snapshot_changed",
+      details: {fields: ["inputs"], paths: ["data.csv"]}},
     {name: "report", status: "skipped", causes: ["build"], causes_unresolved: false}
   ]})});
   await f.evaluate("requestDiagnosis()");
   assert.match(target.children[0].children[0].textContent, /build · Failed · Command failed · Exit code 7/);
   assert.match(target.children[0].children[1].textContent, /Local details · Files · input.csv \(Missing file\)/);
-  assert.match(target.children[1].children[1].textContent, /Recorded causes · build/);
+  assert.match(target.children[1].children[2].textContent, /Files · data.csv/);
+  assert.match(target.children[2].children[1].textContent, /Recorded causes · build/);
   f.evaluate('locale = "es"; renderDiagnosis(lastDiagnosis);');
-  assert.match(target.children[1].children[1].textContent, /Causas registradas/);
+  assert.match(target.children[2].children[1].textContent, /Causas registradas/);
   assert.equal(f.element("diagnose-button").disabled, false);
 });
 

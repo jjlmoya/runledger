@@ -669,6 +669,7 @@ function renderDiagnosis(result) {
           + tr(file.code === "input_missing" ? "Archivo ausente" : "No es un archivo") + ")").join(", ")
         : details.fields ? tr("Campos") + " · " + details.fields.join(", ") : "";
       if (values) row.append(element("p", "log-note", tr("Detalles locales") + " · " + values));
+      if (details.paths?.length) row.append(element("p", "log-note", tr("Archivos") + " · " + details.paths.join(", ")));
     }
     if (issue.status === "skipped") {
       row.append(element("p", "log-note", tr("Causas registradas") + " · " + (issue.causes.join(", ") || "—")

@@ -585,6 +585,8 @@ Si existe un plan guardado, las tareas sin registro también muestran `prerequis
 
 Usa `runledger bundle diagnose run.zip --sha256 HUELLA_ESPERADA --markdown` para diagnosticar un paquete verificado sin el historial local. Añade `--json` para obtener datos estructurados. Los paquetes nuevos incluyen categorías de fallo, reintentos y enlaces de bloqueo. Estos metadatos excluyen comandos, valores de entorno, excepciones y detalles locales. Los paquetes antiguos siguen siendo legibles con menos información.
 
+El diagnóstico local en texto y JSON muestra los nombres de variables ausentes, rutas no disponibles y campos modificados. Si cambian el contenido, los permisos o las coincidencias de patrones de entrada durante una tarea, incluye las rutas afectadas. El panel también muestra estos detalles. Los informes Markdown omiten los detalles locales para facilitar su publicación.
+
 El JSON de versión 1 incluye categorías de fallo y códigos de salida cuando están disponibles. Excluye argumentos, mensajes de error y registros de consola. Consulta `logs ID TASK --stream stderr` para ver la salida local. El comando devuelve éxito cuando puede leer el diagnóstico, aunque el flujo haya fallado.
 
 El formato Markdown ofrece una tabla de causas. GitHub Actions la incluye en el resumen del trabajo si la ejecución falla o se interrumpe y `summary` está activado.

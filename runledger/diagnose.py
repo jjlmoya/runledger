@@ -15,6 +15,13 @@ _KINDS = {"task_deadline", "timeout", "snapshot_changed", "exit_code", "os_error
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 
 
+def _local_path(path: Any) -> bool:
+    return (isinstance(path, str) and 0 < len(path) <= 4096 and "\\" not in path
+            and not re.match(r"^[A-Za-z]:", path)
+            and all(part not in ("", ".", "..") for part in path.split("/"))
+            and not any(unicodedata.category(char).startswith("C") for char in path))
+
+
 def _failure_kind(task: dict[str, Any]) -> str:
     kind = task.get("failure_kind")
     if isinstance(kind, str) and kind in _KINDS:
@@ -46,11 +53,7 @@ def _failure_details(task: dict[str, Any], kind: str) -> dict[str, Any]:
                 if not isinstance(item, dict):
                     continue
                 path, code = item.get("path"), item.get("code")
-                if (isinstance(path, str) and 0 < len(path) <= 4096 and "\\" not in path
-                        and not re.match(r"^[A-Za-z]:", path)
-                        and all(part not in ("", ".", "..") for part in path.split("/"))
-                        and not any(unicodedata.category(char).startswith("C") for char in path)
-                        and code in ("input_missing", "input_not_file")):
+                if _local_path(path) and code in ("input_missing", "input_not_file"):
                     valid.append({"path": path, "code": code})
             return {"files": valid} if valid else {}
     if kind == "snapshot_changed":
@@ -58,9 +61,17 @@ def _failure_details(task: dict[str, Any], kind: str) -> dict[str, Any]:
         allowed = {"root", "platform", "task", "argv", "env", "executable", "cwd", "resolved_cwd",
                    "inputs", "input_modes", "input_globs", "glob_inputs", "input_excludes", "outputs",
                    "timeout", "resources", "total_timeout", "retries", "retry_delay", "retry_codes", "dependencies"}
+        result = {}
         if isinstance(fields, list):
             valid = [field for field in fields if isinstance(field, str) and field in allowed]
-            return {"fields": valid} if valid else {}
+            if valid:
+                result["fields"] = valid
+        paths = task.get("snapshot_paths")
+        if isinstance(paths, list):
+            valid_paths = [path for path in paths if _local_path(path)]
+            if valid_paths:
+                result["paths"] = valid_paths
+        return result
     return {}
 
 

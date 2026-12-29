@@ -61,11 +61,22 @@ def execute_task(
 
         def check_snapshot() -> None:
             check_dependencies()
-            current = task_snapshot(workflow, task, previous, env)
+            try:
+                current = task_snapshot(workflow, task, previous, env)
+            except UnavailableInputs as exc:
+                result["snapshot_changes"] = ["inputs"]
+                result["snapshot_paths"] = sorted({item["path"] for item in exc.issues})
+                raise WorkflowError("Las entradas cambiaron durante la tarea") from exc
             if current != snapshot:
                 result["snapshot_changes"] = sorted(
                     key for key in snapshot if snapshot[key] != current.get(key)
                 )
+                before, after = snapshot["inputs"], current["inputs"]
+                old_modes, new_modes = snapshot["input_modes"], current["input_modes"]
+                paths = sorted(path for path in before.keys() | after.keys()
+                               if before.get(path) != after.get(path) or old_modes.get(path) != new_modes.get(path))
+                if paths:
+                    result["snapshot_paths"] = paths
                 raise WorkflowError("Las entradas o el ejecutable cambiaron durante la tarea")
 
         if not force and matches(resume_candidate, workflow, task, fingerprint):

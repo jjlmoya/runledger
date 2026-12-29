@@ -638,7 +638,7 @@ The version 1 JSON output includes failure categories and exit codes where avail
 
 The Markdown format provides a compact, shareable table of causes. GitHub Actions includes it in the job summary when a run fails or is interrupted and `summary` is enabled.
 
-Local text and JSON diagnostics also show missing environment variable names, unavailable file paths and changed snapshot fields when recorded. The dashboard displays these details too. Environment values are never included. Markdown omits these local details for sharing.
+Local text and JSON diagnostics also show missing environment variable names, unavailable file paths and changed snapshot fields when recorded. When input contents, permissions or glob matches change during a task, diagnostics include the affected paths. The dashboard displays these details too. Environment values are never included. Markdown omits these local details for sharing.
 
 In the dashboard, select a failed or interrupted run and choose **Diagnose failures**. Select a failed task in the result to open its details and logs. Skipped tasks show their recorded causes.
 
