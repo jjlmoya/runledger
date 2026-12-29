@@ -1,6 +1,4 @@
-import json
 import shutil
-import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -18,10 +16,6 @@ class FailureRecoveryExampleTests(unittest.TestCase):
             example = Path(__file__).resolve().parents[1] / "examples" / "failure-recovery"
             shutil.copytree(example, root, ignore=shutil.ignore_patterns("build", ".runledger", "__pycache__"))
             manifest = root / "workflow.json"
-            config = json.loads(manifest.read_text(encoding="utf-8"))
-            for task in config["tasks"].values():
-                task["argv"][0] = sys.executable
-            manifest.write_text(json.dumps(config), encoding="utf-8")
             workflow = load_workflow(manifest)
             failed = run_workflow(workflow, keep_going=True)
             self.assertEqual([task["status"] for task in failed["tasks"]], ["succeeded", "failed", "skipped"])

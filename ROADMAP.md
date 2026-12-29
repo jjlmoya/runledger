@@ -4,6 +4,7 @@ Las prioridades pueden cambiar cuando las pruebas o el uso del ejemplo revelen u
 
 ## Próximas mejoras
 
+- [x] Ejecutar los ejemplos incluidos sin requerir un comando `python` en `PATH`.
 - [x] Permitir usar el intérprete actual con `{python}` y generar proyectos iniciales sin depender de un comando `python` en PATH.
 - [x] Mostrar resúmenes de ejecución en inglés desde la terminal con `run --language en`.
 - [x] Identificar ejecutables no disponibles al verificar reproducibilidad sin mostrar sus rutas completas.

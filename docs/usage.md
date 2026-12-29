@@ -261,11 +261,13 @@ La instalación también puede realizarse con `python -m pip install .` desde el
 
 El archivo JSON contiene un objeto `tasks`. Cada tarea requiere una lista `argv` con el programa y sus argumentos.
 
+Usa `"{python}"` como primer elemento de `argv` para ejecutar el mismo intérprete de Python que usa Runledger, sin depender de un comando `python` en `PATH`. Solo se sustituye el ejecutable.
+
 ```json
 {
   "tasks": {
     "build": {
-      "argv": ["python", "build.py"],
+      "argv": ["{python}", "build.py"],
       "inputs": ["build.py", "source.csv"],
       "outputs": ["result.json"],
       "cache": true,

@@ -1,7 +1,5 @@
-import json
 from pathlib import Path
 import shutil
-import sys
 import tempfile
 import unittest
 
@@ -17,10 +15,6 @@ class TimingExampleTests(unittest.TestCase):
             root = Path(directory) / "project"
             shutil.copytree(source, root, ignore=shutil.ignore_patterns("build", ".runledger", "__pycache__"))
             manifest = root / "workflow.json"
-            definition = json.loads(manifest.read_text())
-            for task in definition["tasks"].values():
-                task["argv"][0] = sys.executable
-            manifest.write_text(json.dumps(definition))
             workflow = load_workflow(manifest)
             before = run_workflow(workflow, use_cache=False)
             report = (root / "build" / "report.md").read_text()

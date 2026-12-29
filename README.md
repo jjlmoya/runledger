@@ -229,6 +229,8 @@ python3 -m runledger history --root examples/basic
 
 Define what each task runs, which files it needs, and what it produces. Dependencies determine the execution order. Run `doctor workflow.json` to check local prerequisites before launching tasks. Use `plan --schedule --jobs 2` with a workflow path to preview compatible parallel groups.
 
+The `{python}` executable uses the interpreter running Runledger.
+
 ~~~json
 {
   "tasks": {
@@ -250,14 +252,14 @@ Define what each task runs, which files it needs, and what it produces. Dependen
 ~~~
 
 ~~~sh
-python -m runledger run workflow.json report
-python -m runledger dashboard --root .
+python3 -m runledger run workflow.json report --language en
+python3 -m runledger dashboard --root .
 ~~~
 
 To run your own trusted workflow from the dashboard, opt in explicitly.
 
 ~~~sh
-python -m runledger dashboard --root . --workflow workflow.json --allow-run
+python3 -m runledger dashboard --root . --workflow workflow.json --allow-run
 ~~~
 
 The dashboard then runs the configured workflow with one worker. Choose a **Target task** to run just that task and its dependencies, or leave **All tasks** selected. **Ignore cache** forces a fresh run. While it runs, the dashboard refreshes the history automatically. Choose **Cancel run** to stop it and keep the recorded results. The workflow is reloaded before each run, so edits take effect immediately. Its commands execute locally with your permissions. Without `--allow-run`, the project dashboard stays read-only.

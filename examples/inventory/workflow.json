@@ -1,7 +1,7 @@
 {
   "tasks": {
     "reconcile": {
-      "argv": ["python", "inventory.py", "reconcile"],
+      "argv": ["{python}", "inventory.py", "reconcile"],
       "inputs": ["inventory.py"],
       "input_globs": ["receipts/**/*.csv"],
       "input_excludes": ["receipts/drafts/**"],
@@ -9,7 +9,7 @@
       "cache": true
     },
     "report": {
-      "argv": ["python", "inventory.py", "report"],
+      "argv": ["{python}", "inventory.py", "report"],
       "depends_on": ["reconcile"],
       "inputs": ["inventory.py", "build/stock.json"],
       "outputs": ["build/report.md"],

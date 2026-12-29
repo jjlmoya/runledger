@@ -1,6 +1,5 @@
 import json
 import shutil
-import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -18,10 +17,6 @@ class InventoryExampleTests(unittest.TestCase):
         example = Path(__file__).resolve().parents[1] / "examples" / "inventory"
         shutil.copytree(example, self.root, ignore=shutil.ignore_patterns("build", ".runledger", "__pycache__"))
         manifest = self.root / "workflow.json"
-        config = json.loads(manifest.read_text(encoding="utf-8"))
-        for task in config["tasks"].values():
-            task["argv"][0] = sys.executable
-        manifest.write_text(json.dumps(config), encoding="utf-8")
         self.workflow = load_workflow(manifest)
 
     def statuses(self, result):

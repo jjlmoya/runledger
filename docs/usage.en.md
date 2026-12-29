@@ -292,7 +292,7 @@ Use `"{python}"` as the first `argv` entry to run the same Python interpreter th
 {
   "tasks": {
     "build": {
-      "argv": ["python", "build.py"],
+      "argv": ["{python}", "build.py"],
       "inputs": ["build.py", "source.csv"],
       "outputs": ["result.json"],
       "cache": true,
