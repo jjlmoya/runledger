@@ -58,6 +58,25 @@ class ScaffoldTests(unittest.TestCase):
             initialize_project(self.root)
         self.assertEqual((self.root / "workflow.json").read_bytes(), before)
 
+    def test_starter_uses_running_python_without_a_python_command_on_path(self):
+        project = self.root / "portable"
+        cli = subprocess.run([sys.executable, "-m", "runledger", "init", str(project), "--language", "en"],
+                             capture_output=True, encoding="utf-8", check=True)
+        self.assertIn("Project created in", cli.stdout)
+        manifest = json.loads((project / "workflow.json").read_text(encoding="utf-8"))
+        self.assertEqual(manifest["tasks"]["summarize"]["argv"][0], "{python}")
+        with patch.dict(os.environ, {"PATH": str(self.root / "no-tools")}):
+            workflow = load_workflow(project / "workflow.json")
+            self.assertEqual(workflow.tasks["summarize"].argv[0], sys.executable)
+            self.assertEqual(run_workflow(workflow, ["report"])["status"], "succeeded")
+        self.assertTrue((project / "build/report.md").is_file())
+
+    def test_python_token_is_only_expanded_as_the_executable(self):
+        path = self.root / "workflow.json"
+        path.write_text(json.dumps({"tasks": {"test": {"argv": ["{python}", "-c", "pass", "{python}"]}}}),
+                        encoding="utf-8")
+        self.assertEqual(load_workflow(path).tasks["test"].argv, (sys.executable, "-c", "pass", "{python}"))
+
     def test_dangling_symlink_is_a_conflict(self):
         symlink(self.root / "tasks.py", self.root / "missing")
         with self.assertRaisesRegex(WorkflowError, "tasks.py"):

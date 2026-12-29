@@ -10,6 +10,8 @@ Changes to Runledger are recorded here. The project is currently preparing its f
 
 ### Workflow execution
 
+- Support `"{python}"` as the executable for the current Python interpreter. New starter projects use it without requiring `python` on PATH.
+- Print project creation summaries in English with `init --language en`.
 - Print human-readable run summaries in English with `run --language en`.
 - Recheck task fingerprints before recording success when later tasks may have changed earlier inputs.
 - Recheck completed outputs before recording success and report any changed paths.

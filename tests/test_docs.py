@@ -21,7 +21,7 @@ class DocumentationTests(unittest.TestCase):
             if words:
                 commands.append(words[words.index("runledger") + 1:])
         self.assertIn(["dashboard"], commands)
-        self.assertIn(["init", "my-project"], commands)
+        self.assertIn(["init", "my-project", "--language", "en"], commands)
         for args in commands:
             with self.subTest(args=args), contextlib.redirect_stderr(io.StringIO()):
                 self.assertIsNotNone(_parser().parse_args(args).command)

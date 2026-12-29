@@ -201,7 +201,7 @@ For a less noisy reference, use `--baseline-history 10 --min-samples 5` to compa
 To create a portable starter project, run this from the cloned repository. On Windows, replace `python3` with `py -3`.
 
 ~~~sh
-python3 -m runledger init my-project
+python3 -m runledger init my-project --language en
 python3 -m runledger run my-project/workflow.json report --explain --language en
 python3 -m runledger run my-project/workflow.json report --explain --language en
 ~~~
@@ -233,13 +233,13 @@ Define what each task runs, which files it needs, and what it produces. Dependen
 {
   "tasks": {
     "summary": {
-      "argv": ["python", "process.py", "summarize"],
+      "argv": ["{python}", "process.py", "summarize"],
       "inputs": ["process.py", "measurements.csv"],
       "outputs": ["build/summary.json"],
       "cache": true
     },
     "report": {
-      "argv": ["python", "process.py", "report"],
+      "argv": ["{python}", "process.py", "report"],
       "depends_on": ["summary"],
       "inputs": ["process.py", "build/summary.json"],
       "outputs": ["build/report.md"],

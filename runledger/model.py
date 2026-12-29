@@ -223,6 +223,11 @@ def parse_workflow(raw_bytes: bytes, filename: str | Path) -> Workflow:
         if not isinstance(raw, dict) or set(raw) - allowed:
             raise WorkflowError(f"Campos no válidos en la tarea {name}", code="invalid_fields", location=_pointer("tasks", name))
         argv = _strings(raw.get("argv"), f"{name}.argv", location=_pointer("tasks", name, "argv"), nonempty=True)
+        if argv[0] == "{python}":
+            if not sys.executable:
+                raise WorkflowError("No se pudo identificar el intérprete de Python", code="missing_python",
+                                    location=_pointer("tasks", name, "argv"))
+            argv = (sys.executable, *argv[1:])
         cwd = raw.get("cwd")
         if cwd is not None and (not isinstance(cwd, str) or not cwd or "\0" in cwd):
             raise WorkflowError(f"{name}.cwd debe ser una ruta relativa válida", code="invalid_cwd",

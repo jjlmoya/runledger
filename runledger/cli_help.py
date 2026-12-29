@@ -3,6 +3,7 @@
 import os
 
 _ENGLISH = {
+    "Idioma del resumen de creación": "Language for the project creation summary",
     "Idioma del resumen de ejecución": "Language for the human-readable run summary",
     "Ocultar tareas sin cambios confirmados": "Hide tasks confirmed unchanged",
     "Prever o recuperar una limpieza interrumpida": "Preview or recover an interrupted prune",

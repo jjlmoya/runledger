@@ -76,6 +76,7 @@ def _parser() -> argparse.ArgumentParser:
     sub = commands.add_parser("init", help=help_text("Crear un flujo de ejemplo sin sobrescribir archivos"))
     sub.add_argument("directory", nargs="?", default=".", help=help_text("Directorio del proyecto"))
     sub.add_argument("--json", action="store_true")
+    sub.add_argument("--language", choices=("es", "en"), default="es", help=help_text("Idioma del resumen de creación"))
     sub = commands.add_parser("bundle", help=help_text("Exportar y verificar paquetes de ejecución"))
     bundles = sub.add_subparsers(dest="bundle_command", required=True)
     export = bundles.add_parser("export", help=help_text("Crear un paquete sin sobrescribir archivos"))
@@ -533,6 +534,13 @@ def main(argv: list[str] | None = None) -> int:
             result = initialize_project(args.directory)
             if args.json:
                 _json(result)
+            elif args.language == "en":
+                print(f"Project created in {result['directory']}")
+                for name in result["files"]:
+                    print(f"  {name}")
+                for name in result["preserved"]:
+                    print(f"  {name} (preserved)")
+                print("From the project directory, run: runledger run workflow.json report --language en")
             else:
                 print(f"Proyecto creado en {result['directory']}")
                 for name in result["files"]:

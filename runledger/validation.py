@@ -9,6 +9,7 @@ from .model import WorkflowError, load_workflow
 
 
 _ENGLISH_MESSAGES = {
+    "missing_python": "The current Python interpreter could not be identified.",
     "invalid_encoding": "The workflow must be UTF-8 encoded.",
     "invalid_structure": "The document must contain only a nonempty 'tasks' object.",
     "invalid_task_name": "Use a valid task name beginning with a letter or digit.",

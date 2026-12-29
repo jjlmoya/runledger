@@ -49,9 +49,9 @@ if __name__ == "__main__":
 
 _WORKFLOW = {
     "tasks": {
-        "summarize": {"argv": ["python", "tasks.py", "summarize"],
+        "summarize": {"argv": ["{python}", "tasks.py", "summarize"],
                       "inputs": ["tasks.py", "sales.csv"], "outputs": ["build/summary.json"], "cache": True},
-        "report": {"argv": ["python", "tasks.py", "report"], "depends_on": ["summarize"],
+        "report": {"argv": ["{python}", "tasks.py", "report"], "depends_on": ["summarize"],
                    "inputs": ["tasks.py", "build/summary.json"], "outputs": ["build/report.md"], "cache": True},
     }
 }
@@ -65,12 +65,12 @@ commands still match.
 ## Run it
 
 With Runledger installed and your Python environment active, run these commands
-from this directory. The tasks also need `python` on your PATH.
+from this directory. The tasks use the Python interpreter running Runledger.
 
 ```sh
 runledger doctor workflow.json
-runledger run workflow.json report --explain
-runledger run workflow.json report --explain
+runledger run workflow.json report --explain --language en
+runledger run workflow.json report --explain --language en
 ```
 
 The first run creates `build/summary.json` and `build/report.md`. The second
