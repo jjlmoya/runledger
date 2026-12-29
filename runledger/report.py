@@ -33,6 +33,7 @@ _ENGLISH = {
     "Campos de ejecución modificados": "Changed run fields", "Ninguno": "None",
     "Cambio": "Change", "Campos modificados": "Changed fields",
     "Procedencia incompleta": "Incomplete provenance",
+    "Tareas sin cambios ocultas": "Unchanged tasks hidden",
     "Cambios de duración": "Timing changes", "Tiempo total": "Wall time",
     "Ruta crítica": "Critical path", "Duración de tareas": "Task durations",
     "Segundos anteriores": "Before seconds", "Segundos posteriores": "After seconds",
@@ -176,10 +177,12 @@ def render_comparison(result: dict[str, Any], *, language: str = "es") -> str:
              f"- {t('Posterior')}: {_cell(result['after'])}",
              f"- {t('Flujo')}: {workflow_state}",
              f"- {t('Campos de ejecución modificados')}: " +
-             (", ".join(_cell(field) for field in result["run_fields"]) or t("Ninguno")),
-             "", f"## {t('Tareas')}", "",
-             f"| {t('Tarea')} | {t('Cambio')} | {t('Anterior')} | {t('Posterior')} | {t('Campos modificados')} |",
-             "| --- | --- | --- | --- | --- |"]
+             (", ".join(_cell(field) for field in result["run_fields"]) or t("Ninguno"))]
+    if result.get("task_filter"):
+        lines.append(f"- {t('Tareas sin cambios ocultas')}: {_cell(result['task_filter']['omitted'])}")
+    lines.extend(["", f"## {t('Tareas')}", "",
+                  f"| {t('Tarea')} | {t('Cambio')} | {t('Anterior')} | {t('Posterior')} | {t('Campos modificados')} |",
+                  "| --- | --- | --- | --- | --- |"])
     for task in result["tasks"]:
         fields = ", ".join(_cell(field) for field in task["fields"]) or "—"
         lines.append(f"| {_cell(task['name'])} | {_cell(task['change'])} | "

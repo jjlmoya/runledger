@@ -19,6 +19,7 @@ Changes to Runledger are recorded here. The project is currently preparing its f
 - Show missing variable names, file paths and changed fields in local diagnoses.
 - Recover intact staged entries after interrupted pruning with a preview and integrity checks.
 - Compare exit codes, failure categories and retry outcomes between local runs.
+- Hide confirmed unchanged tasks in local and portable comparisons with `--changed-only`.
 - Export Markdown, standalone HTML, JUnit XML and verified portable bundles.
 - Audit local storage and preview cleanup with count and age limits. Pin important runs to preserve their references.
 - Compare timing budgets against a specific run, a pinned baseline or a median of comparable historical runs.

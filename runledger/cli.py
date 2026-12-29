@@ -16,7 +16,7 @@ from .attempts import display_attempts
 from .bundle import bundle_timing, bundle_trace, export_bundle, inspect_bundle, report_bundle, unpack_bundle, verify_bundle
 from .cache import validate_forced_tasks
 from .cache_retention import prune_cache
-from .compare import compare_bundle_timing, compare_bundles, compare_runs
+from .compare import changed_tasks_only, compare_bundle_timing, compare_bundles, compare_runs
 from .control import cancel_run
 from .doctor import inspect_prerequisites
 from .diagnose import diagnose_run, render_diagnosis
@@ -110,6 +110,7 @@ def _parser() -> argparse.ArgumentParser:
     formats.add_argument("--json", action="store_true")
     formats.add_argument("--markdown", action="store_true")
     compare.add_argument("--language", choices=("es", "en"), default="es", help=help_text("Idioma de Markdown"))
+    compare.add_argument("--changed-only", action="store_true", help=help_text("Ocultar tareas sin cambios confirmados"))
     for command in ("plan", "run"):
         sub = commands.add_parser(command, help=help_text("Mostrar el orden de las tareas" if command == "plan"
                                                          else "Ejecutar un flujo local"))
@@ -309,6 +310,7 @@ def _parser() -> argparse.ArgumentParser:
     formats.add_argument("--json", action="store_true")
     formats.add_argument("--markdown", action="store_true", help=help_text("Exportar la comparación en Markdown"))
     sub.add_argument("--language", choices=("es", "en"), default="es", help=help_text("Idioma de Markdown"))
+    sub.add_argument("--changed-only", action="store_true", help=help_text("Ocultar tareas sin cambios confirmados"))
     sub = commands.add_parser("verify", help=help_text("Comprobar archivos frente a una ejecución"))
     sub.add_argument("id", help=help_text("Identificador completo o prefijo único"))
     sub.add_argument("--root", default=".", help=help_text("Directorio del proyecto"))
@@ -444,6 +446,8 @@ def main(argv: list[str] | None = None) -> int:
                     else:
                         print(f"Paquete no válido: {exc}", file=sys.stderr)
                     return 1
+                if args.changed_only:
+                    result = changed_tasks_only(result)
                 if args.json:
                     _json(result)
                 elif args.markdown:
@@ -1003,6 +1007,8 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.command == "diff":
             result = compare_runs(args.before, args.after, args.root)
+            if args.changed_only:
+                result = changed_tasks_only(result)
             if args.json:
                 _json(result)
             elif args.markdown:

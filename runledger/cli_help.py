@@ -3,6 +3,7 @@
 import os
 
 _ENGLISH = {
+    "Ocultar tareas sin cambios confirmados": "Hide tasks confirmed unchanged",
     "Prever o recuperar una limpieza interrumpida": "Preview or recover an interrupted prune",
     "Restaurar las entradas temporales": "Restore staged entries",
     "Exportar el diagnóstico en Markdown": "Export the diagnosis as Markdown",

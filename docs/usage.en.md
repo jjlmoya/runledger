@@ -634,6 +634,8 @@ You can also inspect a running task with `logs ID TASK` to see the output availa
 
 To follow a stream in the terminal until the task finishes, use `python -m runledger logs ID TASK --stream stdout --follow --root PROJECT_DIR`. You can also follow `stderr`. Press Ctrl+C to stop following. If a record was left open after an interruption, stop the follow command manually.
 
+Use `--changed-only` with `diff` or `bundle diff` to hide tasks confirmed unchanged. Tasks with incomplete evidence remain visible as unknown. JSON includes the number omitted in `task_filter`. Run-level fields and timing still describe the full comparison.
+
 To compare two runs, use `python -m runledger diff BEFORE_ID AFTER_ID --root PROJECT_DIR`. Add `--json` to inspect changed fields and paths or `--markdown` to export a report. Both formats include timing differences for completed records. Positive deltas mean the later run took longer. Missing measurements remain unavailable. Older records may lack provenance and are marked as unknown. Use `bundle diff` to compare portable packages.
 
 Local comparisons also show changed exit codes, failure categories, snapshot fields and retry outcomes. Attempt durations and console output are excluded from outcome comparisons. The dashboard displays the same changes.

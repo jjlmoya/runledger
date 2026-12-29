@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 from runledger.bundle import export_bundle
-from runledger.compare import compare_bundles, compare_runs
+from runledger.compare import changed_tasks_only, compare_bundles, compare_runs
 from runledger.engine import run_workflow
 from runledger.model import WorkflowError, load_workflow
 from runledger.report import render_comparison
@@ -71,6 +71,36 @@ class CompareTests(unittest.TestCase):
             capture_output=True,
         )
         self.assertNotEqual(invalid.returncode, 0)
+
+    def test_changed_only_preserves_unknown_and_run_timing(self):
+        comparison = {"tasks": [{"change": change} for change in
+                                 ("unchanged", "unknown", "changed", "added", "removed")],
+                      "timing": {"wall_delta_seconds": 1}}
+        filtered = changed_tasks_only(comparison)
+        self.assertEqual([task["change"] for task in filtered["tasks"]],
+                         ["unknown", "changed", "added", "removed"])
+        self.assertEqual(filtered["task_filter"], {"mode": "exclude_unchanged", "omitted": 1})
+        self.assertEqual(filtered["timing"], comparison["timing"])
+        self.assertEqual(len(comparison["tasks"]), 5)
+
+    def test_changed_only_cli_reports_omitted_and_keeps_bundle_unknowns(self):
+        first = self.run_flow()
+        second = self.run_flow()
+        expected = changed_tasks_only(compare_runs(first["id"], second["id"], self.root))
+        command = [sys.executable, "-m", "runledger", "diff", first["id"], second["id"],
+                   "--root", str(self.root), "--changed-only"]
+        result = subprocess.run([*command, "--json"], capture_output=True, check=True)
+        self.assertEqual(json.loads(result.stdout), expected)
+        markdown = subprocess.run([*command, "--markdown", "--language", "en"], capture_output=True, check=True)
+        self.assertIn("Unchanged tasks hidden: 1", markdown.stdout.decode())
+        before, after = self.root / "before.zip", self.root / "after.zip"
+        export_bundle(first["id"], before, self.root)
+        export_bundle(second["id"], after, self.root)
+        bundle = subprocess.run([sys.executable, "-m", "runledger", "bundle", "diff", str(before), str(after),
+                                 "--changed-only", "--json"], capture_output=True, check=True)
+        data = json.loads(bundle.stdout)
+        self.assertEqual(data["tasks"][0]["change"], "unknown")
+        self.assertEqual(data["task_filter"]["omitted"], 0)
 
     def test_failed_runs_compare_exit_codes_and_attempts_without_timing_noise(self):
         (self.root / "code").write_text("2")

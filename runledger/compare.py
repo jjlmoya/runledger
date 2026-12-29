@@ -14,6 +14,16 @@ from .timing import analyze_timing, compare_timing, task_time_budget, wall_time_
 _MISSING = object()
 
 
+def changed_tasks_only(comparison: dict[str, Any]) -> dict[str, Any]:
+    """Hide confirmed unchanged tasks while retaining tasks with incomplete evidence.
+
+    Timing and run-level fields still describe the complete comparison.
+    """
+    tasks = [task for task in comparison["tasks"] if task["change"] != "unchanged"]
+    return {**comparison, "tasks": tasks,
+            "task_filter": {"mode": "exclude_unchanged", "omitted": len(comparison["tasks"]) - len(tasks)}}
+
+
 def compare_bundle_timing(source: str | Path, baseline: str | Path, *,
                           sha256: str | None = None, baseline_sha256: str | None = None,
                           max_regression_seconds: float | None = None,
