@@ -775,6 +775,10 @@ def main(argv: list[str] | None = None) -> int:
                     print("  Tiempo límite de ejecución agotado")
                 elif result.get("interruption") == "workflow_changed":
                     print("  El archivo del flujo cambió. Vuelve a cargarlo antes de reanudar")
+                elif result.get("interruption") == "outputs_changed":
+                    print("  Las salidas cambiaron antes de cerrar la ejecución")
+                    for name, paths in result.get("changed_outputs", {}).items():
+                        print(f"    {name}: " + ", ".join(paths))
                 if selection is not None and args.explain:
                     print("  Selección por cambios: " + ", ".join(selection["impact"]["paths"]))
                     if selection["impact"]["unmatched"]:

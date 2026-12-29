@@ -4,6 +4,7 @@ Las prioridades pueden cambiar cuando las pruebas o el uso del ejemplo revelen u
 
 ## Próximas mejoras
 
+- [x] Comprobar las salidas de todas las tareas antes de registrar el éxito del flujo.
 - [x] Identificar las salidas modificadas de dependencias en el diagnóstico local.
 - [x] Mostrar las rutas de entrada modificadas durante una tarea en el diagnóstico local.
 - [x] Interrumpir ejecuciones si cambia el archivo del flujo y conservar el motivo en los informes.

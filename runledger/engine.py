@@ -40,6 +40,28 @@ def _workflow_source_current(workflow: Workflow) -> bool:
         return False
 
 
+def _changed_outputs(workflow: Workflow, tasks: list[dict[str, Any]]) -> dict[str, list[str]]:
+    """Check that completed task outputs still match when the run is sealed."""
+    changed = {}
+    for task in tasks:
+        if task["status"] not in ("succeeded", "cached", "restored", "resumed"):
+            continue
+        paths = []
+        modes = task.get("output_modes")
+        for name, digest in task["outputs"].items():
+            try:
+                path = workflow.path(name)
+                matches = (path.is_file() and digest_file(path) == digest
+                           and (modes is None or path.stat().st_mode & 0o777 == modes.get(name)))
+            except (OSError, WorkflowError):
+                matches = False
+            if not matches:
+                paths.append(name)
+        if paths:
+            changed[task["name"]] = sorted(paths)
+    return changed
+
+
 def run_workflow(
     workflow: Workflow, targets: list[str] | None = None, *, use_cache: bool = True,
     restore: bool = False, jobs: int = 1, resume: str | None = None, keep_going: bool = False,
@@ -126,6 +148,7 @@ def run_workflow(
                 return record
             for name in order:
                 if cancelled.is_set():
+                    record.pop("changed_outputs", None)
                     record.update(status="interrupted", interruption=cancelled.reason)
                     break
                 task = workflow.tasks[name]
@@ -163,8 +186,13 @@ def run_workflow(
         finally:
             if record["status"] == "succeeded":
                 cancelled.check_source(force=True)
-                if cancelled.reason == "workflow_changed":
-                    record.update(status="interrupted", interruption="workflow_changed")
+                if not cancelled.is_set():
+                    changed = _changed_outputs(workflow, record["tasks"])
+                    cancelled.check_source(force=True)
+                    if not cancelled.is_set() and changed:
+                        record.update(status="interrupted", interruption="outputs_changed", changed_outputs=changed)
+                if cancelled.is_set():
+                    record.update(status="interrupted", interruption=cancelled.reason)
             record["finished_at"] = now()
             write_json(record_path, record)
             if not journal_failed:

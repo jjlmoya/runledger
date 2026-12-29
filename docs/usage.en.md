@@ -330,6 +330,8 @@ Use `run --run-timeout 60` to limit the entire run to 60 seconds, including sche
 
 Runledger checks the workflow file before starting and while running. If its contents change, active tasks are interrupted and no new tasks start. The record uses `interruption: "workflow_changed"` and the CLI exits with 130. Reload the workflow before resuming. Formatting changes also change the file hash. Checks occur periodically and once more before a successful run is recorded.
 
+Before recording success, Runledger also rechecks the contents and permissions of all completed task outputs. If an output changed or disappeared, the run is marked `interrupted` with `interruption: "outputs_changed"` and exits with 130. The local record lists affected tasks and paths in `changed_outputs`. Resume reuses only outputs that still match.
+
 The dashboard's selected-run status and local Markdown and HTML reports show the reason for known interruptions, including workflow changes, time limits, cancellation requests and abandoned runs.
 
 Runledger searches the task's `PATH` for the executable and uses the resolved path for both fingerprinting and execution. Relative executable paths and `PATH` entries are interpreted from the task's working directory. On Windows, `PATHEXT` can be set in `env`. For `.bat` and `.cmd` files, invoke the interpreter explicitly. Explicit resolution avoids the search differences described in the [subprocess documentation](https://docs.python.org/3/library/subprocess.html#popen-constructor).

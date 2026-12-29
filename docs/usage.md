@@ -303,6 +303,8 @@ Usa `run --run-timeout 60` para limitar toda la ejecución a 60 segundos, inclui
 
 Runledger comprueba el archivo del flujo antes de empezar y durante la ejecución. Si cambia su contenido, interrumpe las tareas activas y no inicia otras. El registro indica `interruption: "workflow_changed"` y la CLI devuelve 130. Vuelve a cargar el flujo antes de reanudarlo. Los cambios de formato también alteran la huella del archivo. Las comprobaciones son periódicas y se repiten antes de registrar una ejecución correcta.
 
+Antes de registrar el éxito, Runledger vuelve a comprobar el contenido y los permisos de las salidas de las tareas completadas. Si una salida cambió o desapareció, la ejecución queda `interrupted` con `interruption: "outputs_changed"` y la CLI devuelve 130. El registro local incluye las tareas y rutas afectadas en `changed_outputs`. Al reanudar solo se reutilizan las salidas que coinciden.
+
 El estado de la ejecución seleccionada en el panel y los informes locales Markdown y HTML muestran el motivo de las interrupciones conocidas, como cambios del flujo, límites agotados, cancelaciones y ejecuciones abandonadas.
 
 Runledger busca el ejecutable en el `PATH` de la tarea y utiliza la ruta encontrada para calcular la huella y lanzar el proceso. Las rutas relativas del ejecutable y de `PATH` se interpretan desde el directorio de trabajo de la tarea. En Windows, `PATHEXT` puede configurarse en `env`. Los archivos `.bat` y `.cmd` requieren invocar explícitamente su intérprete. La resolución explícita evita diferencias de búsqueda descritas en la [documentación de subprocess](https://docs.python.org/3/library/subprocess.html#popen-constructor).

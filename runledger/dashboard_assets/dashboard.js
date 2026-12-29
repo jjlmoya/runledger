@@ -185,6 +185,7 @@ const translations = {
   "Ejecución seleccionada": "Selected run",
   "Límite global agotado": "Run time limit reached", "Cancelación solicitada": "Cancellation requested",
   "El archivo del flujo cambió": "Workflow file changed",
+  "Las salidas cambiaron antes de cerrar la ejecución": "Outputs changed before the run finished",
   "Ejecución abandonada": "Abandoned run",
   "Tareas": "Tasks",
   "En el flujo": "In workflow",
@@ -755,9 +756,14 @@ function selectRun(id) {
 function renderMetrics(run) {
   byId("metric-status").textContent = run ? tr(labels[run.status] || run.status) : "—";
   const interruptions = {run_timeout: "Límite global agotado", cancel_requested: "Cancelación solicitada",
-    abandoned_run: "Ejecución abandonada", workflow_changed: "El archivo del flujo cambió"};
+    abandoned_run: "Ejecución abandonada", workflow_changed: "El archivo del flujo cambió",
+    outputs_changed: "Las salidas cambiaron antes de cerrar la ejecución"};
   byId("metric-status-detail").textContent = tr(run?.status === "interrupted" && interruptions[run.interruption]
     ? interruptions[run.interruption] : "Ejecución seleccionada");
+  if (run?.status === "interrupted" && run.interruption === "outputs_changed") {
+    const outputs = Object.entries(run.changed_outputs || {}).map(([name, paths]) => name + " · " + paths.join(", "));
+    if (outputs.length) byId("metric-status-detail").textContent += " · " + outputs.join("; ");
+  }
   byId("metric-tasks").textContent = run ? run.tasks.length : "—";
   byId("metric-cache").textContent = run ? run.tasks.filter((task) => statusClass(task.status) === "cached").length : "—";
   byId("metric-time").textContent = run ? duration(runDuration(run)) : "—";

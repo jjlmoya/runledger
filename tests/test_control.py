@@ -14,6 +14,7 @@ from runledger.bundle import export_bundle, inspect_bundle
 from runledger.control import Cancellation, RunCancelled, _process_alive, cancel_run
 from runledger.engine import run_workflow
 from runledger.model import WorkflowError, load_workflow
+from runledger.report import render_report
 from runledger.storage import history, show_run
 
 
@@ -108,6 +109,39 @@ class CancellationTests(unittest.TestCase):
         self.assertEqual((record["status"], record["interruption"]), ("interrupted", "workflow_changed"))
         self.assertEqual(record["tasks"][0]["status"], "succeeded")
         self.assertEqual(audit_state(self.root)["status"], "ok")
+
+    def test_final_output_check_catches_changes_after_a_task_finishes(self):
+        path = self.manifest({
+            "build": {"argv": [sys.executable, "-c", "open('out','w').write('original')"], "outputs": ["out"], "cache": True},
+            "other": {"argv": [sys.executable, "-c", "pass"]},
+        })
+        for jobs in (1, 2):
+            with self.subTest(jobs=jobs):
+                def change_output(event):
+                    if event["event"] == "task_finished" and event["task"] == "build":
+                        (self.root / "out").unlink()
+
+                record = run_workflow(load_workflow(path), jobs=jobs, on_event=change_output)
+                self.assertEqual((record["status"], record["interruption"]), ("interrupted", "outputs_changed"))
+                self.assertEqual(record["changed_outputs"], {"build": ["out"]})
+                self.assertEqual(audit_state(self.root)["status"], "ok")
+                self.assertIn("Outputs changed before the run finished", render_report(record["id"], self.root, language="en"))
+                archive = self.root / f"outputs-{jobs}.zip"
+                export_bundle(record["id"], archive, self.root)
+                self.assertEqual(inspect_bundle(archive)["summary"]["interruption"], "outputs_changed")
+
+    def test_cancellation_during_final_output_check_is_respected(self):
+        path = self.manifest({"task": {"argv": [sys.executable, "-c", "pass"]}})
+        stop = Event()
+
+        def cancel_during_check(*_):
+            stop.set()
+            return {"task": ["out"]}
+
+        with patch("runledger.engine._changed_outputs", side_effect=cancel_during_check):
+            record = run_workflow(load_workflow(path), cancel_event=stop)
+        self.assertEqual((record["status"], record["interruption"]), ("interrupted", "cancel_requested"))
+        self.assertNotIn("changed_outputs", record)
 
     def test_external_cancel_event_stops_serial_and_parallel_runs_before_start(self):
         path = self.manifest({"task": {"argv": [sys.executable, "-c", "open('unexpected', 'w').close()"]}})

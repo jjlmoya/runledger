@@ -10,6 +10,7 @@ Changes to Runledger are recorded here. The project is currently preparing its f
 
 ### Workflow execution
 
+- Recheck completed outputs before recording success and report any changed paths.
 - Interrupt runs when the workflow file changes and retain the reason in reports and portable evidence.
 - Compare a dashboard plan with a recorded run and show changed fingerprint fields and input paths.
 - Explain predicted downstream reuse after artifact restoration with `explain --restore`.

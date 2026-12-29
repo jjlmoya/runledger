@@ -86,6 +86,16 @@ class GitHubActionTests(unittest.TestCase):
         self.assertIn("interruption=workflow_changed", self.output.read_text())
         self.assertIn("Workflow file changed", self.summary.read_text())
 
+    def test_changed_outputs_are_reported_as_an_interruption(self):
+        self.workflow.write_text(json.dumps({"tasks": {
+            "build": {"argv": [sys.executable, "-c", "open('out','w').write('original')"], "outputs": ["out"]},
+            "mutate": {"argv": [sys.executable, "-c", "open('out','w').write('changed')"]},
+        }}), encoding="utf-8")
+        result = self.action(RUNLEDGER_ACTION_TARGETS="build mutate")
+        self.assertEqual(result.returncode, 130, result.stderr)
+        self.assertIn("interruption=outputs_changed", self.output.read_text())
+        self.assertIn("Outputs changed before the run finished", self.summary.read_text())
+
     def test_failure_is_reported_and_summary_can_be_disabled(self):
         self.workflow.write_text(json.dumps({"tasks": {
             "build": {"argv": [sys.executable, "-c", "raise SystemExit(4)"]},

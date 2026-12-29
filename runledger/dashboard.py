@@ -18,7 +18,7 @@ from urllib.parse import parse_qs, urlsplit
 import webbrowser
 
 from .compare import compare_runs
-from .diagnose import diagnose_run
+from .diagnose import _local_path, diagnose_run
 from .doctor import readiness_summary
 from .engine import run_workflow
 from .explain import explain_workflow
@@ -118,6 +118,11 @@ def public_run(record: dict[str, Any]) -> dict[str, Any]:
         except WorkflowError:
             pass
     interruption = record.get("interruption")
+    changed_outputs = {}
+    if interruption == "outputs_changed" and isinstance(record.get("changed_outputs"), dict):
+        for name, paths in record["changed_outputs"].items():
+            if isinstance(name, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", name) and isinstance(paths, list):
+                changed_outputs[name] = [path for path in paths if _local_path(path)]
     selection = record.get("selection")
     impact = selection.get("impact") if isinstance(selection, dict) else None
     selection_summary = None
@@ -128,8 +133,9 @@ def public_run(record: dict[str, Any]) -> dict[str, Any]:
                              "tasks": [item["name"] for item in affected if isinstance(item, dict) and isinstance(item.get("name"), str)]}
     return {key: record.get(key) for key in ("id", "status", "started_at", "finished_at", "jobs")} | {
         "interruption": interruption if record.get("status") == "interrupted" and isinstance(interruption, str)
-        and interruption in ("run_timeout", "cancel_requested", "abandoned_run", "workflow_changed") else None,
+        and interruption in ("run_timeout", "cancel_requested", "abandoned_run", "workflow_changed", "outputs_changed") else None,
         "tasks": tasks, "critical_path": critical, "selection": selection_summary,
+        **({"changed_outputs": changed_outputs} if interruption == "outputs_changed" else {}),
     }
 
 
