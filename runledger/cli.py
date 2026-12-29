@@ -48,7 +48,7 @@ from .timing import budget_exit_code, run_timing
 from .timeline import render_timeline, run_timeline, timeline_trace
 from .verify import verify_run
 from .watch import watch_workflow
-from .validation import validate_workflow
+from .validation import validate_workflow, workflow_diagnostic
 from .workflow_diff import compare_workflows, workflow_from_git
 
 
@@ -706,7 +706,16 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"  {diagnostic['location']}", file=sys.stderr)
             return 0 if result["valid"] else 2
         if args.command in ("plan", "run"):
-            workflow = load_workflow(args.workflow)
+            try:
+                workflow = load_workflow(args.workflow)
+            except WorkflowError as exc:
+                if args.command == "run" and args.language == "en":
+                    diagnostic = workflow_diagnostic(exc, language="en")
+                    print(f"runledger: {diagnostic['code']}: {diagnostic['message']}", file=sys.stderr)
+                    if diagnostic["location"] is not None:
+                        print(f"  {diagnostic['location']}", file=sys.stderr)
+                    return 2
+                raise
             if args.command == "plan":
                 if args.dot:
                     if args.schedule or args.estimate_from is not None or args.jobs is not None or args.scale_to is not None:

@@ -34,14 +34,21 @@ _ENGLISH_MESSAGES = {
 }
 
 
+def workflow_diagnostic(exc: WorkflowError, *, language: str = "es") -> dict[str, Any]:
+    """Format a workflow error consistently for validation and execution."""
+    if language not in ("es", "en"):
+        raise ValueError("Unsupported validation language")
+    diagnostic = exc.diagnostic()
+    if language == "en":
+        diagnostic["message"] = exc.english or _ENGLISH_MESSAGES.get(exc.code, "Invalid workflow.")
+    return diagnostic
+
+
 def validate_workflow(filename: str | Path, *, language: str = "es") -> dict[str, Any]:
     if language not in ("es", "en"):
         raise ValueError("Unsupported validation language")
     try:
         workflow = load_workflow(filename)
     except WorkflowError as exc:
-        diagnostic = exc.diagnostic()
-        if language == "en":
-            diagnostic["message"] = exc.english or _ENGLISH_MESSAGES.get(exc.code, "Invalid workflow.")
-        return {"valid": False, "diagnostics": [diagnostic]}
+        return {"valid": False, "diagnostics": [workflow_diagnostic(exc, language=language)]}
     return {"valid": True, "diagnostics": [], "order": workflow.plan()}

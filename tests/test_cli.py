@@ -326,6 +326,20 @@ class CliTests(unittest.TestCase):
         result = self.cli("validate", self.manifest, "--language", "en")
         self.assertIn("unknown_task: Unknown task: missing", result.stderr)
 
+    def test_run_english_reports_invalid_workflow_before_creating_state(self):
+        self.manifest.write_text('{"tasks": {"a": {"argv": ["a"], "depends_on": ["missing"]}}}')
+        result = self.cli("run", self.manifest, "--language", "en")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("unknown_task: Unknown task: missing", result.stderr)
+        self.assertIn("/tasks/a/depends_on", result.stderr)
+        self.assertFalse((self.root / ".runledger").exists())
+        self.manifest.write_text('{"tasks": {}}')
+        result = self.cli("run", self.manifest, "--language", "en")
+        self.assertIn("The document must contain only a nonempty 'tasks' object", result.stderr)
+        missing = self.cli("run", self.root / "missing.json", "--language", "en")
+        self.assertEqual(missing.returncode, 2)
+        self.assertIn("read_error: Could not read", missing.stderr)
+
     def test_explain_shows_cache_reason(self):
         result = self.cli("run", self.manifest, "--explain")
         self.assertEqual(result.returncode, 0)
