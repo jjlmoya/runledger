@@ -34,6 +34,7 @@ let logRequest = 0;
 let comparisonRequest = 0;
 let taskBudgetRequest = 0;
 let impactRequest = 0;
+let impactSelection = null;
 let verifyRequest = 0;
 let stateRequest = 0;
 let historyOffset = 0;
@@ -149,6 +150,8 @@ const translations = {
   "Tarea no disponible": "Task unavailable",
   "Reanudar ejecución seleccionada": "Resume selected run",
   "Previsualizar reanudación": "Preview resume", "Plan de reanudación": "Resume plan",
+  "Ejecutar tareas afectadas": "Run affected tasks", "Ninguna tarea afectada.": "No affected tasks.",
+  "Selección por cambios": "Change selection", "Rutas": "Paths",
   "Rondas posibles": "Possible rounds", "Ronda": "Round", "Recursos": "Resources",
   "Las rondas respetan dependencias y recursos. No consideran la caché ni las duraciones reales.": "Rounds respect dependencies and resources. They exclude cache decisions and actual durations.",
   "Previsualizar plan": "Preview plan", "Plan de ejecución": "Execution plan",
@@ -976,6 +979,13 @@ function renderHistoryPage() {
 function renderHistory(run) {
   renderHistoryPage();
   syncResume(run);
+  const selection = run?.selection;
+  const summary = byId("selection-summary");
+  summary.hidden = !selection;
+  if (selection) {
+    const source = selection.base ? tr("Referencia Git") + " · " + selection.base : selection.git ? "Git" : tr("Rutas");
+    summary.textContent = `${tr("Selección por cambios")} · ${source} · ${selection.paths.join(", ")} · ${tr("Tareas")} ${selection.tasks.join(", ")}`;
+  }
   byId("verify-button").disabled = !run || run.status === "running";
   byId("repro-button").hidden = !canAnalyze;
   byId("repro-button").disabled = !canAnalyze || !run || run.status === "running";
@@ -1327,6 +1337,8 @@ function render() {
 
 async function requestImpact(mode = "paths") {
   const target = byId("impact-result");
+  impactSelection = null;
+  syncAffectedButton();
   const paths = byId("impact-paths").value.split(/\r?\n/).filter((path) => path.length > 0);
   const base = byId("impact-base").value.trim();
   if (mode === "base" && !base) {
@@ -1348,6 +1360,10 @@ async function requestImpact(mode = "paths") {
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || tr("No se pudo consultar el impacto."));
     if (request !== impactRequest) return;
+    if (result.tasks.length && result.selection_sha256) {
+      impactSelection = {spec: mode === "git" ? {git: true} : mode === "base" ? {base} : {paths}, sha: result.selection_sha256};
+      syncAffectedButton();
+    }
     target.replaceChildren(element("p", "compare-summary", result.tasks.length + tr(" tareas potencialmente afectadas")));
     if (result.workflow_changed) {
       target.append(element("p", "log-note", tr("El archivo del flujo cambió. Se incluyen todas las tareas seleccionadas.")));
@@ -1381,6 +1397,13 @@ function updateRunButton() {
   byId("run-button").disabled = !canRun || unavailable;
   byId("plan-button").disabled = !canAnalyze || unavailable || planLoading;
   syncResume(currentRun());
+  syncAffectedButton();
+}
+
+function syncAffectedButton() {
+  const button = byId("run-affected");
+  button.hidden = !canRun || !impactSelection;
+  button.disabled = !canRun || !impactSelection || runningDemo || !validJobs();
 }
 
 function validJobs() {
@@ -1653,8 +1676,13 @@ byId("impact-git").addEventListener("click", () => requestImpact("git"));
 byId("impact-compare-base").addEventListener("click", () => requestImpact("base"));
 function resetImpact() {
   impactRequest++;
+  impactSelection = null;
+  syncAffectedButton();
   byId("impact-result").replaceChildren();
 }
+byId("run-affected").addEventListener("click", () => {
+  if (impactSelection) return startDashboardRun(null, impactSelection);
+});
 byId("impact-paths").addEventListener("input", resetImpact);
 byId("impact-base").addEventListener("input", resetImpact);
 byId("compare-before").addEventListener("change", resetComparison);
@@ -1686,10 +1714,10 @@ byId("compare-form").addEventListener("submit", async (event) => {
   }
 });
 
-async function startDashboardRun(resume = null) {
+async function startDashboardRun(resume = null, impact = null) {
   const button = byId("run-button");
   const target = byId("run-target").value;
-  if (!canRun || !targetsReady || !validJobs() || runningDemo || (!resume && target && !targetNames.has(target))) return;
+  if (!canRun || !targetsReady || !validJobs() || runningDemo || (!resume && !impact && target && !targetNames.has(target))) return;
   activeRunKey = crypto.randomUUID().replace(/-/g, "");
   runningDemo = true;
   resetPlan();
@@ -1713,10 +1741,12 @@ async function startDashboardRun(resume = null) {
       method: "POST",
       headers: {"Content-Type": "application/json", "X-Runledger-Token": token, "X-Runledger-Run-Key": activeRunKey},
       body: JSON.stringify(resume ? {fresh: false, resume, jobs: Number(byId("run-jobs").value)} :
-        {fresh: byId("fresh").checked, jobs: Number(byId("run-jobs").value), ...(target ? {targets: [target]} : {})})
+        {fresh: byId("fresh").checked, jobs: Number(byId("run-jobs").value),
+          ...(impact ? {impact: impact.spec, impact_sha256: impact.sha} : target ? {targets: [target]} : {})})
     });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || tr("La ejecución falló."));
+    if (result.status === "no_tasks") { notice(tr("Ninguna tarea afectada.")); return; }
     selectedTask = null;
     await load(result.id);
     notice(tr(result.status === "succeeded" ? "Ejecución completada y guardada en el historial."
@@ -1726,6 +1756,7 @@ async function startDashboardRun(resume = null) {
     notice(error.message);
   } finally {
     runningDemo = false;
+    if (impact) resetImpact();
     activeRunKey = "";
     clearTimeout(refreshTimer);
     cancel.hidden = true;

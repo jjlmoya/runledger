@@ -21,7 +21,8 @@ from .compare import compare_runs
 from .diagnose import diagnose_run
 from .doctor import readiness_summary
 from .engine import run_workflow
-from .impact import analyze_impact, git_changed_paths
+from .fingerprint import digest_json
+from .impact import analyze_impact, git_changed_paths, select_affected
 from .html_report import render_html_report
 from .logs import attempt_log_ranges, task_log_paths
 from .attempts import display_attempts
@@ -74,6 +75,10 @@ def _names(value: Any) -> list[str]:
     return [name for name in value if isinstance(name, str)] if isinstance(value, list) else []
 
 
+def impact_digest(workflow: Workflow, selection: dict[str, Any]) -> str:
+    return digest_json({"workflow": workflow.source_sha256, "selection": selection})
+
+
 def public_run(record: dict[str, Any]) -> dict[str, Any]:
     """Expose only display fields to the browser."""
     tasks = []
@@ -101,10 +106,18 @@ def public_run(record: dict[str, Any]) -> dict[str, Any]:
         except WorkflowError:
             pass
     interruption = record.get("interruption")
+    selection = record.get("selection")
+    impact = selection.get("impact") if isinstance(selection, dict) else None
+    selection_summary = None
+    if isinstance(impact, dict):
+        affected = impact.get("tasks") if isinstance(impact.get("tasks"), list) else []
+        selection_summary = {"paths": _names(impact.get("paths")), "git": selection.get("git") is True,
+                             "base": selection.get("base") if isinstance(selection.get("base"), str) else None,
+                             "tasks": [item["name"] for item in affected if isinstance(item, dict) and isinstance(item.get("name"), str)]}
     return {key: record.get(key) for key in ("id", "status", "started_at", "finished_at", "jobs")} | {
         "interruption": interruption if record.get("status") == "interrupted" and isinstance(interruption, str)
         and interruption in ("run_timeout", "cancel_requested", "abandoned_run") else None,
-        "tasks": tasks, "critical_path": critical,
+        "tasks": tasks, "critical_path": critical, "selection": selection_summary,
     }
 
 
@@ -341,16 +354,18 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 workflow = load_workflow(self.server.workflow_path)
                 if workflow.root != self.server.root:
                     raise WorkflowError("El flujo debe estar en el directorio del proyecto")
-                paths = query.get("path", []) + (git_changed_paths(self.server.root, query.get("base", [None])[0])
-                                                  if "git" in query or "base" in query else [])
-                result = analyze_impact(workflow, paths)
+                base = query.get("base", [None])[0]
+                from_git = "git" in query or "base" in query
+                changed = git_changed_paths(self.server.root, base) if from_git else []
+                result = analyze_impact(workflow, query.get("path", []), git_paths=changed)
+                selection = {"impact": result, "scope": [], "git": from_git, "base": base}
             except ValueError as exc:
                 self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc) if isinstance(exc, WorkflowError) else "Solicitud inválida"})
                 return
             except OSError:
                 self.send_json(HTTPStatus.BAD_REQUEST, {"error": "No se pudo consultar el flujo"})
                 return
-            self.send_json(HTTPStatus.OK, result)
+            self.send_json(HTTPStatus.OK, {**result, "selection_sha256": impact_digest(workflow, selection)})
             return
         if route.path == "/api/logs":
             try:
@@ -534,16 +549,30 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return
         try:
             length = int(self.headers.get("Content-Length", "0"))
-            if not 0 < length <= 1024 or self.headers.get_content_type() != "application/json":
+            if not 0 < length <= 16384 or self.headers.get_content_type() != "application/json":
                 raise ValueError
             body = json.loads(self.rfile.read(length))
             if not isinstance(body, dict):
                 raise ValueError
             if self.path == "/api/run":
-                if (set(body) - {"fresh", "targets", "resume", "jobs"} or "fresh" not in body
-                        or type(body["fresh"]) is not bool or ("targets" in body and "resume" in body)
+                if (set(body) - {"fresh", "targets", "resume", "jobs", "impact", "impact_sha256"} or "fresh" not in body
+                        or type(body["fresh"]) is not bool or sum(key in body for key in ("targets", "resume", "impact")) > 1
                         or ("jobs" in body and (type(body["jobs"]) is not int or not 1 <= body["jobs"] <= 16))):
                     raise ValueError
+                if ("impact" in body) != ("impact_sha256" in body):
+                    raise ValueError
+                if "impact" in body:
+                    impact = body["impact"]
+                    if (not isinstance(body["impact_sha256"], str) or not re.fullmatch(r"[0-9a-f]{64}", body["impact_sha256"])
+                            or not isinstance(impact, dict) or set(impact) not in ({"paths"}, {"git"}, {"base"})):
+                        raise ValueError
+                    if "paths" in impact and (not isinstance(impact["paths"], list) or not 1 <= len(impact["paths"]) <= 100
+                        or any(not isinstance(path, str) or not 1 <= len(path) <= 4096 for path in impact["paths"])):
+                        raise ValueError
+                    if "git" in impact and impact["git"] is not True:
+                        raise ValueError
+                    if "base" in impact and (not isinstance(impact["base"], str) or not 1 <= len(impact["base"]) <= 1024):
+                        raise ValueError
                 if "resume" in body and (body["fresh"] or not isinstance(body["resume"], str)
                                          or not re.fullmatch(r"[0-9a-f]{32}", body["resume"])):
                     raise ValueError
@@ -578,10 +607,20 @@ class DashboardHandler(BaseHTTPRequestHandler):
             try:
                 workflow = self.server.configured_workflow()
                 targets = body.get("targets")
+                selection = None
                 if "resume" in body:
                     targets = self.server.resume_targets(body["resume"], workflow)
+                if "impact" in body:
+                    impact = body["impact"]
+                    selection = select_affected(workflow, None, impact.get("paths"), git=impact.get("git", False), base=impact.get("base"))
+                    if selection is None or impact_digest(workflow, selection) != body["impact_sha256"]:
+                        raise WorkflowError("El impacto cambió. Consulta de nuevo antes de ejecutar")
+                    targets = [task["name"] for task in selection["impact"]["tasks"]]
+                    if not targets:
+                        self.send_json(HTTPStatus.OK, {"id": None, "status": "no_tasks", "tasks": []})
+                        return
                 result = run_workflow(workflow, targets=targets, jobs=body.get("jobs", self.server.default_jobs),
-                                      use_cache=not body["fresh"], resume=body.get("resume"), cancel_event=cancel_event)
+                                      use_cache=not body["fresh"], resume=body.get("resume"), selection=selection, cancel_event=cancel_event)
             except (OSError, WorkflowError) as exc:
                 self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
                 return

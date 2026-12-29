@@ -56,6 +56,8 @@ Select a failed or interrupted run in **History** and choose **Preview resume** 
 
 Set **Workers** to 1–16 for a new run or resume. The demo defaults to 2 and project mode to 1. Both previews show a possible schedule in rounds, respecting dependencies and exclusive resources. Rounds describe a feasible order and exclude cache decisions and actual task durations. The executor can start a ready task as soon as a worker and its resources are available.
 
+With `--allow-run`, consult **Change impact** using paths, Git changes or a Git reference, then choose **Run affected tasks**. The panel recomputes the selection before execution and asks you to preview again if the workflow or selection changed. The run records the selected paths and affected tasks in history. If no tasks are affected, no run is created. The target control does not apply to change selection. Workers and cache settings still apply.
+
 Choose **Check prerequisites** under **Workflow readiness** to inspect executables, environment variables, files and working directories. Issues include suggested fixes. The check reloads the workflow and never runs tasks.
 
 The dashboard shows runs newest first, up to 30 per page. Use the status filter and page controls to browse older runs. Select a run in **Compare runs** before changing pages to keep it available for comparison with a run from another page. Active runs and history pruning can change page contents between refreshes. Select **Refresh** to include runs started from the terminal. The server listens only on the local interface. Project execution requires `--allow-run`.

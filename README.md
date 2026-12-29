@@ -233,6 +233,8 @@ Select a failed or interrupted run to **Preview resume** or **Resume selected ru
 
 Set **Workers** to run independent tasks in parallel. **Preview plan** also shows possible rounds that respect dependencies and exclusive resources.
 
+For incremental work, use **Change impact** to inspect file or Git changes, then choose **Run affected tasks**. The selection is recorded in history and checked again before execution.
+
 Runledger fits data pipelines, recurring reports, builds, and multi-step experiments. Commands run on your machine, and history and cache stay in the project directory.
 
 ## Explore further

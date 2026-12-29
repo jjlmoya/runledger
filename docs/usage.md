@@ -58,6 +58,8 @@ Selecciona una ejecución fallida o interrumpida en **Historial** y pulsa **Prev
 
 Indica de 1 a 16 **Trabajadores** para ejecutar o reanudar. La demo usa 2 por defecto y los proyectos usan 1. Ambas vistas previas muestran rondas posibles que respetan las dependencias y los recursos exclusivos. Las rondas omiten las decisiones de caché y las duraciones reales. El motor puede iniciar una tarea en cuanto estén disponibles un trabajador y sus recursos.
 
+Con `--allow-run`, consulta **Impacto de cambios** mediante rutas, cambios de Git o una referencia Git y pulsa **Ejecutar tareas afectadas**. El panel recalcula la selección antes de ejecutar y pide otra consulta si cambió el flujo o la selección. El historial conserva las rutas y tareas afectadas. Si no hay tareas afectadas, no se crea una ejecución. La tarea final no se aplica a esta selección. Los trabajadores y la caché sí se aplican.
+
 Pulsa **Comprobar requisitos** en **Preparación del flujo** para revisar ejecutables, variables de entorno, archivos y directorios de trabajo. Los problemas incluyen sugerencias. La comprobación vuelve a leer el flujo sin ejecutar tareas.
 
 Selecciona una ejecución correcta con tareas ejecutadas sin caché. En **Estimar planificación**, elige el número de trabajadores y pulsa **Estimar tiempos**. Los intervalos simulados respetan las dependencias y los recursos exclusivos. Si cambió el flujo o se reutilizaron tareas, la estimación no estará disponible.

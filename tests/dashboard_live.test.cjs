@@ -217,6 +217,26 @@ test("schedule estimates use selected workers and discard stale responses", asyn
   assert.equal(f.evaluate("lastEstimate"), null);
 });
 
+test("affected execution requires a current impact preview", async () => {
+  const f = fixture();
+  f.document.createElement = () => ({append() {}});
+  f.element("impact-result").append = () => {};
+  f.element("impact-paths").value = "input.txt";
+  f.evaluate('canRun = true; startDashboardRun = async (_, impact) => calls.push(impact);');
+  f.context.fetch = async (url) => {
+    assert.equal(url, "/api/impact?path=input.txt");
+    return {ok: true, json: async () => ({tasks: [{name: "build", inputs: ["input.txt"], outputs: [], dependencies: []}],
+      unmatched: [], selection_sha256: "a".repeat(64)})};
+  };
+  await f.evaluate("requestImpact()");
+  assert.equal(f.element("run-affected").hidden, false);
+  await f.listeners.get("run-affected:click")();
+  assert.equal(f.calls[0].spec.paths[0], "input.txt");
+  assert.equal(f.calls[0].sha, "a".repeat(64));
+  f.listeners.get("impact-paths:input")();
+  assert.equal(f.element("run-affected").hidden, true);
+});
+
 test("worker changes invalidate plans and reject invalid limits", () => {
   const f = fixture();
   f.evaluate('canAnalyze = true; targetsReady = true;');

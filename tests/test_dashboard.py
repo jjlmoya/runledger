@@ -656,6 +656,64 @@ class ProjectDashboardTests(unittest.TestCase):
                 thread.join()
                 self.server = original
 
+    def test_dashboard_runs_only_previewed_affected_tasks_and_records_selection(self):
+        manifest = self.root / "workflow.json"
+        tasks = {name: {"argv": [sys.executable, "-c", f"from pathlib import Path; Path('{name}').touch()"]}
+                 for name in ("build", "publish", "other")}
+        tasks["build"]["inputs"] = ["input.txt"]
+        tasks["publish"]["depends_on"] = ["build"]
+        manifest.write_text(json.dumps({"tasks": tasks}))
+        (self.root / "input.txt").write_text("data")
+        with DashboardServer(("127.0.0.1", 0), root=self.root, workflow_path=manifest, allow_run=True) as server:
+            original = self.server
+            self.server = server
+            thread = Thread(target=server.serve_forever)
+            thread.start()
+            headers = {"Content-Type": "application/json", "X-Runledger-Token": server.token}
+            try:
+                preview = self.request("GET", "/api/impact?path=input.txt")[1]
+                body = {"fresh": True, "impact": {"paths": ["input.txt"]}, "impact_sha256": preview["selection_sha256"]}
+                for invalid in ({**body, "targets": ["other"]}, {**body, "impact": {"git": False}},
+                                {**body, "impact_sha256": "bad"}, {**body, "impact": {"paths": []}}):
+                    self.assertEqual(self.request("POST", "/api/run", json.dumps(invalid), headers)[0], 400)
+                tasks["publish"]["depends_on"] = ["build", "other"]
+                manifest.write_text(json.dumps({"tasks": tasks}))
+                self.assertEqual(self.request("POST", "/api/run", json.dumps(body), headers)[0], 400)
+                self.assertFalse((self.root / "build").exists())
+                tasks["publish"]["depends_on"] = ["build"]
+                manifest.write_text(json.dumps({"tasks": tasks}))
+                status, result = self.request("POST", "/api/run", json.dumps(body), headers)
+                self.assertEqual((status, result["status"]), (200, "succeeded"))
+                self.assertEqual(result["selection"]["tasks"], ["build", "publish"])
+                self.assertEqual(result["selection"]["paths"], ["input.txt"])
+                self.assertFalse((self.root / "other").exists())
+                history = self.request("GET", "/api/state")[1]["runs"][0]
+                self.assertEqual(history["selection"], result["selection"])
+                empty = self.request("GET", "/api/impact?path=unrelated.txt")[1]
+                count = len(self.request("GET", "/api/state")[1]["runs"])
+                status, result = self.request("POST", "/api/run", json.dumps({"fresh": True,
+                    "impact": {"paths": ["unrelated.txt"]}, "impact_sha256": empty["selection_sha256"]}), headers)
+                self.assertEqual((status, result["status"]), (200, "no_tasks"))
+                self.assertEqual(len(self.request("GET", "/api/state")[1]["runs"]), count)
+                for query, spec, base in (("git=1", {"git": True}, None), ("base=main", {"base": "main"}, "main")):
+                    with patch("runledger.dashboard.git_changed_paths", return_value=["input.txt"]) as preview_git, \
+                         patch("runledger.impact.git_changed_paths", return_value=["input.txt"]) as run_git:
+                        preview = self.request("GET", "/api/impact?" + query)[1]
+                        request = {"fresh": True, "impact": spec, "impact_sha256": preview["selection_sha256"]}
+                        run_git.return_value = ["unrelated.txt"]
+                        self.assertEqual(self.request("POST", "/api/run", json.dumps(request), headers)[0], 400)
+                        run_git.return_value = ["input.txt"]
+                        status, result = self.request("POST", "/api/run", json.dumps(request), headers)
+                        self.assertEqual((status, result["status"]), (200, "succeeded"))
+                        self.assertTrue(result["selection"]["git"])
+                        self.assertEqual(result["selection"]["base"], base)
+                        preview_git.assert_called_once_with(self.root, base)
+                        run_git.assert_called_with(self.root, base)
+            finally:
+                server.shutdown()
+                thread.join()
+                self.server = original
+
     def test_history_pages_and_status_filter_are_read_only(self):
         runs = storage_path(self.root) / "runs"
         for index in range(35):
