@@ -8,6 +8,7 @@ import time
 import unittest
 from pathlib import Path
 
+from runledger.engine import run_workflow
 from runledger.model import WorkflowError, load_workflow
 from runledger.storage import show_run
 from runledger.watch import watch_snapshot, watch_workflow
@@ -31,14 +32,15 @@ class WatchTests(unittest.TestCase):
         (self.root / "data/a.csv").write_text("one", encoding="utf-8")
         (self.root / "other.txt").write_text("other", encoding="utf-8")
 
-    def start_watch(self, targets=None):
+    def start_watch(self, targets=None, **options):
         self.stop = threading.Event()
         self.events = queue.Queue()
         self.errors = []
 
         def watch():
             try:
-                watch_workflow(self.manifest, targets, interval=0.03, debounce=0.06, stop=self.stop, on_event=self.events.put)
+                watch_workflow(self.manifest, targets, interval=0.03, debounce=0.06, stop=self.stop,
+                               on_event=self.events.put, **options)
             except BaseException as exc:
                 self.errors.append(exc)
 
@@ -97,10 +99,14 @@ class WatchTests(unittest.TestCase):
         self.assertEqual(self.event("watch_run_finished")["status"], "succeeded")
 
     def test_invalid_options_and_cli(self):
-        for options in ({"interval": 0}, {"interval": float("nan")}, {"debounce": -1}, {"jobs": 0}):
+        for options in ({"interval": 0}, {"interval": float("nan")}, {"debounce": -1}, {"jobs": 0},
+                        {"run_timeout": 0}, {"run_timeout": float("inf")}, {"restore": True, "use_cache": False}):
             with self.subTest(options=options), self.assertRaises(WorkflowError):
                 watch_workflow(self.manifest, **options)
         cli = subprocess.run([sys.executable, "-m", "runledger", "watch", str(self.manifest), "--interval", "0"],
+                             capture_output=True, timeout=10)
+        self.assertEqual(cli.returncode, 2)
+        cli = subprocess.run([sys.executable, "-m", "runledger", "watch", str(self.manifest), "--run-timeout", "nan"],
                              capture_output=True, timeout=10)
         self.assertEqual(cli.returncode, 2)
 
@@ -142,3 +148,34 @@ class WatchTests(unittest.TestCase):
         self.assertEqual(record["tasks"][0]["status"], "interrupted")
         self.thread.join(timeout=3)
         self.assertFalse(self.thread.is_alive())
+
+    def test_watch_respects_cache_restore_and_continuation_options(self):
+        workflow = load_workflow(self.manifest)
+        initial = run_workflow(workflow, ["report"])
+        (self.root / "out").unlink()
+        self.start_watch(["report"], restore=True)
+        finished = self.event("watch_run_finished")
+        restored = show_run(finished["run_id"], self.root)
+        self.assertEqual(restored["tasks"][0]["status"], "restored")
+        self.assertEqual(restored["tasks"][1]["status"], "cached")
+        self.stop.set()
+        self.thread.join(timeout=3)
+        self.start_watch(["report"], use_cache=False)
+        fresh = show_run(self.event("watch_run_finished")["run_id"], self.root)
+        self.assertEqual([task["status"] for task in fresh["tasks"]], ["succeeded", "succeeded"])
+        self.assertFalse(fresh["options"]["use_cache"])
+        self.assertEqual(initial["status"], "succeeded")
+
+    def test_watch_timeout_and_keep_going_apply_to_each_run(self):
+        self.config["tasks"] = {
+            "fail": {"argv": [sys.executable, "-c", "raise SystemExit(1)"]},
+            "independent": {"argv": [sys.executable, "-c", "open('done', 'w').close()"]},
+            "slow": {"argv": [sys.executable, "-c", "import time; time.sleep(30)"]},
+        }
+        self.manifest.write_text(json.dumps(self.config), encoding="utf-8")
+        self.start_watch(keep_going=True, run_timeout=3)
+        record = show_run(self.event("watch_run_finished")["run_id"], self.root)
+        self.assertEqual(record["status"], "interrupted")
+        self.assertEqual(record["interruption"], "run_timeout")
+        self.assertEqual([t["status"] for t in record["tasks"]], ["failed", "succeeded", "interrupted"])
+        self.assertTrue((self.root / "done").exists())

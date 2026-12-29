@@ -8,6 +8,7 @@ Changes to Runledger are recorded here. The project is currently preparing its f
 
 - Run dependency graphs with configurable workers, exclusive resources, retries and time limits.
 - Interrupt active workflows from a Python cancellation event or stop an active watcher.
+- Configure cache restoration, independent task continuation and per-run time limits in `watch`.
 - Reuse verified cached outputs, restore stored artifacts and resume interrupted or failed runs.
 - Preview changes, inspect prerequisites and select tasks affected by file or Git changes.
 

@@ -150,6 +150,12 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--interval", type=float, default=0.5, help=help_text("Intervalo de consulta en segundos"))
     sub.add_argument("--debounce", type=float, default=0.5, help=help_text("Espera tras el último cambio en segundos"))
     sub.add_argument("--jobs", type=int, default=1, help=help_text("Máximo de tareas simultáneas"))
+    cache_mode = sub.add_mutually_exclusive_group()
+    cache_mode.add_argument("--no-cache", action="store_true", help=help_text("Ejecutar también las tareas en caché"))
+    cache_mode.add_argument("--restore", action="store_true", help=help_text("Restaurar salidas desde el almacén local"))
+    sub.add_argument("--keep-going", action="store_true", help=help_text("Continuar las tareas independientes tras un fallo"))
+    sub.add_argument("--run-timeout", type=float, metavar="SECONDS",
+                     help=help_text("Limitar la duración de toda la ejecución en segundos"))
     sub.add_argument("--json", action="store_true", help=help_text("Emitir eventos de seguimiento JSON por línea"))
     sub = commands.add_parser("doctor", help=help_text("Comprobar ejecutables y archivos sin ejecutar tareas"))
     sub.add_argument("workflow", help=help_text("Archivo JSON del flujo"))
@@ -631,7 +637,8 @@ def main(argv: list[str] | None = None) -> int:
                 else:
                     print("runledger: " + event["error"], file=sys.stderr, flush=True)
             watch_workflow(args.workflow, args.targets, interval=args.interval, debounce=args.debounce,
-                           jobs=args.jobs, on_event=watch_event)
+                           jobs=args.jobs, use_cache=not args.no_cache, restore=args.restore,
+                           keep_going=args.keep_going, run_timeout=args.run_timeout, on_event=watch_event)
             return 0
         if args.command == "timeline":
             result = run_timeline(args.id, args.root)

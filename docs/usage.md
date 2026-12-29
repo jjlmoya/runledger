@@ -611,6 +611,8 @@ python -m runledger watch examples/inventory/workflow.json report --interval 0.5
 
 El seguimiento consulta el contenido y los permisos de los archivos, incluidos los añadidos o eliminados de los patrones de entrada. Respeta las exclusiones. Los cambios del flujo recargan su definición y seleccionan todas las tareas solicitadas. Las salidas generadas se ignoran para evitar repeticiones continuas. Declara los archivos de origen como entradas para que se detecten. La primera ejecución empieza de inmediato y los cambios posteriores esperan el intervalo de estabilización. Las ejecuciones fallidas quedan en el historial y el seguimiento continúa. Los cambios no válidos del flujo se notifican y se vuelven a comprobar cuando el archivo cambia. Pulsa Ctrl+C para terminar.
 
+El seguimiento acepta `--no-cache`, `--restore`, `--keep-going` y `--run-timeout SEGUNDOS` con el mismo significado que en `run`. El límite se aplica a cada ejecución por separado. Tras agotarse, el seguimiento espera otro cambio.
+
 Si integras el seguimiento desde Python, activa su evento `stop` para interrumpir una tarea activa y terminar el seguimiento. La ejecución queda registrada como interrumpida y puede reanudarse. La API `run_workflow` también acepta un evento `cancel_event` de `threading`.
 
 `--json` emite un objeto por línea con `watch_run_started`, `watch_run_finished` o `watch_error` en `event`. Los eventos de inicio incluyen `paths` y `targets`. Los de finalización incluyen `run_id` y `status`.

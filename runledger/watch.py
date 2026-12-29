@@ -8,7 +8,7 @@ from pathlib import Path
 from threading import Event
 from typing import Any, Callable
 
-from .engine import run_workflow
+from .engine import run_workflow, validate_run_timeout
 from .fingerprint import digest_file
 from .impact import analyze_impact
 from .model import Workflow, WorkflowError, _path_key, load_workflow
@@ -35,6 +35,8 @@ def watch_snapshot(workflow: Workflow, targets: list[str] | None = None) -> dict
 
 def watch_workflow(filename: str | Path, targets: list[str] | None = None, *, interval: float = 0.5,
                    debounce: float = 0.5, jobs: int = 1, stop: Event | None = None,
+                   use_cache: bool = True, restore: bool = False, keep_going: bool = False,
+                   run_timeout: float | None = None,
                    on_event: Callable[[dict[str, Any]], None] | None = None) -> None:
     """Run once, then rerun affected tasks after source changes settle."""
     for value, label, positive in ((interval, "interval", True), (debounce, "debounce", False)):
@@ -42,6 +44,9 @@ def watch_workflow(filename: str | Path, targets: list[str] | None = None, *, in
             raise WorkflowError(f"{label} debe ser un número finito {'positivo' if positive else 'no negativo'}")
     if type(jobs) is not int or jobs < 1:
         raise WorkflowError("jobs debe ser un entero positivo")
+    validate_run_timeout(run_timeout)
+    if restore and not use_cache:
+        raise WorkflowError("No se puede restaurar con la caché desactivada")
     stop = stop if stop is not None else Event()
     emit = on_event or (lambda event: None)
     path = Path(filename).resolve()
@@ -84,7 +89,9 @@ def watch_workflow(filename: str | Path, targets: list[str] | None = None, *, in
                     selected = [task["name"] for task in impact["tasks"]]
                 if baseline is None or selected:
                     emit({"event": "watch_run_started", "paths": paths, "targets": selected or []})
-                    result = run_workflow(workflow, selected, jobs=jobs, cancel_event=stop)
+                    result = run_workflow(workflow, selected, jobs=jobs, cancel_event=stop,
+                                          use_cache=use_cache, restore=restore, keep_going=keep_going,
+                                          run_timeout=run_timeout)
                     emit({"event": "watch_run_finished", "run_id": result["id"], "status": result["status"]})
             except (OSError, WorkflowError) as exc:
                 message = str(exc)
