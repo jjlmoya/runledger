@@ -28,9 +28,10 @@ class RunCancelled(WorkflowError):
 
 
 class Cancellation:
-    def __init__(self, request: Path, *, timeout: float | None = None) -> None:
+    def __init__(self, request: Path, *, timeout: float | None = None, external: Event | None = None) -> None:
         self.request = request
         self.event = Event()
+        self.external = external
         self.deadline = time.monotonic() + timeout if timeout is not None else None
         self.reason: str | None = None
         self.lock = Lock()
@@ -43,7 +44,9 @@ class Cancellation:
 
     def is_set(self) -> bool:
         if not self.event.is_set():
-            if not self.request.is_symlink() and self.request.is_file():
+            if self.external is not None and self.external.is_set():
+                self.set("cancel_requested")
+            elif not self.request.is_symlink() and self.request.is_file():
                 self.set("cancel_requested")
             elif self.deadline is not None and time.monotonic() >= self.deadline:
                 self.set("run_timeout")

@@ -661,6 +661,8 @@ python -m runledger watch examples/inventory/workflow.json report --interval 0.5
 
 The watcher polls file contents and permissions, including files added or removed from input globs. Exclusions apply. Changes to the workflow file reload the definition and select all requested tasks. Generated outputs are ignored to prevent repeated runs. Declare source files as inputs for the watcher to notice them. The initial run starts immediately and later changes wait for the debounce period. Failed runs remain in the history and the watcher continues waiting for changes. Invalid edits to the workflow are reported and retried after the file changes again. Press Ctrl+C to stop.
 
+When embedding the watcher, set its `stop` threading event to interrupt an active task and stop watching. The run is recorded as interrupted and can be resumed. The Python `run_workflow` API also accepts a `cancel_event` threading event.
+
 `--json` emits one object per line with `watch_run_started`, `watch_run_finished` or `watch_error` as its `event`. Started events include changed `paths` and selected `targets`. Finished events include `run_id` and `status`.
 
 ## Check the impact of changes

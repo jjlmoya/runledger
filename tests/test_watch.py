@@ -123,3 +123,22 @@ class WatchTests(unittest.TestCase):
         finally:
             timer.cancel()
         self.assertEqual(len(finished), 2)
+
+    def test_stop_interrupts_an_active_task_and_records_the_run(self):
+        self.config["tasks"] = {"slow": {"argv": [sys.executable, "-c",
+            "from pathlib import Path; import time; Path('started').touch(); time.sleep(30)"]}}
+        self.manifest.write_text(json.dumps(self.config), encoding="utf-8")
+        self.start_watch()
+        self.event("watch_run_started")
+        deadline = time.monotonic() + 8
+        while not (self.root / "started").exists() and time.monotonic() < deadline:
+            time.sleep(0.02)
+        self.assertTrue((self.root / "started").exists())
+        self.stop.set()
+        finished = self.event("watch_run_finished", timeout=6)
+        self.assertEqual(finished["status"], "interrupted")
+        record = show_run(finished["run_id"], self.root)
+        self.assertEqual(record["interruption"], "cancel_requested")
+        self.assertEqual(record["tasks"][0]["status"], "interrupted")
+        self.thread.join(timeout=3)
+        self.assertFalse(self.thread.is_alive())

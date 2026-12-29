@@ -7,6 +7,7 @@ Changes to Runledger are recorded here. The project is currently preparing its f
 ### Workflow execution
 
 - Run dependency graphs with configurable workers, exclusive resources, retries and time limits.
+- Interrupt active workflows from a Python cancellation event or stop an active watcher.
 - Reuse verified cached outputs, restore stored artifacts and resume interrupted or failed runs.
 - Preview changes, inspect prerequisites and select tasks affected by file or Git changes.
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import uuid
+from threading import Event
 from typing import Any
 
 from .artifacts import ArtifactStore
@@ -33,7 +34,7 @@ def run_workflow(
     restore: bool = False, jobs: int = 1, resume: str | None = None, keep_going: bool = False,
     selection: dict[str, Any] | None = None,
     on_event: EventSink | None = None, force: list[str] | None = None,
-    run_timeout: float | None = None,
+    run_timeout: float | None = None, cancel_event: Event | None = None,
 ) -> dict[str, Any]:
     if type(jobs) is not int or jobs < 1:
         raise WorkflowError("jobs debe ser un entero positivo")
@@ -58,7 +59,7 @@ def run_workflow(
         cache.mkdir(exist_ok=True)
         run_dir = runs / run_id
         run_dir.mkdir()
-        cancelled = Cancellation(run_dir / "cancel.request", timeout=run_timeout)
+        cancelled = Cancellation(run_dir / "cancel.request", timeout=run_timeout, external=cancel_event)
         record_path = run_dir / "record.json"
         record: dict[str, Any] = {
             "id": run_id, "status": "running", "started_at": now(),
@@ -135,8 +136,10 @@ def run_workflow(
                     break
             else:
                 record["status"] = "succeeded"
-        except BaseException:
+        except BaseException as exc:
             record["status"] = "interrupted"
+            if isinstance(exc, KeyboardInterrupt):
+                record["interruption"] = "cancel_requested"
             for task in record["tasks"]:
                 if task["status"] == "running":
                     task["status"] = "interrupted"

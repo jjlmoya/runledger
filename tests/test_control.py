@@ -3,6 +3,7 @@ import os
 import subprocess
 import sys
 import tempfile
+from threading import Event
 import time
 import unittest
 from pathlib import Path
@@ -41,6 +42,30 @@ class CancellationTests(unittest.TestCase):
         request.unlink()
         self.assertTrue(cancellation.is_set())
         self.assertTrue(cancellation.wait(0))
+
+    def test_external_cancel_event_stops_serial_and_parallel_runs_before_start(self):
+        path = self.manifest({"task": {"argv": [sys.executable, "-c", "open('unexpected', 'w').close()"]}})
+        for jobs in (1, 2):
+            with self.subTest(jobs=jobs):
+                stop = Event()
+                stop.set()
+                record = run_workflow(load_workflow(path), jobs=jobs, cancel_event=stop)
+                self.assertEqual(record["status"], "interrupted")
+                self.assertEqual(record["interruption"], "cancel_requested")
+                self.assertEqual(record["tasks"], [])
+                self.assertFalse((self.root / "unexpected").exists())
+        self.assertEqual(audit_state(self.root)["status"], "ok")
+
+    def test_keyboard_interrupt_records_cancellation_reason(self):
+        path = self.manifest({"task": {"argv": [sys.executable, "-c", "pass"]}})
+        with patch("runledger.execution.run_process", side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                run_workflow(load_workflow(path))
+        record = history(self.root)[0]
+        self.assertEqual(record["status"], "interrupted")
+        self.assertEqual(record["interruption"], "cancel_requested")
+        self.assertEqual(record["tasks"][0]["status"], "interrupted")
+        self.assertEqual(audit_state(self.root)["status"], "ok")
 
     def test_run_timeout_interrupts_tasks_and_can_resume(self):
         path = self.manifest({

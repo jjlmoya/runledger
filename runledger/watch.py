@@ -84,7 +84,7 @@ def watch_workflow(filename: str | Path, targets: list[str] | None = None, *, in
                     selected = [task["name"] for task in impact["tasks"]]
                 if baseline is None or selected:
                     emit({"event": "watch_run_started", "paths": paths, "targets": selected or []})
-                    result = run_workflow(workflow, selected, jobs=jobs)
+                    result = run_workflow(workflow, selected, jobs=jobs, cancel_event=stop)
                     emit({"event": "watch_run_finished", "run_id": result["id"], "status": result["status"]})
             except (OSError, WorkflowError) as exc:
                 message = str(exc)
