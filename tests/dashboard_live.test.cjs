@@ -6,6 +6,26 @@ const vm = require("node:vm");
 
 const source = readFileSync(join(__dirname, "../runledger/dashboard_assets/dashboard.js"), "utf8");
 
+test("graph scroll hint and keyboard focus follow actual overflow", () => {
+  const f = fixture();
+  const viewport = f.element("graph-viewport"), hint = f.element("graph-scroll-hint");
+  const attributes = new Map();
+  viewport.setAttribute = (key, value) => attributes.set(key, value);
+  viewport.removeAttribute = (key) => attributes.delete(key);
+  viewport.scrollWidth = 440; viewport.clientWidth = 300;
+  f.evaluate('runs = [{id: "run", tasks: [{name: "build"}]}]; selectedRun = "run"; updateGraphScroll()');
+  assert.equal(hint.hidden, false);
+  assert.equal(viewport.tabIndex, 0);
+  assert.equal(attributes.get("aria-describedby"), "graph-scroll-hint");
+  viewport.clientWidth = 440;
+  f.evaluate("updateGraphScroll()");
+  assert.equal(hint.hidden, true);
+  assert.equal(viewport.tabIndex, -1);
+  assert.equal(attributes.has("aria-describedby"), false);
+  f.evaluate('locale = "en"');
+  assert.equal(f.evaluate('tr("Desplázate horizontalmente para ver más tareas.")'), "Scroll horizontally to see more tasks.");
+});
+
 test("portable comparison context fields have localized labels", () => {
   const f = fixture();
   f.evaluate('locale = "en"');

@@ -70,7 +70,8 @@
         </div>
         <p id="graph-description" class="panel-description" data-i18n="Selecciona una tarea para ver sus detalles.">Selecciona una tarea para ver sus detalles.</p>
         <p id="critical-path" class="critical-path" hidden></p>
-        <div class="graph-viewport">
+        <p id="graph-scroll-hint" class="graph-scroll-hint" hidden data-i18n="Desplázate horizontalmente para ver más tareas.">Desplázate horizontalmente para ver más tareas.</p>
+        <div id="graph-viewport" class="graph-viewport" role="region" aria-label="Grafo de dependencias" data-i18n-aria="Grafo de dependencias" tabindex="-1">
           <div id="graph" class="graph-canvas">
             <svg id="edges" class="edges" aria-hidden="true"></svg>
             <div id="stages" class="stages"></div>

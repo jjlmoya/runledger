@@ -15,6 +15,7 @@ body { margin: 0; min-width: 320px; }
 button, input, select { font: inherit; }
 button { cursor: pointer; }
 button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #6b9fdf; outline-offset: 3px; }
+.graph-viewport:focus-visible { outline: 3px solid #6b9fdf; outline-offset: 3px; }
 .topbar { background: #192b23; color: #fff; }
 .topbar-inner { max-width: 1440px; height: 66px; padding: 0 42px; margin: auto; display: flex; align-items: center; gap: 18px; }
 .brand { display: flex; align-items: center; gap: 11px; font-size: 21px; font-weight: 720; letter-spacing: -.8px; }
@@ -77,6 +78,7 @@ h2 { font-size: 23px; letter-spacing: -.9px; line-height: 1.15; margin-bottom: 0
 .run-tag { background: #f1f4ef; border: 1px solid #e0e6dd; color: #53665a; border-radius: 100px; padding: 5px 10px; font-size: 11px; font-weight: 650; white-space: nowrap; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .panel-description { font-size: 13px; margin: 7px 0 16px; }
 .graph-viewport { overflow-x: auto; border: 1px solid #e2e8de; border-radius: 12px; background-color: #f8faf6; background-image: radial-gradient(#d5ded2 1px, transparent 1px); background-size: 17px 17px; }
+.graph-scroll-hint { color: var(--muted); font-size: 12px; margin: 0 0 8px; }
 .graph-canvas { position: relative; width: max-content; min-width: 100%; padding: 15px 16px 18px; }
 .stages { min-width: 408px; display: flex; position: relative; z-index: 1; align-items: center; gap: 17px; min-height: 158px; }
 .stage { flex: 1 0 118px; min-width: 118px; width: 118px; display: grid; gap: 9px; align-content: center; }

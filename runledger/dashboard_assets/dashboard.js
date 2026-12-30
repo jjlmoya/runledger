@@ -84,6 +84,8 @@ const fieldLabels = {
 };
 
 const translations = {
+  "Grafo de dependencias": "Dependency graph",
+  "Desplázate horizontalmente para ver más tareas.": "Scroll horizontally to see more tasks.",
   "Ejecución de referencia": "Baseline run", "Explicar cambios del plan": "Explain plan changes",
   "Comparando con la referencia…": "Comparing with baseline…", "Sin cambios de huella": "Fingerprint unchanged",
   "Huella diferente": "Fingerprint changed", "Comparación no disponible": "Comparison unavailable",
@@ -799,6 +801,16 @@ function renderMetrics(run) {
   byId("metric-time").textContent = run ? duration(runDuration(run)) : "—";
 }
 
+function updateGraphScroll() {
+  const viewport = byId("graph-viewport");
+  const hint = byId("graph-scroll-hint");
+  const overflow = Boolean(currentRun()?.tasks?.length && viewport.scrollWidth > viewport.clientWidth + 1);
+  hint.hidden = !overflow;
+  viewport.tabIndex = overflow ? 0 : -1;
+  if (overflow) viewport.setAttribute("aria-describedby", "graph-scroll-hint");
+  else viewport.removeAttribute("aria-describedby");
+}
+
 function drawEdges() {
   const canvas = byId("graph");
   const svg = byId("edges");
@@ -836,6 +848,7 @@ function renderGraph(run) {
   critical.textContent = path ? tr("Ruta crítica") + " · " + duration(path.seconds) + " · " +
     path.tasks.map((name) => isDemo && taskLabels[name] ? tr(taskLabels[name]) : name).join(" → ") : "";
   const criticalTasks = new Set(path?.tasks || []);
+  requestAnimationFrame(updateGraphScroll);
   if (!run) {
     stages.append(element("p", "empty", tr("Selecciona una ejecución del historial para ver el flujo.")));
     return;
@@ -2011,4 +2024,6 @@ byId("language").addEventListener("change", (event) => {
 applyLocale();
 byId("run-button").disabled = true;
 load().then(async () => { if (canAnalyze) await loadTargets(); }).catch((error) => notice(error.message));
-new ResizeObserver(() => requestAnimationFrame(drawEdges)).observe(byId("graph"));
+const graphObserver = new ResizeObserver(() => requestAnimationFrame(() => { updateGraphScroll(); drawEdges(); }));
+graphObserver.observe(byId("graph"));
+graphObserver.observe(byId("graph-viewport"));

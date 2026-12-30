@@ -32,6 +32,8 @@ RUNLEDGER_PYTHON=python3.11 node tools/capture_dashboard.mjs
 
 Puedes indicar la ruta de Chrome mediante `CHROME_BIN` y pasar un directorio de salida como primer argumento. El script captura la vista general, la caché, la comprobación de reproducibilidad, la línea temporal, la estimación, los tiempos históricos, el presupuesto por tarea y el informe HTML. Para el presupuesto usa el ejemplo de ventas con una demora simulada. Revisa las imágenes y actualiza las cifras de la demo en el README después de capturarlas. Las duraciones varían según el equipo.
 
+El script comprueba también que el grafo muestre la ayuda de desplazamiento en una pantalla de 375 píxeles y se pueda desplazar con el teclado.
+
 También captura el historial filtrado a una referencia fijada mediante la CLI y el diagnóstico del ejemplo de recuperación.
 
 La captura `affected-plan.jpg` muestra la previsión de tareas afectadas, sus decisiones de caché y las rondas posibles en la demo.

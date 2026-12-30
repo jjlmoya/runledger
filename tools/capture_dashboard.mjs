@@ -101,6 +101,15 @@ try {
   const freshDuration = await evaluate("document.querySelector('#metric-time').textContent");
   const capture = async () => (await client.send("Page.captureScreenshot", {format: "jpeg", quality: 90})).data;
   const overview = await capture();
+  await client.send("Emulation.setDeviceMetricsOverride", {width: 375, height: 812, deviceScaleFactor: 1, mobile: false});
+  await until(() => evaluate("!document.querySelector('#graph-scroll-hint').hidden && document.querySelector('#graph-viewport').tabIndex === 0"), "mobile graph scroll hint");
+  await evaluate("document.querySelector('#graph-viewport').focus()");
+  await client.send("Input.dispatchKeyEvent", {type: "keyDown", key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39});
+  await client.send("Input.dispatchKeyEvent", {type: "keyUp", key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39});
+  await until(() => evaluate("document.querySelector('#graph-viewport').scrollLeft > 0"), "keyboard graph scrolling");
+  await evaluate("document.querySelector('#graph-viewport').scrollLeft = 0; document.activeElement.blur()");
+  await client.send("Emulation.setDeviceMetricsOverride", {width: 1422, height: 1275, deviceScaleFactor: 1, mobile: false});
+  await until(() => evaluate("document.querySelector('#graph-scroll-hint').hidden"), "desktop graph layout");
   await evaluate("document.querySelector('#impact-form').requestSubmit()");
   await until(() => evaluate("document.querySelector('#preview-affected')?.hidden === false"), "change impact");
   await evaluate("document.querySelector('#preview-affected').click()");
