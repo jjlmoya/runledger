@@ -22,6 +22,14 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  dashboard-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: node --version
+      - run: node tests/dashboard_live.test.cjs
   distribution:
     runs-on: ubuntu-latest
     steps:

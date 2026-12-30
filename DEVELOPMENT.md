@@ -38,6 +38,8 @@ La captura `affected-plan.jpg` muestra la previsión de tareas afectadas, sus de
 
 GitHub Actions ejecuta las pruebas en cambios a main y en solicitudes de incorporación. También admite ejecución manual. La matriz incluye Linux, macOS y Windows y requiere ejecutores disponibles. Un cambio nuevo cancela las pruebas pendientes de la misma rama o solicitud para concentrar los recursos en la versión más reciente.
 
+El trabajo `dashboard-tests` ejecuta directamente las pruebas JavaScript en Ubuntu. Si Node.js no está disponible, el trabajo falla y queda visible en la ejecución de GitHub Actions.
+
 En macOS, ambas versiones de Python se prueban consecutivamente en el mismo ejecutor para reducir la demanda de capacidad. Linux y Windows mantienen un trabajo por versión.
 
 La matriz de cada cambio usa `macos-15-intel`. En ejecuciones recientes, varios trabajos con `macos-latest` se cancelaron antes de recibir ejecutor. La [comprobación manual con Intel](https://github.com/jjlmoya/runledger/actions/runs/52457505131) completó toda la matriz. Para comprobar ARM64, ejecuta manualmente **Tests** desde GitHub Actions y selecciona `macos-latest` en `macos_runner`. Ambos ejecutores dependen de la capacidad de GitHub. Consulta las [etiquetas oficiales](https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
