@@ -160,6 +160,23 @@ class ReproducibilityTests(unittest.TestCase):
         with self.assertRaises(WorkflowError):
             verify_run(self.run["id"], self.root, workflow_file=manifest)
 
+    def test_identical_workflow_in_same_root_is_not_the_recorded_workflow(self):
+        alternate = self.root / "alternate.json"
+        alternate.write_bytes(self.manifest.read_bytes())
+        result = verify_run(self.run["id"], self.root, workflow_file=alternate)
+        self.assertEqual(result["status"], "changed")
+        self.assertEqual(result["reproducibility"], {"status": "changed", "reason": "workflow_changed", "tasks": []})
+        cli = subprocess.run([sys.executable, "-m", "runledger", "verify", self.run["id"], "--root", str(self.root),
+                              "--workflow", str(alternate), "--json"], capture_output=True, timeout=10)
+        self.assertEqual(cli.returncode, 1)
+        self.assertEqual(json.loads(cli.stdout)["reproducibility"]["reason"], "workflow_changed")
+        self.assertEqual(self.verify()["status"], "verified")
+
+    def test_missing_workflow_identity_is_unverifiable(self):
+        del self.run["workflow"]
+        result = check_reproducibility(self.run, load_workflow(self.manifest))
+        self.assertEqual(result, {"status": "unverifiable", "reason": "missing_workflow", "tasks": []})
+
 
 if __name__ == "__main__":
     unittest.main()

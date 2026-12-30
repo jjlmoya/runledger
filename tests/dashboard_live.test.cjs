@@ -567,6 +567,11 @@ test("reproducibility checks use the configured workflow and discard stale respo
   assert.equal(target.children[3].children[1].children[3].textContent, "Missing working directory · work");
   assert.equal(target.children[3].children[2].children[2].textContent, "Executable unavailable");
   assert.equal(target.children[3].children[2].children[3].textContent, "compiler");
+  f.context.fetch = async () => ({ok: true, json: async () => ({status: "changed", inputs: [], files: [],
+    unavailable_inputs: [], reproducibility: {status: "changed", reason: "workflow_changed", tasks: []}})});
+  await f.evaluate("requestVerification(true)");
+  assert.equal(target.children[3].textContent, "Workflow file changed");
+  assert.equal(f.evaluate('tr("Archivo del flujo sin registrar")'), "Workflow file not recorded");
   f.evaluate("canAnalyze = false");
   f.context.fetch = () => {throw Error("must not fetch");};
   await f.evaluate("requestVerification(true)");

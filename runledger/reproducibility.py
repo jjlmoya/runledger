@@ -23,6 +23,11 @@ def check_reproducibility(record: dict[str, Any], workflow: Workflow) -> dict[st
             or len(set(planned)) != len(planned) or not isinstance(targets, list)
             or any(not isinstance(n, str) for n in targets)):
         return {"status": "unverifiable", "reason": "missing_plan", "tasks": []}
+    source = record.get("workflow")
+    if not isinstance(source, dict) or "file" not in source:
+        return {"status": "unverifiable", "reason": "missing_workflow", "tasks": []}
+    if source["file"] != workflow.source_name:
+        return {"status": "changed", "reason": "workflow_changed", "tasks": []}
     try:
         current_plan = workflow.plan(targets or None)
     except WorkflowError:

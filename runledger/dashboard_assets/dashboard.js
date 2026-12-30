@@ -112,6 +112,7 @@ const translations = {
   "Sin ejecuciones fijadas. Usa runledger pin para fijar una.": "No pinned runs. Use runledger pin to pin one.",
   "Comprobar reproducibilidad": "Check reproducibility", "Comprobando reproducibilidad…": "Checking reproducibility…",
   "Reproducibilidad": "Reproducibility", "Plan modificado": "Plan changed",
+  "Archivo del flujo modificado": "Workflow file changed", "Archivo del flujo sin registrar": "Workflow file not recorded",
   "Dependencia modificada": "Dependency changed", "Huella modificada": "Fingerprint changed",
   "Dependencia sin verificar": "Dependency could not be verified",
   "Directorio de trabajo no disponible": "Working directory unavailable",
@@ -1113,7 +1114,8 @@ async function requestVerification(reproducibility = false) {
       element("p", "log-note", tr("Ejecución ") + run.id.slice(0, 8)));
     if (result.reproducibility) {
       const check = result.reproducibility;
-      const reasons = {plan_changed: "Plan modificado", dependency_changed: "Dependencia modificada",
+      const reasons = {plan_changed: "Plan modificado", workflow_changed: "Archivo del flujo modificado",
+        missing_workflow: "Archivo del flujo sin registrar", dependency_changed: "Dependencia modificada",
         dependency_unverifiable: "Dependencia sin verificar",
         unavailable_executable: "Ejecutable no disponible",
         working_directory_unavailable: "Directorio de trabajo no disponible",
