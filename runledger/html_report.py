@@ -13,6 +13,7 @@ from .graph import RUN_STATUS_LABELS, recorded_run_graph
 from .model import WorkflowError
 from .report import _digest, _duration
 from .storage import show_run
+from .timing import analyze_timing
 from .timeline import analyze_timeline
 
 _LABELS = {
@@ -20,12 +21,12 @@ _LABELS = {
            "finish": "Finished", "workers": "Workers", "workflow": "Workflow SHA-256", "tasks": "Tasks",
            "task": "Task", "seconds": "Seconds", "fingerprint": "Fingerprint", "outputs": "Outputs",
            "path": "Path", "timeline": "Task timeline", "unavailable": "Timeline unavailable", "interruption": "Interruption reason",
-           "graph": "Execution graph", "graph_unavailable": "Execution graph unavailable"},
+           "graph": "Execution graph", "graph_unavailable": "Execution graph unavailable", "critical": "Critical path"},
     "es": {"title": "Informe de ejecución de Runledger", "run": "Ejecución", "status": "Estado", "start": "Inicio",
            "finish": "Fin", "workers": "Trabajadores", "workflow": "SHA-256 del flujo", "tasks": "Tareas",
            "task": "Tarea", "seconds": "Segundos", "fingerprint": "Huella", "outputs": "Salidas",
            "path": "Ruta", "timeline": "Línea temporal", "unavailable": "Línea temporal no disponible", "interruption": "Motivo de interrupción",
-           "graph": "Grafo de ejecución", "graph_unavailable": "Grafo de ejecución no disponible"},
+           "graph": "Grafo de ejecución", "graph_unavailable": "Grafo de ejecución no disponible", "critical": "Ruta crítica"},
 }
 
 _STYLE = """
@@ -44,6 +45,7 @@ code{font-size:12px;overflow-wrap:anywhere}.scroll{overflow-x:auto}.status{borde
 .dependency-graph{display:block}.dependency-graph .edge{fill:none;stroke:#718779;stroke-width:1.6}
 .dependency-graph .node{stroke:#718779;stroke-width:1.2;fill:#e8eee7}.dependency-graph .good{fill:#dcefd8}
 .dependency-graph .bad{fill:#f9ded8}.dependency-graph .active{fill:#dbeafe}
+.dependency-graph .critical{stroke:#ad7100;stroke-width:2.5}.dependency-graph .edge.critical{stroke:#ad7100}
 .dependency-graph text{fill:#20352a;font-family:system-ui,sans-serif;font-size:13px}
 .dependency-graph .node-status{fill:#506659;font-size:11px}
 @media(max-width:700px){main{margin:12px auto;padding:0 8px}section,header{padding:14px}.row{gap:5px}.meta{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -69,6 +71,13 @@ def _dependency_graph(record: dict[str, Any], language: str) -> str | None:
     order, dependencies, statuses = data
     if len(order) > 200 or sum(map(len, dependencies.values())) > 1000:
         return None
+    try:
+        timing = analyze_timing(record)
+    except (KeyError, TypeError, ValueError):
+        timing = {}
+    critical = timing.get("critical_path") or []
+    critical_nodes = set(critical)
+    critical_edges = set(zip(critical, critical[1:]))
     depth: dict[str, int] = {}
     columns: dict[int, list[str]] = {}
     for name in order:
@@ -87,15 +96,20 @@ def _dependency_graph(record: dict[str, Any], language: str) -> str | None:
     parts = [f'<div class="scroll"><svg class="dependency-graph" role="img" aria-label="{title}" '
              f'width="{canvas_width}" height="{canvas_height}" viewBox="0 0 {canvas_width} {canvas_height}">',
              f'<title>{title}</title><defs><marker id="dependency-arrow" markerWidth="7" markerHeight="7" '
-             'refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7 Z" fill="#718779"/></marker></defs>']
+             'refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7 Z" fill="#718779"/></marker>'
+             '<marker id="critical-arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">'
+             '<path d="M0 0 L7 3.5 L0 7 Z" fill="#ad7100"/></marker></defs>']
     for name in order:
         x, y = positions[name]
         for dep in dependencies[name]:
             sx, sy = positions[dep]
             sx, sy, ey = sx + width, sy + height / 2, y + height / 2
             mid = (sx + x) / 2
-            parts.append(f'<path class="edge" d="M{sx:g} {sy:g} C{mid:g} {sy:g} {mid:g} {ey:g} {x:g} {ey:g}" '
-                         'marker-end="url(#dependency-arrow)"/>')
+            is_critical = (dep, name) in critical_edges
+            edge_class = "edge critical" if is_critical else "edge"
+            arrow = "critical-arrow" if is_critical else "dependency-arrow"
+            parts.append(f'<path class="{edge_class}" d="M{sx:g} {sy:g} C{mid:g} {sy:g} {mid:g} {ey:g} {x:g} {ey:g}" '
+                         f'marker-end="url(#{arrow})"/>')
     for name in order:
         x, y = positions[name]
         status = statuses[name]
@@ -103,11 +117,17 @@ def _dependency_graph(record: dict[str, Any], language: str) -> str | None:
                  "bad" if status in ("failed", "interrupted") else "active" if status == "running" else "")
         label = RUN_STATUS_LABELS[status][1 if language == "en" else 0]
         display = name if len(name) <= 24 else name[:21] + "…"
+        critical_style = " critical" if name in critical_nodes else ""
         parts.append(f'<g><title>{_escape(name)} · {_escape(label)}</title>'
-                     f'<rect class="node {style}" x="{x:g}" y="{y:g}" width="{width}" height="{height}" rx="9"/>'
+                     f'<rect class="node {style}{critical_style}" x="{x:g}" y="{y:g}" width="{width}" height="{height}" rx="9"/>'
                      f'<text x="{x + 12:g}" y="{y + 22:g}">{_escape(display)}</text>'
                      f'<text class="node-status" x="{x + 12:g}" y="{y + 42:g}">{_escape(label)}</text></g>')
-    return "".join([*parts, "</svg></div>"])
+    parts.append("</svg></div>")
+    if critical:
+        label = _LABELS[language]["critical"]
+        duration = _duration(timing.get("critical_path_seconds"))
+        parts.append(f'<p class="muted">{label} · {duration} s · ' + " → ".join(_escape(name) for name in critical) + "</p>")
+    return "".join(parts)
 
 
 def render_html_record(record: dict[str, Any], timeline: dict[str, Any] | None = None, *, language: str = "es") -> str:

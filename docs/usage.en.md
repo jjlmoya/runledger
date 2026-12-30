@@ -814,6 +814,8 @@ JUnit XML represents each planned task as a test case. Failed tasks become failu
 
 Use **Download HTML report** in the dashboard or `report --html` for a self-contained browser report with a dependency graph, task timings, a recorded timeline when available, and output fingerprints. The graph requires valid recorded dependencies and supports up to 200 tasks and 1,000 edges. It uses no external assets or scripts. The HTML report omits commands, environment values and console logs. Review task names and output paths before sharing.
 
+When complete task durations are available, the graph highlights the measured dependency critical path in gold and lists its duration. Resource contention and worker limits can make wall time longer than this path.
+
 The report includes statuses, cache decisions, dependencies, declared paths and saved fingerprints. It omits command arguments, environment variables and console output. Review paths before sharing the file. The report reflects the historical record. Use `verify ID` to check current files.
 
 Records may contain sensitive information in local paths, arguments or command output. Avoid passing secrets as arguments.

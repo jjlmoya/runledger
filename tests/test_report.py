@@ -108,7 +108,8 @@ class ReportTests(unittest.TestCase):
         self.assertIn('class="dependency-graph" role="img" aria-label="Execution graph"', report)
         self.assertIn("<title>first · Succeeded</title>", report)
         self.assertIn("<title>second · Succeeded</title>", report)
-        self.assertIn('marker-end="url(#dependency-arrow)"', report)
+        self.assertIn('marker-end="url(#critical-arrow)"', report)
+        self.assertIn("Critical path ·", report)
         self.assertNotIn("env-secret", report)
         record = {**self.record, "task_dependencies": None}
         self.assertIn("Execution graph unavailable", render_html_record(record, language="en"))
@@ -126,6 +127,21 @@ class ReportTests(unittest.TestCase):
         record = {**self.record, "planned_tasks": names, "task_dependencies": {name: [] for name in names},
                   "tasks": [{"name": name, "status": "succeeded"} for name in names]}
         self.assertIn("Execution graph unavailable", render_html_record(record, language="en"))
+
+    def test_html_graph_highlights_only_measured_critical_chain(self):
+        names = ["start", "fast", "slow", "finish"]
+        graph = {"start": [], "fast": ["start"], "slow": ["start"], "finish": ["fast", "slow"]}
+        tasks = [{"name": name, "status": "succeeded", "elapsed_seconds": seconds}
+                 for name, seconds in zip(names, (1, 2, 5, 1))]
+        record = {**self.record, "planned_tasks": names, "task_dependencies": graph, "tasks": tasks}
+        report = render_html_record(record, language="en")
+        self.assertIn("Critical path · 7 s · start → slow → finish", report)
+        self.assertEqual(report.count('marker-end="url(#critical-arrow)"'), 2)
+        self.assertEqual(report.count('marker-end="url(#dependency-arrow)"'), 2)
+        tasks[2]["elapsed_seconds"] = None
+        report = render_html_record(record, language="en")
+        self.assertNotIn("Critical path ·", report)
+        self.assertNotIn('marker-end="url(#critical-arrow)"', report)
 
     def test_interruption_reason_is_localized_and_allowlisted(self):
         manifest = self.root / "slow.json"

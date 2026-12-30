@@ -752,6 +752,8 @@ Añade `--graph` al informe Markdown para incluir un diagrama Mermaid con las de
 
 Usa **Descargar informe HTML** en el panel o `report --html` para obtener un archivo autónomo con el grafo de dependencias, tiempos, línea temporal cuando esté disponible y huellas de salida. El grafo requiere dependencias registradas válidas y admite hasta 200 tareas y 1.000 enlaces. No requiere recursos externos ni scripts. Revisa los nombres de tareas y rutas antes de compartirlo.
 
+Si hay duraciones completas, el grafo resalta en dorado la ruta crítica medida e indica su duración. Los recursos compartidos y los límites de trabajadores pueden aumentar el tiempo total.
+
 Los registros pueden contener información sensible en las rutas locales, los argumentos o la salida de los comandos. Evita pasar secretos como argumentos.
 
 Los comandos `plan`, `run`, `history` y `verify` aceptan `--json`. La verificación devuelve 1 si la ejecución está incompleta, carece de salidas, sus archivos ya no coinciden o faltan datos necesarios para la comprobación solicitada. El proceso devuelve 0 si termina correctamente, 1 si falla una tarea y 2 si el flujo o la invocación son inválidos.
