@@ -21,6 +21,10 @@ from runledger.report import render_comparison
 from runledger.storage import storage_path, write_json
 
 
+# Keep shutdown of each temporary HTTP server prompt during the test suite.
+SERVER_POLL_INTERVAL = 0.01
+
+
 class DashboardRequestTests(unittest.TestCase):
     def test_denied_posts_consume_bounded_bodies_before_responding(self):
         for route, allowed, can_run in (("/api/run", False, True), ("/api/run", True, False),
@@ -62,7 +66,7 @@ class DashboardTests(unittest.TestCase):
         cls.demo = demo_workflow()
         cls.workflow = cls.demo.__enter__()
         cls.server = DashboardServer(("127.0.0.1", 0), cls.workflow)
-        cls.thread = Thread(target=cls.server.serve_forever)
+        cls.thread = Thread(target=cls.server.serve_forever, kwargs={"poll_interval": SERVER_POLL_INTERVAL})
         cls.thread.start()
 
     @classmethod
@@ -236,7 +240,7 @@ class DashboardTests(unittest.TestCase):
             }}}))
             run = run_workflow(load_workflow(manifest))
             with DashboardServer(("127.0.0.1", 0), root=root) as server:
-                thread = Thread(target=server.serve_forever)
+                thread = Thread(target=server.serve_forever, kwargs={"poll_interval": SERVER_POLL_INTERVAL})
                 thread.start()
                 def request(query):
                     connection = http.client.HTTPConnection("127.0.0.1", server.server_address[1], timeout=10)
@@ -401,7 +405,7 @@ class ProjectDashboardTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name).resolve()
         self.server = DashboardServer(("127.0.0.1", 0), root=self.root)
-        self.thread = Thread(target=self.server.serve_forever)
+        self.thread = Thread(target=self.server.serve_forever, kwargs={"poll_interval": SERVER_POLL_INTERVAL})
         self.thread.start()
         self.addCleanup(self.close_server)
 
@@ -480,7 +484,7 @@ class ProjectDashboardTests(unittest.TestCase):
         with DashboardServer(("127.0.0.1", 0), root=self.root, workflow_path=manifest, allow_run=True) as server:
             original = self.server
             self.server = server
-            thread = Thread(target=server.serve_forever)
+            thread = Thread(target=server.serve_forever, kwargs={"poll_interval": SERVER_POLL_INTERVAL})
             thread.start()
             try:
                 state = self.request("GET", "/api/state")[1]
@@ -511,7 +515,7 @@ class ProjectDashboardTests(unittest.TestCase):
         with DashboardServer(("127.0.0.1", 0), root=self.root, workflow_path=manifest, allow_run=True) as server:
             original = self.server
             self.server = server
-            serving = Thread(target=server.serve_forever)
+            serving = Thread(target=server.serve_forever, kwargs={"poll_interval": SERVER_POLL_INTERVAL})
             serving.start()
             headers = {"Content-Type": "application/json", "X-Runledger-Token": server.token,
                        "X-Runledger-Run-Key": "a" * 32}
@@ -560,7 +564,7 @@ class ProjectDashboardTests(unittest.TestCase):
         with DashboardServer(("127.0.0.1", 0), root=self.root, workflow_path=manifest, allow_run=True) as server:
             original = self.server
             self.server = server
-            thread = Thread(target=server.serve_forever)
+            thread = Thread(target=server.serve_forever, kwargs={"poll_interval": SERVER_POLL_INTERVAL})
             thread.start()
             headers = {"Content-Type": "application/json", "X-Runledger-Token": server.token}
             try:
@@ -594,7 +598,7 @@ class ProjectDashboardTests(unittest.TestCase):
         with DashboardServer(("127.0.0.1", 0), root=self.root, workflow_path=manifest) as server:
             original = self.server
             self.server = server
-            thread = Thread(target=server.serve_forever)
+            thread = Thread(target=server.serve_forever, kwargs={"poll_interval": SERVER_POLL_INTERVAL})
             thread.start()
             try:
                 self.assertEqual(self.request("GET", "/api/targets")[1]["targets"], list(tasks))
@@ -653,7 +657,7 @@ class ProjectDashboardTests(unittest.TestCase):
         with DashboardServer(("127.0.0.1", 0), root=self.root, workflow_path=manifest, allow_run=True) as server:
             original = self.server
             self.server = server
-            thread = Thread(target=server.serve_forever)
+            thread = Thread(target=server.serve_forever, kwargs={"poll_interval": SERVER_POLL_INTERVAL})
             thread.start()
             headers = {"Content-Type": "application/json", "X-Runledger-Token": server.token}
             body = {"fresh": False, "resume": source["id"]}
@@ -703,7 +707,7 @@ class ProjectDashboardTests(unittest.TestCase):
         with DashboardServer(("127.0.0.1", 0), root=self.root, workflow_path=manifest, allow_run=True) as server:
             original = self.server
             self.server = server
-            thread = Thread(target=server.serve_forever)
+            thread = Thread(target=server.serve_forever, kwargs={"poll_interval": SERVER_POLL_INTERVAL})
             thread.start()
             headers = {"Content-Type": "application/json", "X-Runledger-Token": server.token}
             try:
@@ -736,7 +740,7 @@ class ProjectDashboardTests(unittest.TestCase):
         with DashboardServer(("127.0.0.1", 0), root=self.root, workflow_path=manifest, allow_run=True) as server:
             original = self.server
             self.server = server
-            thread = Thread(target=server.serve_forever)
+            thread = Thread(target=server.serve_forever, kwargs={"poll_interval": SERVER_POLL_INTERVAL})
             thread.start()
             headers = {"Content-Type": "application/json", "X-Runledger-Token": server.token}
             try:
@@ -854,7 +858,7 @@ class ProjectDashboardTests(unittest.TestCase):
             "cwd": "missing", "inputs": ["source"], "env": {"TOKEN": "secret-value"},
         }}}), encoding="utf-8")
         with DashboardServer(("127.0.0.1", 0), root=self.root, workflow_path=manifest) as server:
-            thread = Thread(target=server.serve_forever)
+            thread = Thread(target=server.serve_forever, kwargs={"poll_interval": SERVER_POLL_INTERVAL})
             thread.start()
             def request(path):
                 connection = http.client.HTTPConnection("127.0.0.1", server.server_address[1], timeout=10)
@@ -890,7 +894,7 @@ class ProjectDashboardTests(unittest.TestCase):
                  "report": {"argv": ["never-run"], "depends_on": ["build"]}}
         manifest.write_text(json.dumps({"tasks": tasks}), encoding="utf-8")
         with DashboardServer(("127.0.0.1", 0), root=self.root, workflow_path=manifest) as server:
-            thread = Thread(target=server.serve_forever)
+            thread = Thread(target=server.serve_forever, kwargs={"poll_interval": SERVER_POLL_INTERVAL})
             thread.start()
             def request(path):
                 connection = http.client.HTTPConnection("127.0.0.1", server.server_address[1], timeout=10)
