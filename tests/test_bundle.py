@@ -205,6 +205,8 @@ class BundleTests(unittest.TestCase):
         report = result["report"]
         self.assertIn("Runledger execution report", report)
         self.assertIn("<svg", report)
+        self.assertIn('class="dependency-graph" role="img" aria-label="Execution graph"', report)
+        self.assertIn("<title>build · Succeeded</title>", report)
         self.assertIn(self.record["tasks"][0]["fingerprint"], report)
         for secret in ("secret-console", "secret-argument", "secret-environment", str(self.root)):
             self.assertNotIn(secret, report)

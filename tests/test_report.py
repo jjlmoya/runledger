@@ -102,6 +102,31 @@ class ReportTests(unittest.TestCase):
                                 env=env, capture_output=True, check=True)
         self.assertEqual(result.stdout.decode("utf-8"), report)
 
+    def test_html_report_includes_accessible_dependency_graph(self):
+        report = render_html_report(self.record["id"], self.root, language="en")
+        self.assertIn("<h2>Execution graph</h2>", report)
+        self.assertIn('class="dependency-graph" role="img" aria-label="Execution graph"', report)
+        self.assertIn("<title>first · Succeeded</title>", report)
+        self.assertIn("<title>second · Succeeded</title>", report)
+        self.assertIn('marker-end="url(#dependency-arrow)"', report)
+        self.assertNotIn("env-secret", report)
+        record = {**self.record, "task_dependencies": None}
+        self.assertIn("Execution graph unavailable", render_html_record(record, language="en"))
+        record = {**self.record, "tasks": [{**self.record["tasks"][0], "name": "<script>"}]}
+        report = render_html_record(record, language="en")
+        self.assertIn("Execution graph unavailable", report)
+        self.assertNotIn("<script>", report)
+
+    def test_html_graph_limits_size_and_shows_unstarted_tasks(self):
+        record = {**self.record, "status": "failed", "tasks": [{"name": "first", "status": "failed"}]}
+        report = render_html_record(record, language="en")
+        self.assertIn("<title>first · Failed</title>", report)
+        self.assertIn("<title>second · Not run</title>", report)
+        names = [f"task{i}" for i in range(201)]
+        record = {**self.record, "planned_tasks": names, "task_dependencies": {name: [] for name in names},
+                  "tasks": [{"name": name, "status": "succeeded"} for name in names]}
+        self.assertIn("Execution graph unavailable", render_html_record(record, language="en"))
+
     def test_interruption_reason_is_localized_and_allowlisted(self):
         manifest = self.root / "slow.json"
         manifest.write_text(json.dumps({"tasks": {"slow": {"argv": [sys.executable, "-c", "import time; time.sleep(10)"]}}}))

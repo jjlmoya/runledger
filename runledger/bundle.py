@@ -389,7 +389,8 @@ def report_bundle(source: str | Path, *, expected_sha256: str | None = None, htm
             timeline = analyze_timeline(events, summary)
         except WorkflowError:
             pass
-    return {**verification, "report": render_html_record(summary, timeline, language=language)}
+    record = {**summary, **({"task_dependencies": context["dependencies"]} if isinstance(context, dict) else {})}
+    return {**verification, "report": render_html_record(record, timeline, language=language)}
 
 
 def unpack_bundle(source: str | Path, destination: str | Path, *, expected_sha256: str | None = None,

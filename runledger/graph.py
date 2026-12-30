@@ -8,6 +8,14 @@ from typing import Any
 
 from .model import Workflow
 
+RUN_STATUS_LABELS = {
+    "succeeded": ("Correcta", "Succeeded"), "cached": ("En caché", "Cached"),
+    "restored": ("Restaurada", "Restored"), "resumed": ("Reanudada", "Resumed"),
+    "failed": ("Fallida", "Failed"), "skipped": ("Omitida", "Skipped"),
+    "interrupted": ("Interrumpida", "Interrupted"), "running": ("En curso", "Running"),
+    "not_run": ("Sin ejecutar", "Not run"),
+}
+
 
 def valid_recorded_graph(order: Any, graph: Any) -> bool:
     """Check that a recorded graph matches its topological task order."""
@@ -54,32 +62,34 @@ def render_mermaid(workflow: Workflow, targets: list[str] | None = None) -> str:
     return "\n".join([*lines, ""])
 
 
-def render_run_mermaid(record: dict[str, Any], *, language: str = "es") -> str | None:
-    """Render recorded task outcomes, or return None for an incomplete graph."""
+def recorded_run_graph(record: dict[str, Any]) -> tuple[list[str], dict[str, list[str]], dict[str, str]] | None:
+    """Validate the recorded graph and return task statuses, including unstarted tasks."""
     order, graph, tasks = record.get("planned_tasks"), record.get("task_dependencies"), record.get("tasks")
-    if (language not in ("es", "en") or not valid_recorded_graph(order, graph) or not order
+    if (not valid_recorded_graph(order, graph) or not order
             or any(not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", name) for name in order)
             or not isinstance(tasks, list) or any(not isinstance(task, dict) or not isinstance(task.get("name"), str)
                                                 for task in tasks)):
         return None
     by_name = {task["name"]: task.get("status") for task in tasks}
-    labels = {
-        "succeeded": ("Correcta", "Succeeded"), "cached": ("En caché", "Cached"),
-        "restored": ("Restaurada", "Restored"), "resumed": ("Reanudada", "Resumed"),
-        "failed": ("Fallida", "Failed"), "skipped": ("Omitida", "Skipped"),
-        "interrupted": ("Interrumpida", "Interrupted"), "running": ("En curso", "Running"),
-        "not_run": ("Sin ejecutar", "Not run"),
-    }
     if (len(by_name) != len(tasks) or not set(by_name) <= set(order)
-            or any(not isinstance(status, str) or status not in labels or status == "not_run" for status in by_name.values())
+            or any(not isinstance(status, str) or status not in RUN_STATUS_LABELS or status == "not_run" for status in by_name.values())
             or (record.get("status") == "succeeded" and (set(by_name) != set(order)
                 or any(status not in ("succeeded", "cached", "restored", "resumed") for status in by_name.values())))):
         return None
+    return order, graph, {name: by_name.get(name, "not_run") for name in order}
+
+
+def render_run_mermaid(record: dict[str, Any], *, language: str = "es") -> str | None:
+    """Render recorded task outcomes, or return None for an incomplete graph."""
+    data = recorded_run_graph(record)
+    if data is None or language not in ("es", "en"):
+        return None
+    order, graph, by_name = data
     identifiers = {name: f"n{index}" for index, name in enumerate(order)}
     lines = ["flowchart LR"]
     for name in order:
-        status = by_name.get(name, "not_run")
-        label = labels[status][1 if language == "en" else 0]
+        status = by_name[name]
+        label = RUN_STATUS_LABELS[status][1 if language == "en" else 0]
         lines.append(f'  {identifiers[name]}["{name}<br/>{label}"]')
     for name in order:
         for dependency in graph[name]:

@@ -9,6 +9,7 @@ from typing import Any
 
 from .events import run_journal
 from .control import interruption_description
+from .graph import RUN_STATUS_LABELS, recorded_run_graph
 from .model import WorkflowError
 from .report import _digest, _duration
 from .storage import show_run
@@ -18,11 +19,13 @@ _LABELS = {
     "en": {"title": "Runledger execution report", "run": "Run", "status": "Status", "start": "Started",
            "finish": "Finished", "workers": "Workers", "workflow": "Workflow SHA-256", "tasks": "Tasks",
            "task": "Task", "seconds": "Seconds", "fingerprint": "Fingerprint", "outputs": "Outputs",
-           "path": "Path", "timeline": "Task timeline", "unavailable": "Timeline unavailable", "interruption": "Interruption reason"},
+           "path": "Path", "timeline": "Task timeline", "unavailable": "Timeline unavailable", "interruption": "Interruption reason",
+           "graph": "Execution graph", "graph_unavailable": "Execution graph unavailable"},
     "es": {"title": "Informe de ejecución de Runledger", "run": "Ejecución", "status": "Estado", "start": "Inicio",
            "finish": "Fin", "workers": "Trabajadores", "workflow": "SHA-256 del flujo", "tasks": "Tareas",
            "task": "Tarea", "seconds": "Segundos", "fingerprint": "Huella", "outputs": "Salidas",
-           "path": "Ruta", "timeline": "Línea temporal", "unavailable": "Línea temporal no disponible", "interruption": "Motivo de interrupción"},
+           "path": "Ruta", "timeline": "Línea temporal", "unavailable": "Línea temporal no disponible", "interruption": "Motivo de interrupción",
+           "graph": "Grafo de ejecución", "graph_unavailable": "Grafo de ejecución no disponible"},
 }
 
 _STYLE = """
@@ -38,6 +41,11 @@ code{font-size:12px;overflow-wrap:anywhere}.scroll{overflow-x:auto}.status{borde
 .succeeded,.cached,.restored,.resumed{background:#dcefd8}.failed,.interrupted{background:#f9ded8}
 .row{display:grid;grid-template-columns:minmax(90px,180px) minmax(80px,1fr) minmax(75px,auto);align-items:center;gap:12px;margin:9px 0}
 .track{width:100%;height:18px;background:#e9efe6;border-radius:5px}.bar{fill:#43835e}.muted{color:#506659;font-size:12px}
+.dependency-graph{display:block}.dependency-graph .edge{fill:none;stroke:#718779;stroke-width:1.6}
+.dependency-graph .node{stroke:#718779;stroke-width:1.2;fill:#e8eee7}.dependency-graph .good{fill:#dcefd8}
+.dependency-graph .bad{fill:#f9ded8}.dependency-graph .active{fill:#dbeafe}
+.dependency-graph text{fill:#20352a;font-family:system-ui,sans-serif;font-size:13px}
+.dependency-graph .node-status{fill:#506659;font-size:11px}
 @media(max-width:700px){main{margin:12px auto;padding:0 8px}section,header{padding:14px}.row{gap:5px}.meta{grid-template-columns:repeat(2,minmax(0,1fr))}}
 """
 
@@ -51,6 +59,55 @@ def _date(value: Any) -> str | None:
         return datetime.fromisoformat(value).isoformat(sep=" ", timespec="seconds")
     except (TypeError, ValueError):
         return None
+
+
+def _dependency_graph(record: dict[str, Any], language: str) -> str | None:
+    """Lay out a bounded, script-free SVG using dependency depth as columns."""
+    data = recorded_run_graph(record)
+    if data is None:
+        return None
+    order, dependencies, statuses = data
+    if len(order) > 200 or sum(map(len, dependencies.values())) > 1000:
+        return None
+    depth: dict[str, int] = {}
+    columns: dict[int, list[str]] = {}
+    for name in order:
+        depth[name] = max((depth[dep] + 1 for dep in dependencies[name]), default=0)
+        columns.setdefault(depth[name], []).append(name)
+    width, height, gap_x, gap_y, margin = 200, 56, 68, 20, 20
+    rows = max(map(len, columns.values()))
+    canvas_width = 2 * margin + (max(columns) + 1) * width + max(columns) * gap_x
+    canvas_height = 2 * margin + rows * height + (rows - 1) * gap_y
+    positions = {}
+    for column, names in columns.items():
+        offset = (rows - len(names)) * (height + gap_y) / 2
+        for index, name in enumerate(names):
+            positions[name] = (margin + column * (width + gap_x), margin + offset + index * (height + gap_y))
+    title = _LABELS[language]["graph"]
+    parts = [f'<div class="scroll"><svg class="dependency-graph" role="img" aria-label="{title}" '
+             f'width="{canvas_width}" height="{canvas_height}" viewBox="0 0 {canvas_width} {canvas_height}">',
+             f'<title>{title}</title><defs><marker id="dependency-arrow" markerWidth="7" markerHeight="7" '
+             'refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7 Z" fill="#718779"/></marker></defs>']
+    for name in order:
+        x, y = positions[name]
+        for dep in dependencies[name]:
+            sx, sy = positions[dep]
+            sx, sy, ey = sx + width, sy + height / 2, y + height / 2
+            mid = (sx + x) / 2
+            parts.append(f'<path class="edge" d="M{sx:g} {sy:g} C{mid:g} {sy:g} {mid:g} {ey:g} {x:g} {ey:g}" '
+                         'marker-end="url(#dependency-arrow)"/>')
+    for name in order:
+        x, y = positions[name]
+        status = statuses[name]
+        style = ("good" if status in ("succeeded", "cached", "restored", "resumed") else
+                 "bad" if status in ("failed", "interrupted") else "active" if status == "running" else "")
+        label = RUN_STATUS_LABELS[status][1 if language == "en" else 0]
+        display = name if len(name) <= 24 else name[:21] + "…"
+        parts.append(f'<g><title>{_escape(name)} · {_escape(label)}</title>'
+                     f'<rect class="node {style}" x="{x:g}" y="{y:g}" width="{width}" height="{height}" rx="9"/>'
+                     f'<text x="{x + 12:g}" y="{y + 22:g}">{_escape(display)}</text>'
+                     f'<text class="node-status" x="{x + 12:g}" y="{y + 42:g}">{_escape(label)}</text></g>')
+    return "".join([*parts, "</svg></div>"])
 
 
 def render_html_record(record: dict[str, Any], timeline: dict[str, Any] | None = None, *, language: str = "es") -> str:
@@ -75,7 +132,10 @@ def render_html_record(record: dict[str, Any], timeline: dict[str, Any] | None =
     for key, value in metadata:
         css = "metric wide" if key in ("run", "workflow") else "metric"
         parts.append(f'<div class="{css}"><small>{label[key]}</small>{_escape(value)}</div>')
-    parts.append(f'</div></header><section><h2>{label["timeline"]}</h2>')
+    parts.append(f'</div></header><section><h2>{label["graph"]}</h2>')
+    graph = _dependency_graph(record, language)
+    parts.append(graph if graph is not None else f'<p class="muted">{label["graph_unavailable"]}</p>')
+    parts.append(f'</section><section><h2>{label["timeline"]}</h2>')
     if timeline and timeline.get("complete") and timeline.get("wall_seconds", 0) > 0:
         wall = timeline["wall_seconds"]
         for task in timeline["tasks"]:
