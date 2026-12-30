@@ -136,6 +136,26 @@ class InputGlobTests(unittest.TestCase):
         self.assertEqual(result["status"], "failed")
         self.assertIn("depender de producer", result["tasks"][0]["error"])
 
+    def test_dangling_glob_alias_still_requires_its_output_producer(self):
+        symlink(self.root / "alias.csv", self.root / "future-output")
+        tasks = {
+            "producer": {"argv": [sys.executable, "-c", "open('future-output','w').write('ok')"],
+                         "outputs": ["future-output"]},
+            "consumer": {"argv": [sys.executable, "-c", "pass"], "input_globs": ["*.csv"]},
+        }
+        workflow = self.workflow(tasks)
+        result = run_workflow(workflow, ["consumer"])
+        self.assertEqual(result["status"], "failed")
+        self.assertIn("depender de producer", result["tasks"][0]["error"])
+        self.assertFalse((self.root / "future-output").exists())
+        self.assertEqual(preview_workflow(workflow, ["consumer"])[0]["status"], "blocked")
+
+        tasks["consumer"]["depends_on"] = ["producer"]
+        workflow = self.workflow(tasks)
+        result = run_workflow(workflow, ["consumer"])
+        self.assertEqual(result["status"], "succeeded", result)
+        self.assertIn("alias.csv", result["tasks"][1]["provenance"]["inputs"])
+
     def test_internal_state_and_symlink_directories_are_not_scanned(self):
         workflow = self.workflow({"a": {"argv": [sys.executable], "input_globs": ["**/*.csv"]}})
         for directory in (".git", ".runledger", "real"):

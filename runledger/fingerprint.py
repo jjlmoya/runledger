@@ -102,13 +102,16 @@ def task_snapshot(
     # task starts. Keep their fingerprints in memory without touching the tree.
     restored_files = restored_files or {}
     restored_by_path = {_path_key(workflow.path(name)): value for name, value in restored_files.items()}
+    # A matching symlink can point to a declared output that has not been
+    # produced yet. Include it when checking ownership, even if it is dangling.
+    owners = ({_path_key(workflow.path(output)): owner.name
+               for owner in workflow.tasks.values() for output in owner.outputs}
+              if task.input_globs else {})
     glob_inputs = tuple(sorted(set(expand_patterns(workflow, task.input_globs, task.input_excludes,
-                                                  available_paths=set(restored_by_path))) |
+                                                  available_paths=set(restored_by_path) | set(owners))) |
                                {name for name in restored_files
                                 if matches_input(task.input_globs, task.input_excludes, name)}))
     if glob_inputs:
-        owners = {_path_key(workflow.path(output)): owner.name
-                  for owner in workflow.tasks.values() for output in owner.outputs}
         ancestors = set(workflow.plan(list(task.depends_on))) if task.depends_on else set()
         for path in glob_inputs:
             owner = owners.get(_path_key(workflow.path(path)))
