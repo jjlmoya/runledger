@@ -10,6 +10,16 @@ En cada iteración se revisan el estado de Git, las pruebas y la hoja de ruta. S
 python -m unittest discover -s tests -v
 ```
 
+También puedes ejecutar las comprobaciones con el propio Runledger y conservar sus registros en `.runledger/`. Instala `.[test]` en el entorno activo y asegúrate de tener Node.js disponible en `PATH`.
+
+```sh
+python -m pip install '.[test]'
+python -m runledger run runledger.dev.json --jobs 2 --language en
+python -m runledger history
+```
+
+El flujo ejecuta siempre las pruebas. Para ejecutar solo las del panel, añade `dashboard-tests` después del nombre del flujo. La suite de Python también incluye una comprobación del panel cuando Node.js está disponible.
+
 Cada avance verificado se publica en un commit pequeño. La publicación utiliza la rama principal del repositorio personal. Si hay cambios ajenos o divergencias, se conservan y se revisan antes de publicar. No se fuerza el historial.
 
 ## Capturas del panel

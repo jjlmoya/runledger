@@ -68,7 +68,7 @@ def main():
                        for member, path in zip(members, paths))):
             raise SystemExit("Unsafe source distribution paths")
         root = roots.pop()
-        required = {"README.md", "LICENSE", "CHANGELOG.md", "pyproject.toml", "MANIFEST.in", "PKG-INFO",
+        required = {"README.md", "LICENSE", "CHANGELOG.md", "pyproject.toml", "MANIFEST.in", "PKG-INFO", "runledger.dev.json",
                     "runledger/__init__.py", "docs/usage.en.md", "docs/screenshots/pins.jpg",
                     "docs/usage.md", "docs/screenshots/timeline.jpg", "examples/basic/workflow.json",
                     "examples/timing-budget/workflow.json", "tests/test_junit.py",

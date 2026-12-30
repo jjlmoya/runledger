@@ -1,0 +1,10 @@
+{
+  "tasks": {
+    "python-tests": {
+      "argv": ["{python}", "-m", "unittest", "discover", "-s", "tests", "-v"]
+    },
+    "dashboard-tests": {
+      "argv": ["node", "tests/dashboard_live.test.cjs"]
+    }
+  }
+}

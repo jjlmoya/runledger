@@ -12,12 +12,21 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 from runledger.cli import _parser
+from runledger.model import load_workflow
 
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 class DocumentationTests(unittest.TestCase):
+    def test_development_workflow_tracks_both_test_suites(self):
+        workflow = load_workflow(ROOT / "runledger.dev.json")
+        self.assertEqual(set(workflow.plan()), {"python-tests", "dashboard-tests"})
+        self.assertEqual(workflow.tasks["python-tests"].argv[1:4], ("-m", "unittest", "discover"))
+        self.assertEqual(workflow.tasks["dashboard-tests"].argv[0], "node")
+        self.assertTrue((ROOT / workflow.tasks["dashboard-tests"].argv[1]).is_file())
+        self.assertFalse(any(task.cache for task in workflow.tasks.values()))
+
     def test_readme_starter_evidence_commands_work_from_checkout(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         block = re.search(r"~~~sh\n(python3 -m runledger events ID[^\n]*\n.*?)\n~~~", readme, re.S)
