@@ -110,6 +110,55 @@ class WatchTests(unittest.TestCase):
                              capture_output=True, timeout=10)
         self.assertEqual(cli.returncode, 2)
 
+    def test_cli_json_stream_reports_changes_and_recovers_from_invalid_manifest(self):
+        process = subprocess.Popen(
+            [sys.executable, "-m", "runledger", "watch", str(self.manifest), "report",
+             "--interval", "0.05", "--debounce", "0", "--json"],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
+        )
+        lines = queue.Queue()
+        def read_lines():
+            for line in process.stdout:
+                lines.put(line)
+
+        reader = threading.Thread(target=read_lines, daemon=True)
+        reader.start()
+
+        def receive(kind):
+            deadline = time.monotonic() + 15
+            while time.monotonic() < deadline:
+                try:
+                    event = json.loads(lines.get(timeout=max(0.01, deadline - time.monotonic())))
+                except queue.Empty:
+                    break
+                self.assertEqual(event["schema_version"], 1)
+                if event["event"] == kind:
+                    return event
+            self.fail(f"No event {kind}; process exit {process.poll()}")
+
+        try:
+            receive("watch_run_started")
+            first = receive("watch_run_finished")
+            self.assertEqual(first["status"], "succeeded")
+            self.manifest.write_text("{", encoding="utf-8")
+            self.assertTrue(receive("watch_error")["error"])
+            self.config["tasks"]["build"]["timeout"] = 10
+            self.manifest.write_text(json.dumps(self.config), encoding="utf-8")
+            receive("watch_run_started")
+            second = receive("watch_run_finished")
+            self.assertEqual(second["status"], "succeeded")
+            self.assertNotEqual(first["run_id"], second["run_id"])
+        finally:
+            process.terminate()
+            try:
+                process.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+            reader.join(timeout=3)
+            process.stdout.close()
+            process.stderr.close()
+
     def test_change_during_run_is_not_lost(self):
         stop = threading.Event()
         finished = []
