@@ -51,7 +51,7 @@ El comando devuelve un código de error si no descubre ninguna prueba o si falla
 
 En macOS, ambas versiones de Python se prueban consecutivamente en el mismo ejecutor para reducir la demanda de capacidad. Linux y Windows mantienen un trabajo por versión.
 
-La matriz de cada cambio usa `macos-15-intel`. En ejecuciones recientes, varios trabajos con `macos-latest` se cancelaron antes de recibir ejecutor. La [comprobación manual con Intel](https://github.com/jjlmoya/runledger/actions/runs/52457505131) completó toda la matriz. Para comprobar ARM64, ejecuta manualmente **Tests** desde GitHub Actions y selecciona `macos-latest` en `macos_runner`. Ambos ejecutores dependen de la capacidad de GitHub. Consulta las [etiquetas oficiales](https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
+La matriz de cada cambio usa `macos-latest`. El 30 de diciembre, dos intentos con Intel quedaron sin ejecutor y la [comprobación manual con ARM64](https://github.com/jjlmoya/runledger/actions/runs/52799643689) completó toda la matriz. Para comprobar Intel, ejecuta **Tests** manualmente desde GitHub Actions y selecciona `macos-15-intel` en `macos_runner`. Ambos ejecutores dependen de la capacidad de GitHub. Consulta las [etiquetas oficiales](https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
 
 
 ## Publicación en la cuenta personal
