@@ -92,7 +92,8 @@ def watch_workflow(filename: str | Path, targets: list[str] | None = None, *, in
                     impact = analyze_impact(workflow, paths, targets)
                     selected = [task["name"] for task in impact["tasks"]]
                 if baseline is None or selected:
-                    emit({"event": "watch_run_started", "paths": paths, "targets": selected or []})
+                    emit({"event": "watch_run_started", "paths": paths,
+                          "targets": selected or list(workflow.tasks)})
                     result = run_workflow(workflow, selected, jobs=jobs, cancel_event=stop,
                                           use_cache=use_cache, restore=restore, keep_going=keep_going,
                                           run_timeout=run_timeout)

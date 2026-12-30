@@ -98,6 +98,22 @@ class WatchTests(unittest.TestCase):
         self.assertIn("workflow.json", started["paths"])
         self.assertEqual(self.event("watch_run_finished")["status"], "succeeded")
 
+    def test_initial_event_lists_default_and_explicit_targets(self):
+        for targets, expected in ((None, list(self.config["tasks"])), (["report"], ["report"])):
+            with self.subTest(targets=targets):
+                stop = threading.Event()
+                events = []
+
+                def receive(event):
+                    events.append(event)
+                    if event["event"] == "watch_run_finished":
+                        stop.set()
+
+                watch_workflow(self.manifest, targets, stop=stop, on_event=receive)
+                self.assertEqual(events[0]["event"], "watch_run_started")
+                self.assertEqual(events[0]["targets"], expected)
+                self.assertEqual(events[1]["status"], "succeeded")
+
     def test_invalid_options_and_cli(self):
         for options in ({"interval": 0}, {"interval": float("nan")}, {"debounce": -1}, {"jobs": 0},
                         {"run_timeout": 0}, {"run_timeout": float("inf")}, {"restore": True, "use_cache": False}):

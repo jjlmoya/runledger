@@ -702,6 +702,8 @@ When embedding the watcher, set its `stop` threading event to interrupt an activ
 
 `--json` emits one object per line with `schema_version` set to `1` and `watch_run_started`, `watch_run_finished` or `watch_error` as its `event`. Started events include changed `paths` and selected `targets`. Finished events include `run_id` and `status`. Errors include an `error` message. Obtain the JSON Schema with `python -m runledger schema --watch` and validate each line separately.
 
+When no targets are specified, the initial started event lists all workflow tasks as targets. Explicit targets are listed as requested. Dependencies are resolved when the workflow runs.
+
 ## Check the impact of changes
 
 To see which tasks might be affected by changed files, provide paths relative to the workflow directory.
