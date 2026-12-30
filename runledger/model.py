@@ -266,6 +266,9 @@ def parse_workflow(raw_bytes: bytes, filename: str | Path) -> Workflow:
             for k, v in env.items()
         ):
             raise WorkflowError(f"{name}.env debe contener variables de entorno válidas", code="invalid_env", location=_pointer("tasks", name, "env"))
+        if sys.platform == "win32" and len({key.upper() for key in env}) != len(env):
+            raise WorkflowError(f"{name}.env contiene variables duplicadas en Windows", code="invalid_env",
+                                location=_pointer("tasks", name, "env"))
         pass_env = _strings(raw.get("pass_env", []), f"{name}.pass_env", location=_pointer("tasks", name, "pass_env"))
         if (any(not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", key) for key in pass_env)
                 or len({key.upper() for key in pass_env}) != len(pass_env)

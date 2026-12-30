@@ -57,6 +57,17 @@ class WorkflowTests(unittest.TestCase):
             with self.assertRaisesRegex(WorkflowError, "Windows"):
                 self.load({"a": {"argv": ["a"], "outputs": ["build/NUL.txt"]}})
 
+    def test_windows_rejects_case_collisions_in_task_environment(self):
+        tasks = {"build": {"argv": ["build"], "env": {"Path": "first", "PATH": "second"}}}
+        with patch("runledger.model.sys.platform", "win32"):
+            with self.assertRaises(WorkflowError) as caught:
+                self.load(tasks)
+            self.assertEqual(caught.exception.code, "invalid_env")
+            self.assertEqual(caught.exception.location, "/tasks/build/env")
+            self.load({"build": {"argv": ["build"], "env": {"Path": "only"}}})
+        with patch("runledger.model.sys.platform", "linux"):
+            self.load(tasks)
+
     def test_deep_dependency_chain_does_not_use_python_recursion(self):
         tasks = {f"t{i}": {"argv": ["task"], "depends_on": [f"t{i-1}"] if i else []}
                  for i in range(1500)}
