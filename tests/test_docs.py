@@ -1,5 +1,7 @@
 import contextlib
 import io
+import json
+import os
 import re
 import shlex
 import subprocess
@@ -16,6 +18,26 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class DocumentationTests(unittest.TestCase):
+    def test_readme_starter_evidence_commands_work_from_checkout(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        block = re.search(r"~~~sh\n(python3 -m runledger events ID[^\n]*\n.*?)\n~~~", readme, re.S)
+        self.assertIsNotNone(block)
+        with tempfile.TemporaryDirectory() as directory:
+            env = {**os.environ, "PYTHONPATH": str(ROOT)}
+
+            def invoke(args):
+                return subprocess.run([sys.executable, "-m", "runledger", *args], cwd=directory,
+                                      env=env, check=True, capture_output=True, text=True, encoding="utf-8").stdout
+
+            invoke(["init", "my-project"])
+            run = json.loads(invoke(["run", "my-project/workflow.json", "report", "--json"]))
+            for line in block.group(1).splitlines():
+                args = shlex.split(line)
+                self.assertEqual(args[:3], ["python3", "-m", "runledger"])
+                output = invoke([run["id"] if arg == "ID" else arg for arg in args[3:]])
+                self.assertTrue(output.strip())
+            self.assertTrue((Path(directory) / "run.zip").is_file())
+
     def test_readme_starter_cache_example_matches_output(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         example = re.search(r"On the second run,.*?~~~text\n(.*?)\n~~~", readme, re.S)

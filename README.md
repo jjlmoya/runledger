@@ -219,9 +219,18 @@ On the second run, both tasks reuse their verified results. The run ID above the
 
 Change the CSV and run again to see the affected tasks execute. Every run keeps its own record, including the reason a cached result was reused or rejected.
 
-For scripts and integrations, add `--events` to receive live, versioned JSON Lines as tasks start and finish.
-Use `runledger events ID` to retrieve the saved event history after a run.
-Export a portable evidence package with `runledger bundle export ID run.zip` and check it offline with `runledger bundle verify run.zip`. Use `runledger bundle inspect run.zip` to view its verified task summary, or `runledger bundle report run.zip` to read the Markdown report. Compare two shared packages with `runledger bundle diff before.zip after.zip`. Console logs are excluded by default.
+For scripts and integrations, add `--events` to the `run` command to receive live, versioned JSON Lines as tasks start and finish.
+
+To retrieve the saved events and share a portable evidence package, replace `ID` below with the run ID printed above. These commands work from the cloned repository.
+
+~~~sh
+python3 -m runledger events ID --root my-project
+python3 -m runledger bundle export ID run.zip --root my-project
+python3 -m runledger bundle verify run.zip
+python3 -m runledger bundle inspect run.zip
+~~~
+
+Use `bundle report run.zip` to read the Markdown report or `bundle diff before.zip after.zip` to compare two packages. Console logs are excluded by default. On Windows, replace `python3` with `py -3`.
 
 From the checkout, run the same workflow twice. On Windows, replace `python3` with `py -3`.
 
