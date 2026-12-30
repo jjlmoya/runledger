@@ -949,6 +949,10 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 print("Bloqueo:", result["status"], "·", result.get("reason", ""),
                       f"· PID {result['pid']}" if "pid" in result else "")
+                if "unlock_guard" in result:
+                    guard = result["unlock_guard"]
+                    print("Bloqueo de recuperación:", guard["status"], "·", guard.get("reason", ""),
+                          f"· PID {guard['pid']}" if "pid" in guard else "")
             return 0
         if args.command == "audit":
             result = audit_state(args.root)

@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import re
 import stat
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -54,16 +55,23 @@ def inspect_lock(root: str | Path = ".", *, apply: bool = False) -> dict[str, An
     """Remove only a confirmed dead local owner's lock, when explicitly requested."""
     storage = storage_path(Path(root))
     lock = storage / "lock"
-    if not apply or not storage.exists():
-        return _inspect(lock)[0]
     guard = storage / "unlock.lock"
+    if not apply or not storage.exists():
+        result = _inspect(lock)[0]
+        guard_status = _inspect(guard)[0]
+        if guard_status["status"] != "absent":
+            result["unlock_guard"] = guard_status
+        return result
     try:
         descriptor = os.open(guard, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
     except FileExistsError as exc:
-        raise WorkflowError("Hay otra recuperación de bloqueo en curso o un bloqueo de recuperación pendiente") from exc
+        state = _inspect(guard)[0]
+        detail = state["status"] + (f", PID {state['pid']}" if "pid" in state else "")
+        raise WorkflowError(f"Hay otra recuperación de bloqueo en curso o pendiente [{detail}]") from exc
     identity = os.fstat(descriptor)
-    os.close(descriptor)
     try:
+        with os.fdopen(descriptor, "w", encoding="ascii") as stream:
+            stream.write(f"{os.getpid()}\n\n{uuid.uuid4().hex}\n{host_fingerprint()}\n")
         result, owner, data = _inspect(lock)
         if result["status"] == "absent":
             return result

@@ -82,6 +82,27 @@ class LockRecoveryTests(unittest.TestCase):
             inspect_lock(self.root, apply=True)
         self.assertTrue(self.lock.exists())
 
+    def test_interrupted_unlock_guard_reports_its_owner_without_removing_it(self):
+        self.storage.mkdir()
+        script = ("import os,sys; from pathlib import Path; import runledger.locks as locks; "
+                  "locks._inspect=lambda path: os._exit(7); locks.inspect_lock(Path(sys.argv[1]), apply=True)")
+        result = subprocess.run([sys.executable, "-c", script, str(self.root)], timeout=10)
+        self.assertEqual(result.returncode, 7)
+        guard = self.storage / "unlock.lock"
+        self.assertTrue(guard.is_file())
+        preview = inspect_lock(self.root)
+        self.assertEqual(preview["status"], "absent")
+        self.assertEqual(preview["unlock_guard"]["status"], "stale")
+        self.assertGreater(preview["unlock_guard"]["pid"], 0)
+        cli = subprocess.run([sys.executable, "-m", "runledger", "unlock", "--root", str(self.root), "--json"],
+                             capture_output=True, check=True, timeout=10)
+        self.assertEqual(json.loads(cli.stdout), preview)
+        with self.assertRaisesRegex(WorkflowError, "stale, PID"):
+            inspect_lock(self.root, apply=True)
+        self.assertTrue(guard.exists())
+        guard.write_bytes(b"")
+        self.assertEqual(inspect_lock(self.root)["unlock_guard"]["reason"], "invalid_lock")
+
 
 if __name__ == "__main__":
     unittest.main()
