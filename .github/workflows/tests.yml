@@ -200,7 +200,7 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python -m pip install '.[test]'
-      - run: python -m unittest discover -s tests -v
+      - run: python -m tools.profile_tests --top 15
       - run: python tools/check_install.py
       - run: runledger --version
       - run: python -m runledger run examples/basic/workflow.json report
@@ -210,7 +210,7 @@ jobs:
           python-version: '3.11'
       - run: python -m pip install '.[test]'
         if: runner.os == 'macOS'
-      - run: python -m unittest discover -s tests -v
+      - run: python -m tools.profile_tests --top 15
         if: runner.os == 'macOS'
       - run: python tools/check_install.py
         if: runner.os == 'macOS'
