@@ -37,12 +37,14 @@ def retry_if_eligible(repository: str, run_id: str, api: Callable) -> bool:
     if not failures:
         return False
     for job in failures:
-        job_id = job.get("id")
-        if type(job_id) is not int or job_id < 1:
+        check_url = job.get("check_run_url")
+        check = re.fullmatch(r"https://api\.github\.com/repos/" + re.escape(repository) + r"/check-runs/([1-9][0-9]*)",
+                             check_url, re.IGNORECASE) if isinstance(check_url, str) else None
+        if check is None:
             return False
         if job.get("conclusion") != "cancelled" or job.get("runner_name") or job.get("steps") != []:
             return False
-        annotations = api(f"{base}/check-runs/{job_id}/annotations?per_page=100", paginate=True)
+        annotations = api(f"{base}/check-runs/{check[1]}/annotations?per_page=100", paginate=True)
         if not allocation_failure(job, [item for page in annotations for item in page]):
             return False
     # Another operator may already have retried while annotations were read.

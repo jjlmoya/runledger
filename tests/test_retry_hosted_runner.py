@@ -7,7 +7,8 @@ class HostedRunnerRetryTests(unittest.TestCase):
     def setUp(self):
         self.run = {"name": "Tests", "event": "push", "head_branch": "main", "status": "completed",
                     "conclusion": "failure", "run_attempt": 1, "head_repository": {"full_name": "owner/repo"}}
-        self.job = {"id": 123, "conclusion": "cancelled", "runner_name": "", "steps": []}
+        self.job = {"id": 123, "check_run_url": "https://api.github.com/repos/owner/repo/check-runs/456",
+                    "conclusion": "cancelled", "runner_name": "", "steps": []}
         self.annotation = {"annotation_level": "failure",
                            "message": "The job was not acquired by Runner of type hosted even after multiple attempts"}
 
@@ -45,10 +46,22 @@ class HostedRunnerRetryTests(unittest.TestCase):
         self.assertTrue(retry_if_eligible("owner/repo", "42", api))
         self.assertEqual([path for path, post in calls if post],
                          ["repos/owner/repo/actions/runs/42/rerun-failed-jobs"])
+        self.assertIn(("repos/owner/repo/check-runs/456/annotations?per_page=100", False), calls)
         self.job["runner_name"] = "runner"
         calls.clear()
         self.assertFalse(retry_if_eligible("owner/repo", "42", api))
         self.assertFalse(any(post for _, post in calls))
+
+    def test_rejects_check_urls_outside_the_repository(self):
+        for url in (None, "https://api.github.com/repos/other/repo/check-runs/456",
+                    "https://example.com/repos/owner/repo/check-runs/456"):
+            self.job["check_run_url"] = url
+
+            def api(path, **kwargs):
+                self.assertFalse(kwargs.get("post"))
+                return [{"jobs": [self.job]}] if "/jobs?" in path else self.run
+
+            self.assertFalse(retry_if_eligible("owner/repo", "42", api))
 
     def test_rechecks_attempt_before_posting(self):
         reads = 0
