@@ -66,6 +66,7 @@ def analyze_timing(record: dict[str, Any]) -> dict[str, Any]:
     graph = record.get("task_dependencies")
     rows = []
     missing = []
+    invalid_outcomes = []
     for name in order:
         task = by_name.get(name, {})
         elapsed = _seconds(task.get("elapsed_seconds"))
@@ -80,6 +81,8 @@ def analyze_timing(record: dict[str, Any]) -> dict[str, Any]:
             deps = None
         if elapsed is None or deps is None:
             missing.append(name)
+        if name in by_name and task.get("status") not in ("succeeded", "cached", "restored", "resumed"):
+            invalid_outcomes.append(name)
         rows.append({"name": name, "status": task.get("status"), "seconds": elapsed, "depends_on": deps})
 
     positions = {name: index for index, name in enumerate(order)}
@@ -99,7 +102,7 @@ def analyze_timing(record: dict[str, Any]) -> dict[str, Any]:
             ):
                 valid_order = False
                 break
-    complete = record.get("status") == "succeeded" and valid_order and not missing and bool(rows)
+    complete = record.get("status") == "succeeded" and valid_order and not missing and not invalid_outcomes and bool(rows)
     path, duration = None, None
     if complete:
         totals: dict[str, float] = {}
@@ -127,6 +130,7 @@ def analyze_timing(record: dict[str, Any]) -> dict[str, Any]:
         "execution_conditions": _execution_conditions(record),
         "task_seconds": round(sum(row["seconds"] or 0 for row in rows), 6),
         "critical_path": path, "critical_path_seconds": duration, "missing": missing,
+        "invalid_outcomes": invalid_outcomes,
         "valid_dependencies": valid_order and all(row["depends_on"] is not None for row in rows), "tasks": rows,
     }
 

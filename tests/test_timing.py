@@ -64,6 +64,23 @@ class TimingTests(unittest.TestCase):
         self.assertEqual(result["critical_path"][-1], "end")
         self.assertEqual(result["critical_path_seconds"], 0)
 
+    def test_successful_record_with_unsuccessful_task_cannot_supply_a_budget(self):
+        baseline = analyze_timing(self.record())
+        for status in ("failed", "skipped", "interrupted", "running", None):
+            with self.subTest(status=status):
+                record = self.record()
+                record["tasks"][0]["status"] = status
+                timing = analyze_timing(record)
+                self.assertFalse(timing["complete"])
+                self.assertEqual(timing["invalid_outcomes"], ["a"])
+                self.assertIsNone(timing["critical_path"])
+                for budget in (wall_time_budget, task_time_budget):
+                    self.assertEqual(budget(baseline, timing, 10)["reason"], "incomplete_measurements")
+        for status in ("succeeded", "cached", "restored", "resumed"):
+            record = self.record()
+            record["tasks"][0]["status"] = status
+            self.assertTrue(analyze_timing(record)["complete"])
+
     def test_comparison_handles_changed_added_and_removed_tasks(self):
         baseline = analyze_timing(self.record())
         record = self.record()

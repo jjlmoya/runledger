@@ -145,7 +145,7 @@ Para identificar la cadena de dependencias más larga según las duraciones regi
 python -m runledger timing ID --root examples/basic --json
 ```
 
-El resultado incluye el tiempo total, la suma de las duraciones medidas y la ruta crítica. La ruta considera las dependencias y el tiempo de cada tarea, incluidas las comprobaciones de caché. Los recursos compartidos y el límite de tareas simultáneas pueden aumentar el tiempo total. Si faltan datos de dependencias o duraciones, se omite la ruta crítica.
+El resultado incluye el tiempo total, la suma de las duraciones medidas y la ruta crítica. La ruta considera las dependencias y el tiempo de cada tarea, incluidas las comprobaciones de caché. Los recursos compartidos y el límite de tareas simultáneas pueden aumentar el tiempo total. Si faltan datos de dependencias o duraciones, se omite la ruta crítica. Un registro marcado como correcto también se considera incompleto si alguna tarea tiene un resultado fallido o desconocido. La lista JSON `invalid_outcomes` identifica esas tareas.
 
 Usa `python -m runledger timeline ID --root DIRECTORIO` para dibujar los intervalos de las tareas en una escala común. Añade `--json` para obtener los segundos desde el inicio, el máximo de tareas activas y los tiempos ocupado e inactivo. Los intervalos usan las fechas de los eventos e incluyen el tiempo de planificación. Las tareas omitidas no tienen intervalo. Si falta el evento final de una tarea iniciada, las métricas de solapamiento quedan sin calcular. Las ejecuciones antiguas sin historial de eventos no se pueden dibujar.
 
