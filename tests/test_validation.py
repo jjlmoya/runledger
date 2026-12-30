@@ -35,6 +35,29 @@ class ValidationTests(unittest.TestCase):
         self.assertEqual(result["diagnostics"][0]["code"], "unknown_task")
         self.assertEqual(result["diagnostics"][0]["location"], "/tasks/a/depends_on")
 
+    def test_unpaired_unicode_is_rejected_before_execution(self):
+        for task in (
+            {"argv": [sys.executable, "-c", "pass", "\ud800"]},
+            {"argv": [sys.executable], "env": {"TOKEN": "\udfff"}},
+            {"argv": [sys.executable], "env": {"\ud800": "value"}},
+        ):
+            with self.subTest(task=ascii(task)):
+                self.assertFalse(self.validate({"a": task})["valid"])
+                diagnostic = validate_workflow(self.manifest, language="en")["diagnostics"][0]
+                self.assertEqual(diagnostic["code"], "invalid_unicode")
+                self.assertIn("unpaired Unicode surrogate", diagnostic["message"])
+                cli = subprocess.run([sys.executable, "-m", "runledger", "run", str(self.manifest), "--json"],
+                                     capture_output=True)
+                self.assertEqual(cli.returncode, 2)
+                self.assertNotIn(b"Traceback", cli.stderr)
+                self.assertFalse((self.root / ".runledger").exists())
+
+    def test_unicode_scalar_pairs_and_literal_characters_are_accepted(self):
+        self.assertTrue(self.validate({"a": {"argv": [sys.executable, "😀", "café"],
+                                            "env": {"LABEL": "🚀"}}})["valid"])
+        self.manifest.write_text('{"tasks":{"a":{"argv":["x","\\ud83d\\ude00"]}}}', encoding="utf-8")
+        self.assertTrue(validate_workflow(self.manifest)["valid"])
+
     def test_json_syntax_and_read_errors(self):
         self.assertEqual(validate_workflow(self.manifest)["diagnostics"][0]["code"], "read_error")
         self.manifest.write_text('{\n  "tasks": }')

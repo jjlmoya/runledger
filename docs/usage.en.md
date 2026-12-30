@@ -500,6 +500,8 @@ To obtain the schema for your editor, run `python -m runledger schema`. It is al
 
 The schema describes the document structure. Runledger additionally checks paths, dependencies and cycles.
 
+Workflow files must be UTF-8. JSON strings must contain valid Unicode characters. Unpaired surrogate escapes are rejected during validation, before any task starts.
+
 Validation checks the document, paths and dependencies without running commands or creating records. It returns `valid`, `diagnostics` and, for a valid workflow, `order`. A diagnostic includes `code`, `message` and `location` as a JSON pointer when known. Syntax errors also include `line` and `column`. Validation reports the first error and exits with code 2 for an invalid document.
 
 Use `--language en` for English diagnostics and text output. Spanish remains the default. Diagnostic codes and JSON pointers are identical in both languages, so integrations can safely match on codes.

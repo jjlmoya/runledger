@@ -165,9 +165,16 @@ class Workflow:
         return order
 
 
+def _check_unicode(value: str) -> None:
+    if re.search(r"[\ud800-\udfff]", value):
+        raise WorkflowError("El flujo contiene caracteres Unicode no válidos", code="invalid_unicode",
+                            english="The workflow contains an unpaired Unicode surrogate.")
+
+
 def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     result = {}
     for key, value in pairs:
+        _check_unicode(key)
         if key in result:
             raise WorkflowError(f"Clave JSON duplicada: {key}", code="duplicate_key", english=f"Duplicate JSON key: {key}")
         result[key] = value
@@ -208,6 +215,15 @@ def parse_workflow(raw_bytes: bytes, filename: str | Path) -> Workflow:
     except (ValueError, RecursionError) as exc:
         raise WorkflowError(f"JSON no válido: {exc}", code="invalid_json",
                             english=f"Invalid JSON: {exc}") from exc
+    pending = [data]
+    while pending:
+        value = pending.pop()
+        if isinstance(value, str):
+            _check_unicode(value)
+        elif isinstance(value, dict):
+            pending.extend(value.values())
+        elif isinstance(value, list):
+            pending.extend(value)
     if not isinstance(data, dict) or set(data) != {"tasks"}:
         raise WorkflowError("El documento debe contener únicamente la clave 'tasks'", code="invalid_structure", location="")
     raw_tasks = data["tasks"]
