@@ -98,6 +98,12 @@ El 30 de diciembre de 2026, el commit `c65174c` superó las 100 semillas 16000�
 python -m tools.soak --cases 100 --seed 16000 --jobs 6 --max-tasks 20
 ```
 
+El commit `f4c54f6` también superó las 100 semillas 17000–17099 con dos trabajadores y hasta veinte tareas por flujo en macOS con Python 3.11.10.
+
+```sh
+python -m tools.soak --cases 100 --seed 17000 --jobs 2 --max-tasks 20
+```
+
 El generador crea flujos temporales y compara los resultados con una referencia independiente. También comprueba la caché, la restauración y la invalidación tras cambiar entradas. Al modificar la configuración de una sola tarea, contrasta la selección de tareas afectadas con el grafo generado, comprueba la previsión sin escritura y verifica la ejecución parcial. También comprueba la planificación por rondas y ejecuta tareas con recursos exclusivos compartidos. Cada proceso adquiere archivos de bloqueo y registra sus tiempos para detectar solapamientos. En cada semilla ejecuta otra rama con un fallo deliberado y un reintento, confirma qué tareas se omiten, revisa la salida de cada intento, reanuda las ramas recuperables y audita la restauración.
 
 Las tareas que comparten recursos se ejecutan desde directorios de trabajo distintos. El generador comprueba el directorio real de cada proceso y verifica sus entradas registradas.
