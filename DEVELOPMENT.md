@@ -158,3 +158,9 @@ El 29 de diciembre de 2026, la versión con verificación de paquetes portátile
 ```sh
 python -m tools.soak --cases 100 --seed 14000 --jobs 6 --max-tasks 15
 ```
+
+El 30 de diciembre de 2026, el commit `99fc4d0` superó las 100 semillas 18000–18099 en macOS con Python 3.11.10, seis trabajadores y hasta veinte tareas por flujo.
+
+~~~sh
+python -m tools.soak --cases 100 --seed 18000 --jobs 6 --max-tasks 20
+~~~
