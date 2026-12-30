@@ -30,7 +30,7 @@ def _preview_workflow(workflow: Workflow, targets: list[str] | None = None, *,
         targets = resume_targets(resume, workflow)
     order = workflow.plan(targets)
     forced = validate_forced_tasks(order, force, use_cache=use_cache)
-    candidates = load_candidates(resume, workflow.root)
+    candidates = load_candidates(resume, workflow)
     storage = storage_path(workflow.root)
     cache = storage / "cache"
     store = ArtifactStore(storage)

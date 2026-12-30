@@ -90,7 +90,7 @@ def run_workflow(
             raise WorkflowError("El archivo del flujo cambió. Vuelve a cargarlo antes de ejecutar")
         # Retention also holds this lock. Keep the source run alive while its
         # results are selected and recorded as references in the new run.
-        candidates = load_candidates(resume, workflow.root)
+        candidates = load_candidates(resume, workflow)
         runs = storage / "runs"
         cache = storage / "cache"
         artifacts = ArtifactStore(storage)

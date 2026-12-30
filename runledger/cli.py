@@ -601,7 +601,7 @@ def main(argv: list[str] | None = None) -> int:
             if selection is not None and not targets:
                 validate_forced_tasks([], args.force, use_cache=not args.no_cache)
                 if args.resume:
-                    load_candidates(args.resume, workflow.root)
+                    load_candidates(args.resume, workflow)
                 result = []
             else:
                 result = preview_workflow(workflow, targets, restore=args.restore, resume=args.resume,
@@ -787,7 +787,7 @@ def main(argv: list[str] | None = None) -> int:
                 if not targets:
                     validate_forced_tasks([], args.force, use_cache=not args.no_cache)
                     if args.resume:
-                        load_candidates(args.resume, workflow.root)
+                        load_candidates(args.resume, workflow)
                     result = {"id": None, "status": "no_tasks", "tasks": [], "selection": selection}
                     if args.events:
                         _event(make_event("run_skipped", None, status="no_tasks"))

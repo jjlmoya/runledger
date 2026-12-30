@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Any
 
 from .fingerprint import file_modes, hash_files
@@ -10,14 +9,19 @@ from .model import Task, Workflow, WorkflowError
 from .storage import show_run
 
 
-def resume_targets(identifier: str, workflow: Workflow) -> list[str]:
-    """Recover the original requested targets when no new targets were supplied."""
+def _resume_record(identifier: str, workflow: Workflow) -> dict[str, Any]:
     record = show_run(identifier, workflow.root)
     if record.get("status") not in ("failed", "interrupted"):
         raise WorkflowError("Solo se pueden reanudar ejecuciones fallidas o interrumpidas")
     source = record.get("workflow")
     if not isinstance(source, dict) or source.get("file") != workflow.source_name:
         raise WorkflowError("La ejecución pertenece a otro flujo")
+    return record
+
+
+def resume_targets(identifier: str, workflow: Workflow) -> list[str]:
+    """Recover the original requested targets when no new targets were supplied."""
+    record = _resume_record(identifier, workflow)
     targets = record.get("targets")
     if targets == []:
         targets = record.get("planned_tasks")
@@ -28,12 +32,10 @@ def resume_targets(identifier: str, workflow: Workflow) -> list[str]:
     return targets
 
 
-def load_candidates(identifier: str | None, root: Path) -> dict[str, dict[str, Any]]:
+def load_candidates(identifier: str | None, workflow: Workflow) -> dict[str, dict[str, Any]]:
     if identifier is None:
         return {}
-    record = show_run(identifier, root)
-    if record.get("status") not in ("failed", "interrupted"):
-        raise WorkflowError("Solo se pueden reanudar ejecuciones fallidas o interrumpidas")
+    record = _resume_record(identifier, workflow)
     names = [task["name"] for task in record["tasks"]]
     if len(names) != len(set(names)):
         raise WorkflowError("La ejecución contiene nombres de tarea duplicados")

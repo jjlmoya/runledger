@@ -117,15 +117,30 @@ class ResumeTests(unittest.TestCase):
         with self.assertRaisesRegex(WorkflowError, "duplicados"):
             run_workflow(self.workflow, resume=failed["id"])
 
+    def test_resume_rejects_another_workflow_even_with_explicit_targets(self):
+        failed = run_workflow(self.workflow)
+        other = self.root / "other.json"
+        other.write_bytes((self.root / "workflow.json").read_bytes())
+        workflow = load_workflow(other)
+        storage = self.root / ".runledger" / "runs"
+        before = set(storage.iterdir())
+        for operation in (preview_workflow, run_workflow):
+            for targets in (None, ["finish"]):
+                with self.subTest(operation=operation.__name__, targets=targets):
+                    with self.assertRaisesRegex(WorkflowError, "otro flujo"):
+                        operation(workflow, targets, resume=failed["id"])
+        self.assertEqual(before, set(storage.iterdir()))
+        self.assertEqual(preview_workflow(self.workflow, ["finish"], resume=failed["id"])[0]["status"], "resumed")
+
     def test_resume_holds_lock_while_selecting_source(self):
         source = run_workflow(self.workflow)
         run_workflow(self.workflow)
         (self.root / "allow").touch()
 
-        def select(identifier, root):
+        def select(identifier, workflow):
             with self.assertRaisesRegex(WorkflowError, "otra ejecución"):
-                prune_runs(root, keep=1, apply=True)
-            return load_candidates(identifier, root)
+                prune_runs(workflow.root, keep=1, apply=True)
+            return load_candidates(identifier, workflow)
 
         with patch("runledger.engine.load_candidates", side_effect=select):
             result = run_workflow(self.workflow, resume=source["id"])
