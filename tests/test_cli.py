@@ -28,6 +28,16 @@ class CliTests(unittest.TestCase):
             capture_output=True, text=True, encoding="utf-8", env=env, check=False,
         )
 
+    def test_unsupported_python_reports_required_version_before_loading_cli(self):
+        result = subprocess.run(
+            [sys.executable, "-c", "import sys; sys.version_info = (3, 10, 0); import runledger.cli"],
+            capture_output=True, text=True, encoding="utf-8", check=False,
+        )
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(result.stdout, "")
+        self.assertIn("requires Python 3.11 or newer", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+
     def test_json_is_utf8_even_with_ascii_stdout_encoding(self):
         self.manifest.write_text(json.dumps({"tasks": {"hello": {
             "argv": [sys.executable, "-c", "pass", "café 😀"],

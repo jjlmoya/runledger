@@ -2,12 +2,17 @@
 
 from __future__ import annotations
 
+import sys
+
+if sys.version_info < (3, 11):
+    print("Runledger requires Python 3.11 or newer. Use python3.11 or a newer interpreter.", file=sys.stderr)
+    raise SystemExit(2)
+
 import argparse
 import errno
 import json
 import math
 import os
-import sys
 from importlib.resources import files
 
 from . import __version__

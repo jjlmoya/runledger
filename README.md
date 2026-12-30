@@ -44,6 +44,8 @@ The export includes task and resource names and leaves out commands and environm
 
 You need Python 3.11 or newer and Git. The demo uses the standard library and runs directly from the checkout.
 
+Check your interpreter with `python3 --version` on macOS or Linux, or `py -3 --version` on Windows. If it is older than 3.11, use an installed newer interpreter in the commands below, such as `python3.11` or `py -3.11`.
+
 On macOS or Linux:
 
 ~~~sh
