@@ -13,8 +13,9 @@ from threading import Event, Timer
 
 from runledger.engine import run_workflow
 from runledger.audit import audit_state
-from runledger.bundle import diagnose_bundle, export_bundle, unpack_bundle, verify_bundle
+from runledger.bundle import diagnose_bundle, export_bundle, report_bundle, unpack_bundle, verify_bundle
 from runledger.fingerprint import digest_file
+from runledger.html_report import render_html_report
 from runledger.impact import select_affected
 from runledger.logs import attempt_log_ranges
 from runledger.maintenance import prune_artifacts
@@ -386,6 +387,13 @@ def run_case(seed: int, jobs: int, max_tasks: int) -> None:
         if (issues["fail"]["failure_kind"] != "unavailable_file" or "details" in issues["fail"]
                 or issues["blocked"]["causes"] != ["fail"]):
             raise AssertionError(f"Portable failure diagnosis differs: {issues}")
+        for report in (render_html_report(failed["id"], failure_root, language="en"),
+                       report_bundle(failure_archive, expected_sha256=exported_failure["sha256"],
+                                     html=True, language="en")["report"]):
+            if ("<h2>Failure diagnosis</h2>" not in report or "Causes fail" not in report
+                    or "Check the task&#x27;s input file paths" not in report
+                    or "private-soak-value" in report or "gate.txt" in report):
+                raise AssertionError("HTML failure diagnosis is incomplete or exposes local details")
         with zipfile.ZipFile(failure_archive) as bundle:
             if any(b"private-soak-value" in bundle.read(name) for name in bundle.namelist()):
                 raise AssertionError("Portable failure bundle exposed a local environment value")

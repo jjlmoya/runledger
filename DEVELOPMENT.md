@@ -170,3 +170,9 @@ El 30 de diciembre de 2026, el commit `99fc4d0` superó las 100 semillas 18000�
 ~~~sh
 python -m tools.soak --cases 100 --seed 18000 --jobs 6 --max-tasks 20
 ~~~
+
+El 30 de diciembre de 2026, el commit `60296eb` superó las 100 semillas 19000–19099 en macOS con Python 3.11.10, seis trabajadores y hasta veinte tareas. La ampliación del ensayo comprueba además las causas y la ausencia de detalles privados en los informes HTML locales y portátiles. Pasaron 25 semillas con esa comprobación antes del cambio de diagnóstico y otras 25 con la reutilización de causas activada.
+
+~~~sh
+python -m tools.soak --cases 25 --seed 19200 --jobs 6 --max-tasks 20
+~~~
