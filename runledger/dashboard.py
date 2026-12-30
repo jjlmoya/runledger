@@ -30,6 +30,7 @@ from .attempts import display_attempts
 from .model import Workflow, WorkflowError, is_local_path, load_workflow
 from .preview import preview_workflow
 from .report import render_comparison
+from .resume import resume_targets
 from .storage import query_history, show_run, storage_path
 from .pins import list_pins
 from .schedule import estimate_scaling, estimate_schedule, plan_schedule
@@ -227,20 +228,7 @@ class DashboardServer(ThreadingHTTPServer):
         return workflow
 
     def resume_targets(self, identifier: str, workflow: Workflow) -> list[str]:
-        source = show_run(identifier, self.root)
-        if source.get("status") not in ("failed", "interrupted"):
-            raise WorkflowError("Solo se pueden reanudar ejecuciones fallidas o interrumpidas")
-        source_workflow = source.get("workflow")
-        if not isinstance(source_workflow, dict) or source_workflow.get("file") != workflow.source_name:
-            raise WorkflowError("La ejecución pertenece a otro flujo")
-        targets = source.get("targets")
-        if targets == []:
-            targets = source.get("planned_tasks")
-        if not isinstance(targets, list) or not targets or any(
-            not isinstance(name, str) or name not in workflow.tasks for name in targets
-        ):
-            raise WorkflowError("Las tareas solicitadas ya no están disponibles en el flujo")
-        return targets
+        return resume_targets(identifier, workflow)
 
     @property
     def allowed_origins(self) -> set[str]:

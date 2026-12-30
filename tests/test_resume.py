@@ -53,6 +53,44 @@ class ResumeTests(unittest.TestCase):
         with self.assertRaises(WorkflowError):
             run_workflow(self.workflow, resume=failed["id"], use_cache=False)
 
+    def test_resume_without_targets_preserves_original_selection_in_cli_and_api(self):
+        manifest = self.root / "workflow.json"
+        config = json.loads(manifest.read_text())
+        config["tasks"]["unrelated"] = {"argv": [sys.executable, "-c", "open('unexpected', 'w').close()"]}
+        manifest.write_text(json.dumps(config))
+        workflow = load_workflow(manifest)
+        failed = run_workflow(workflow, ["finish"])
+        (self.root / "allow").touch()
+        preview = preview_workflow(workflow, resume=failed["id"])
+        self.assertEqual([task["name"] for task in preview], ["build", "finish"])
+        command = [sys.executable, "-m", "runledger"]
+        for action in ("preview", "run"):
+            result = subprocess.run([*command, action, str(manifest), "--resume", failed["id"], "--json"],
+                                    capture_output=True, text=True, check=True, timeout=15)
+            data = json.loads(result.stdout)
+            tasks = data if action == "preview" else data["tasks"]
+            self.assertEqual([task["name"] for task in tasks], ["build", "finish"])
+        self.assertFalse((self.root / "unexpected").exists())
+        explicit = run_workflow(workflow, ["unrelated"], resume=failed["id"])
+        self.assertEqual([task["name"] for task in explicit["tasks"]], ["unrelated"])
+        self.assertTrue((self.root / "unexpected").exists())
+
+    def test_resume_all_uses_recorded_plan_and_rejects_missing_targets(self):
+        failed = run_workflow(self.workflow)
+        manifest = self.root / "workflow.json"
+        config = json.loads(manifest.read_text())
+        config["tasks"]["new"] = {"argv": [sys.executable, "-c", "open('unexpected', 'w').close()"]}
+        manifest.write_text(json.dumps(config))
+        (self.root / "allow").touch()
+        updated = load_workflow(manifest)
+        resumed = run_workflow(updated, resume=failed["id"])
+        self.assertEqual([task["name"] for task in resumed["tasks"]], ["build", "finish"])
+        self.assertFalse((self.root / "unexpected").exists())
+        del config["tasks"]["finish"]
+        manifest.write_text(json.dumps(config))
+        with self.assertRaisesRegex(WorkflowError, "ya no están disponibles"):
+            preview_workflow(load_workflow(manifest), resume=failed["id"])
+
     def test_preview_resume_matches_execution_without_writing(self):
         failed = run_workflow(self.workflow)
         storage = self.root / ".runledger"

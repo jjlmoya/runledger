@@ -15,7 +15,7 @@ from .execution import execute_task
 from .fingerprint import digest_file
 from .model import Workflow, WorkflowError
 from .reproducibility import check_reproducibility
-from .resume import load_candidates
+from .resume import load_candidates, resume_targets
 from .scheduler import new_result, run_parallel
 from .storage import now, run_lock, storage_path, write_json
 
@@ -77,6 +77,8 @@ def run_workflow(
         raise WorkflowError("No se puede restaurar con la caché desactivada")
     if resume and not use_cache:
         raise WorkflowError("No se puede reanudar con --no-cache")
+    if resume and not targets:
+        targets = resume_targets(resume, workflow)
     order = workflow.plan(targets)
     forced = validate_forced_tasks(order, force, use_cache=use_cache)
     if not _workflow_source_current(workflow):

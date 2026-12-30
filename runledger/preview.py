@@ -10,7 +10,7 @@ from .executable import executable_path_keys
 from .fingerprint import (MissingEnvironment, UnavailableInputs, digest_json, file_modes, snapshot_provenance,
                           task_environment, task_snapshot)
 from .model import Workflow, WorkflowError, _path_key
-from .resume import load_candidates, matches
+from .resume import load_candidates, matches, resume_targets
 from .storage import storage_path
 
 
@@ -26,6 +26,8 @@ def _preview_workflow(workflow: Workflow, targets: list[str] | None = None, *,
                       provenance: dict[str, dict[str, Any]] | None = None) -> list[dict[str, Any]]:
     if not use_cache and (restore or resume):
         raise WorkflowError("No se puede restaurar ni reanudar con la caché desactivada")
+    if resume and not targets:
+        targets = resume_targets(resume, workflow)
     order = workflow.plan(targets)
     forced = validate_forced_tasks(order, force, use_cache=use_cache)
     candidates = load_candidates(resume, workflow.root)

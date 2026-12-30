@@ -10,6 +10,24 @@ from .model import Task, Workflow, WorkflowError
 from .storage import show_run
 
 
+def resume_targets(identifier: str, workflow: Workflow) -> list[str]:
+    """Recover the original requested targets when no new targets were supplied."""
+    record = show_run(identifier, workflow.root)
+    if record.get("status") not in ("failed", "interrupted"):
+        raise WorkflowError("Solo se pueden reanudar ejecuciones fallidas o interrumpidas")
+    source = record.get("workflow")
+    if not isinstance(source, dict) or source.get("file") != workflow.source_name:
+        raise WorkflowError("La ejecución pertenece a otro flujo")
+    targets = record.get("targets")
+    if targets == []:
+        targets = record.get("planned_tasks")
+    if not isinstance(targets, list) or not targets or any(
+        not isinstance(name, str) or name not in workflow.tasks for name in targets
+    ):
+        raise WorkflowError("Las tareas solicitadas ya no están disponibles en el flujo")
+    return targets
+
+
 def load_candidates(identifier: str | None, root: Path) -> dict[str, dict[str, Any]]:
     if identifier is None:
         return {}
