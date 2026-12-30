@@ -78,6 +78,8 @@ La versión del paquete se define en `runledger/__init__.py` y se usa también e
 
 ## Pruebas de estrés
 
+El ensayo también restaura un manifiesto idéntico después de una edición inválida y comprueba que `watch` reintenta el flujo. Después modifica una entrada y compara las tareas seleccionadas con el grafo generado, además de verificar los resultados y sus entradas.
+
 El generador crea flujos temporales y compara los resultados con una referencia independiente. También comprueba la caché, la restauración y la invalidación tras cambiar entradas. Al modificar la configuración de una sola tarea, contrasta la selección de tareas afectadas con el grafo generado, comprueba la previsión sin escritura y verifica la ejecución parcial. También comprueba la planificación por rondas y ejecuta tareas con recursos exclusivos compartidos. Cada proceso adquiere archivos de bloqueo y registra sus tiempos para detectar solapamientos. En cada semilla ejecuta otra rama con un fallo deliberado y un reintento, confirma qué tareas se omiten, revisa la salida de cada intento, reanuda las ramas recuperables y audita la restauración.
 
 Las tareas que comparten recursos se ejecutan desde directorios de trabajo distintos. El generador comprueba el directorio real de cada proceso y verifica sus entradas registradas.

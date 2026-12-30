@@ -9,6 +9,7 @@ import sys
 import tempfile
 import zipfile
 from pathlib import Path
+from threading import Event, Timer
 
 from runledger.engine import run_workflow
 from runledger.audit import audit_state
@@ -20,7 +21,9 @@ from runledger.maintenance import prune_artifacts
 from runledger.model import load_workflow
 from runledger.preview import preview_workflow
 from runledger.schedule import plan_schedule
+from runledger.storage import show_run
 from runledger.verify import verify_run
+from runledger.watch import watch_workflow
 
 TASK_SCRIPT = """\
 import sys
@@ -111,6 +114,52 @@ def check_resources(root: Path, rng: random.Random, jobs: int, max_tasks: int) -
                 raise AssertionError(f"Shared resource overlap: {left} {a}, {right} {b}")
     if list(root.glob(".resource-*")) or audit_state(root)["status"] != "ok":
         raise AssertionError("Resource cleanup or audit failed")
+
+
+def check_watch(manifest: Path, changed_path: str, new_value: int,
+                affected: set[str], jobs: int) -> None:
+    """Exercise recovery and incremental selection against the generated graph."""
+    original = manifest.read_bytes()
+    stop = Event()
+    events = []
+    finished = []
+    expected_kinds = ["watch_run_started", "watch_run_finished", "watch_error", "watch_run_started",
+                      "watch_run_finished", "watch_run_started", "watch_run_finished"]
+
+    def receive(event):
+        if len(events) >= len(expected_kinds) or event["event"] != expected_kinds[len(events)]:
+            raise AssertionError(f"Unexpected watch event after {events}: {event}")
+        events.append(event)
+        if event["event"] == "watch_error":
+            manifest.write_bytes(original)
+        elif event["event"] == "watch_run_finished":
+            finished.append(event)
+            if len(finished) == 1:
+                manifest.write_text("{", encoding="utf-8")
+            elif len(finished) == 2:
+                (manifest.parent / changed_path).write_text(str(new_value), encoding="utf-8")
+            else:
+                stop.set()
+
+    watchdog = Timer(120, stop.set)
+    watchdog.start()
+    try:
+        watch_workflow(manifest, interval=0.01, debounce=0, jobs=jobs, stop=stop, on_event=receive)
+    finally:
+        watchdog.cancel()
+        manifest.write_bytes(original)
+    kinds = [event["event"] for event in events]
+    if kinds != expected_kinds:
+        raise AssertionError(f"Unexpected watch recovery sequence: {kinds}")
+    if (events[-2]["paths"] != [changed_path] or set(events[-2]["targets"]) != affected
+            or any(event["status"] != "succeeded" for event in finished)):
+        raise AssertionError(f"Watch selection or execution differs: {events}")
+    if verify_run(finished[-1]["run_id"], manifest.parent, inputs=True)["status"] != "verified":
+        raise AssertionError("Watched run failed input verification")
+    record = show_run(finished[-1]["run_id"], manifest.parent)
+    statuses = {task["name"]: task["status"] for task in record["tasks"]}
+    if any(status != ("succeeded" if name in affected else "cached") for name, status in statuses.items()):
+        raise AssertionError(f"Unexpected watched task statuses: {statuses}")
 
 
 def run_case(seed: int, jobs: int, max_tasks: int) -> None:
@@ -212,6 +261,10 @@ def run_case(seed: int, jobs: int, max_tasks: int) -> None:
         check_values(2)
         if prune_artifacts(root)["files"]:
             raise AssertionError("Referenced artifacts were marked for pruning")
+
+        offsets[changed] += 1
+        check_watch(manifest, changed_path, offsets[changed], expected_affected, jobs)
+        check_values(2)
 
         # Change a source after every task has finished, while the run is
         # still being sealed. The recorded fingerprints must catch the drift.
