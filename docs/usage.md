@@ -750,6 +750,8 @@ El informe incluye estados, decisiones de caché, dependencias, rutas declaradas
 
 Añade `--graph` al informe Markdown para incluir un diagrama Mermaid con las dependencias y los resultados registrados. Por ejemplo, `python -m runledger report ID --root DIRECTORIO --graph`. Esta opción es incompatible con `--html` y `--junit`.
 
+Cuando las duraciones están completas, el diagrama Mermaid resalta en dorado la ruta crítica medida. La opción `include-graph` de GitHub Actions y `bundle graph` usan el mismo resaltado. Las ejecuciones incompletas conservan los colores de estado sin resaltar una ruta crítica.
+
 Usa **Descargar informe HTML** en el panel o `report --html` para obtener un archivo autónomo con el grafo de dependencias, tiempos, línea temporal cuando esté disponible y huellas de salida. El grafo requiere dependencias registradas válidas y admite hasta 200 tareas y 1.000 enlaces. No requiere recursos externos ni scripts. Revisa los nombres de tareas y rutas antes de compartirlo.
 
 Si hay duraciones completas, el grafo resalta en dorado la ruta crítica medida e indica su duración. Los recursos compartidos y los límites de trabajadores pueden aumentar el tiempo total.

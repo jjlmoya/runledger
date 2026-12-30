@@ -138,10 +138,15 @@ class ReportTests(unittest.TestCase):
         self.assertIn("Critical path · 7 s · start → slow → finish", report)
         self.assertEqual(report.count('marker-end="url(#critical-arrow)"'), 2)
         self.assertEqual(report.count('marker-end="url(#dependency-arrow)"'), 2)
+        mermaid = render_run_mermaid(record, language="en")
+        self.assertIn("class n0,n2,n3 critical;", mermaid)
+        self.assertIn("linkStyle 1,3 stroke:#ad7100,stroke-width:3px;", mermaid)
+        self.assertNotIn("class n1 critical;", mermaid)
         tasks[2]["elapsed_seconds"] = None
         report = render_html_record(record, language="en")
         self.assertNotIn("Critical path ·", report)
         self.assertNotIn('marker-end="url(#critical-arrow)"', report)
+        self.assertNotIn("critical", render_run_mermaid(record, language="en"))
 
     def test_interruption_reason_is_localized_and_allowlisted(self):
         manifest = self.root / "slow.json"

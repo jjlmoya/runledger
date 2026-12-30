@@ -810,6 +810,8 @@ Markdown defaults to Spanish in the CLI. Dashboard downloads use the selected la
 
 Add `--graph` to the Markdown report command to embed a Mermaid diagram of the recorded task outcomes and dependencies. For example, `python -m runledger report ID --root PROJECT_DIR --graph --language en` produces a diagram suitable for GitHub Markdown. The option cannot be combined with `--html` or `--junit`.
 
+When task durations are complete, the Mermaid diagram outlines the measured critical path in gold. The GitHub Action's `include-graph` option and `bundle graph` use the same highlighting. Incomplete runs retain their status colors without a critical-path highlight.
+
 JUnit XML represents each planned task as a test case. Failed tasks become failures, interrupted tasks become errors, and skipped tasks remain skipped. Reused results count as successful cases. The report includes task durations and the run ID, and excludes commands, environment values and console logs. Export after the run finishes. The export command succeeds when it writes a valid report, including for a failed workflow.
 
 Use **Download HTML report** in the dashboard or `report --html` for a self-contained browser report with a dependency graph, task timings, a recorded timeline when available, and output fingerprints. The graph requires valid recorded dependencies and supports up to 200 tasks and 1,000 edges. It uses no external assets or scripts. The HTML report omits commands, environment values and console logs. Review task names and output paths before sharing.

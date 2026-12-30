@@ -85,15 +85,29 @@ def render_run_mermaid(record: dict[str, Any], *, language: str = "es") -> str |
     if data is None or language not in ("es", "en"):
         return None
     order, graph, by_name = data
+    # Timing imports graph validation, so defer this import until rendering.
+    from .timing import analyze_timing
+
+    try:
+        critical = analyze_timing(record).get("critical_path") or []
+    except (KeyError, TypeError, ValueError):
+        critical = []
+    critical_nodes = set(critical)
+    critical_edges = set(zip(critical, critical[1:]))
+    critical_links = []
     identifiers = {name: f"n{index}" for index, name in enumerate(order)}
     lines = ["flowchart LR"]
     for name in order:
         status = by_name[name]
         label = RUN_STATUS_LABELS[status][1 if language == "en" else 0]
         lines.append(f'  {identifiers[name]}["{name}<br/>{label}"]')
+    link_index = 0
     for name in order:
         for dependency in graph[name]:
+            if (dependency, name) in critical_edges:
+                critical_links.append(link_index)
             lines.append(f"  {identifiers[dependency]} --> {identifiers[name]}")
+            link_index += 1
     colors = {"success": "#d1fae5", "failure": "#fee2e2", "pending": "#e5e7eb", "active": "#dbeafe"}
     for style, color in colors.items():
         lines.append(f"  classDef {style} fill:{color},stroke:#475569,color:#111827;")
@@ -102,4 +116,9 @@ def render_run_mermaid(record: dict[str, Any], *, language: str = "es") -> str |
         style = ("success" if status in ("succeeded", "cached", "restored", "resumed") else
                  "failure" if status in ("failed", "interrupted") else "active" if status == "running" else "pending")
         lines.append(f"  class {identifiers[name]} {style};")
+    if critical_nodes:
+        lines.append("  classDef critical stroke:#ad7100,stroke-width:3px;")
+        lines.append(f"  class {','.join(identifiers[name] for name in critical)} critical;")
+        if critical_links:
+            lines.append(f"  linkStyle {','.join(map(str, critical_links))} stroke:#ad7100,stroke-width:3px;")
     return "\n".join([*lines, ""])
