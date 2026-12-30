@@ -22,7 +22,7 @@ class DocumentationTests(unittest.TestCase):
     def test_development_workflow_tracks_both_test_suites(self):
         workflow = load_workflow(ROOT / "runledger.dev.json")
         self.assertEqual(set(workflow.plan()), {"python-tests", "dashboard-tests"})
-        self.assertEqual(workflow.tasks["python-tests"].argv[1:4], ("-m", "unittest", "discover"))
+        self.assertEqual(workflow.tasks["python-tests"].argv[1:4], ("-m", "tools.profile_tests", "--top"))
         self.assertEqual(workflow.tasks["dashboard-tests"].argv[0], "node")
         self.assertTrue((ROOT / workflow.tasks["dashboard-tests"].argv[1]).is_file())
         self.assertFalse(any(task.cache for task in workflow.tasks.values()))

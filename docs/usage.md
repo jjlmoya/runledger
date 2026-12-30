@@ -740,7 +740,7 @@ Si el registro ya tiene un estado final y el proceso terminó antes de escribir 
 ## Desarrollo
 
 ```sh
-python -m unittest discover -s tests -v
+python -m tools.profile_tests --top 15
 ```
 
 GitHub Actions ejecuta las pruebas en cambios a main, en solicitudes de incorporación y bajo demanda. Las pruebas locales funcionan sin ese servicio.

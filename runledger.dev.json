@@ -1,7 +1,7 @@
 {
   "tasks": {
     "python-tests": {
-      "argv": ["{python}", "-m", "unittest", "discover", "-s", "tests", "-v"]
+      "argv": ["{python}", "-m", "tools.profile_tests", "--top", "15"]
     },
     "dashboard-tests": {
       "argv": ["node", "tests/dashboard_live.test.cjs"]

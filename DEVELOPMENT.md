@@ -7,7 +7,7 @@ Activa un entorno virtual con Python 3.11 o posterior antes de desarrollar. Los 
 En cada iteración se revisan el estado de Git, las pruebas y la hoja de ruta. Se elige una mejora concreta, se implementa y se comprueba con
 
 ```sh
-python -m unittest discover -s tests -v
+python -m tools.profile_tests --top 15
 ```
 
 También puedes ejecutar las comprobaciones con el propio Runledger y conservar sus registros en `.runledger/`. Instala `.[test]` en el entorno activo y asegúrate de tener Node.js disponible en `PATH`.

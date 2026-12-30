@@ -806,10 +806,10 @@ The lock starts with the process ID and run ID, followed by an ownership token. 
 ## Development
 
 ```sh
-python -m unittest discover -s tests -v
+python -m tools.profile_tests --top 15
 ```
 
-GitHub Actions runs tests on changes to main, pull requests and manual requests. Local tests work without that service.
+GitHub Actions runs tests on changes to main, pull requests and manual requests. The local test runner fails if no tests are discovered and reports the slowest tests.
 
 To check the JSON schemas as well, install the optional dependencies with `python -m pip install -e '.[test]'`. The core works without them.
 
