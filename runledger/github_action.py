@@ -34,6 +34,15 @@ def _boolean(name: str, default: str = "false") -> bool:
     return value == "true"
 
 
+def report_workflow_error(error: WorkflowError) -> None:
+    """Report a safe workflow diagnostic without printing paths or command values."""
+    code = error.code if re.fullmatch(r"[a-z_]{1,64}", error.code) else "invalid_workflow"
+    location = error.location
+    pointer = f" at {location}" if isinstance(location, str) and re.fullmatch(r"/[A-Za-z0-9_/-]{1,255}", location) else ""
+    position = f" (line {error.line}, column {error.column})" if type(error.line) is int and type(error.column) is int else ""
+    print(f"Runledger action: workflow validation failed: {code}{pointer}{position}", file=sys.stderr)
+
+
 def annotate_failures(result: dict) -> None:
     """Emit bounded GitHub annotations without exposing task errors or logs."""
     failures = [task for task in result["tasks"] if task["status"] in ("failed", "interrupted")]
@@ -96,6 +105,11 @@ def main() -> int:
         force = os.environ.get("RUNLEDGER_ACTION_FORCE", "").split()
         if any(not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", name) for name in force):
             raise ValueError("force must contain valid task names")
+        try:
+            load_workflow(path).plan(targets)
+        except WorkflowError as exc:
+            report_workflow_error(exc)
+            return 2
         jobs_text = os.environ.get("RUNLEDGER_ACTION_JOBS", "1")
         if not re.fullmatch(r"[0-9]+", jobs_text) or int(jobs_text) < 1:
             raise ValueError("jobs must be positive")

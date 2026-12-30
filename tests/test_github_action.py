@@ -244,6 +244,27 @@ class GitHubActionTests(unittest.TestCase):
                 self.assertFalse(self.output.exists())
                 self.assertFalse((self.root / ".runledger").exists())
 
+    def test_invalid_workflow_reports_safe_diagnostics_before_execution(self):
+        self.workflow.write_text('{"tasks":', encoding="utf-8")
+        syntax = self.action()
+        self.assertEqual(syntax.returncode, 2)
+        self.assertIn("invalid_json", syntax.stderr)
+        self.assertIn("line 1, column", syntax.stderr)
+        self.workflow.write_text(json.dumps({"tasks": {"build": {
+            "argv": [sys.executable, "-c", "private-command"],
+            "env": {"TOKEN": "private-value"}, "inputs": ["../private-path"],
+        }}}), encoding="utf-8")
+        invalid = self.action()
+        self.assertEqual(invalid.returncode, 2)
+        self.assertIn("unsafe_path at /tasks/build/inputs/0", invalid.stderr)
+        for secret in ("private-command", "private-value", "private-path"):
+            self.assertNotIn(secret, invalid.stdout + invalid.stderr)
+        self.workflow.write_text(json.dumps({"tasks": {"build": {"argv": [sys.executable]}}}), encoding="utf-8")
+        unknown = self.action(RUNLEDGER_ACTION_TARGETS="unknown")
+        self.assertIn("unknown_task", unknown.stderr)
+        self.assertFalse(self.output.exists())
+        self.assertFalse((self.root / ".runledger").exists())
+
     def test_base_selects_changed_tasks_and_reports_skips(self):
         source = self.root / "source.txt"
         source.write_text("first")

@@ -243,6 +243,8 @@ La acción compuesta incluida instala Runledger, ejecuta el flujo y añade un in
 
 La acción acepta `workflow`, `targets`, `jobs`, `no-cache`, `restore`, `keep-going` y `summary`. Devuelve `run-id` y `status`. Un flujo fallido hace fallar el paso. El resumen incluye nombres y rutas, pero omite argumentos, valores de entorno y salida de consola. Los ejecutores alojados son temporales y requieren guardar el estado explícitamente para reutilizarlo entre trabajos.
 
+Antes de ejecutar, la acción valida el flujo y los nombres de las tareas. Si el flujo es inválido, muestra el código de diagnóstico y, cuando están disponibles, la ubicación JSON o la línea y columna. El diagnóstico omite argumentos y valores del entorno.
+
 Indica en `force` nombres de tareas separados por espacios para repetirlas y conservar otros resultados válidos de la caché. Las tareas deben pertenecer al plan seleccionado. `force` no se puede combinar con `no-cache`.
 
 Con `show-logs: 'true'` se muestran las últimas salidas de las tareas fallidas, hasta 16 KiB por flujo de salida y 64 KiB en total. Los registros pueden contener secretos. Activa esta opción solo si el registro del trabajo puede contener esa información.
