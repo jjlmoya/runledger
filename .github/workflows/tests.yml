@@ -24,6 +24,7 @@ concurrency:
 jobs:
   dashboard-tests:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
         with:
@@ -32,6 +33,7 @@ jobs:
       - run: node tests/dashboard_live.test.cjs
   distribution:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
         with:
@@ -44,6 +46,7 @@ jobs:
       - run: python tools/check_distribution.py dist --test-source
   action-smoke:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
@@ -183,6 +186,7 @@ jobs:
           python -c 'import os; ids = os.environ["SAMPLES"].split(","); assert len(ids) == 3 and os.environ["PINNED_RUN"] in ids'
   test:
     runs-on: ${{ matrix.os == 'macos' && (inputs.macos_runner || 'macos-15-intel') || matrix.os }}
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:

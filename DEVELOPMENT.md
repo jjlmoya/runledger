@@ -38,6 +38,8 @@ La captura `affected-plan.jpg` muestra la previsión de tareas afectadas, sus de
 
 GitHub Actions ejecuta las pruebas en cambios a main y en solicitudes de incorporación. También admite ejecución manual. La matriz incluye Linux, macOS y Windows y requiere ejecutores disponibles. Un cambio nuevo cancela las pruebas pendientes de la misma rama o solicitud para concentrar los recursos en la versión más reciente.
 
+Los trabajos tienen límites de duración de entre 15 y 45 minutos para que una prueba colgada termine con un fallo visible. La matriz dispone de 45 minutos, incluidos los dos ciclos de Python en macOS.
+
 El trabajo `dashboard-tests` ejecuta directamente las pruebas JavaScript en Ubuntu. Si Node.js no está disponible, el trabajo falla y queda visible en la ejecución de GitHub Actions.
 
 La CI muestra las quince pruebas Python más lentas al terminar. Puedes obtener el mismo resumen localmente con `python -m tools.profile_tests --top 15`.
