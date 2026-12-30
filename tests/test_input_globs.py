@@ -1,4 +1,7 @@
 import json
+from fnmatch import fnmatchcase
+from functools import lru_cache
+from itertools import product
 import sys
 import tempfile
 import unittest
@@ -9,7 +12,7 @@ from runledger.doctor import inspect_prerequisites
 from runledger.engine import run_workflow
 from runledger.impact import analyze_impact
 from runledger.model import WorkflowError, load_workflow
-from runledger.patterns import expand_patterns, matches_pattern
+from runledger.patterns import _match, expand_patterns, matches_pattern
 from runledger.preview import preview_workflow
 from runledger.verify import verify_run
 
@@ -34,6 +37,31 @@ class InputGlobTests(unittest.TestCase):
         for pattern in ("../*.csv", "/tmp/*", ".runledger/*", ".git/**", "a\\b", "a/**b", "C:/x"):
             with self.subTest(pattern=pattern), self.assertRaises(WorkflowError):
                 self.workflow({"a": {"argv": [sys.executable], "input_globs": [pattern]}})
+
+    def test_deep_patterns_do_not_exhaust_the_call_stack(self):
+        self.assertTrue(matches_pattern("**/" * 1500 + "*.csv", "a.csv"))
+        self.assertFalse(matches_pattern("**/" * 1500 + "*.csv", "a.txt"))
+        self.assertTrue(matches_pattern("*/" * 1500 + "a.csv", "x/" * 1500 + "a.csv"))
+
+    def test_segment_matching_agrees_with_recursive_reference(self):
+        def reference(parts, names, prefix):
+            @lru_cache(None)
+            def visit(i, j):
+                if j == len(names):
+                    return prefix or all(part == "**" for part in parts[i:])
+                if i == len(parts):
+                    return False
+                if parts[i] == "**":
+                    return visit(i + 1, j) or visit(i, j + 1)
+                return fnmatchcase(names[j], parts[i]) and visit(i + 1, j + 1)
+            return visit(0, 0)
+
+        for size in range(1, 4):
+            for parts in product(("**", "*", "a", "b?"), repeat=size):
+                for names in product(("a", "b1"), repeat=2):
+                    for prefix in (False, True):
+                        self.assertEqual(_match("/".join(parts), "/".join(names), prefix=prefix),
+                                         reference(parts, names, prefix), (parts, names, prefix))
 
     def test_add_remove_preview_verify_and_impact(self):
         data = self.root / "data"

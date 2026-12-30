@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from fnmatch import fnmatchcase
-from functools import lru_cache
 import os
 import re
 from typing import TYPE_CHECKING
@@ -22,18 +21,34 @@ def valid_pattern(pattern: str) -> bool:
 
 def _match(pattern: str, path: str, *, prefix: bool = False) -> bool:
     parts, names = pattern.split("/"), path.split("/")
+    if "**" not in parts:
+        return (len(names) <= len(parts) if prefix else len(names) == len(parts)) and all(
+            fnmatchcase(name, part) for name, part in zip(names, parts))
 
-    @lru_cache(None)
-    def visit(i: int, j: int) -> bool:
-        if j == len(names):
-            return prefix or i == len(parts) or all(part == "**" for part in parts[i:])
-        if i == len(parts):
+    # Track reachable pattern positions iteratively so deeply nested patterns
+    # cannot exhaust the Python call stack. A ** can also consume no segments.
+    def closure(positions: set[int]) -> set[int]:
+        pending = list(positions)
+        while pending:
+            i = pending.pop()
+            if i < len(parts) and parts[i] == "**" and i + 1 not in positions:
+                positions.add(i + 1)
+                pending.append(i + 1)
+        return positions
+
+    positions = closure({0})
+    for name in names:
+        following = set()
+        for i in positions:
+            if i < len(parts):
+                if parts[i] == "**":
+                    following.add(i)
+                elif fnmatchcase(name, parts[i]):
+                    following.add(i + 1)
+        if not following:
             return False
-        if parts[i] == "**":
-            return visit(i + 1, j) or visit(i, j + 1)
-        return fnmatchcase(names[j], parts[i]) and visit(i + 1, j + 1)
-
-    return visit(0, 0)
+        positions = closure(following)
+    return bool(positions) if prefix else len(parts) in positions
 
 
 def matches_pattern(pattern: str, path: str) -> bool:
