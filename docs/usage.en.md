@@ -634,6 +634,7 @@ To inspect which tasks would resume without executing commands, use `python -m r
 
 ~~~sh
 python -m runledger diagnose ID --root PROJECT_DIR
+python -m runledger diagnose ID --root PROJECT_DIR --language en
 python -m runledger diagnose ID --root PROJECT_DIR --json
 python -m runledger diagnose ID --root PROJECT_DIR --markdown --language en
 ~~~
@@ -651,6 +652,8 @@ When a saved plan is available, unrecorded tasks also list `prerequisite_failure
 Use `runledger bundle diagnose run.zip --sha256 EXPECTED_DIGEST --markdown --language en` to diagnose a verified package without local history. Use `--json` for structured output. New packages include failure categories, retry outcomes and recorded blocking links. Commands, environment values, exception text and local diagnostic details are excluded from this metadata. Older packages remain readable with fewer details.
 
 The version 1 JSON output includes failure categories and exit codes where available. It excludes command arguments, error text and console logs. Use `logs ID TASK --stream stderr` to inspect a failed command's output locally. The command exits successfully when the diagnosis can be read, even if the workflow failed.
+
+Use `--language en` for English terminal diagnostics or Markdown reports. Local terminal output includes safe diagnostic details and suggested checks when available. JSON fields and codes remain unchanged.
 
 The Markdown format provides a compact, shareable table of causes. GitHub Actions includes it in the job summary when a run fails or is interrupted and `summary` is enabled.
 

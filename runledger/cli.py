@@ -19,7 +19,7 @@ from .cache_retention import prune_cache
 from .compare import changed_tasks_only, compare_bundle_timing, compare_bundles, compare_runs
 from .control import cancel_run, interruption_description
 from .doctor import inspect_prerequisites
-from .diagnose import diagnose_run, render_diagnosis
+from .diagnose import diagnose_run, render_diagnosis, render_diagnosis_text
 from .engine import run_workflow, validate_run_timeout
 from .events import make_event, run_journal
 from .explain import explain_workflow
@@ -293,7 +293,7 @@ def _parser() -> argparse.ArgumentParser:
     formats = sub.add_mutually_exclusive_group()
     formats.add_argument("--json", action="store_true")
     formats.add_argument("--markdown", action="store_true", help=help_text("Exportar el diagnóstico en Markdown"))
-    sub.add_argument("--language", choices=("es", "en"), default="es")
+    sub.add_argument("--language", choices=("es", "en"), default="es", help=help_text("Idioma del diagnóstico de texto o Markdown"))
     sub = commands.add_parser("show", help=help_text("Consultar una ejecución guardada"))
     sub.add_argument("id", help=help_text("Identificador completo o prefijo único"))
     sub.add_argument("--root", default=".", help=help_text("Directorio del proyecto"))
@@ -1000,6 +1000,8 @@ def main(argv: list[str] | None = None) -> int:
                 _json(result)
             elif args.markdown:
                 write_bytes(render_diagnosis(result, language=args.language).encode("utf-8"))
+            elif args.language == "en":
+                write_bytes(render_diagnosis_text(result).encode("utf-8"))
             else:
                 print(f"Ejecución {result['run_id']}: {result['status']}")
                 reason = interruption_description(result.get("interruption"), "es")

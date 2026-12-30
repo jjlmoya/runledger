@@ -258,34 +258,36 @@ def diagnose_run(identifier: str, root: str = ".") -> dict[str, Any]:
     return diagnose_record(show_run(identifier, root))
 
 
+_LABELS = {
+    "title": ("Diagnóstico de Runledger", "Runledger failure diagnosis"),
+    "empty": ("Sin incidencias registradas.", "No recorded issues."),
+    "name": ("Tarea", "Task"), "status": ("Estado", "Status"),
+    "cause": ("Causa", "Cause"), "causes": ("Causas", "Causes"),
+    "code": ("Código de salida", "Exit code"), "incomplete": ("Enlaces incompletos", "Incomplete links"),
+    "failed": ("Fallida", "Failed"), "interrupted": ("Interrumpida", "Interrupted"),
+    "skipped": ("Omitida", "Skipped"), "running": ("En curso", "Running"),
+    "not_recorded": ("Sin registro", "Not recorded"),
+    "prerequisites": ("Requisitos previos fallidos o interrumpidos", "Failed or interrupted prerequisites"),
+    "task_deadline": ("Tiempo total agotado", "Total task time limit reached"),
+    "timeout": ("Tiempo límite agotado", "Task time limit reached"),
+    "snapshot_changed": ("Entradas modificadas", "Inputs changed"),
+    "exit_code": ("Comando fallido", "Command failed"),
+    "os_error": ("Error del sistema", "System error"), "task_error": ("Error de tarea", "Task error"),
+    "missing_environment": ("Entorno ausente", "Missing environment"),
+    "unavailable_executable": ("Ejecutable no disponible", "Executable unavailable"),
+    "unavailable_file": ("Archivo no disponible", "File unavailable"),
+    "unavailable_working_directory": ("Directorio de trabajo no disponible", "Working directory unavailable"),
+    "unknown": ("Desconocida", "Unknown"),
+}
+
+
 def render_diagnosis(result: dict[str, Any], *, language: str = "es") -> str:
     """Render a diagnosis without including command arguments or console output."""
     if language not in ("es", "en"):
         raise ValueError("Unsupported diagnosis language")
-    labels = {
-        "title": ("Diagnóstico de Runledger", "Runledger failure diagnosis"),
-        "empty": ("Sin incidencias registradas.", "No recorded issues."),
-        "name": ("Tarea", "Task"), "status": ("Estado", "Status"),
-        "cause": ("Causa", "Cause"), "causes": ("Causas", "Causes"),
-        "code": ("Código de salida", "Exit code"), "incomplete": ("Enlaces incompletos", "Incomplete links"),
-        "failed": ("Fallida", "Failed"), "interrupted": ("Interrumpida", "Interrupted"),
-        "skipped": ("Omitida", "Skipped"), "running": ("En curso", "Running"),
-        "not_recorded": ("Sin registro", "Not recorded"),
-        "prerequisites": ("Requisitos previos fallidos o interrumpidos", "Failed or interrupted prerequisites"),
-        "task_deadline": ("Tiempo total agotado", "Total task time limit reached"),
-        "timeout": ("Tiempo límite agotado", "Task time limit reached"),
-        "snapshot_changed": ("Entradas modificadas", "Inputs changed"),
-        "exit_code": ("Comando fallido", "Command failed"),
-        "os_error": ("Error del sistema", "System error"), "task_error": ("Error de tarea", "Task error"),
-        "missing_environment": ("Entorno ausente", "Missing environment"),
-        "unavailable_executable": ("Ejecutable no disponible", "Executable unavailable"),
-        "unavailable_file": ("Archivo no disponible", "File unavailable"),
-        "unavailable_working_directory": ("Directorio de trabajo no disponible", "Working directory unavailable"),
-        "unknown": ("Desconocida", "Unknown"),
-    }
 
     def label(key: str) -> str:
-        return labels.get(key, labels["unknown"])[language == "en"]
+        return _LABELS.get(key, _LABELS["unknown"])[language == "en"]
 
     lines = [f"## {label('title')}", ""]
     interruption = interruption_description(result.get("interruption"), language)
@@ -320,4 +322,78 @@ def render_diagnosis(result: dict[str, Any], *, language: str = "es") -> str:
                     if issue.get("prerequisites_unresolved"):
                         detail += f" · {label('incomplete')}"
             lines.append(f"| `{name}` | {label(issue['status'])} | {detail} |")
+    return "\n".join(lines) + "\n"
+
+
+def render_diagnosis_text(result: dict[str, Any]) -> str:
+    """Render the local diagnosis in English, including safe diagnostic details."""
+    def label(key: str) -> str:
+        return _LABELS.get(key, _LABELS["unknown"])[1]
+
+    def details_lines(details: dict[str, Any], *, path_title: str = "Changed inputs") -> list[str]:
+        lines = []
+        for key, title in (("variables", "Missing variables"), ("paths", path_title),
+                           ("dependencies", "Dependencies")):
+            value = details.get(key)
+            if isinstance(value, list) and value:
+                lines.append("      " + title + ": " + ", ".join(value))
+            elif key == "dependencies" and isinstance(value, dict):
+                for name, paths in value.items():
+                    lines.append("      Changed dependency " + name + ": " + ", ".join(paths))
+        if details.get("directory_status") in ("missing", "not_directory"):
+            title = "Missing working directory" if details["directory_status"] == "missing" else "Not a working directory"
+            lines.append("      " + title + (": " + details["directory"] if details.get("directory") else ""))
+        if details.get("executable"):
+            lines.append("      Executable: " + details["executable"])
+        for file in details.get("files", []):
+            title = "Missing file" if file["code"] == "input_missing" else "Not a file"
+            lines.append("      " + title + ": " + file["path"])
+        if details.get("fields"):
+            lines.append("      Changed fields: " + ", ".join(details["fields"]))
+        return lines
+
+    lines = [f"Run {result['run_id']}: {result['status']}"]
+    interruption = interruption_description(result.get("interruption"), "en")
+    if interruption:
+        lines.append("  Run interruption: " + interruption)
+        for task in result.get("interruption_tasks", []):
+            lines.append("    " + task["name"])
+            lines.extend(details_lines(task, path_title="Changed outputs" if result.get("interruption") == "outputs_changed"
+                                       else "Changed inputs"))
+            if task.get("reason") in ("dependency_changed", "dependency_unverifiable"):
+                lines.append("      Dependency changed" if task["reason"] == "dependency_changed" else "Dependency could not be verified")
+            elif task.get("reason") == "unavailable_executable" or task.get("executable_unavailable"):
+                lines.append("      Executable unavailable")
+    if not result["issues"] and not interruption:
+        lines.append("No recorded issues.")
+    advice = {
+        "missing_environment": "Check the task's pass_env variables.",
+        "unavailable_working_directory": "Check that cwd exists and is a directory.",
+        "unavailable_executable": "Check the executable and the task's PATH.",
+        "unavailable_file": "Check the input file paths.",
+        "snapshot_changed": "Check which inputs changed during the task.",
+        "timeout": "Review the task time limit.",
+        "task_deadline": "Review the total task time limit and retries.",
+    }
+    for issue in result["issues"]:
+        status = issue["status"]
+        detail = label(issue.get("failure_kind", "unknown")) if status == "failed" else ""
+        if issue.get("returncode") is not None:
+            detail += f" (exit {issue['returncode']})"
+        if status == "skipped":
+            detail = "Causes: " + (", ".join(issue["causes"]) or "—")
+            if issue["causes_unresolved"]:
+                detail += " (incomplete)"
+        if status == "not_recorded" and "prerequisite_failures" in issue:
+            failures = issue["prerequisite_failures"]
+            if failures or issue["prerequisites_unresolved"]:
+                detail = "Failed or interrupted prerequisites: " + (", ".join(failures) or "—")
+                if issue["prerequisites_unresolved"]:
+                    detail += " (incomplete)"
+        lines.append(f"  {issue['name']}: {label(status)}" + (f" · {detail}" if detail else ""))
+        if status == "failed":
+            lines.extend(details_lines(issue.get("details", {})))
+            if issue.get("failure_kind") in advice:
+                lines.append("    " + advice[issue["failure_kind"]])
+            lines.append(f"    runledger logs {result['run_id']} {issue['name']} --stream stderr")
     return "\n".join(lines) + "\n"

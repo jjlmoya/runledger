@@ -54,6 +54,7 @@ _ENGLISH = {
     "Archivo ZIP nuevo": "New ZIP file",
     "Incluir salida de consola, que puede contener secretos": "Include console output, which may contain secrets",
     "Idioma del informe Markdown": "Markdown report language",
+    "Idioma del diagnóstico de texto o Markdown": "Text or Markdown diagnosis language",
     "Idioma del informe": "Report language",
     "Exportar un informe de una ejecución": "Export a run report",
     "Exportar un informe HTML autónomo": "Export a self-contained HTML report",

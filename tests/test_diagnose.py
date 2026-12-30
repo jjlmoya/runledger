@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from runledger.diagnose import diagnose_record, diagnose_run, render_diagnosis
+from runledger.diagnose import diagnose_record, diagnose_run, render_diagnosis, render_diagnosis_text
 from runledger.engine import run_workflow
 from runledger.model import WorkflowError, load_workflow
 
@@ -69,6 +69,36 @@ class DiagnoseTests(unittest.TestCase):
         cli = subprocess.run([sys.executable, "-m", "runledger", "diagnose", record["id"],
                               "--root", str(self.root)], capture_output=True, check=True)
         self.assertIn(b"requisitos previos fallidos o interrumpidos: first", cli.stdout)
+
+    def test_english_terminal_diagnosis_includes_local_details_and_causes(self):
+        flow = self.workflow({
+            "build": {"argv": [sys.executable, "-c", "pass"], "cwd": "missing"},
+            "publish": {"argv": [sys.executable, "-c", "pass"], "depends_on": ["build"]},
+        })
+        record = run_workflow(flow, jobs=2, keep_going=True)
+        result = diagnose_record(record)
+        cli = subprocess.run([sys.executable, "-m", "runledger", "diagnose", record["id"],
+                              "--root", str(self.root), "--language", "en"], capture_output=True, check=True)
+        text = cli.stdout.decode("utf-8")
+        self.assertEqual(text, render_diagnosis_text(result))
+        self.assertIn("Working directory unavailable", text)
+        self.assertIn("Missing working directory: missing", text)
+        self.assertIn("Check that cwd exists", text)
+        self.assertIn("Skipped · Causes: build", text)
+        self.assertNotIn("Ejecución", text)
+        self.assertNotIn(str(self.root), text)
+
+    def test_english_terminal_diagnosis_explains_final_checks(self):
+        result = diagnose_record({"id": "a" * 32, "status": "interrupted", "tasks": [],
+            "interruption": "fingerprint_unverified", "fingerprint_checks": [
+                {"name": "build", "reason": "working_directory_unavailable", "directory_status": "not_directory",
+                 "directory": "src"},
+                {"name": "report", "reason": "missing_environment", "variables": ["API_TOKEN"]},
+            ]})
+        text = render_diagnosis_text(result)
+        self.assertIn("Run interruption: Final task fingerprints could not be verified", text)
+        self.assertIn("Not a working directory: src", text)
+        self.assertIn("Missing variables: API_TOKEN", text)
 
     def test_run_level_interruption_is_explained_without_sharing_local_paths(self):
         record = {"id": "a" * 32, "status": "interrupted", "interruption": "fingerprint_unverified",

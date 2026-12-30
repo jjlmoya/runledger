@@ -581,6 +581,7 @@ Para revisar qué tareas se reanudarían sin ejecutar comandos, usa `python -m r
 
 ~~~sh
 python -m runledger diagnose ID --root PROJECT_DIR
+python -m runledger diagnose ID --root PROJECT_DIR --language en
 python -m runledger diagnose ID --root PROJECT_DIR --json
 python -m runledger diagnose ID --root PROJECT_DIR --markdown --language es
 ~~~
@@ -598,6 +599,8 @@ El diagnóstico local en texto y JSON muestra los nombres de variables ausentes,
 Si falta el directorio de trabajo o la ruta no es un directorio, el diagnóstico local indica `unavailable_working_directory`, `directory_status` y la ruta relativa cuando está disponible. Comprueba `cwd` antes de reintentar. El diagnóstico portátil conserva solo la categoría del fallo.
 
 El JSON de versión 1 incluye categorías de fallo y códigos de salida cuando están disponibles. Excluye argumentos, mensajes de error y registros de consola. Consulta `logs ID TASK --stream stderr` para ver la salida local. El comando devuelve éxito cuando puede leer el diagnóstico, aunque el flujo haya fallado.
+
+Usa `--language en` para el diagnóstico de terminal o el informe Markdown en inglés. La salida local de terminal incluye detalles seguros y sugerencias cuando están disponibles. Los campos y códigos JSON se mantienen iguales.
 
 El formato Markdown ofrece una tabla de causas. GitHub Actions la incluye en el resumen del trabajo si la ejecución falla o se interrumpe y `summary` está activado.
 
