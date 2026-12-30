@@ -147,6 +147,21 @@ class DiagnoseTests(unittest.TestCase):
         del record["task_dependencies"]
         self.assertNotIn("prerequisite_failures", diagnose_record(record)["issues"][1])
 
+    def test_long_chains_reuse_causes_for_skipped_and_unrecorded_tasks(self):
+        names = [f"task{i}" for i in range(5000)]
+        first = {"name": names[0], "status": "failed", "returncode": 1}
+        graph = {name: [names[i - 1]] if i else [] for i, name in enumerate(names)}
+        skipped = [first, *({"name": names[i], "status": "skipped", "blocked_by": [names[i - 1]]}
+                             for i in range(1, len(names)))]
+        record = {"id": "a" * 32, "status": "failed", "planned_tasks": names,
+                  "task_dependencies": graph, "tasks": skipped}
+        result = diagnose_record(record)
+        self.assertEqual(result["issues"][-1]["causes"], [names[0]])
+        self.assertFalse(result["issues"][-1]["causes_unresolved"])
+        result = diagnose_record({**record, "tasks": [first]})
+        self.assertEqual(result["issues"][-1]["prerequisite_failures"], [names[0]])
+        self.assertFalse(result["issues"][-1]["prerequisites_unresolved"])
+
     def test_final_missing_environment_is_local_and_validated(self):
         record = {"id": "a" * 32, "status": "interrupted", "interruption": "fingerprint_unverified",
                   "tasks": [{"name": "build", "status": "succeeded", "outputs": {}}],

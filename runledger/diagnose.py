@@ -101,10 +101,21 @@ def diagnose_record(record: dict[str, Any]) -> dict[str, Any]:
             or not set(names).issubset(planned)):
         raise WorkflowError("El plan o los nombres de tareas registrados no son válidos")
     by_name = {task["name"]: task for task in tasks}
+    position = {name: index for index, name in enumerate(planned)}
+    planned_set = set(planned)
+    # Planned tasks are normally topologically ordered, so later traversals
+    # can reuse earlier results while retaining the cycle checks for old records.
+    cause_cache: dict[str, tuple[list[str], bool]] = {}
+    prerequisite_cache: dict[str, tuple[list[str], bool]] = {}
+
+    def ordered(names: set[str]) -> list[str]:
+        return sorted(names, key=position.__getitem__)
 
     def causes(name: str) -> tuple[list[str], bool]:
         # Follow only explicit blocked_by links. A missing link or cycle leaves
         # the explanation incomplete, even if another branch has a known cause.
+        if name in cause_cache:
+            return cause_cache[name]
         found, visiting, finished = set(), set(), set()
         stack = [(name, False)]
         unresolved = False
@@ -118,6 +129,12 @@ def diagnose_record(record: dict[str, Any]) -> dict[str, Any]:
                 unresolved = True
                 continue
             if current in finished:
+                continue
+            if current in cause_cache:
+                linked, incomplete = cause_cache[current]
+                found.update(linked)
+                unresolved |= incomplete
+                finished.add(current)
                 continue
             task = by_name.get(current)
             if task is None:
@@ -138,14 +155,16 @@ def diagnose_record(record: dict[str, Any]) -> dict[str, Any]:
                         unresolved = True
             else:
                 unresolved = True
-        return [n for n in planned if n in found], unresolved
+        cause_cache[name] = ordered(found), unresolved
+        return cause_cache[name]
 
     def prerequisite_failures(name: str) -> tuple[list[str], bool]:
         # A task without a result has no blocked_by record. Walk the recorded
         # plan separately so these observations are never presented as a skip.
+        if name in prerequisite_cache:
+            return prerequisite_cache[name]
         graph = record["task_dependencies"]
         found, visiting, finished = set(), set(), set()
-        planned_set = set(planned)
         stack = [(name, False)]
         unresolved = False
         while stack:
@@ -158,6 +177,12 @@ def diagnose_record(record: dict[str, Any]) -> dict[str, Any]:
                 unresolved = True
                 continue
             if current in finished:
+                continue
+            if current in prerequisite_cache:
+                linked, incomplete = prerequisite_cache[current]
+                found.update(linked)
+                unresolved |= incomplete
+                finished.add(current)
                 continue
             task = by_name.get(current)
             if task:
@@ -182,7 +207,8 @@ def diagnose_record(record: dict[str, Any]) -> dict[str, Any]:
                     stack.append((dep, False))
                 else:
                     unresolved = True
-        return [n for n in planned if n in found], unresolved
+        prerequisite_cache[name] = ordered(found), unresolved
+        return prerequisite_cache[name]
 
     issues = []
     for name in planned:
