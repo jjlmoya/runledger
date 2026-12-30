@@ -130,6 +130,12 @@ class SchemaTests(unittest.TestCase):
         self.assertTrue(validator.is_valid({"tasks": {"a": {"argv": ["x"], "pass_env": ["API_TOKEN"]}}}))
         self.assertTrue(validator.is_valid({"tasks": {"a": {"argv": ["x"], "total_timeout": 0.5}}}))
         self.assertTrue(validator.is_valid({"tasks": {"a": {"argv": ["x"], "retry_codes": [7, -1]}}}))
+        self.assertTrue(validator.is_valid({"tasks": {"a": {"argv": ["x"], "cwd": ".", "outputs": ["out/result"]}}}))
+        for field in ("inputs", "outputs", "cwd"):
+            for path in ("a//b", "a/", "a/./b", "a/../b", "C:relative", "a\\b", "a/line\nbreak"):
+                value = path if field == "cwd" else [path]
+                with self.subTest(field=field, path=path):
+                    self.assertFalse(validator.is_valid({"tasks": {"a": {"argv": ["x"], field: value}}}))
         for invalid in (
             {}, {"tasks": {}}, {"tasks": {"a": {"argv": []}}},
             {"tasks": {"a": {"argv": ["x"], "cache": True}}},

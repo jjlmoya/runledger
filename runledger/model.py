@@ -100,6 +100,9 @@ class Workflow:
         relative = Path(value)
         if relative.is_absolute() or any(part in (".", "..") for part in value.split("/")):
             raise WorkflowError(f"La ruta debe ser relativa y sin '..': {value!r}", code="unsafe_path", english=f"Path must be relative and contain no '..': {value!r}")
+        if not is_local_path(value):
+            raise WorkflowError(f"La ruta debe ser relativa y normalizada: {value!r}", code="unsafe_path",
+                                english=f"Path must be a normalized project-relative path: {value!r}")
         if sys.platform == "win32" and any(
             not _windows_component_valid(part) for part in value.split("/")
         ):

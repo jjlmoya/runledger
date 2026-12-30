@@ -85,9 +85,19 @@ class WorkflowTests(unittest.TestCase):
             self.load({"one": {"argv": ["one"], "depends_on": ["missing"]}})
 
     def test_rejects_unsafe_paths(self):
-        for path in ("../outside", "/tmp/file", ".runledger/state", "a/../b", "a\\b"):
+        for path in ("../outside", "/tmp/file", ".runledger/state", "a/../b", "a\\b",
+                     "a//b", "a/", "C:relative", "a/line\nbreak", "a/\x00b"):
             with self.subTest(path=path), self.assertRaises(WorkflowError):
                 self.load({"one": {"argv": ["one"], "inputs": [path]}})
+
+    def test_non_normalized_outputs_cannot_bypass_glob_dependency_checks(self):
+        with self.assertRaises(WorkflowError) as caught:
+            self.load({
+                "build": {"argv": ["build"], "outputs": ["out//result.txt"]},
+                "report": {"argv": ["report"], "input_globs": ["out/*.txt"]},
+            })
+        self.assertEqual(caught.exception.code, "unsafe_path")
+        self.assertEqual(caught.exception.location, "/tasks/build/outputs/0")
 
     def test_rejects_symlink_escape(self):
         with tempfile.TemporaryDirectory() as external:
