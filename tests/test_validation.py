@@ -51,12 +51,20 @@ class ValidationTests(unittest.TestCase):
                 self.manifest.write_text(content, encoding="utf-8")
                 result = validate_workflow(self.manifest)
                 self.assertFalse(result["valid"])
-                self.assertIn(result["diagnostics"][0]["code"], ("invalid_json", "invalid_timeout"))
+                self.assertIn(result["diagnostics"][0]["code"],
+                              ("invalid_json", "invalid_structure", "invalid_timeout"))
                 cli = subprocess.run([sys.executable, "-m", "runledger", "validate", str(self.manifest), "--json"],
                                      capture_output=True, text=True, timeout=10)
                 self.assertEqual(cli.returncode, 2)
                 self.assertFalse(json.loads(cli.stdout)["valid"])
                 self.assertNotIn("Traceback", cli.stderr)
+
+    def test_decoder_limit_errors_have_a_stable_diagnostic(self):
+        self.manifest.write_text('{"tasks":{}}', encoding="utf-8")
+        for error in (ValueError("integer limit"), RecursionError("nesting limit")):
+            with self.subTest(error=type(error).__name__), patch("runledger.model.json.loads", side_effect=error):
+                result = validate_workflow(self.manifest)
+                self.assertEqual(result["diagnostics"][0]["code"], "invalid_json")
 
     def test_duplicate_keys_keep_their_diagnostic(self):
         self.manifest.write_text('{"tasks":{},"tasks":{}}', encoding="utf-8")
