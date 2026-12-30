@@ -6,6 +6,7 @@ Changes to Runledger are recorded here. The project is currently preparing its f
 
 ### Fixes
 
+- Order run history by timestamp instant across time zones, including legacy records without a time zone.
 - Select tasks with globbed file symlinks when their in-project targets change or are deleted.
 - Consume bounded dashboard POST bodies before rejecting requests to avoid connection resets on Windows.
 

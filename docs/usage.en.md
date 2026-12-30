@@ -375,6 +375,8 @@ runledger history --root PROJECT_DIR --status failed --limit 10 --offset 10
 
 Repeat `--status` or `--task` to match any of the values in that filter. Status and task filters are combined. Task names match recorded tasks. Results are newest first, and pagination is applied after filtering. The history can change between requests while runs are active.
 
+History compares timestamps as instants, including their time zones. Older timestamps without a zone are treated as UTC for ordering. Records with unreadable dates appear last.
+
 ### Remove old run history
 
 Preview the runs selected for removal with

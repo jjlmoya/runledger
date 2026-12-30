@@ -91,6 +91,19 @@ class StorageTests(unittest.TestCase):
             with self.subTest(options=options), self.assertRaises(WorkflowError):
                 query_history(self.root, **options)
 
+    def test_history_orders_timestamps_by_instant_across_time_zones(self):
+        runs = storage_path(self.root) / "runs"
+        dates = ("2026-01-01T10:00:00+02:00", "2026-01-01T09:00:00Z",
+                 "2026-01-01T08:30:00", "invalid")
+        for index, date in enumerate(dates):
+            identifier = str(index) * 32
+            directory = runs / identifier
+            directory.mkdir(parents=True)
+            write_json(directory / "record.json", {"id": identifier, "started_at": date,
+                       "status": "succeeded", "tasks": []})
+        self.assertEqual([r["id"] for r in history(self.root)], [str(i) * 32 for i in (1, 2, 0, 3)])
+        self.assertEqual(query_history(self.root, limit=1, offset=1)[0]["id"], "2" * 32)
+
     def test_history_skips_malformed_records(self):
         directory = storage_path(self.root) / "runs" / ("a" * 32)
         directory.mkdir(parents=True)

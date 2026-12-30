@@ -154,7 +154,17 @@ def history(root: str | Path = ".") -> list[dict[str, Any]]:
                 records.append(record)
         except (OSError, ValueError):
             continue
-    return sorted(records, key=lambda item: (item["started_at"], item["id"]), reverse=True)
+    def started_key(record: dict[str, Any]) -> tuple[bool, datetime, str]:
+        try:
+            started = datetime.fromisoformat(record["started_at"])
+            # Older records may contain a date or a timestamp without a zone.
+            if started.utcoffset() is None:
+                started = started.replace(tzinfo=timezone.utc)
+            return True, started, record["id"]
+        except (ValueError, OverflowError):
+            return False, datetime.min.replace(tzinfo=timezone.utc), record["id"]
+
+    return sorted(records, key=started_key, reverse=True)
 
 
 def query_history(root: str | Path = ".", *, statuses: list[str] | None = None,
