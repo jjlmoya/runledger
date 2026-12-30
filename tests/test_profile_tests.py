@@ -26,3 +26,19 @@ class TestProfilerTests(unittest.TestCase):
                                 capture_output=True, text=True, timeout=15)
         self.assertEqual(result.returncode, 2)
         self.assertIn("--top must be positive", result.stderr)
+
+    def test_empty_discovery_fails(self):
+        with tempfile.TemporaryDirectory() as directory:
+            result = subprocess.run([sys.executable, "-m", "tools.profile_tests", "--start-directory", directory],
+                                    capture_output=True, text=True, timeout=15)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("No tests discovered", result.stderr)
+
+    def test_missing_discovery_directory_reports_an_error(self):
+        with tempfile.TemporaryDirectory() as directory:
+            missing = Path(directory) / "missing"
+            result = subprocess.run([sys.executable, "-m", "tools.profile_tests", "--start-directory", str(missing)],
+                                    capture_output=True, text=True, timeout=15)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("Test discovery failed", result.stderr)
+            self.assertNotIn("Traceback", result.stderr)

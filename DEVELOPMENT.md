@@ -41,6 +41,7 @@ GitHub Actions ejecuta las pruebas en cambios a main y en solicitudes de incorpo
 El trabajo `dashboard-tests` ejecuta directamente las pruebas JavaScript en Ubuntu. Si Node.js no está disponible, el trabajo falla y queda visible en la ejecución de GitHub Actions.
 
 La CI muestra las quince pruebas Python más lentas al terminar. Puedes obtener el mismo resumen localmente con `python -m tools.profile_tests --top 15`.
+El comando devuelve un código de error si no descubre ninguna prueba o si falla el descubrimiento.
 
 En macOS, ambas versiones de Python se prueban consecutivamente en el mismo ejecutor para reducir la demanda de capacidad. Linux y Windows mantienen un trabajo por versión.
 

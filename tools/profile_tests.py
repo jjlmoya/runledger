@@ -30,7 +30,14 @@ def main() -> int:
     args = parser.parse_args()
     if args.top < 1:
         parser.error("--top must be positive")
-    suite = unittest.defaultTestLoader.discover(args.start_directory, pattern=args.pattern)
+    try:
+        suite = unittest.defaultTestLoader.discover(args.start_directory, pattern=args.pattern)
+    except (ImportError, OSError) as exc:
+        print(f"Test discovery failed: {exc}", file=sys.stderr)
+        return 2
+    if not suite.countTestCases():
+        print("No tests discovered", file=sys.stderr)
+        return 1
     result = unittest.TextTestRunner(verbosity=2, resultclass=TimedResult).run(suite)
     print(f"\nSlowest {args.top} tests", file=sys.stderr)
     for elapsed, name in sorted(result.timings, reverse=True)[:args.top]:
