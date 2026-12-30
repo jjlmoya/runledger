@@ -200,6 +200,11 @@ def parse_workflow(raw_bytes: bytes, filename: str | Path) -> Workflow:
                             line=exc.lineno, column=exc.colno, english=f"Invalid JSON: {exc.msg}") from exc
     except UnicodeError as exc:
         raise WorkflowError(f"Codificación no válida en {path}: {exc}", code="invalid_encoding") from exc
+    except WorkflowError:
+        raise  # Preserve diagnostics raised by the duplicate-key hook.
+    except (ValueError, RecursionError) as exc:
+        raise WorkflowError(f"JSON no válido: {exc}", code="invalid_json",
+                            english=f"Invalid JSON: {exc}") from exc
     if not isinstance(data, dict) or set(data) != {"tasks"}:
         raise WorkflowError("El documento debe contener únicamente la clave 'tasks'", code="invalid_structure", location="")
     raw_tasks = data["tasks"]

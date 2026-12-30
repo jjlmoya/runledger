@@ -43,6 +43,25 @@ class ValidationTests(unittest.TestCase):
         self.assertEqual(diagnostic["line"], 2)
         self.assertGreater(diagnostic["column"], 0)
 
+    def test_excessive_json_nesting_and_integer_size_do_not_crash(self):
+        cases = ("[" * 2000 + "0" + "]" * 2000,
+                 '{"tasks":{"a":{"argv":["echo"],"timeout":' + "9" * 5000 + "}}}")
+        for content in cases:
+            with self.subTest(length=len(content)):
+                self.manifest.write_text(content, encoding="utf-8")
+                result = validate_workflow(self.manifest)
+                self.assertFalse(result["valid"])
+                self.assertIn(result["diagnostics"][0]["code"], ("invalid_json", "invalid_timeout"))
+                cli = subprocess.run([sys.executable, "-m", "runledger", "validate", str(self.manifest), "--json"],
+                                     capture_output=True, text=True, timeout=10)
+                self.assertEqual(cli.returncode, 2)
+                self.assertFalse(json.loads(cli.stdout)["valid"])
+                self.assertNotIn("Traceback", cli.stderr)
+
+    def test_duplicate_keys_keep_their_diagnostic(self):
+        self.manifest.write_text('{"tasks":{},"tasks":{}}', encoding="utf-8")
+        self.assertEqual(validate_workflow(self.manifest)["diagnostics"][0]["code"], "duplicate_key")
+
     def test_cycle_has_a_stable_code(self):
         result = self.validate({
             "a": {"argv": ["a"], "depends_on": ["b"]},
