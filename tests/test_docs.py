@@ -112,12 +112,17 @@ class DocumentationTests(unittest.TestCase):
 
     def test_readme_section_links_and_screenshots(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        headings = re.findall(r"^#{1,6} (.+)$", readme, re.MULTILINE)
-        anchors = {re.sub(r"[^\w -]", "", heading.lower()).replace(" ", "-") for heading in headings}
-        links = re.findall(r'\]\(#([^)]+)\)|href="#([^"]+)"', readme)
+        links = re.findall(r'\]\(([^)]+)\)|href="([^"]+)"', readme)
         for markdown, html in links:
-            with self.subTest(anchor=markdown or html):
-                self.assertIn(markdown or html, anchors)
+            link = markdown or html
+            parsed = urlsplit(link)
+            if parsed.scheme or parsed.netloc or not parsed.fragment:
+                continue
+            document = ROOT / unquote(parsed.path) if parsed.path else ROOT / "README.md"
+            with self.subTest(link=link):
+                headings = re.findall(r"^#{1,6} (.+)$", document.read_text(encoding="utf-8"), re.MULTILINE)
+                anchors = {re.sub(r"[^\w -]", "", heading.lower()).replace(" ", "-") for heading in headings}
+                self.assertIn(unquote(parsed.fragment), anchors)
         screenshots = re.findall(r"!\[([^\]]*)\]\((docs/screenshots/[^)]+\.jpg)\)", readme)
         self.assertTrue(screenshots)
         for alt, name in screenshots:
