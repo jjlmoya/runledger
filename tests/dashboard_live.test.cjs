@@ -60,6 +60,25 @@ test("diagnosis explains a run-level interruption without failed tasks", () => {
   assert.equal(target.children[2].textContent, "Variables · API_TOKEN");
 });
 
+test("diagnosis shows the missing working directory in English", () => {
+  const f = fixture();
+  class Element {
+    constructor() {this.children = [];}
+    append(...items) {this.children.push(...items);}
+    replaceChildren(...items) {this.children = items;}
+    addEventListener() {}
+  }
+  const target = new Element();
+  f.element("diagnose-result").append = (...items) => target.append(...items);
+  f.element("diagnose-result").replaceChildren = (...items) => target.replaceChildren(...items);
+  f.document.createElement = () => new Element();
+  f.context.sample = {issues: [{name: "build", status: "failed", failure_kind: "unavailable_working_directory",
+    details: {directory_status: "missing", directory: "services/api"}}]};
+  f.evaluate('locale = "en"; renderDiagnosis(sample)');
+  assert.match(target.children[0].children[0].textContent, /Working directory unavailable/);
+  assert.equal(target.children[0].children[1].textContent, "Missing working directory · services/api");
+});
+
 test("failure diagnosis discards stale runs and renders localized causes", async () => {
   const f = fixture();
   class Element {

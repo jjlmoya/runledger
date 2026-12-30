@@ -8,10 +8,13 @@ import unittest
 
 from link_support import symlink
 from runledger.doctor import inspect_prerequisites
+from runledger.diagnose import diagnose_record, render_diagnosis
 from runledger.engine import run_workflow
 from runledger.model import WorkflowError, load_workflow
 from runledger.preview import preview_workflow
+from runledger.portable_outcomes import project_outcomes, validate_outcomes
 from runledger.reproducibility import check_reproducibility
+from runledger.run_summary import render_run_summary
 from runledger.workflow_diff import compare_workflows
 
 
@@ -60,7 +63,20 @@ class WorkingDirectoryTests(unittest.TestCase):
                                      capture_output=True, text=True, check=False)
                 self.assertEqual(cli.returncode, 1)
                 self.assertIn(f"{code}) · {cwd}", cli.stdout)
-                self.assertEqual(run_workflow(workflow)["status"], "failed")
+                record = run_workflow(workflow)
+                self.assertEqual(record["status"], "failed")
+                status = "missing" if cwd == "missing" else "not_directory"
+                task = record["tasks"][0]
+                self.assertEqual(task["failure_kind"], "unavailable_working_directory")
+                self.assertEqual(task["failure_details"], {"directory_status": status, "directory": cwd})
+                diagnosis = diagnose_record(record)
+                self.assertEqual(diagnosis["issues"][0]["details"], task["failure_details"])
+                self.assertIn(cwd, render_run_summary(record))
+                self.assertNotIn(cwd, render_diagnosis(diagnosis, language="en"))
+                outcomes = project_outcomes(record)
+                validate_outcomes(outcomes, record["tasks"], record["planned_tasks"], record["task_dependencies"])
+                self.assertEqual(outcomes["build"]["failure_kind"], "unavailable_working_directory")
+                self.assertNotIn("directory", outcomes["build"])
                 self.assertFalse((self.root / "out").exists())
 
     def test_unavailable_directory_blocks_dependents(self):

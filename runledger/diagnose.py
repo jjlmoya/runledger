@@ -12,7 +12,7 @@ from .model import WorkflowError, is_local_path
 from .storage import show_run
 
 _KINDS = {"task_deadline", "timeout", "snapshot_changed", "exit_code", "os_error", "task_error",
-          "missing_environment", "unavailable_file", "unavailable_executable"}
+          "missing_environment", "unavailable_file", "unavailable_executable", "unavailable_working_directory"}
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 
 
@@ -33,6 +33,11 @@ def _failure_details(task: dict[str, Any], kind: str) -> dict[str, Any]:
     """Expose local identifiers only, never raw exception text or environment values."""
     details = task.get("failure_details")
     details = details if isinstance(details, dict) else {}
+    if kind == "unavailable_working_directory" and details.get("directory_status") in ("missing", "not_directory"):
+        result = {"directory_status": details["directory_status"]}
+        if is_local_path(details.get("directory")):
+            result["directory"] = details["directory"]
+        return result
     if kind == "unavailable_executable":
         name = details.get("executable")
         if isinstance(name, str) and executable_label(name) == name:
@@ -274,7 +279,9 @@ def render_diagnosis(result: dict[str, Any], *, language: str = "es") -> str:
         "os_error": ("Error del sistema", "System error"), "task_error": ("Error de tarea", "Task error"),
         "missing_environment": ("Entorno ausente", "Missing environment"),
         "unavailable_executable": ("Ejecutable no disponible", "Executable unavailable"),
-        "unavailable_file": ("Archivo no disponible", "File unavailable"), "unknown": ("Desconocida", "Unknown"),
+        "unavailable_file": ("Archivo no disponible", "File unavailable"),
+        "unavailable_working_directory": ("Directorio de trabajo no disponible", "Working directory unavailable"),
+        "unknown": ("Desconocida", "Unknown"),
     }
 
     def label(key: str) -> str:

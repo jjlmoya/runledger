@@ -1031,6 +1031,7 @@ def main(argv: list[str] | None = None) -> int:
                         if issue.get("details"):
                             print("    Detalles locales: " + json.dumps(issue["details"], ensure_ascii=True))
                         advice = {"missing_environment": "Comprueba las variables pass_env.",
+                                  "unavailable_working_directory": "Comprueba que cwd exista y sea un directorio.",
                                   "unavailable_executable": "Comprueba el ejecutable y la ruta PATH.",
                                   "unavailable_file": "Comprueba los archivos de entrada y salida.",
                                   "snapshot_changed": "Comprueba qué entradas cambiaron durante la tarea.",

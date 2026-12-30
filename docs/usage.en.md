@@ -642,6 +642,8 @@ The diagnosis lists failed, interrupted, skipped and unrecorded tasks. For skipp
 
 If a task's executable cannot be resolved, the local diagnosis reports `unavailable_executable` and includes its basename when available. Check the task's `argv` and `PATH`. Portable diagnoses retain the failure category and omit the executable name.
 
+If the working directory is missing or is not a directory, the local diagnosis reports `unavailable_working_directory` with `directory_status` and the project-relative directory when available. Check `cwd` before retrying. Portable diagnoses retain only the failure category.
+
 For an interrupted run, the diagnosis also shows the recorded run-level reason, even if every task finished. Local diagnostics can list affected tasks and paths for final integrity checks. Portable Markdown includes the reason and omits local paths.
 
 When a saved plan is available, unrecorded tasks also list `prerequisite_failures` found by following the recorded dependency graph. These are failed or interrupted prerequisites, and do not imply that the task was explicitly skipped. `prerequisites_unresolved` indicates incomplete links or cycles. Older runs without a dependency graph omit these fields.

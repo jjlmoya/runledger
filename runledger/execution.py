@@ -13,7 +13,7 @@ from .artifacts import ArtifactStore, capture_outputs, restore_outputs
 from .cache import CacheDecision, OriginRecords, inspect_entry
 from .control import Cancellation, RunCancelled
 from .executable import UnavailableExecutable
-from .fingerprint import (MissingEnvironment, UnavailableInputs, digest_json, file_modes, hash_files,
+from .fingerprint import (MissingEnvironment, UnavailableInputs, UnavailableWorkingDirectory, digest_json, file_modes, hash_files,
                           snapshot_provenance, task_environment, task_snapshot)
 from .model import Task, Workflow, WorkflowError
 from .process import run_process
@@ -211,6 +211,7 @@ def execute_task(
         kind = ("snapshot_changed" if result.get("snapshot_changes") else
                 "exit_code" if result.get("returncode") not in (None, 0) else
                 "unavailable_executable" if isinstance(exc, UnavailableExecutable) else
+                "unavailable_working_directory" if isinstance(exc, UnavailableWorkingDirectory) else
                 "missing_environment" if isinstance(exc, MissingEnvironment) else
                 "unavailable_file" if isinstance(exc, UnavailableInputs) else
                 "os_error" if isinstance(exc, OSError) else "task_error")
@@ -221,6 +222,8 @@ def execute_task(
             result["failure_details"] = {"executable": exc.label}
         elif isinstance(exc, UnavailableInputs):
             result["failure_details"] = {"files": exc.issues}
+        elif isinstance(exc, UnavailableWorkingDirectory):
+            result["failure_details"] = {"directory_status": exc.code, "directory": exc.path}
     finally:
         result["elapsed_seconds"] = round(time.monotonic() - started, 6)
     return result

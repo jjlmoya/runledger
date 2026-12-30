@@ -648,7 +648,7 @@ const failureLabels = {
   task_deadline: "Tiempo total de tarea", timeout: "Tiempo límite de tarea", snapshot_changed: "Entradas modificadas",
   exit_code: "Comando fallido", os_error: "Error del sistema", task_error: "Error de tarea",
   missing_environment: "Entorno ausente", unavailable_file: "Archivo no disponible",
-  unavailable_executable: "Ejecutable no disponible", unknown: "Causa desconocida"
+  unavailable_executable: "Ejecutable no disponible", unavailable_working_directory: "Directorio de trabajo no disponible", unknown: "Causa desconocida"
 };
 
 function syncDiagnosis(run) {
@@ -696,6 +696,7 @@ function renderDiagnosis(result) {
           + tr(file.code === "input_missing" ? "Archivo ausente" : "No es un archivo") + ")").join(", ")
         : details.fields ? tr("Campos") + " · " + details.fields.join(", ") : "";
       if (values) row.append(element("p", "log-note", tr("Detalles locales") + " · " + values));
+      if (details.directory_status) row.append(element("p", "log-note", tr(details.directory_status === "missing" ? "Directorio de trabajo ausente" : "Directorio de trabajo no válido") + (details.directory ? " · " + details.directory : "")));
       if (details.paths?.length) row.append(element("p", "log-note", tr("Archivos") + " · " + details.paths.join(", ")));
       for (const [name, paths] of Object.entries(details.dependencies || {})) {
         row.append(element("p", "log-note", tr("Dependencias") + " · " + name + " · " + paths.join(", ")));

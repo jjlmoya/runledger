@@ -14,6 +14,7 @@ _FAILURES = {
     "task_deadline": "Total task time limit reached", "snapshot_changed": "Inputs changed during the task",
     "missing_environment": "Required environment variable missing", "unavailable_file": "File unavailable",
     "unavailable_executable": "Executable unavailable",
+    "unavailable_working_directory": "Working directory unavailable",
     "os_error": "System error", "task_error": "Task error",
 }
 _CACHE = {
@@ -74,6 +75,9 @@ def render_run_summary(record: dict[str, Any], *, explain: bool = False) -> str:
             lines.append("    Executable: " + name)
         if details.get("variables"):
             lines.append("    Missing variables: " + ", ".join(details["variables"]))
+        if details.get("directory_status") in ("missing", "not_directory"):
+            label = "Missing working directory" if details["directory_status"] == "missing" else "Not a working directory"
+            lines.append("    " + label + (": " + details["directory"] if details.get("directory") else ""))
         for item in details.get("files", []):
             lines.append("    " + ("Missing file" if item["code"] == "input_missing" else "Not a file") + ": " + item["path"])
         if task.get("blocked_by"):

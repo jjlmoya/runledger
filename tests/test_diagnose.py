@@ -217,10 +217,13 @@ class DiagnoseTests(unittest.TestCase):
             {"name": "file", "status": "failed", "failure_kind": "unavailable_file",
              "failure_details": {"files": [{"path": "safe.txt", "code": "input_missing"},
                                           {"path": "../secret", "code": "input_missing"}]}},
+            {"name": "cwd", "status": "failed", "failure_kind": "unavailable_working_directory",
+             "failure_details": {"directory_status": "missing", "directory": "../secret"}},
         ]}
         result = diagnose_record(record)
         self.assertEqual(result["issues"][0]["details"], {"variables": ["API_TOKEN"]})
         self.assertEqual(result["issues"][1]["details"], {"files": [{"path": "safe.txt", "code": "input_missing"}]})
+        self.assertEqual(result["issues"][2]["details"], {"directory_status": "missing"})
         markdown = render_diagnosis(result, language="en")
         self.assertNotIn("API_TOKEN", markdown)
         self.assertNotIn("safe.txt", markdown)
