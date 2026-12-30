@@ -136,6 +136,7 @@ class SchemaTests(unittest.TestCase):
             {"tasks": {"a": {"argv": ["x"], "outputs": ["x", "x"]}}},
             {"tasks": {"a": {"argv": ["x"], "env": {"A=B": "x"}}}},
             {"tasks": {"a": {"argv": ["x"], "timeout": 0}}},
+            {"tasks": {"a": {"argv": ["x"], "timeout": 10 ** 400}}},
             {"tasks": {"a": {"argv": ["x"], "total_timeout": 0}}},
             {"tasks": {"a": {"argv": ["x"], "resources": ["db", "db"]}}},
             {"tasks": {"a": {"argv": ["x"], "resources": ["bad name"]}}},

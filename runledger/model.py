@@ -273,7 +273,7 @@ def parse_workflow(raw_bytes: bytes, filename: str | Path) -> Workflow:
         timeout = raw.get("timeout")
         if timeout is not None and (
             isinstance(timeout, bool) or not isinstance(timeout, (int, float))
-            or not 0 < timeout < float("inf")
+            or not 0 < timeout <= sys.float_info.max
         ):
             raise WorkflowError(f"{name}.timeout debe ser un número positivo finito", code="invalid_timeout", location=_pointer("tasks", name, "timeout"))
         total_timeout = raw.get("total_timeout")

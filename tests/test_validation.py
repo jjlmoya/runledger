@@ -1,4 +1,5 @@
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -48,6 +49,18 @@ class ValidationTests(unittest.TestCase):
             "b": {"argv": ["b"], "depends_on": ["a"]},
         })
         self.assertEqual(result["diagnostics"][0]["code"], "dependency_cycle")
+
+    def test_timeout_outside_float_range_is_rejected_before_execution(self):
+        result = self.validate({"a": {"argv": [sys.executable, "-c", "pass"], "timeout": 10 ** 400}})
+        self.assertFalse(result["valid"])
+        self.assertEqual(result["diagnostics"][0]["code"], "invalid_timeout")
+        self.assertEqual(result["diagnostics"][0]["location"], "/tasks/a/timeout")
+        run = subprocess.run([sys.executable, "-m", "runledger", "run", str(self.manifest)],
+                             capture_output=True, text=True, timeout=10)
+        self.assertEqual(run.returncode, 2)
+        self.assertNotIn("Traceback", run.stderr)
+        self.assertFalse((self.root / ".runledger").exists())
+        self.assertTrue(self.validate({"a": {"argv": ["a"], "timeout": 1e100}})["valid"])
 
     def test_english_diagnostics_preserve_codes_locations_and_details(self):
         cases = [
