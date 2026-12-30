@@ -64,6 +64,7 @@ class ScaffoldTests(unittest.TestCase):
                              capture_output=True, encoding="utf-8", check=True)
         self.assertIn("Project created in", cli.stdout)
         manifest = json.loads((project / "workflow.json").read_text(encoding="utf-8"))
+        self.assertEqual(manifest["$schema"], "https://raw.githubusercontent.com/jjlmoya/runledger/main/runledger/workflow.schema.json")
         self.assertEqual(manifest["tasks"]["summarize"]["argv"][0], "{python}")
         with patch.dict(os.environ, {"PATH": str(self.root / "no-tools")}):
             workflow = load_workflow(project / "workflow.json")

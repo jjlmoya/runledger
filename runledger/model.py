@@ -224,8 +224,13 @@ def parse_workflow(raw_bytes: bytes, filename: str | Path) -> Workflow:
             pending.extend(value.values())
         elif isinstance(value, list):
             pending.extend(value)
-    if not isinstance(data, dict) or set(data) != {"tasks"}:
-        raise WorkflowError("El documento debe contener únicamente la clave 'tasks'", code="invalid_structure", location="")
+    if not isinstance(data, dict) or "tasks" not in data or set(data) - {"tasks", "$schema"}:
+        raise WorkflowError("El documento debe contener 'tasks' y puede incluir '$schema'",
+                            code="invalid_structure", location="")
+    if "$schema" in data and (not isinstance(data["$schema"], str) or not data["$schema"]
+                              or any(char in data["$schema"] for char in "\0\r\n")):
+        raise WorkflowError("$schema debe ser una referencia de esquema no vacía", code="invalid_schema_reference",
+                            location="/$schema", english="$schema must be a nonempty schema reference.")
     raw_tasks = data["tasks"]
     if not isinstance(raw_tasks, dict) or not raw_tasks:
         raise WorkflowError("'tasks' debe ser un objeto no vacío", code="invalid_structure", location="/tasks")

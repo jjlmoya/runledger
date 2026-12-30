@@ -5,6 +5,7 @@
   "required": ["tasks"],
   "additionalProperties": false,
   "properties": {
+    "$schema": {"type": "string", "minLength": 1, "pattern": "^[^\\u0000\\r\\n]+$"},
     "tasks": {
       "type": "object",
       "minProperties": 1,

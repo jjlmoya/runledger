@@ -125,6 +125,10 @@ class SchemaTests(unittest.TestCase):
         Draft202012Validator.check_schema(document)
         validator = Draft202012Validator(document)
         self.assertTrue(validator.is_valid({"tasks": {"a": {"argv": ["echo", "x", "x"]}}}))
+        self.assertTrue(validator.is_valid({"$schema": "./workflow.schema.json", "tasks": {"a": {"argv": ["x"]}}}))
+        for reference in (None, "", 42, "bad\nreference"):
+            with self.subTest(reference=reference):
+                self.assertFalse(validator.is_valid({"$schema": reference, "tasks": {"a": {"argv": ["x"]}}}))
         self.assertTrue(validator.is_valid({"tasks": {"a": {"argv": ["x"], "retries": 2, "retry_delay": 0.5}}}))
         self.assertTrue(validator.is_valid({"tasks": {"a": {"argv": ["x"], "resources": ["db", "network"]}}}))
         self.assertTrue(validator.is_valid({"tasks": {"a": {"argv": ["x"], "pass_env": ["API_TOKEN"]}}}))

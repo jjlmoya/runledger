@@ -48,6 +48,7 @@ if __name__ == "__main__":
 '''
 
 _WORKFLOW = {
+    "$schema": "https://raw.githubusercontent.com/jjlmoya/runledger/main/runledger/workflow.schema.json",
     "tasks": {
         "summarize": {"argv": ["{python}", "tasks.py", "summarize"],
                       "inputs": ["tasks.py", "sales.csv"], "outputs": ["build/summary.json"], "cache": True},

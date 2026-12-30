@@ -44,6 +44,7 @@ py -3 -m runledger dashboard
 The demo opens in your browser with sample data. The dashboard opens in English. Use the language selector to switch to Spanish. Select **Run workflow** to watch the workflow run. Toggle **Ignore cache** to compare a full run with one that reuses results. Press Ctrl+C to close the dashboard and remove the temporary demo files.
 
 Ready to use your own files? [Create a starter project](#create-a-project-and-check-the-cache) and run it twice to see the cache in action.
+The generated workflow links to the JSON Schema for editor suggestions and validation.
 
 <details>
 <summary>Install the runledger command</summary>

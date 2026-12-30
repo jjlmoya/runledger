@@ -469,6 +469,8 @@ Para obtener el esquema usado por los editores ejecuta `python -m runledger sche
 
 El esquema describe la estructura del documento. La validación de Runledger comprueba además las rutas, las dependencias y los ciclos.
 
+La cadena opcional `$schema` permite que el editor encuentre el esquema. `init` incluye la URL pública. Para editar sin conexión, guarda la salida de `runledger schema` en un archivo y usa su ruta relativa en `$schema`. Runledger trata la referencia como metadatos y nunca la descarga.
+
 Los archivos del flujo deben usar UTF-8 y las cadenas JSON deben contener caracteres Unicode válidos. La validación rechaza los sustitutos Unicode sin pareja antes de iniciar tareas.
 
 La validación comprueba el documento, las rutas y las dependencias sin ejecutar comandos ni crear registros. Devuelve `valid`, `diagnostics` y, si el flujo es válido, `order`. Un diagnóstico incluye `code`, `message` y `location` como puntero JSON cuando se conoce. Los errores de sintaxis incluyen también `line` y `column`. Se informa del primer error y el proceso devuelve 2 si el documento no es válido.

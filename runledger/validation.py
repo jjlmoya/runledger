@@ -11,7 +11,7 @@ from .model import WorkflowError, load_workflow
 _ENGLISH_MESSAGES = {
     "missing_python": "The current Python interpreter could not be identified.",
     "invalid_encoding": "The workflow must be UTF-8 encoded.",
-    "invalid_structure": "The document must contain only a nonempty 'tasks' object.",
+    "invalid_structure": "The document must contain a nonempty 'tasks' object and may include '$schema'.",
     "invalid_task_name": "Use a valid task name beginning with a letter or digit.",
     "invalid_cwd": "The working directory must be a nonempty relative path.",
     "duplicate_task_name": "Task names must be distinct on the current filesystem.",

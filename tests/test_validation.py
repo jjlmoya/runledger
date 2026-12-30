@@ -58,6 +58,17 @@ class ValidationTests(unittest.TestCase):
         self.manifest.write_text('{"tasks":{"a":{"argv":["x","\\ud83d\\ude00"]}}}', encoding="utf-8")
         self.assertTrue(validate_workflow(self.manifest)["valid"])
 
+    def test_optional_schema_reference_is_metadata_only(self):
+        tasks = {"build": {"argv": [sys.executable, "-c", "pass"]}}
+        self.manifest.write_text(json.dumps({"$schema": "./missing-schema.json", "tasks": tasks}), encoding="utf-8")
+        self.assertEqual(validate_workflow(self.manifest), {"valid": True, "diagnostics": [], "order": ["build"]})
+        for reference in (None, "", 42, "bad\nreference"):
+            with self.subTest(reference=reference):
+                self.manifest.write_text(json.dumps({"$schema": reference, "tasks": tasks}), encoding="utf-8")
+                diagnostic = validate_workflow(self.manifest)["diagnostics"][0]
+                self.assertEqual(diagnostic["code"], "invalid_schema_reference")
+                self.assertEqual(diagnostic["location"], "/$schema")
+
     def test_json_syntax_and_read_errors(self):
         self.assertEqual(validate_workflow(self.manifest)["diagnostics"][0]["code"], "read_error")
         self.manifest.write_text('{\n  "tasks": }')
