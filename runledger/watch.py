@@ -54,7 +54,21 @@ def watch_workflow(filename: str | Path, targets: list[str] | None = None, *, in
         sink({"schema_version": 1, **event})
 
     path = Path(filename).resolve()
-    workflow = load_workflow(path)
+    workflow = None
+    last_error = None
+    while workflow is None and not stop.is_set():
+        try:
+            workflow = load_workflow(path)
+        except WorkflowError as exc:
+            if exc.code == "read_error" and last_error is None:
+                raise  # A missing or unreadable initial path is likely a caller error.
+            if str(exc) != last_error:
+                emit({"event": "watch_error", "error": str(exc)})
+                last_error = str(exc)
+            if stop.wait(interval):
+                return
+    if workflow is None:
+        return
     workflow.plan(targets)
     baseline = observed = None
     changed_at = 0.0

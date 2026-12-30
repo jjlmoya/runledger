@@ -706,6 +706,8 @@ When no targets are specified, the initial started event lists all workflow task
 
 After a watch error, the next valid snapshot retries the requested workflow, even if the manifest was restored to its original contents. The retry uses the normal cache settings. Its started event can have an empty `paths` list when no files differ from the last processed snapshot.
 
+If the manifest is invalid when watching starts, the watcher reports the error and waits for a valid edit. An initially missing or unreadable manifest and an unknown requested target still produce an immediate command error.
+
 ## Check the impact of changes
 
 To see which tasks might be affected by changed files, provide paths relative to the workflow directory.

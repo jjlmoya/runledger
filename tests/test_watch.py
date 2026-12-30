@@ -98,6 +98,23 @@ class WatchTests(unittest.TestCase):
         self.assertIn("workflow.json", started["paths"])
         self.assertEqual(self.event("watch_run_finished")["status"], "succeeded")
 
+    def test_invalid_manifest_at_start_waits_for_a_fix(self):
+        original = self.manifest.read_bytes()
+        self.manifest.write_text("{", encoding="utf-8")
+        self.start_watch(["report"])
+        self.assertTrue(self.event("watch_error")["error"])
+        time.sleep(0.15)
+        self.assertTrue(self.events.empty())
+        self.manifest.write_bytes(original)
+        self.assertEqual(self.event("watch_run_started")["targets"], ["report"])
+        self.assertEqual(self.event("watch_run_finished")["status"], "succeeded")
+
+    def test_missing_manifest_and_unknown_initial_target_fail_immediately(self):
+        with self.assertRaises(WorkflowError):
+            watch_workflow(self.root / "missing.json")
+        with self.assertRaises(WorkflowError):
+            watch_workflow(self.manifest, ["missing"])
+
     def test_initial_event_lists_default_and_explicit_targets(self):
         for targets, expected in ((None, list(self.config["tasks"])), (["report"], ["report"])):
             with self.subTest(targets=targets):
