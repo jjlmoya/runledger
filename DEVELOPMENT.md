@@ -42,6 +42,8 @@ Los trabajos tienen límites de duración de entre 15 y 45 minutos para que una 
 
 El límite de un trabajo empieza cuando se le asigna un ejecutor. Si GitHub muestra `The job was not acquired by Runner of type hosted even after multiple attempts` y el trabajo no tiene ejecutor ni pasos, revisa la anotación y vuelve a ejecutar los trabajos fallidos con `gh run rerun RUN_ID --failed --repo jjlmoya/runledger`. Comprueba la identidad personal antes de usar `gh`. La falta de capacidad de GitHub puede repetirse en el reintento.
 
+Para los cambios en `main`, el flujo **Retry hosted runner allocation** reintenta una sola vez cuando todos los trabajos fallidos tienen esa anotación y ninguno recibió ejecutor. Los fallos de pruebas, las solicitudes de incorporación y los reintentos anteriores quedan fuera de esta automatización. El flujo usa únicamente la rama principal y permisos de escritura de Actions para solicitar el reintento.
+
 El trabajo `dashboard-tests` ejecuta directamente las pruebas JavaScript en Ubuntu. Si Node.js no está disponible, el trabajo falla y queda visible en la ejecución de GitHub Actions.
 
 La CI muestra las quince pruebas Python más lentas al terminar. Puedes obtener el mismo resumen localmente con `python -m tools.profile_tests --top 15`.
