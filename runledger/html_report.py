@@ -9,6 +9,7 @@ from typing import Any
 
 from .events import run_journal
 from .control import interruption_description
+from .diagnose import diagnose_record, diagnosis_rows, suggested_checks
 from .graph import RUN_STATUS_LABELS, recorded_run_graph
 from .model import WorkflowError
 from .report import _digest, _duration
@@ -21,12 +22,14 @@ _LABELS = {
            "finish": "Finished", "workers": "Workers", "workflow": "Workflow SHA-256", "tasks": "Tasks",
            "task": "Task", "seconds": "Seconds", "fingerprint": "Fingerprint", "outputs": "Outputs",
            "path": "Path", "timeline": "Task timeline", "unavailable": "Timeline unavailable", "interruption": "Interruption reason",
-           "graph": "Execution graph", "graph_unavailable": "Execution graph unavailable", "critical": "Critical path"},
+           "graph": "Execution graph", "graph_unavailable": "Execution graph unavailable", "critical": "Critical path",
+           "diagnosis": "Failure diagnosis", "cause": "Cause", "checks": "Suggested checks"},
     "es": {"title": "Informe de ejecución de Runledger", "run": "Ejecución", "status": "Estado", "start": "Inicio",
            "finish": "Fin", "workers": "Trabajadores", "workflow": "SHA-256 del flujo", "tasks": "Tareas",
            "task": "Tarea", "seconds": "Segundos", "fingerprint": "Huella", "outputs": "Salidas",
            "path": "Ruta", "timeline": "Línea temporal", "unavailable": "Línea temporal no disponible", "interruption": "Motivo de interrupción",
-           "graph": "Grafo de ejecución", "graph_unavailable": "Grafo de ejecución no disponible", "critical": "Ruta crítica"},
+           "graph": "Grafo de ejecución", "graph_unavailable": "Grafo de ejecución no disponible", "critical": "Ruta crítica",
+           "diagnosis": "Diagnóstico de fallos", "cause": "Causa", "checks": "Comprobaciones sugeridas"},
 }
 
 _STYLE = """
@@ -61,6 +64,32 @@ def _date(value: Any) -> str | None:
         return datetime.fromisoformat(value).isoformat(sep=" ", timespec="seconds")
     except (TypeError, ValueError):
         return None
+
+
+def _failure_diagnosis(record: dict[str, Any], language: str) -> str:
+    if record.get("status") not in ("failed", "interrupted"):
+        return ""
+    try:
+        diagnosis = diagnose_record(record)
+        rows = diagnosis_rows(diagnosis, language=language)
+        checks = suggested_checks(diagnosis, language=language)
+    except (KeyError, TypeError, ValueError):
+        return ""
+    if not rows and not checks:
+        return ""
+    label = _LABELS[language]
+    parts = [f'<section><h2>{label["diagnosis"]}</h2>']
+    if rows:
+        parts.append(f'<div class="scroll"><table><thead><tr><th>{label["task"]}</th>'
+                     f'<th>{label["status"]}</th><th>{label["cause"]}</th></tr></thead><tbody>')
+        for name, status, cause in rows:
+            parts.append(f'<tr><td><code>{_escape(name)}</code></td><td>{_escape(status)}</td><td>{_escape(cause)}</td></tr>')
+        parts.append('</tbody></table></div>')
+    if checks:
+        parts.append(f'<h3>{label["checks"]}</h3><ul>')
+        parts.extend(f'<li>{_escape(check)}</li>' for check in checks)
+        parts.append('</ul>')
+    return "".join([*parts, "</section>"])
 
 
 def _dependency_graph(record: dict[str, Any], language: str) -> str | None:
@@ -152,7 +181,9 @@ def render_html_record(record: dict[str, Any], timeline: dict[str, Any] | None =
     for key, value in metadata:
         css = "metric wide" if key in ("run", "workflow") else "metric"
         parts.append(f'<div class="{css}"><small>{label[key]}</small>{_escape(value)}</div>')
-    parts.append(f'</div></header><section><h2>{label["graph"]}</h2>')
+    parts.append('</div></header>')
+    parts.append(_failure_diagnosis(record, language))
+    parts.append(f'<section><h2>{label["graph"]}</h2>')
     graph = _dependency_graph(record, language)
     parts.append(graph if graph is not None else f'<p class="muted">{label["graph_unavailable"]}</p>')
     parts.append(f'</section><section><h2>{label["timeline"]}</h2>')

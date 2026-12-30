@@ -97,6 +97,13 @@ class BundleTests(unittest.TestCase):
         (self.root / ".runledger").rename(self.root / "hidden-history")
         result = diagnose_bundle(archive, expected_sha256=digest)
         self.assertEqual(result, diagnose_record(record))
+        html = report_bundle(archive, expected_sha256=digest, html=True, language="en")["report"]
+        self.assertIn("<h2>Failure diagnosis</h2>", html)
+        self.assertIn("Command failed · Exit code 7", html)
+        self.assertIn("Causes build", html)
+        self.assertIn("Inspect the task&#x27;s stderr locally", html)
+        for secret in ("secret-argument", "secret-environment", str(self.root)):
+            self.assertNotIn(secret, html)
         command = [sys.executable, "-m", "runledger", "bundle", "diagnose", str(archive)]
         cli = subprocess.run([*command, "--sha256", digest, "--json"], capture_output=True, check=True)
         self.assertEqual(json.loads(cli.stdout), result)

@@ -300,10 +300,54 @@ _CHECKS = {
 }
 
 
-def render_diagnosis(result: dict[str, Any], *, language: str = "es") -> str:
-    """Render a diagnosis without including command arguments or console output."""
+def diagnosis_rows(result: dict[str, Any], *, language: str = "es") -> list[tuple[str, str, str]]:
+    """Return shareable task names, statuses and causes for report renderers."""
     if language not in ("es", "en"):
         raise ValueError("Unsupported diagnosis language")
+
+    def label(key: str) -> str:
+        return _LABELS.get(key, _LABELS["unknown"])[language == "en"]
+
+    rows = []
+    for issue in result["issues"]:
+        name = issue["name"]
+        if not isinstance(name, str) or not _NAME.fullmatch(name):
+            raise WorkflowError("Nombre de tarea no válido")
+        detail = label(issue.get("failure_kind", "unknown")) if issue["status"] == "failed" else "—"
+        if type(issue.get("returncode")) is int:
+            detail += f" · {label('code')} {issue['returncode']}"
+        if issue["status"] == "skipped":
+            causes = issue.get("causes", [])
+            if any(not isinstance(n, str) or not _NAME.fullmatch(n) for n in causes):
+                raise WorkflowError("Nombre de tarea no válido")
+            detail = f"{label('causes')} " + (", ".join(causes) or "—")
+            if issue.get("causes_unresolved"):
+                detail += f" · {label('incomplete')}"
+        if issue["status"] == "not_recorded" and "prerequisite_failures" in issue:
+            failures = issue["prerequisite_failures"]
+            if any(not isinstance(n, str) or not _NAME.fullmatch(n) for n in failures):
+                raise WorkflowError("Nombre de tarea no válido")
+            if failures or issue.get("prerequisites_unresolved"):
+                detail = f"{label('prerequisites')} " + (", ".join(failures) or "—")
+                if issue.get("prerequisites_unresolved"):
+                    detail += f" · {label('incomplete')}"
+        rows.append((name, label(issue["status"]), detail))
+    return rows
+
+
+def suggested_checks(result: dict[str, Any], *, language: str = "es") -> list[str]:
+    """Return localized, static suggestions without local diagnostic details."""
+    if language not in ("es", "en"):
+        raise ValueError("Unsupported diagnosis language")
+    kinds = [result.get("interruption"), *(issue.get("failure_kind") for issue in result["issues"]
+                                         if issue.get("status") == "failed")]
+    checks = dict.fromkeys(key for key in kinds if isinstance(key, str) and key in _CHECKS)
+    return [_CHECKS[key][language == "en"] for key in checks]
+
+
+def render_diagnosis(result: dict[str, Any], *, language: str = "es") -> str:
+    """Render a diagnosis without including command arguments or console output."""
+    rows = diagnosis_rows(result, language=language)
 
     def label(key: str) -> str:
         return _LABELS.get(key, _LABELS["unknown"])[language == "en"]
@@ -312,42 +356,18 @@ def render_diagnosis(result: dict[str, Any], *, language: str = "es") -> str:
     interruption = interruption_description(result.get("interruption"), language)
     if interruption:
         lines.extend([("Run interruption" if language == "en" else "Motivo de interrupción") + " · " + interruption, ""])
-    if not result["issues"]:
+    if not rows:
         if not interruption:
             lines.append(label("empty"))
     else:
-        lines.extend([f"| {label('name')} | {label('status')} | {label('cause')} |",
-                      "| --- | --- | --- |"])
-        for issue in result["issues"]:
-            name = issue["name"]
-            if not isinstance(name, str) or not _NAME.fullmatch(name):
-                raise WorkflowError("Nombre de tarea no válido")
-            detail = label(issue.get("failure_kind", "unknown")) if issue["status"] == "failed" else "—"
-            if type(issue.get("returncode")) is int:
-                detail += f" · {label('code')} {issue['returncode']}"
-            if issue["status"] == "skipped":
-                causes = issue.get("causes", [])
-                if any(not isinstance(n, str) or not _NAME.fullmatch(n) for n in causes):
-                    raise WorkflowError("Nombre de tarea no válido")
-                detail = f"{label('causes')} " + (", ".join(causes) or "—")
-                if issue.get("causes_unresolved"):
-                    detail += f" · {label('incomplete')}"
-            if issue["status"] == "not_recorded" and "prerequisite_failures" in issue:
-                failures = issue["prerequisite_failures"]
-                if any(not isinstance(n, str) or not _NAME.fullmatch(n) for n in failures):
-                    raise WorkflowError("Nombre de tarea no válido")
-                if failures or issue.get("prerequisites_unresolved"):
-                    detail = f"{label('prerequisites')} " + (", ".join(failures) or "—")
-                    if issue.get("prerequisites_unresolved"):
-                        detail += f" · {label('incomplete')}"
-            lines.append(f"| `{name}` | {label(issue['status'])} | {detail} |")
-    kinds = [result.get("interruption"), *(issue.get("failure_kind") for issue in result["issues"]
-                                         if issue.get("status") == "failed")]
-    checks = dict.fromkeys(key for key in kinds if isinstance(key, str) and key in _CHECKS)
+        lines.extend([f"| {label('name')} | {label('status')} | {label('cause')} |", "| --- | --- | --- |"])
+        for name, status, detail in rows:
+            lines.append(f"| `{name}` | {status} | {detail} |")
+    checks = suggested_checks(result, language=language)
     if checks:
         lines.extend(["", "### " + ("Suggested checks" if language == "en" else "Comprobaciones sugeridas"), ""])
-        for key in checks:
-            lines.append("- " + _CHECKS[key][language == "en"])
+        for check in checks:
+            lines.append("- " + check)
     return "\n".join(lines) + "\n"
 
 

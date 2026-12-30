@@ -158,6 +158,23 @@ class ReportTests(unittest.TestCase):
         record["interruption"] = "secret-unknown-reason"
         self.assertNotIn("secret-unknown-reason", render_html_record(record, language="en"))
 
+    def test_html_failure_diagnosis_is_localized_and_omits_local_details(self):
+        manifest = self.root / "failed.json"
+        manifest.write_text(json.dumps({"tasks": {
+            "build": {"argv": [sys.executable, "-c", "pass", "private-argument"],
+                      "inputs": ["private-input.csv"], "env": {"TOKEN": "private-value"}},
+            "publish": {"argv": [sys.executable, "-c", "pass"], "depends_on": ["build"]},
+        }}))
+        record = run_workflow(load_workflow(manifest), keep_going=True)
+        for language, heading, check in (("en", "Failure diagnosis", "Check the task&#x27;s input file paths"),
+                                         ("es", "Diagnóstico de fallos", "Comprueba las rutas de entrada")):
+            report = render_html_report(record["id"], self.root, language=language)
+            self.assertIn(f"<h2>{heading}</h2>", report)
+            self.assertIn(check, report)
+            for secret in ("private-argument", "private-value", "private-input.csv", str(self.root)):
+                self.assertNotIn(secret, report)
+        self.assertNotIn("Failure diagnosis", render_html_report(self.record["id"], self.root, language="en"))
+
     def test_html_report_escapes_record_values_and_handles_missing_timeline(self):
         attack = '</span><script>alert("x")</script>'
         record = {"id": attack, "status": attack, "tasks": [{"name": attack, "status": attack,
