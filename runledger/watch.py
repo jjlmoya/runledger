@@ -59,6 +59,7 @@ def watch_workflow(filename: str | Path, targets: list[str] | None = None, *, in
     baseline = observed = None
     changed_at = 0.0
     last_error = None
+    recovering = False
     while not stop.is_set():
         try:
             manifest_hash = digest_file(path)
@@ -71,6 +72,7 @@ def watch_workflow(filename: str | Path, targets: list[str] | None = None, *, in
                     break
                 continue
         except (OSError, WorkflowError) as exc:
+            recovering = True
             message = str(exc)
             if message != last_error:
                 emit({"event": "watch_error", "error": message})
@@ -82,16 +84,16 @@ def watch_workflow(filename: str | Path, targets: list[str] | None = None, *, in
         now = time.monotonic()
         if snapshot != observed:
             observed, changed_at = snapshot, now
-        if baseline is None or (snapshot != baseline and now - changed_at >= debounce):
+        if baseline is None or recovering or (snapshot != baseline and now - changed_at >= debounce):
             paths = [] if baseline is None else sorted(
                 name for name in baseline.keys() | snapshot.keys() if baseline.get(name) != snapshot.get(name)
                 or (name in baseline) != (name in snapshot))
             selected = targets
             try:
-                if baseline is not None:
+                if baseline is not None and not recovering:
                     impact = analyze_impact(workflow, paths, targets)
                     selected = [task["name"] for task in impact["tasks"]]
-                if baseline is None or selected:
+                if baseline is None or recovering or selected:
                     emit({"event": "watch_run_started", "paths": paths,
                           "targets": selected or list(workflow.tasks)})
                     result = run_workflow(workflow, selected, jobs=jobs, cancel_event=stop,
@@ -99,6 +101,7 @@ def watch_workflow(filename: str | Path, targets: list[str] | None = None, *, in
                                           run_timeout=run_timeout)
                     emit({"event": "watch_run_finished", "run_id": result["id"], "status": result["status"]})
             except (OSError, WorkflowError) as exc:
+                recovering = True
                 message = str(exc)
                 if message != last_error:
                     emit({"event": "watch_error", "error": message})
@@ -108,6 +111,7 @@ def watch_workflow(filename: str | Path, targets: list[str] | None = None, *, in
                 continue
             # Keep the pre-run snapshot so changes during execution are observed next.
             baseline = snapshot
+            recovering = False
         last_error = None
         if stop.wait(interval):
             break

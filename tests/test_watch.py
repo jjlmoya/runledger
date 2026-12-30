@@ -114,6 +114,20 @@ class WatchTests(unittest.TestCase):
                 self.assertEqual(events[0]["targets"], expected)
                 self.assertEqual(events[1]["status"], "succeeded")
 
+    def test_restoring_identical_manifest_retries_after_error(self):
+        original = self.manifest.read_bytes()
+        self.start_watch(["report"], use_cache=False)
+        first = self.event("watch_run_finished")
+        self.manifest.write_text("{", encoding="utf-8")
+        self.event("watch_error")
+        self.manifest.write_bytes(original)
+        started = self.event("watch_run_started")
+        self.assertEqual(started["targets"], ["report"])
+        self.assertEqual(started["paths"], [])
+        second = self.event("watch_run_finished")
+        self.assertNotEqual(first["run_id"], second["run_id"])
+        self.assertEqual(second["status"], "succeeded")
+
     def test_invalid_options_and_cli(self):
         for options in ({"interval": 0}, {"interval": float("nan")}, {"debounce": -1}, {"jobs": 0},
                         {"run_timeout": 0}, {"run_timeout": float("inf")}, {"restore": True, "use_cache": False}):

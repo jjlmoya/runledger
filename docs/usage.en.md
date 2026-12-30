@@ -704,6 +704,8 @@ When embedding the watcher, set its `stop` threading event to interrupt an activ
 
 When no targets are specified, the initial started event lists all workflow tasks as targets. Explicit targets are listed as requested. Dependencies are resolved when the workflow runs.
 
+After a watch error, the next valid snapshot retries the requested workflow, even if the manifest was restored to its original contents. The retry uses the normal cache settings. Its started event can have an empty `paths` list when no files differ from the last processed snapshot.
+
 ## Check the impact of changes
 
 To see which tasks might be affected by changed files, provide paths relative to the workflow directory.
