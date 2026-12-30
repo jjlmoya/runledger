@@ -13,10 +13,12 @@ from typing import Any
 from .storage import show_run
 from .attempts import display_attempts
 from .control import interruption_description
+from .graph import render_run_mermaid
 
 _DIGEST = re.compile(r"[0-9a-f]{64}")
 
 _ENGLISH = {
+    "Grafo de ejecución": "Execution graph", "Grafo no disponible": "Graph unavailable",
     "Ruta": "Path", "Permisos": "Permissions",
     "Informe de ejecución de Runledger": "Runledger execution report",
     "Ejecución": "Run", "Estado": "Status", "Inicio": "Started", "Fin": "Finished",
@@ -108,7 +110,7 @@ def _files(lines: list[str], title: str, hashes: Any, modes: Any, t) -> None:
         lines.append(f"| {_cell(path)} | {_digest(digest)} | {permissions} |")
 
 
-def render_report(identifier: str, root: str | Path = ".", *, language: str = "es") -> str:
+def render_report(identifier: str, root: str | Path = ".", *, language: str = "es", include_graph: bool = False) -> str:
     """Render recorded metadata, excluding commands, environment values and logs."""
     t = _translator(language)
     record = show_run(identifier, root)
@@ -130,6 +132,13 @@ def render_report(identifier: str, root: str | Path = ".", *, language: str = "e
     paths = _mapping(selection.get("impact")).get("paths")
     if isinstance(paths, list):
         lines.extend(["", f"## {t('Selección por cambios')}", "", *[f"- {_cell(path)}" for path in paths]])
+    if include_graph:
+        graph = render_run_mermaid(record, language=language)
+        lines.extend(["", f"## {t('Grafo de ejecución')}", ""])
+        if graph is None:
+            lines.append(t("Grafo no disponible"))
+        else:
+            lines.extend(["```mermaid", graph.rstrip("\n"), "```"])
     lines.extend(["", f"## {t('Tareas')}", "", f"| {t('Tarea')} | {t('Estado')} | {t('Caché')} | {t('Segundos')} | {t('Código de salida')} |",
                   "| --- | --- | --- | --- | --- |"])
     for task in record["tasks"]:

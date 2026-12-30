@@ -12,6 +12,7 @@ from runledger.engine import run_workflow
 from runledger.bundle import export_bundle, verify_bundle
 from runledger.compare import compare_runs
 from runledger.fingerprint import digest_file
+from runledger.graph import render_run_mermaid
 from runledger.html_report import render_html_record, render_html_report
 from runledger.model import load_workflow
 from runledger.report import render_comparison, render_report
@@ -38,6 +39,36 @@ class ReportTests(unittest.TestCase):
         }}), encoding="utf-8")
         self.record = run_workflow(load_workflow(manifest))
         self.path = self.root / ".runledger" / "runs" / self.record["id"] / "record.json"
+
+    def test_markdown_graph_shows_recorded_outcomes_without_secrets(self):
+        plain = render_report(self.record["id"], self.root, language="en")
+        report = render_report(self.record["id"], self.root, language="en", include_graph=True)
+        self.assertNotIn("```mermaid", plain)
+        self.assertIn("## Execution graph\n\n```mermaid\nflowchart LR", report)
+        self.assertIn('n0["first<br/>Succeeded"]', report)
+        self.assertIn("n0 --> n1", report)
+        self.assertNotIn("env-secret", report)
+        self.assertNotIn("stdout-secret", report)
+        cli = subprocess.run([sys.executable, "-m", "runledger", "report", self.record["id"], "--root", str(self.root),
+                              "--language", "en", "--graph"], capture_output=True, check=True)
+        self.assertEqual(cli.stdout.decode(), report)
+        for flag in ("--html", "--junit"):
+            cli = subprocess.run([sys.executable, "-m", "runledger", "report", self.record["id"], "--graph", flag],
+                                 capture_output=True)
+            self.assertEqual(cli.returncode, 2)
+
+    def test_graph_handles_failed_and_incomplete_records_safely(self):
+        record = {**self.record, "status": "failed", "tasks": [{"name": "first", "status": "failed"}]}
+        graph = render_run_mermaid(record, language="es")
+        self.assertIn('n0["first<br/>Fallida"]', graph)
+        self.assertIn('n1["second<br/>Sin ejecutar"]', graph)
+        self.assertIn("class n0 failure;", graph)
+        self.assertIn("class n1 pending;", graph)
+        for invalid in ({**record, "task_dependencies": None},
+                        {**record, "tasks": [{"name": "first", "status": {}}]},
+                        {**record, "planned_tasks": ["bad\"\ncode"], "task_dependencies": {"bad\"\ncode": []}},
+                        {**record, "status": "succeeded"}):
+            self.assertIsNone(render_run_mermaid(invalid))
 
     def test_report_contains_evidence_without_commands_or_logs(self):
         report = render_report(self.record["id"][:8], self.root)

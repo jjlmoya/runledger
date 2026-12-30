@@ -71,6 +71,7 @@ jobs:
           workflow: examples/basic/workflow.json
           targets: report
           bundle-path: ${{ runner.temp }}/runledger-smoke.zip
+          include-graph: 'true'
           bundle-include-artifacts: 'true'
           junit-path: ${{ runner.temp }}/runledger-smoke.xml
       - name: Check action outputs

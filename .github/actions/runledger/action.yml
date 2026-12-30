@@ -31,6 +31,9 @@ inputs:
   summary:
     description: Add an English Markdown report to the job summary
     default: 'true'
+  include-graph:
+    description: Include a Mermaid execution graph in the job summary
+    default: 'false'
   show-logs:
     description: Print bounded logs for failed tasks, which may contain secrets
     default: 'false'
@@ -131,6 +134,7 @@ runs:
         RUNLEDGER_ACTION_RESTORE: ${{ inputs.restore }}
         RUNLEDGER_ACTION_KEEP_GOING: ${{ inputs.keep-going }}
         RUNLEDGER_ACTION_SUMMARY: ${{ inputs.summary }}
+        RUNLEDGER_ACTION_INCLUDE_GRAPH: ${{ inputs.include-graph }}
         RUNLEDGER_ACTION_SHOW_LOGS: ${{ inputs.show-logs }}
         RUNLEDGER_ACTION_ANNOTATIONS: ${{ inputs.annotations }}
         RUNLEDGER_ACTION_BUNDLE_PATH: ${{ inputs.bundle-path }}

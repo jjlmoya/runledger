@@ -124,6 +124,7 @@ def main() -> int:
                 raise ValueError("run-timeout must be a finite positive number")
         no_cache, restore = _boolean("NO_CACHE"), _boolean("RESTORE")
         keep_going, summary = _boolean("KEEP_GOING"), _boolean("SUMMARY", "true")
+        include_graph = _boolean("INCLUDE_GRAPH")
         show_logs = _boolean("SHOW_LOGS")
         annotations = _boolean("ANNOTATIONS", "true")
         include_artifacts = _boolean("BUNDLE_INCLUDE_ARTIFACTS")
@@ -186,6 +187,8 @@ def main() -> int:
                     raise ValueError("timing-baseline must have complete measurements")
         if review_workflow and (not base or not summary):
             raise ValueError("review-workflow requires base and summary")
+        if include_graph and not summary:
+            raise ValueError("include-graph requires summary")
         review = ""
         if review_workflow:
             comparison = compare_workflows(workflow_from_git(path, base), load_workflow(path))
@@ -318,7 +321,7 @@ def main() -> int:
         summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
         if summary and summary_path:
             with open(summary_path, "a", encoding="utf-8") as stream:
-                stream.write(render_report(run_id, path.parent, language="en"))
+                stream.write(render_report(run_id, path.parent, language="en", include_graph=include_graph))
                 if status != "succeeded":
                     stream.write("\n" + render_diagnosis(diagnose_record(result), language="en"))
                 stream.write(review)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 from .model import Workflow
@@ -50,4 +51,45 @@ def render_mermaid(workflow: Workflow, targets: list[str] | None = None) -> str:
     for name in order:
         for dependency in workflow.tasks[name].depends_on:
             lines.append(f"  {identifiers[dependency]} --> {identifiers[name]}")
+    return "\n".join([*lines, ""])
+
+
+def render_run_mermaid(record: dict[str, Any], *, language: str = "es") -> str | None:
+    """Render recorded task outcomes, or return None for an incomplete graph."""
+    order, graph, tasks = record.get("planned_tasks"), record.get("task_dependencies"), record.get("tasks")
+    if (language not in ("es", "en") or not valid_recorded_graph(order, graph) or not order
+            or any(not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", name) for name in order)
+            or not isinstance(tasks, list) or any(not isinstance(task, dict) or not isinstance(task.get("name"), str)
+                                                for task in tasks)):
+        return None
+    by_name = {task["name"]: task.get("status") for task in tasks}
+    labels = {
+        "succeeded": ("Correcta", "Succeeded"), "cached": ("En caché", "Cached"),
+        "restored": ("Restaurada", "Restored"), "resumed": ("Reanudada", "Resumed"),
+        "failed": ("Fallida", "Failed"), "skipped": ("Omitida", "Skipped"),
+        "interrupted": ("Interrumpida", "Interrupted"), "running": ("En curso", "Running"),
+        "not_run": ("Sin ejecutar", "Not run"),
+    }
+    if (len(by_name) != len(tasks) or not set(by_name) <= set(order)
+            or any(not isinstance(status, str) or status not in labels or status == "not_run" for status in by_name.values())
+            or (record.get("status") == "succeeded" and (set(by_name) != set(order)
+                or any(status not in ("succeeded", "cached", "restored", "resumed") for status in by_name.values())))):
+        return None
+    identifiers = {name: f"n{index}" for index, name in enumerate(order)}
+    lines = ["flowchart LR"]
+    for name in order:
+        status = by_name.get(name, "not_run")
+        label = labels[status][1 if language == "en" else 0]
+        lines.append(f'  {identifiers[name]}["{name}<br/>{label}"]')
+    for name in order:
+        for dependency in graph[name]:
+            lines.append(f"  {identifiers[dependency]} --> {identifiers[name]}")
+    colors = {"success": "#d1fae5", "failure": "#fee2e2", "pending": "#e5e7eb", "active": "#dbeafe"}
+    for style, color in colors.items():
+        lines.append(f"  classDef {style} fill:{color},stroke:#475569,color:#111827;")
+    for name in order:
+        status = by_name.get(name, "not_run")
+        style = ("success" if status in ("succeeded", "cached", "restored", "resumed") else
+                 "failure" if status in ("failed", "interrupted") else "active" if status == "running" else "pending")
+        lines.append(f"  class {identifiers[name]} {style};")
     return "\n".join([*lines, ""])

@@ -38,6 +38,7 @@ class GitHubActionTests(unittest.TestCase):
             "RUNLEDGER_ACTION_RUN_TIMEOUT": "",
             "RUNLEDGER_ACTION_RESTORE": "false", "RUNLEDGER_ACTION_KEEP_GOING": "false",
             "RUNLEDGER_ACTION_SUMMARY": "true", "GITHUB_OUTPUT": str(self.output),
+            "RUNLEDGER_ACTION_INCLUDE_GRAPH": "false",
             "RUNLEDGER_ACTION_SHOW_LOGS": "false",
             "RUNLEDGER_ACTION_BUNDLE_PATH": "",
             "RUNLEDGER_ACTION_JUNIT_PATH": "",
@@ -62,6 +63,17 @@ class GitHubActionTests(unittest.TestCase):
         self.assertIn("# Runledger execution report", self.summary.read_text(encoding="utf-8"))
         for secret in ("private-console", "private-value"):
             self.assertNotIn(secret, result.stdout + result.stderr + self.summary.read_text(encoding="utf-8"))
+
+    def test_optional_execution_graph_requires_summary(self):
+        result = self.action(RUNLEDGER_ACTION_INCLUDE_GRAPH="true", RUNLEDGER_ACTION_SUMMARY="false")
+        self.assertEqual(result.returncode, 2)
+        self.assertFalse((self.root / ".runledger").exists())
+        result = self.action(RUNLEDGER_ACTION_INCLUDE_GRAPH="true")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        summary = self.summary.read_text(encoding="utf-8")
+        self.assertIn("## Execution graph\n\n```mermaid", summary)
+        self.assertIn('n0["build<br/>Succeeded"]', summary)
+        self.assertNotIn("private-value", summary)
 
     def test_run_timeout_is_reported_and_invalid_limits_do_not_start(self):
         for value in ("0", "-1", "nan", "inf", "invalid"):

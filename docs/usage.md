@@ -257,6 +257,8 @@ Indica en `force` nombres de tareas separados por espacios para repetirlas y con
 
 Con `show-logs: 'true'` se muestran las últimas salidas de las tareas fallidas, hasta 16 KiB por flujo de salida y 64 KiB en total. Los registros pueden contener secretos. Activa esta opción solo si el registro del trabajo puede contener esa información.
 
+Con `include-graph: 'true'` y `summary: 'true'`, el resumen incluye un grafo Mermaid con las tareas, dependencias y resultados registrados. El grafo omite comandos, valores de entorno y salida de consola. Si faltan dependencias válidas, se indica que el grafo no está disponible.
+
 Indica `bundle-path` con una ruta ZIP nueva en un directorio existente para exportar evidencia portátil, incluso si falla la ejecución. La salida `bundle-path` contiene la ruta absoluta cuando se exporta correctamente. El paquete omite los registros de consola. Para conservarlo, usa un paso de carga de artefactos con `if: always() && steps.ledger.outputs.bundle-path != ''`. Una ejecución omitida no genera paquete. Nunca se sobrescriben archivos existentes.
 
 Configura `junit-path: ${{ runner.temp }}/runledger.xml` para exportar resultados JUnit. La salida `junit-path` contiene la ruta absoluta. El archivo se crea también si la ejecución falla o se interrumpe, y el paso conserva su código de salida. Usa `if: always()` para cargarlo después de un fallo. La ruta debe ser nueva y su directorio debe existir. Una ejecución omitida por selección de cambios no genera informe.
@@ -737,6 +739,8 @@ python -m runledger bundle diff antes.zip después.zip --markdown --language en
 El XML JUnit representa cada tarea planificada como un caso de prueba. Los fallos, interrupciones y tareas omitidas se reflejan en el informe. Los resultados reutilizados cuentan como casos correctos. Incluye duraciones e ID de ejecución y excluye comandos, variables de entorno y registros de consola. Exporta cuando termine la ejecución. El comando de exportación termina correctamente si genera un informe válido, aunque el flujo haya fallado.
 
 El informe incluye estados, decisiones de caché, dependencias, rutas declaradas y huellas guardadas. Omite los argumentos de los comandos, las variables de entorno y las salidas de consola. Revisa las rutas antes de compartir el archivo. El informe refleja el registro histórico. Usa `verify ID` para contrastarlo con los archivos actuales.
+
+Añade `--graph` al informe Markdown para incluir un diagrama Mermaid con las dependencias y los resultados registrados. Por ejemplo, `python -m runledger report ID --root DIRECTORIO --graph`. Esta opción es incompatible con `--html` y `--junit`.
 
 Usa **Descargar informe HTML** en el panel o `report --html` para obtener un archivo autónomo con tiempos, línea temporal cuando esté disponible y huellas de salida. No requiere recursos externos ni scripts. Revisa los nombres de tareas y rutas antes de compartirlo.
 

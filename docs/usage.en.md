@@ -280,6 +280,8 @@ For a median baseline in a persistent workspace, set `timing-baseline-history: '
 
 Set `show-logs: 'true'` to print the tails of failed tasks' saved output in the job log. Each stream is limited to 16 KiB and the combined output to 64 KiB. Logs may contain secrets. Enable this option only when the job log is an appropriate place for that output.
 
+Set `include-graph: 'true'` with `summary: 'true'` to include a Mermaid execution graph in the job summary. The graph shows task names, dependencies and recorded outcomes. It excludes commands, environment values and console output. Runs without a valid recorded dependency graph show an unavailable message.
+
 Set `junit-path: ${{ runner.temp }}/runledger.xml` to export task results for a CI test dashboard. The `junit-path` output gives the absolute file path. The file is created for completed, failed or interrupted runs, and the step retains its original exit status. Use an `if: always()` step to upload the file after a failure. The destination must be a new file in an existing directory. A skipped change-selection run has no report.
 
 Failed tasks also appear as GitHub error annotations by default. These include the task name and exit code when available, and omit commands, environment values and logs. Up to ten tasks are annotated per step. Set `annotations: 'false'` to disable them.
@@ -797,6 +799,8 @@ python -m runledger bundle diff before.zip after.zip --markdown --language en
 ```
 
 Markdown defaults to Spanish in the CLI. Dashboard downloads use the selected language. The language option changes headings and labels while preserving recorded values and identifiers.
+
+Add `--graph` to the Markdown report command to embed a Mermaid diagram of the recorded task outcomes and dependencies. For example, `python -m runledger report ID --root PROJECT_DIR --graph --language en` produces a diagram suitable for GitHub Markdown. The option cannot be combined with `--html` or `--junit`.
 
 JUnit XML represents each planned task as a test case. Failed tasks become failures, interrupted tasks become errors, and skipped tasks remain skipped. Reused results count as successful cases. The report includes task durations and the run ID, and excludes commands, environment values and console logs. Export after the run finishes. The export command succeeds when it writes a valid report, including for a failed workflow.
 

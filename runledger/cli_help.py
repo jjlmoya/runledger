@@ -58,6 +58,7 @@ _ENGLISH = {
     "Idioma del informe": "Report language",
     "Exportar un informe de una ejecución": "Export a run report",
     "Exportar un informe HTML autónomo": "Export a self-contained HTML report",
+    "Incluir un grafo Mermaid en el informe Markdown": "Include a Mermaid graph in the Markdown report",
     "Idioma de los diagnósticos": "Diagnostic language",
     "Mostrar sugerencias para resolver incidencias": "Show suggestions for resolving issues",
     "Verificar un paquete sin extraerlo": "Verify a bundle without extracting it",

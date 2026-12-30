@@ -321,6 +321,7 @@ def _parser() -> argparse.ArgumentParser:
     formats = sub.add_mutually_exclusive_group()
     formats.add_argument("--html", action="store_true", help=help_text("Exportar un informe HTML autónomo"))
     formats.add_argument("--junit", action="store_true", help=help_text("Exportar resultados de tareas en XML JUnit"))
+    formats.add_argument("--graph", action="store_true", help=help_text("Incluir un grafo Mermaid en el informe Markdown"))
     sub = commands.add_parser("timing", help=help_text("Analizar duraciones y ruta crítica de una ejecución"))
     sub.add_argument("id", help=help_text("Identificador completo o prefijo único"))
     sub.add_argument("--root", default=".", help=help_text("Directorio del proyecto"))
@@ -940,9 +941,10 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "report":
             if args.junit:
                 report = render_junit(args.id, args.root)
+            elif args.html:
+                report = render_html_report(args.id, args.root, language=args.language)
             else:
-                renderer = render_html_report if args.html else render_report
-                report = renderer(args.id, args.root, language=args.language)
+                report = render_report(args.id, args.root, language=args.language, include_graph=args.graph)
             if hasattr(sys.stdout, "buffer"):
                 sys.stdout.buffer.write(report.encode("utf-8"))
             else:
