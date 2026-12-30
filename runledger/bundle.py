@@ -343,6 +343,21 @@ def bundle_trace(source: str | Path, *, expected_sha256: str | None = None) -> d
     return timeline_trace(analyze_timeline(events, summary))
 
 
+def bundle_graph(source: str | Path, *, expected_sha256: str | None = None,
+                 language: str = "es") -> dict[str, Any]:
+    """Render recorded dependencies from a verified bundle without extracting it."""
+    from .graph import render_run_mermaid
+
+    verification, summary, _ = _read_verified_bundle(source, expected_sha256)
+    context = summary.get("timing_context")
+    if not isinstance(context, dict):
+        raise WorkflowError("El paquete no contiene un grafo de dependencias")
+    graph = render_run_mermaid({**summary, "task_dependencies": context["dependencies"]}, language=language)
+    if graph is None:
+        raise WorkflowError("El grafo de dependencias del paquete no está disponible")
+    return {**verification, "graph": graph}
+
+
 def summary_timing(summary: dict[str, Any]) -> dict[str, Any] | None:
     """Analyze an already validated bundle summary when timing context is present."""
     context = summary.get("timing_context")

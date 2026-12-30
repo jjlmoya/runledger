@@ -13,7 +13,7 @@ from importlib.resources import files
 from . import __version__
 from .audit import audit_state
 from .attempts import display_attempts
-from .bundle import bundle_timing, bundle_trace, diagnose_bundle, export_bundle, inspect_bundle, report_bundle, unpack_bundle, verify_bundle
+from .bundle import bundle_graph, bundle_timing, bundle_trace, diagnose_bundle, export_bundle, inspect_bundle, report_bundle, unpack_bundle, verify_bundle
 from .cache import validate_forced_tasks
 from .cache_retention import prune_cache
 from .compare import changed_tasks_only, compare_bundle_timing, compare_bundles, compare_runs
@@ -111,6 +111,11 @@ def _parser() -> argparse.ArgumentParser:
     trace = bundles.add_parser("trace", help=help_text("Exportar una traza de un paquete verificado"))
     trace.add_argument("source", help=help_text("Archivo ZIP"))
     trace.add_argument("--sha256", help=help_text("Comprobar la huella SHA-256 esperada del paquete"))
+    graph = bundles.add_parser("graph", help=help_text("Exportar el grafo Mermaid de un paquete verificado"))
+    graph.add_argument("source", help=help_text("Archivo ZIP"))
+    graph.add_argument("--sha256", help=help_text("Comprobar la huella SHA-256 esperada del paquete"))
+    graph.add_argument("--language", choices=("es", "en"), default="es", help=help_text("Idioma del informe"))
+    graph.add_argument("--json", action="store_true")
     timing = bundles.add_parser("timing", help=help_text("Consultar tiempos de un paquete verificado"))
     timing.add_argument("source", help=help_text("Archivo ZIP"))
     timing.add_argument("--sha256", help=help_text("Comprobar la huella SHA-256 esperada del paquete"))
@@ -452,6 +457,20 @@ def main(argv: list[str] | None = None) -> int:
                 except WorkflowError as exc:
                     print(f"Traza no disponible: {exc}", file=sys.stderr)
                     return 1
+                return 0
+            if args.bundle_command == "graph":
+                try:
+                    result = bundle_graph(args.source, expected_sha256=args.sha256, language=args.language)
+                except WorkflowError as exc:
+                    if args.json:
+                        _json({"status": "unavailable", "error": str(exc)})
+                    else:
+                        print(f"Grafo no disponible: {exc}", file=sys.stderr)
+                    return 1
+                if args.json:
+                    _json(result)
+                else:
+                    write_bytes(result["graph"].encode("utf-8"))
                 return 0
             if args.bundle_command == "report":
                 if args.language is not None and not args.html:

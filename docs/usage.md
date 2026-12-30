@@ -569,6 +569,14 @@ runledger bundle report ejecucion.zip --sha256 HUELLA
 
 El comando verifica el paquete completo antes de escribir el informe en la salida estándar. Añade `--json` para obtener el informe y los metadatos de verificación en un objeto JSON. El informe conserva el idioma elegido al exportar.
 
+Para exportar las dependencias en Mermaid sin extraer el paquete, usa
+
+```sh
+runledger bundle graph ejecucion.zip --sha256 HUELLA > grafo.mmd
+```
+
+El grafo incluye nombres, resultados y dependencias de tareas. Añade `--json` para obtener los metadatos de verificación y el texto del grafo. Los paquetes sin contexto de dependencias no permiten generar el grafo.
+
 La verificación funciona sin el proyecto y sin extraer el ZIP. Comprueba las huellas, la estructura y la coherencia del historial. Los paquetes admiten hasta 16 MiB por archivo y 64 MiB en total. El destino debe ser un archivo nuevo. Las huellas detectan cambios accidentales y no acreditan quién creó el paquete.
 
 ## Cancelar una ejecución activa

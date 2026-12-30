@@ -10,7 +10,8 @@ import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
-from runledger.bundle import bundle_timing, bundle_trace, diagnose_bundle, export_bundle, inspect_bundle, report_bundle, unpack_bundle, verify_bundle
+from runledger.bundle import bundle_graph, bundle_timing, bundle_trace, diagnose_bundle, export_bundle, inspect_bundle, report_bundle, unpack_bundle, verify_bundle
+from runledger.graph import render_run_mermaid
 from runledger.timeline import run_timeline, timeline_trace
 from runledger.timing import analyze_timing
 from runledger.compare import compare_bundle_timing, compare_bundles
@@ -20,6 +21,26 @@ from runledger.model import WorkflowError, load_workflow
 
 
 class BundleTests(unittest.TestCase):
+    def test_graph_uses_verified_portable_dependencies_without_local_history(self):
+        archive = self.root / "graph.zip"
+        digest = export_bundle(self.record["id"], archive, self.root, include_logs=True)["sha256"]
+        expected = render_run_mermaid(self.record, language="en")
+        (self.root / ".runledger").rename(self.root / "hidden-history")
+        result = bundle_graph(archive, expected_sha256=digest, language="en")
+        self.assertEqual(result["status"], "verified")
+        self.assertEqual(result["graph"], expected)
+        for secret in ("secret-console", "secret-argument", "secret-environment", str(self.root)):
+            self.assertNotIn(secret, result["graph"])
+        command = [sys.executable, "-m", "runledger", "bundle", "graph", str(archive), "--language", "en"]
+        cli = subprocess.run([*command, "--sha256", digest], capture_output=True, check=True)
+        self.assertEqual(cli.stdout.decode(), expected)
+        cli = subprocess.run([*command, "--sha256", digest, "--json"], capture_output=True, check=True)
+        self.assertEqual(json.loads(cli.stdout), result)
+        invalid = subprocess.run([*command, "--sha256", "0" * 64, "--json"], capture_output=True)
+        self.assertEqual(invalid.returncode, 1)
+        self.assertEqual(json.loads(invalid.stdout)["status"], "unavailable")
+        self.assertFalse((self.root / ".runledger").exists())
+
     def test_missing_executable_is_local_and_portable_without_paths(self):
         manifest = self.root / "missing.json"
         executable = self.root / "private-directory" / "missing-tool.exe"
@@ -275,6 +296,8 @@ class BundleTests(unittest.TestCase):
         self.assertEqual(diagnose_bundle(legacy)["issues"], [])
         with self.assertRaisesRegex(WorkflowError, "contexto suficiente"):
             bundle_timing(legacy)
+        with self.assertRaisesRegex(WorkflowError, "grafo de dependencias"):
+            bundle_graph(legacy)
         comparison = compare_bundles(archive, legacy)
         self.assertIsNone(comparison["timing"])
         self.assertEqual(comparison["timing_comparability"]["reason"], "missing_timing_context")

@@ -610,6 +610,14 @@ runledger bundle report run.zip --sha256 DIGEST
 
 The command verifies the entire bundle before writing the recorded report to standard output. Add `--json` for the report and verification metadata in a JSON object. The report retains the language chosen at export.
 
+To export the recorded dependency graph as Mermaid without extracting the bundle, run
+
+```sh
+runledger bundle graph run.zip --sha256 DIGEST --language en > graph.mmd
+```
+
+The graph includes task names, outcomes and dependencies. Add `--json` for verification metadata and the graph text. Bundles without dependency context cannot provide a graph.
+
 To render a new self-contained HTML report from the verified bundle, run
 
 ```sh
