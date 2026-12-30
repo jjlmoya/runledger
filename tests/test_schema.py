@@ -120,6 +120,26 @@ class SchemaTests(unittest.TestCase):
         self.assertEqual(json.loads(result.stdout), schema())
 
     @unittest.skipIf(Draft202012Validator is None, "Instala el extra test para validar el esquema")
+    def test_workflow_schema_matches_pattern_syntax(self):
+        from runledger.patterns import valid_pattern
+
+        validator = Draft202012Validator(schema())
+        for pattern in ("data/**/*.csv", "**", "a/*/b", "a/**/b", "a/*", "x[ab]",
+                        "", "../*", "a/./b", "a//b", "a/", "C:relative", "a\\b", "a\0b",
+                        ".GIT/**", "a/.Runledger/x", "a**b", "a/***", "a/**x"):
+            for field in ("input_globs", "input_excludes"):
+                with self.subTest(pattern=pattern, field=field):
+                    task = {"argv": ["x"], "input_globs": ["**"], field: [pattern]}
+                    self.assertEqual(validator.is_valid({"tasks": {"a": task}}), valid_pattern(pattern))
+        for task in ({"argv": ["x"], "input_excludes": ["tmp/**"]},
+                     {"argv": ["x"], "input_globs": [], "input_excludes": ["tmp/**"]}):
+            self.assertFalse(validator.is_valid({"tasks": {"a": task}}))
+        self.assertTrue(validator.is_valid({"tasks": {"a": {"argv": ["x"], "input_excludes": []}}}))
+        for field in ("inputs", "outputs", "cwd"):
+            value = ".Runledger/file" if field == "cwd" else [".Runledger/file"]
+            self.assertFalse(validator.is_valid({"tasks": {"a": {"argv": ["x"], field: value}}}))
+
+    @unittest.skipIf(Draft202012Validator is None, "Instala el extra test para validar el esquema")
     def test_schema_and_structural_constraints(self):
         document = schema()
         Draft202012Validator.check_schema(document)
