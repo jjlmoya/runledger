@@ -280,6 +280,25 @@ _LABELS = {
     "unknown": ("Desconocida", "Unknown"),
 }
 
+_CHECKS = {
+    "missing_environment": ("Comprueba las variables declaradas en pass_env.", "Check the task's pass_env variables."),
+    "unavailable_working_directory": ("Comprueba que cwd exista y sea un directorio.", "Check that cwd exists and is a directory."),
+    "unavailable_executable": ("Comprueba el ejecutable y el PATH de la tarea.", "Check the executable and the task's PATH."),
+    "unavailable_file": ("Comprueba las rutas de entrada de la tarea.", "Check the task's input file paths."),
+    "snapshot_changed": ("Comprueba si las entradas cambiaron durante la tarea.", "Check whether inputs changed during the task."),
+    "timeout": ("Revisa el límite de tiempo de la tarea.", "Review the task time limit."),
+    "task_deadline": ("Revisa el límite total de la tarea y sus reintentos.", "Review the total task time limit and retries."),
+    "exit_code": ("Consulta stderr de la tarea localmente para investigar el código de salida.", "Inspect the task's stderr locally to investigate the exit code."),
+    "os_error": ("Consulta el diagnóstico local para investigar el error del sistema.", "Inspect the local diagnosis for the system error."),
+    "task_error": ("Consulta el diagnóstico local y los registros de la tarea.", "Inspect the local diagnosis and task logs."),
+    "run_timeout": ("Revisa el límite global de ejecución.", "Review the overall run time limit."),
+    "cancel_requested": ("Comprueba si es seguro reanudar las tareas pendientes.", "Check whether it is safe to resume the remaining tasks."),
+    "abandoned_run": ("Comprueba el estado local antes de recuperar la ejecución abandonada.", "Check local state before recovering the abandoned run."),
+    "workflow_changed": ("Revisa el archivo del flujo y vuelve a planificar la ejecución.", "Review the workflow file and plan the run again."),
+    "outputs_changed": ("Comprueba las salidas modificadas antes de repetir la ejecución.", "Check changed outputs before repeating the run."),
+    "fingerprint_unverified": ("Revisa las entradas y dependencias con el diagnóstico local.", "Review inputs and dependencies with the local diagnosis."),
+}
+
 
 def render_diagnosis(result: dict[str, Any], *, language: str = "es") -> str:
     """Render a diagnosis without including command arguments or console output."""
@@ -322,6 +341,13 @@ def render_diagnosis(result: dict[str, Any], *, language: str = "es") -> str:
                     if issue.get("prerequisites_unresolved"):
                         detail += f" · {label('incomplete')}"
             lines.append(f"| `{name}` | {label(issue['status'])} | {detail} |")
+    kinds = [result.get("interruption"), *(issue.get("failure_kind") for issue in result["issues"]
+                                         if issue.get("status") == "failed")]
+    checks = dict.fromkeys(key for key in kinds if isinstance(key, str) and key in _CHECKS)
+    if checks:
+        lines.extend(["", "### " + ("Suggested checks" if language == "en" else "Comprobaciones sugeridas"), ""])
+        for key in checks:
+            lines.append("- " + _CHECKS[key][language == "en"])
     return "\n".join(lines) + "\n"
 
 

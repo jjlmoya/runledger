@@ -88,6 +88,29 @@ class DiagnoseTests(unittest.TestCase):
         self.assertNotIn("Ejecución", text)
         self.assertNotIn(str(self.root), text)
 
+    def test_markdown_suggests_safe_checks_for_each_distinct_cause(self):
+        record = {"id": "a" * 32, "status": "interrupted", "interruption": "fingerprint_unverified",
+                  "tasks": [
+                      {"name": "first", "status": "failed", "failure_kind": "missing_environment",
+                       "failure_details": {"variables": ["SECRET_TOKEN"]}},
+                      {"name": "second", "status": "failed", "failure_kind": "missing_environment"},
+                      {"name": "third", "status": "failed", "failure_kind": "timeout", "error": "private error"},
+                  ]}
+        result = diagnose_record(record)
+        english = render_diagnosis(result, language="en")
+        spanish = render_diagnosis(result, language="es")
+        self.assertIn("### Suggested checks", english)
+        self.assertEqual(english.count("Check the task's pass_env variables."), 1)
+        self.assertIn("Review inputs and dependencies", english)
+        self.assertIn("Review the task time limit", english)
+        self.assertIn("### Comprobaciones sugeridas", spanish)
+        self.assertIn("Comprueba las variables declaradas en pass_env", spanish)
+        for secret in ("SECRET_TOKEN", "private error"):
+            self.assertNotIn(secret, english)
+            self.assertNotIn(secret, spanish)
+        empty = diagnose_record({"id": "a" * 32, "status": "succeeded", "tasks": []})
+        self.assertNotIn("Suggested checks", render_diagnosis(empty, language="en"))
+
     def test_english_terminal_diagnosis_explains_final_checks(self):
         result = diagnose_record({"id": "a" * 32, "status": "interrupted", "tasks": [],
             "interruption": "fingerprint_unverified", "fingerprint_checks": [

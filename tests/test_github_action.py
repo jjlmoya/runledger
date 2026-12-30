@@ -142,6 +142,8 @@ class GitHubActionTests(unittest.TestCase):
         self.assertIn("## Runledger failure diagnosis", summary)
         self.assertIn("| `build` | Failed | Command failed · Exit code 4 |", summary)
         self.assertIn("| `report` | Skipped | Causes build |", summary)
+        self.assertIn("### Suggested checks", summary)
+        self.assertIn("Inspect the task's stderr locally", summary)
         for secret in ("private-console", "private-value"):
             self.assertNotIn(secret, summary)
 

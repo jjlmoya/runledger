@@ -626,7 +626,7 @@ El JSON de versión 1 incluye categorías de fallo y códigos de salida cuando e
 
 Usa `--language en` para el diagnóstico de terminal o el informe Markdown en inglés. La salida local de terminal incluye detalles seguros y sugerencias cuando están disponibles. Los campos y códigos JSON se mantienen iguales.
 
-El formato Markdown ofrece una tabla de causas. GitHub Actions la incluye en el resumen del trabajo si la ejecución falla o se interrumpe y `summary` está activado.
+El formato Markdown ofrece una tabla de causas y comprobaciones sugeridas para los fallos y las interrupciones registrados. Las sugerencias omiten rutas locales, nombres de variables y registros de consola. GitHub Actions incluye el informe en el resumen del trabajo si la ejecución falla o se interrumpe y `summary` está activado.
 
 El texto y el JSON locales muestran los nombres de variables ausentes, rutas de archivos no disponibles y campos modificados cuando constan en el registro. El panel también muestra estos detalles. Los valores de entorno quedan excluidos. Markdown omite los detalles locales.
 

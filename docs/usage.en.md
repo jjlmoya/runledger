@@ -679,7 +679,7 @@ The version 1 JSON output includes failure categories and exit codes where avail
 
 Use `--language en` for English terminal diagnostics or Markdown reports. Local terminal output includes safe diagnostic details and suggested checks when available. JSON fields and codes remain unchanged.
 
-The Markdown format provides a compact, shareable table of causes. GitHub Actions includes it in the job summary when a run fails or is interrupted and `summary` is enabled.
+The Markdown format provides a compact, shareable table of causes and suggested checks for recorded failure categories and interruption reasons. Suggestions omit local paths, variable names and log contents. GitHub Actions includes the report in the job summary when a run fails or is interrupted and `summary` is enabled.
 
 Local text and JSON diagnostics also show missing environment variable names, unavailable file paths and changed snapshot fields when recorded. When input contents, permissions or glob matches change during a task, diagnostics include the affected paths. Changed dependency outputs are listed by dependency name and path. The dashboard displays these details too. Environment values are never included. Markdown omits these local details for sharing.
 
