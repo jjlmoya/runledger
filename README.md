@@ -21,6 +21,25 @@ On each run, it checks the declared inputs and outputs. For cache-enabled tasks,
 
 **The payoff:** less waiting, fewer manual steps, and a clear trail when something fails.
 
+## See the workflow before running it
+
+Export dependencies as a Mermaid diagram that renders directly in GitHub Markdown. This example comes from the included [monorepo workflow](examples/monorepo/workflow.json).
+
+```mermaid
+flowchart LR
+  n0["api"]
+  n1["worker"]
+  n2["deploy"]
+  n0 --> n2
+  n1 --> n2
+```
+
+~~~sh
+python3 -m runledger plan examples/monorepo/workflow.json --mermaid
+~~~
+
+The export includes task and resource names and leaves out commands and environment values.
+
 ## Try it in a minute
 
 You need Python 3.11 or newer and Git. The demo uses the standard library and runs directly from the checkout.

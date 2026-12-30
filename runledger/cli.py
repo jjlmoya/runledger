@@ -23,7 +23,7 @@ from .diagnose import diagnose_run, render_diagnosis, render_diagnosis_text
 from .engine import run_workflow, validate_run_timeout
 from .events import make_event, run_journal
 from .explain import explain_workflow
-from .graph import render_dot
+from .graph import render_dot, render_mermaid
 from .html_report import render_html_report
 from .junit import render_junit
 from .cli_help import help_text
@@ -146,6 +146,7 @@ def _parser() -> argparse.ArgumentParser:
         output.add_argument("--json", action="store_true", help=help_text("Mostrar JSON"))
         if command == "plan":
             output.add_argument("--dot", action="store_true", help=help_text("Exportar el grafo en formato Graphviz DOT"))
+            output.add_argument("--mermaid", action="store_true", help=help_text("Exportar el grafo en formato Mermaid"))
             sub.add_argument("--schedule", action="store_true", help=help_text("Agrupar tareas en rondas paralelas compatibles"))
             sub.add_argument("--estimate-from", help=help_text("Estimar tiempos desde una ejecución anterior"))
             sub.add_argument("--scale-to", type=int, help=help_text("Comparar de 1 a N trabajadores"))
@@ -719,10 +720,11 @@ def main(argv: list[str] | None = None) -> int:
                     return 2
                 raise
             if args.command == "plan":
-                if args.dot:
+                if args.dot or args.mermaid:
                     if args.schedule or args.estimate_from is not None or args.jobs is not None or args.scale_to is not None:
-                        raise WorkflowError("No se puede combinar --dot con --schedule, --estimate-from, --scale-to o --jobs")
-                    write_bytes(render_dot(workflow, args.targets).encode("utf-8"))
+                        raise WorkflowError("No se puede combinar un grafo con --schedule, --estimate-from, --scale-to o --jobs")
+                    render = render_dot if args.dot else render_mermaid
+                    write_bytes(render(workflow, args.targets).encode("utf-8"))
                     return 0
                 if args.scale_to is not None:
                     if args.estimate_from is None or args.schedule or args.jobs is not None:

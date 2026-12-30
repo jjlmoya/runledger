@@ -135,6 +135,14 @@ python -m runledger plan examples/basic/workflow.json report --dot > workflow.do
 
 The graph includes resource names and excludes commands and environment values. If Graphviz is installed, use `dot -Tsvg workflow.dot -o workflow.svg` to open a rendered view.
 
+For a diagram that renders in GitHub Markdown, use Mermaid instead
+
+```sh
+python -m runledger plan examples/monorepo/workflow.json --mermaid
+```
+
+Paste the output into a fenced `mermaid` code block. Both graph formats accept target names and include their dependencies. Graph output cannot be combined with `--json`, `--schedule`, `--estimate-from`, `--scale-to` or `--jobs`.
+
 The first run produces `examples/basic/build/summary.json` and `report.md`. The second reuses both results if inputs and outputs still match. Inspect a run with `python -m runledger show ID --root examples/basic`. A unique ID prefix is sufficient. Use `python -m runledger verify ID --root examples/basic` to check current files against recorded fingerprints and permissions. Older records may contain only fingerprints.
 
 To find the longest dependency chain using recorded task durations, run

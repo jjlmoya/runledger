@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from runledger.graph import render_dot
+from runledger.graph import render_dot, render_mermaid
 from runledger.model import WorkflowError, load_workflow
 
 
@@ -50,6 +50,30 @@ class GraphTests(unittest.TestCase):
         with self.assertRaises(WorkflowError):
             render_dot(self.workflow, ["missing"])
         self.assertFalse((self.root / ".runledger").exists())
+
+    def test_mermaid_exports_selected_graph_without_commands(self):
+        graph = render_mermaid(self.workflow, ["build"])
+        self.assertEqual(graph, 'flowchart LR\n  n0["fetch<br/>Resources: network"]\n'
+                         '  n1["build"]\n  n0 --> n1\n')
+        self.assertNotIn("secret", graph)
+        self.assertNotIn("other", graph)
+        result = self.cli("build", "--mermaid")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.decode("utf-8"), graph)
+        for args in (("--mermaid", "--dot"), ("--mermaid", "--json"), ("--mermaid", "--schedule"),
+                     ("--mermaid", "--jobs", "2"), ("missing", "--mermaid")):
+            with self.subTest(args=args):
+                result = self.cli(*args)
+                self.assertEqual(result.returncode, 2)
+                self.assertEqual(result.stdout, b"")
+        self.assertFalse((self.root / ".runledger").exists())
+
+    def test_mermaid_uses_safe_ids_for_keyword_task_names(self):
+        self.manifest.write_text(json.dumps({"tasks": {
+            "end": {"argv": ["x"]}, "subgraph": {"argv": ["x"], "depends_on": ["end"]},
+        }}))
+        graph = render_mermaid(load_workflow(self.manifest))
+        self.assertEqual(graph, 'flowchart LR\n  n0["end"]\n  n1["subgraph"]\n  n0 --> n1\n')
 
 
 if __name__ == "__main__":

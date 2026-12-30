@@ -1,4 +1,4 @@
-"""Export selected workflow dependencies in Graphviz DOT format."""
+"""Export selected workflow dependencies as Graphviz or Mermaid graphs."""
 
 from __future__ import annotations
 
@@ -35,3 +35,19 @@ def render_dot(workflow: Workflow, targets: list[str] | None = None) -> str:
         for dependency in workflow.tasks[name].depends_on:
             lines.append(f"  {json.dumps(dependency)} -> {json.dumps(name)};")
     return "\n".join([*lines, "}", ""])
+
+
+def render_mermaid(workflow: Workflow, targets: list[str] | None = None) -> str:
+    """Render a GitHub-compatible flowchart without exposing task commands."""
+    order = workflow.plan(targets)
+    # Generated IDs avoid Mermaid keywords such as `end` and `subgraph`.
+    identifiers = {name: f"n{index}" for index, name in enumerate(order)}
+    lines = ["flowchart LR"]
+    for name in order:
+        resources = workflow.tasks[name].resources
+        label = name + ("<br/>Resources: " + ", ".join(resources) if resources else "")
+        lines.append(f'  {identifiers[name]}["{label}"]')
+    for name in order:
+        for dependency in workflow.tasks[name].depends_on:
+            lines.append(f"  {identifiers[dependency]} --> {identifiers[name]}")
+    return "\n".join([*lines, ""])

@@ -117,6 +117,7 @@ _ENGLISH = {
     "Seleccionar tareas según cambios respecto a una referencia Git": "Select tasks affected by changes since a Git reference",
     "Mostrar JSON": "Show JSON",
     "Exportar el grafo en formato Graphviz DOT": "Export the graph in Graphviz DOT format",
+    "Exportar el grafo en formato Mermaid": "Export the graph in Mermaid format",
     "Agrupar tareas en rondas paralelas compatibles": "Group tasks into compatible parallel waves",
     "Máximo de tareas por ronda": "Maximum tasks per wave",
     "Estimar tiempos desde una ejecución anterior": "Estimate durations from a previous run",
