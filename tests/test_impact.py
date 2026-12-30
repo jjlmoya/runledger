@@ -64,6 +64,52 @@ class ImpactTests(unittest.TestCase):
         with self.assertRaises(WorkflowError):
             analyze_impact(self.workflow, ["data.csv"], ["missing"])
 
+    def test_glob_inputs_follow_changed_and_deleted_link_targets(self):
+        (self.root / "data").mkdir()
+        (self.root / "source.txt").write_text("one", encoding="utf-8")
+        symlink(self.root / "data" / "alias.csv", self.root / "source.txt")
+        symlink(self.root / "data" / "external.csv", self.root.parent / "outside")
+        self.manifest.write_text(json.dumps({"tasks": {
+            "build": {"argv": [sys.executable], "input_globs": ["data/*.csv"],
+                      "input_excludes": ["data/external.csv"]},
+            "finish": {"argv": [sys.executable], "depends_on": ["build"]},
+            "excluded": {"argv": [sys.executable], "input_globs": ["data/*.csv"],
+                         "input_excludes": ["data/alias.csv", "data/external.csv"]},
+        }}), encoding="utf-8")
+        workflow = load_workflow(self.manifest)
+        for deleted in (False, True):
+            with self.subTest(deleted=deleted):
+                if deleted:
+                    (self.root / "source.txt").unlink()
+                result = analyze_impact(workflow, ["source.txt"])
+                self.assertEqual([task["name"] for task in result["tasks"]], ["build", "finish"])
+                self.assertEqual(result["tasks"][0]["inputs"], ["source.txt"])
+                self.assertEqual(result["unmatched"], [])
+
+    @unittest.skipUnless(shutil.which("git"), "Git no está instalado")
+    def test_git_run_selects_glob_consumer_when_link_target_changes(self):
+        def git(*args):
+            subprocess.run(["git", "-C", str(self.root), *args], check=True, capture_output=True)
+
+        git("init", "-q")
+        (self.root / "source.txt").write_text("one", encoding="utf-8")
+        symlink(self.root / "alias.csv", self.root / "source.txt")
+        (self.root / ".gitignore").write_text("result.txt\n.runledger/\n", encoding="utf-8")
+        self.manifest.write_text(json.dumps({"tasks": {
+            "build": {"argv": [sys.executable, "-c", "from pathlib import Path; Path('result.txt').write_text(Path('alias.csv').read_text())"],
+                      "input_globs": ["*.csv"], "outputs": ["result.txt"], "cache": True},
+            "other": {"argv": [sys.executable, "-c", "raise SystemExit(1)"]},
+        }}), encoding="utf-8")
+        git("add", ".")
+        git("-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false",
+            "-c", "core.hooksPath=" + str(self.root / "no-hooks"), "commit", "-qm", "initial")
+        (self.root / "source.txt").write_text("two", encoding="utf-8")
+        result = subprocess.run([sys.executable, "-m", "runledger", "run", str(self.manifest), "--git", "--json"],
+                                check=True, capture_output=True, text=True)
+        record = json.loads(result.stdout)
+        self.assertEqual([task["name"] for task in record["tasks"]], ["build"])
+        self.assertEqual((self.root / "result.txt").read_text(encoding="utf-8"), "two")
+
     def test_cli_json_and_human_output(self):
         command = [sys.executable, "-m", "runledger", "impact", str(self.manifest), "data.csv", "--target", "left"]
         result = subprocess.run(command + ["--json"], capture_output=True, text=True, check=True)

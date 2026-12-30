@@ -6,6 +6,7 @@ Changes to Runledger are recorded here. The project is currently preparing its f
 
 ### Fixes
 
+- Select tasks with globbed file symlinks when their in-project targets change or are deleted.
 - Consume bounded dashboard POST bodies before rejecting requests to avoid connection resets on Windows.
 
 ### Workflow execution

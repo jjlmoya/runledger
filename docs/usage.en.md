@@ -725,6 +725,8 @@ The check follows declared dependencies and includes producers of changed output
 
 Git changes to unrelated symlinks pointing outside the project appear as unmatched paths. Explicit paths must still resolve inside the project.
 
+If an input glob matches a file symlink, changes to its in-project target also select the task. This includes deleting the target while the link remains. Symlink directories are not traversed.
+
 If the workflow JSON file changes, the check includes all selected tasks as a precaution. Review cache decisions during a run to see which tasks actually need to execute.
 
 With `--git`, the check includes staged and unstaged changes and new, non-ignored files in the project. Renames include both the old and new paths. Runledger's local state is excluded. You can combine `--git` with explicit paths. This requires Git and an accessible repository.
