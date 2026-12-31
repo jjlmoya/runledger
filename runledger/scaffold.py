@@ -8,7 +8,7 @@ from importlib.resources import files as package_files
 from pathlib import Path
 from typing import Any
 
-from .model import WorkflowError
+from .model import Workflow, WorkflowError, parse_workflow
 
 
 _TASKS = '''\
@@ -118,6 +118,47 @@ runledger dashboard --root .
 Runledger verifies and resumes the collected data, then validates and publishes.
 The report appears in `build/report.md`. Press Ctrl+C to stop the read-only dashboard.
 '''
+
+
+def initialize_script_project(directory: str | Path, script: str, *, inputs: list[str] | None = None,
+                              outputs: list[str] | None = None, args: list[str] | None = None) -> dict[str, Any]:
+    """Create a workflow for an existing Python script without modifying project files."""
+    root = Path(directory).resolve()
+    if not root.is_dir():
+        raise WorkflowError(f"El directorio del proyecto no existe: {root}",
+                            code="missing_project", english=f"Project directory does not exist: {root}")
+    project = Workflow(root, {})
+    script_path = project.path(script)
+    if not script_path.is_file():
+        raise WorkflowError(f"No se encuentra el script de Python: {script}",
+                            code="missing_script", english=f"Python script not found: {script}")
+    destination = root / "workflow.json"
+    if destination.exists() or destination.is_symlink():
+        raise WorkflowError("Ya existe workflow.json", code="workflow_exists", english="workflow.json already exists.")
+    declared_inputs = list(dict.fromkeys([script, *(inputs or [])]))
+    declared_outputs = outputs or []
+    if any(project.path(path) == destination for path in declared_outputs):
+        raise WorkflowError("workflow.json no puede ser una salida de la tarea", code="invalid_output",
+                            english="workflow.json cannot be a task output.")
+    task = {"argv": ["{python}", "--", script, *(args or [])], "inputs": declared_inputs,
+            "outputs": declared_outputs, "cache": bool(declared_outputs)}
+    document = {"$schema": _WORKFLOW["$schema"], "tasks": {"run": task}}
+    content = (json.dumps(document, indent=2) + "\n").encode("utf-8")
+    parse_workflow(content, destination)
+    identity = None
+    try:
+        with destination.open("xb") as stream:
+            identity = os.fstat(stream.fileno())
+            stream.write(content)
+    except OSError:
+        if identity is not None:
+            try:
+                if os.path.samestat(destination.lstat(), identity):
+                    destination.unlink()
+            except FileNotFoundError:
+                pass
+        raise
+    return {"directory": str(root), "files": ["workflow.json"], "preserved": []}
 
 
 def initialize_project(directory: str | Path = ".", *, template: str = "sales") -> dict[str, Any]:

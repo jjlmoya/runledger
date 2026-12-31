@@ -99,6 +99,15 @@ python -m runledger init recovery-demo --template failure-recovery --language en
 
 This template creates `process.py`, `rules.json`, `sales.csv` and `workflow.json`. Its README explains how to diagnose the intentional failure and resume after editing the rule. Existing template files are protected from overwrites. The default template is `sales`.
 
+For an existing Python script, create only a workflow file from the project directory
+
+```sh
+python -m runledger init . --script scripts/report.py --input data/sales.csv --output build/report.md
+python -m runledger run workflow.json --explain --language en
+```
+
+The script is included as an input automatically. Repeat `--input`, `--output` and `--arg=VALUE` as needed. All file paths are project-relative. Caching is enabled when outputs are declared. Include all files that influence the result and review the generated command before running it. An existing `workflow.json` is never overwritten.
+
 From the repository directory, try
 
 ```sh

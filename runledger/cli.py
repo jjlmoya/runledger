@@ -46,7 +46,7 @@ from .retention import prune_runs
 from .prune_recovery import recover_prune
 from .resume import load_candidates
 from .run_summary import render_run_summary
-from .scaffold import initialize_project
+from .scaffold import initialize_project, initialize_script_project
 from .schedule import estimate_scaling, estimate_schedule, plan_schedule
 from .stats import run_stats
 from .timing import budget_exit_code, run_timing
@@ -82,8 +82,13 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("directory", nargs="?", default=".", help=help_text("Directorio del proyecto"))
     sub.add_argument("--json", action="store_true")
     sub.add_argument("--language", choices=("es", "en"), default="es", help=help_text("Idioma del resumen de creación"))
-    sub.add_argument("--template", choices=("sales", "failure-recovery"), default="sales",
-                     help=help_text("Plantilla del proyecto inicial"))
+    source = sub.add_mutually_exclusive_group()
+    source.add_argument("--template", choices=("sales", "failure-recovery"),
+                        help=help_text("Plantilla del proyecto inicial"))
+    source.add_argument("--script", help=help_text("Script de Python existente relativo al proyecto"))
+    sub.add_argument("--input", action="append", default=[], help=help_text("Archivo de entrada relativo; se puede repetir"))
+    sub.add_argument("--output", action="append", default=[], help=help_text("Archivo de salida relativo; se puede repetir"))
+    sub.add_argument("--arg", action="append", default=[], help=help_text("Argumento para el script; se puede repetir"))
     sub = commands.add_parser("bundle", help=help_text("Exportar y verificar paquetes de ejecución"))
     bundles = sub.add_subparsers(dest="bundle_command", required=True)
     export = bundles.add_parser("export", help=help_text("Crear un paquete sin sobrescribir archivos"))
@@ -561,7 +566,14 @@ def main(argv: list[str] | None = None) -> int:
                         print(f"  {task['name']}: {task['status']}")
             return 0
         if args.command == "init":
-            result = initialize_project(args.directory, template=args.template)
+            if not args.script and (args.input or args.output or args.arg):
+                raise WorkflowError("--input, --output y --arg requieren --script", code="missing_script",
+                                    english="--input, --output and --arg require --script.")
+            if args.script is not None:
+                result = initialize_script_project(args.directory, args.script, inputs=args.input,
+                                                   outputs=args.output, args=args.arg)
+            else:
+                result = initialize_project(args.directory, template=args.template or "sales")
             if args.json:
                 _json(result)
             elif args.language == "en":
@@ -570,7 +582,7 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"  {name}")
                 for name in result["preserved"]:
                     print(f"  {name} (preserved)")
-                target = " report" if args.template == "sales" else ""
+                target = " report" if args.script is None and (args.template or "sales") == "sales" else ""
                 print(f"From the project directory, run: runledger run workflow.json{target} --language en")
             else:
                 print(f"Proyecto creado en {result['directory']}")
@@ -578,7 +590,7 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"  {name}")
                 for name in result["preserved"]:
                     print(f"  {name} (conservado)")
-                target = " report" if args.template == "sales" else ""
+                target = " report" if args.script is None and (args.template or "sales") == "sales" else ""
                 print(f"Con Runledger instalado, ejecuta desde el proyecto: runledger run workflow.json{target}")
             return 0
         if args.command == "dashboard":
@@ -1195,6 +1207,12 @@ def main(argv: list[str] | None = None) -> int:
             pass
         return 1
     except (WorkflowError, OSError) as exc:
+        if isinstance(exc, WorkflowError) and args.command == "init" and args.language == "en":
+            diagnostic = workflow_diagnostic(exc, language="en")
+            print(f"runledger: {diagnostic['code']}: {diagnostic['message']}", file=sys.stderr)
+            if diagnostic["location"] is not None:
+                print(f"  {diagnostic['location']}", file=sys.stderr)
+            return 2
         print(f"runledger: {exc}", file=sys.stderr)
         return 2
     except KeyboardInterrupt:

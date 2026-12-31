@@ -21,7 +21,7 @@ py -3 -m venv .venv
 Then install the [GitHub release](https://github.com/jjlmoya/runledger/releases/latest) and check the version
 
 ```sh
-python -m pip install https://github.com/jjlmoya/runledger/releases/download/v0.2.0/runledger-0.2.0-py3-none-any.whl
+python -m pip install https://github.com/jjlmoya/runledger/releases/download/v0.3.0/runledger-0.3.0-py3-none-any.whl
 runledger --version
 ```
 
@@ -53,3 +53,16 @@ Open the local address printed in the terminal if the browser does not open auto
 For more examples, visit the [visual use case catalog](use-cases.md). For command options, see the [English command reference](usage.en.md).
 
 To practice recovering a failed run, create a second project with `runledger init recovery-demo --template failure-recovery --language en`. Follow the generated README to diagnose the failure, change the rule and resume.
+
+## Use an existing Python script
+
+From your project directory, create a workflow for a script you already have
+
+```sh
+runledger init . --script scripts/report.py --input data/sales.csv --output build/report.md --language en
+runledger run workflow.json --explain --language en
+```
+
+The initializer creates only `workflow.json` and refuses to replace an existing one. Paths are relative to the project directory. The script is always included as an input. Repeat `--input` and `--output` for other files, and use `--arg=VALUE` for script arguments, including values starting with a dash.
+
+Declare every file that affects the result. With at least one output, Runledger can reuse a verified result on the next run. Without outputs, caching is disabled. Your script must create its declared outputs. Arguments are saved in `workflow.json`, so avoid putting secrets in them. Review the generated workflow before running it.

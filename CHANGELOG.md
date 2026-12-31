@@ -2,6 +2,13 @@
 
 Changes to Runledger are recorded here.
 
+## 0.3.0 — 2026-12-31
+
+### Existing projects
+
+- Create a workflow for an existing Python script with `init --script`, declared inputs, outputs and arguments.
+- Protect existing workflow files and enable caching when outputs are declared.
+
 ## 0.2.0 — 2026-12-31
 
 ### Starter projects

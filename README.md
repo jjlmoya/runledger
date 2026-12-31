@@ -15,10 +15,10 @@
 
 ## Install
 
-Download the wheel from the [latest GitHub release](https://github.com/jjlmoya/runledger/releases/latest), or install v0.2.0 directly into an active Python 3.11+ virtual environment.
+Download the wheel from the [latest GitHub release](https://github.com/jjlmoya/runledger/releases/latest), or install v0.3.0 directly into an active Python 3.11+ virtual environment.
 
 ```sh
-python -m pip install https://github.com/jjlmoya/runledger/releases/download/v0.2.0/runledger-0.2.0-py3-none-any.whl
+python -m pip install https://github.com/jjlmoya/runledger/releases/download/v0.3.0/runledger-0.3.0-py3-none-any.whl
 runledger dashboard
 ```
 
@@ -285,6 +285,15 @@ python3 -m runledger history --root examples/basic
 ~~~
 
 ## Connect your own commands
+
+Already have a Python script? From your project directory, generate a workflow without changing your existing files
+
+~~~sh
+runledger init . --script scripts/report.py --input data/sales.csv --output build/report.md --language en
+runledger run workflow.json --explain --language en
+~~~
+
+The initializer creates `workflow.json` only if it does not exist. Repeat `--input` and `--output` for additional files. Review the workflow before running it. See the [quickstart](docs/quickstart.md#use-an-existing-python-script) for arguments and caching details.
 
 Define what each task runs, which files it needs, and what it produces. Dependencies determine the execution order. Run `doctor workflow.json` to check local prerequisites before launching tasks. Use `plan --schedule --jobs 2` with a workflow path to preview compatible parallel groups.
 

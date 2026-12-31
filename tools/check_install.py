@@ -100,6 +100,17 @@ def main() -> None:
         resumed = invoke("run", "recovery/workflow.json", "--resume", failed["id"], "--json")
         if resumed["status"] != "succeeded" or not (root / "recovery/build/report.md").is_file():
             raise AssertionError("La recuperación de la plantilla instalada falló")
+        existing = root / "existing"
+        existing.mkdir()
+        (existing / "copy.py").write_text(
+            "from pathlib import Path\nPath('out.txt').write_text(Path('input.txt').read_text())\n", encoding="utf-8")
+        (existing / "input.txt").write_text("hello", encoding="utf-8")
+        created = invoke("init", "existing", "--script", "copy.py", "--input", "input.txt", "--output", "out.txt", "--json")
+        script_run = invoke("run", "existing/workflow.json", "--json")
+        script_cached = invoke("run", "existing/workflow.json", "--json")
+        if (created["files"] != ["workflow.json"] or script_run["tasks"][0]["status"] != "succeeded"
+                or script_cached["tasks"][0]["status"] != "cached" or (existing / "out.txt").read_text() != "hello"):
+            raise AssertionError("La inicialización de un script existente falló")
         event_run = subprocess.run([str(executable), "run", "starter/workflow.json", "--events"],
                                    cwd=root, env=env, capture_output=True, text=True, encoding="utf-8", check=True)
         events = [json.loads(line) for line in event_run.stdout.splitlines()]

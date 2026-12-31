@@ -3,6 +3,10 @@
 import os
 
 _ENGLISH = {
+    "Script de Python existente relativo al proyecto": "Existing Python script relative to the project",
+    "Archivo de entrada relativo; se puede repetir": "Project-relative input file; repeat as needed",
+    "Archivo de salida relativo; se puede repetir": "Project-relative output file; repeat as needed",
+    "Argumento para el script; se puede repetir": "Argument for the script; repeat as needed",
     "Plantilla del proyecto inicial": "Starter project template",
     "Mostrar el esquema de eventos de seguimiento": "Show the watch event schema",
     "Idioma del resumen de creación": "Language for the project creation summary",
