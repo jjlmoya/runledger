@@ -3,6 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 from urllib.parse import urlsplit
+from xml.etree import ElementTree
 
 from tools.build_website import build
 
@@ -24,6 +25,11 @@ class WebsiteTests(unittest.TestCase):
             site = Path(temporary) / "site"
             build(site)
             page = (site / "index.html").read_text(encoding="utf-8")
+            homepage = "https://jjlmoya.github.io/runledger/"
+            self.assertIn(f'<link rel="canonical" href="{homepage}">', page)
+            sitemap = ElementTree.parse(site / "sitemap.xml")
+            self.assertEqual(sitemap.find("{*}url/{*}loc").text, homepage)
+            self.assertIn(homepage + "sitemap.xml", (site / "robots.txt").read_text(encoding="utf-8"))
             links = Links()
             links.feed(page)
             for link in links.paths:

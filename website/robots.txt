@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://jjlmoya.github.io/runledger/sitemap.xml

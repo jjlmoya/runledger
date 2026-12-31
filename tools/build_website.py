@@ -19,7 +19,7 @@ def build(output: Path) -> None:
     if output.exists() and (not output.is_dir() or any(output.iterdir())):
         raise ValueError("Website output must be a new or empty directory")
     output.mkdir(parents=True, exist_ok=True)
-    for name in ("index.html", "styles.css"):
+    for name in ("index.html", "styles.css", "robots.txt", "sitemap.xml"):
         shutil.copyfile(ROOT / "website" / name, output / name)
     (output / "assets").mkdir()
     shutil.copyfile(ROOT / "docs/screenshots/overview.jpg", output / "assets/overview.jpg")
