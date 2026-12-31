@@ -1,0 +1,50 @@
+from html.parser import HTMLParser
+from pathlib import Path
+import tempfile
+import unittest
+from urllib.parse import urlsplit
+
+from tools.build_website import build
+
+
+class Links(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.paths = []
+
+    def handle_starttag(self, tag, attrs):
+        for key, value in attrs:
+            if key in ("href", "src") and value:
+                self.paths.append(value)
+
+
+class WebsiteTests(unittest.TestCase):
+    def test_build_contains_real_reports_and_resolvable_local_links(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            site = Path(temporary) / "site"
+            build(site)
+            page = (site / "index.html").read_text(encoding="utf-8")
+            links = Links()
+            links.feed(page)
+            for link in links.paths:
+                parsed = urlsplit(link)
+                if not parsed.scheme and parsed.path:
+                    with self.subTest(link=link):
+                        self.assertTrue((site / parsed.path).exists())
+            for name in ("fresh", "cached", "failed"):
+                report = (site / "reports" / f"{name}.html").read_text(encoding="utf-8")
+                self.assertIn("Runledger execution report", report)
+            self.assertIn("cached", (site / "reports/cached.html").read_text(encoding="utf-8"))
+            self.assertIn("Failure diagnosis", (site / "reports/failed.html").read_text(encoding="utf-8"))
+
+    def test_refuses_to_overwrite_existing_files(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "keep.txt"
+            path.write_text("keep", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "new or empty"):
+                build(path.parent)
+            self.assertEqual(path.read_text(encoding="utf-8"), "keep")
+
+
+if __name__ == "__main__":
+    unittest.main()

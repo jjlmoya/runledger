@@ -6,7 +6,7 @@
     <a href="https://github.com/jjlmoya/runledger/actions/workflows/tests.yml"><img src="https://github.com/jjlmoya/runledger/actions/workflows/tests.yml/badge.svg?branch=main" alt="Test status"></a>
     &nbsp; <code>Python 3.11+</code> &nbsp; <code>CLI + local dashboard</code> &nbsp; <a href="LICENSE">MIT license</a>
   </p>
-  <p><a href="#install">Install</a> &nbsp;·&nbsp; <a href="#try-it-in-a-minute">Try the demo</a> &nbsp;·&nbsp; <a href="docs/use-cases.md">Use cases</a> &nbsp;·&nbsp; <a href="docs/usage.en.md">Command reference</a></p>
+  <p><a href="https://jjlmoya.github.io/runledger/">Explore web reports</a> &nbsp;·&nbsp; <a href="#install">Install</a> &nbsp;·&nbsp; <a href="#try-it-in-a-minute">Try the demo</a> &nbsp;·&nbsp; <a href="docs/use-cases.md">Use cases</a> &nbsp;·&nbsp; <a href="docs/usage.en.md">Command reference</a></p>
 </div>
 
 ![Runledger dashboard showing a four-task workflow, task states, a selected task's output, and execution history](docs/screenshots/overview.jpg)

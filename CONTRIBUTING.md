@@ -28,4 +28,15 @@ Keep changes focused and add a regression test for behavior fixes. Update the [E
 
 The [distribution report](docs/distribution.md) documents how maintainers can review public GitHub signals.
 
+## Preview the website
+
+Build the site into a new or empty directory and serve it locally
+
+```sh
+python3 -m tools.build_website --output /tmp/runledger-site
+python3 -m http.server --directory /tmp/runledger-site 8000
+```
+
+Open `http://localhost:8000`. The build runs isolated copies of the included examples and renders their reports. The [Pages workflow](.github/workflows/pages.yml) publishes the site from `main` when its inputs change.
+
 Open a pull request against `main` with a short description of the change and the checks you ran. If a check fails or is skipped, include that information in the pull request.
