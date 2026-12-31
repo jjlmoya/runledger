@@ -53,6 +53,26 @@ class CiScaffoldTests(unittest.TestCase):
             initialize_github_actions(self.workflow, root=self.root)
         self.assertEqual(destination.read_bytes(), original)
 
+    def test_requirements_are_installed_before_the_action_with_a_quoted_path(self):
+        requirements = self.root / "project/requirements with spaces.txt"
+        requirements.write_text("packaging==25.0\n", encoding="utf-8")
+        result = self.cli("project/workflow.json", "--requirements", "project/requirements with spaces.txt", "--json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["requirements"], "project/requirements with spaces.txt")
+        content = (self.root / DESTINATION).read_text(encoding="utf-8")
+        self.assertIn('RUNLEDGER_REQUIREMENTS: "project/requirements with spaces.txt"', content)
+        self.assertIn('python -m pip install --requirement="$RUNLEDGER_REQUIREMENTS"', content)
+        self.assertLess(content.index("Install Python dependencies"), content.index(ACTION_REF))
+
+    def test_rejects_missing_external_and_expression_requirements(self):
+        unsafe = self.root / "${{ secrets.TOKEN }}.txt"
+        unsafe.write_text("", encoding="utf-8")
+        for path in ("missing.txt", "../outside.txt", unsafe.name, "project"):
+            with self.subTest(path=path):
+                result = self.cli("project/workflow.json", "--requirements", path)
+                self.assertEqual(result.returncode, 2)
+                self.assertFalse((self.root / ".github").exists())
+
     def test_rejects_invalid_options_without_creating_files(self):
         for args in (("--target", "missing"), ("--jobs", "0"), ("--jobs", "-1")):
             with self.subTest(args=args):

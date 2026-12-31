@@ -7,6 +7,7 @@ _ENGLISH = {
     "Crear una integración de GitHub Actions": "Create a GitHub Actions workflow",
     "Tarea objetivo; se puede repetir": "Target task; repeat as needed",
     "Número máximo de tareas simultáneas": "Maximum concurrent tasks",
+    "Archivo de dependencias de Python relativo al repositorio": "Repository-relative Python requirements file",
     "Modificar tareas de un flujo": "Edit workflow tasks",
     "Añadir una tarea de script a un flujo": "Add a script task to a workflow",
     "Nombre de la nueva tarea": "Name of the new task",
