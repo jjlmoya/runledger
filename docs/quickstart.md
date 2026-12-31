@@ -4,7 +4,9 @@ This walkthrough creates a small sales report in a new directory. No repository 
 
 ## Install Runledger
 
-Create and activate a Python 3.11+ virtual environment. On macOS or Linux, run
+Check your Python version before creating the virtual environment. On macOS or Linux, run `python3 --version`. If it is below 3.11, use an installed command such as `python3.11` in place of `python3`, or [install Python 3.11 or newer](https://www.python.org/downloads/). On Windows, check `py -3 --version` and use `py -3.11` if needed.
+
+Create and activate the virtual environment. On macOS or Linux, run
 
 ```sh
 python3 -m venv .venv
@@ -21,19 +23,15 @@ py -3 -m venv .venv
 Then install the [GitHub release](https://github.com/jjlmoya/runledger/releases/latest) and check the version
 
 ```sh
-python -m pip install https://github.com/jjlmoya/runledger/releases/download/v0.8.4/runledger-0.8.4-py3-none-any.whl
+python -m pip install --use-feature=truststore https://github.com/jjlmoya/runledger/releases/download/v0.8.4/runledger-0.8.4-py3-none-any.whl
 runledger --version
 ```
 
 ### Certificate errors
 
-If pip cannot verify GitHub's certificate, your Python installation may lack a certificate trusted by your operating system. With pip 22.2 or newer and Python 3.10 or newer, try the system certificate store
+The install command uses the operating system certificate store. With pip 22.2 or newer and Python 3.10 or newer, `--use-feature=truststore` enables system certificates on older pip versions. See [pip's certificate documentation](https://pip.pypa.io/en/stable/topics/https-certificates/). If pip cannot verify GitHub's certificate, check your organization's certificate configuration or use the verified download below.
 
-```sh
-python -m pip install --use-feature=truststore https://github.com/jjlmoya/runledger/releases/download/v0.8.4/runledger-0.8.4-py3-none-any.whl
-```
-
-If that fails, check your organization's certificate configuration or download the wheel and `SHA256SUMS` from the [release page](https://github.com/jjlmoya/runledger/releases/latest). Compare the wheel's SHA-256 with its entry in `SHA256SUMS` before installing the downloaded file with `python -m pip install PATH_TO_WHEEL`.
+Download the wheel and `SHA256SUMS` from the [release page](https://github.com/jjlmoya/runledger/releases/latest). Compare the wheel's SHA-256 with its entry in `SHA256SUMS` before installing the downloaded file with `python -m pip install PATH_TO_WHEEL`.
 
 On macOS, calculate the checksum with `shasum -a 256 PATH_TO_WHEEL`. On Linux, use `sha256sum PATH_TO_WHEEL`. On Windows PowerShell, use `Get-FileHash PATH_TO_WHEEL -Algorithm SHA256`. Avoid disabling TLS verification.
 

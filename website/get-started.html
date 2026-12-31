@@ -20,28 +20,37 @@
     <section class="guide-section">
       <h2>1. Install in a virtual environment</h2>
       <p>Use a new directory. You need Python 3.11 or newer and an internet connection to download the GitHub release. The commands use the virtual environment directly.</p>
+      <p>Check your Python version first. Some macOS and Linux systems include an older <code>python3</code>. If it is below 3.11, use an installed command such as <code>python3.11</code> in place of <code>python3</code>, or <a href="https://www.python.org/downloads/">install Python 3.11 or newer</a>. On Windows, use <code>py -3.11</code> in place of <code>py -3</code> if needed.</p>
       <h3>macOS or Linux</h3>
-      <pre><code>python3 -m venv .venv
-.venv/bin/python -m pip install https://github.com/jjlmoya/runledger/releases/download/v{{VERSION}}/runledger-{{VERSION}}-py3-none-any.whl
-.venv/bin/python -m runledger --version</code></pre>
+      <pre data-guide="posix-install"><code>python3 --version
+python3 -c 'import sys; sys.exit(0 if sys.version_info &gt;= (3, 11) else "Python 3.11+ required. See the version instructions above.")' &amp;&amp;
+  python3 -m venv .venv &amp;&amp;
+  .venv/bin/python -m pip install --use-feature=truststore https://github.com/jjlmoya/runledger/releases/download/v{{VERSION}}/runledger-{{VERSION}}-py3-none-any.whl &amp;&amp;
+  .venv/bin/python -m runledger --version</code></pre>
       <h3>Windows PowerShell</h3>
-      <pre><code>py -3 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install https://github.com/jjlmoya/runledger/releases/download/v{{VERSION}}/runledger-{{VERSION}}-py3-none-any.whl
-.\.venv\Scripts\python.exe -m runledger --version</code></pre>
-      <p>If pip reports a certificate error, see the <a href="https://github.com/jjlmoya/runledger/blob/main/docs/quickstart.md#certificate-errors">installation troubleshooting guide</a>.</p>
+      <pre data-guide="windows-install"><code>py -3 --version
+py -3 -c "import sys; sys.exit(0 if sys.version_info &gt;= (3, 11) else 'Python 3.11+ required. See the version instructions above.')"
+if ($LASTEXITCODE -eq 0) {
+  py -3 -m venv .venv
+  .\.venv\Scripts\python.exe -m pip install --use-feature=truststore https://github.com/jjlmoya/runledger/releases/download/v{{VERSION}}/runledger-{{VERSION}}-py3-none-any.whl
+  .\.venv\Scripts\python.exe -m runledger --version
+}</code></pre>
+      <details>
+        <summary>pip reports a certificate error</summary>
+        <p>The commands use the operating system certificate store. If installation still fails, check your organization's certificate configuration or follow the <a href="https://github.com/jjlmoya/runledger/blob/main/docs/quickstart.md#certificate-errors">verified offline installation guide</a>. See <a href="https://pip.pypa.io/en/stable/topics/https-certificates/">pip's certificate documentation</a> for certificate options.</p>
+      </details>
     </section>
     <section class="guide-section">
       <h2>2. Create and run a report</h2>
       <p>On macOS or Linux, run</p>
-      <pre><code>.venv/bin/python -m runledger init my-project --language en
+      <pre data-guide="posix-run"><code>.venv/bin/python -m runledger init my-project --language en
 .venv/bin/python -m runledger run my-project/workflow.json report --explain --language en
-.venv/bin/python -m runledger run my-project/workflow.json report --explain --language en
-.venv/bin/python -m runledger dashboard --root my-project</code></pre>
+.venv/bin/python -m runledger run my-project/workflow.json report --explain --language en</code></pre>
       <p>On Windows PowerShell, run</p>
-      <pre><code>.\.venv\Scripts\python.exe -m runledger init my-project --language en
+      <pre data-guide="windows-run"><code>.\.venv\Scripts\python.exe -m runledger init my-project --language en
 .\.venv\Scripts\python.exe -m runledger run my-project/workflow.json report --explain --language en
-.\.venv\Scripts\python.exe -m runledger run my-project/workflow.json report --explain --language en
-.\.venv\Scripts\python.exe -m runledger dashboard --root my-project</code></pre>
+.\.venv\Scripts\python.exe -m runledger run my-project/workflow.json report --explain --language en</code></pre>
+      <p>To open the dashboard, run <code>.venv/bin/python -m runledger dashboard --root my-project</code> on macOS or Linux, or <code>.\.venv\Scripts\python.exe -m runledger dashboard --root my-project</code> on Windows.</p>
       <p>The second run should show <code>cached</code> for both tasks. Change a value in <code>my-project/sales.csv</code> and run again to rebuild the report. Press Ctrl+C to stop the dashboard.</p>
     </section>
     <figure class="hero-image guide-image">
