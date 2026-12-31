@@ -5,6 +5,7 @@ __pycache__/
 .runledger/
 build/
 dist/
+candidate/
 .DS_Store
 
 examples/basic/build/

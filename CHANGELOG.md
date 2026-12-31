@@ -4,6 +4,10 @@ Changes to Runledger are recorded here. The project is currently preparing its f
 
 ## 0.1.0 — Unreleased
 
+### Distribution
+
+- Add a manual GitHub Actions release candidate workflow with verified wheel and source archives, checksums and installation checks.
+
 ### Fixes
 
 - Reject task environment names that collide on Windows before launching a command.

@@ -77,7 +77,9 @@ def main():
                     "examples/monorepo/services/api/component.json", "examples/monorepo/services/worker/component.json",
                     "examples/failure-recovery/workflow.json", "tests/test_basic_example.py",
                     "tools/check_install.py", "tools/check_distribution.py", "tests/dashboard_live.test.cjs",
-                    ".github/actions/runledger/action.yml", ".github/workflows/tests.yml"}
+                    "tools/release_candidate.py", "tests/test_release_candidate.py", "docs/release-candidates.md",
+                    ".github/actions/runledger/action.yml", ".github/workflows/tests.yml",
+                    ".github/workflows/release-candidate.yml"}
         names = {member.name.removeprefix(root + "/") for member in members}
         if not required <= names:
             raise SystemExit("Source distribution is missing files: " + ", ".join(sorted(required - names)))
