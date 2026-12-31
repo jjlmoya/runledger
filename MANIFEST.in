@@ -1,4 +1,5 @@
 include README.md LICENSE CONTRIBUTING.md DEVELOPMENT.md ROADMAP.md CHANGELOG.md runledger.dev.json action.yml
+include docs/distribution-baseline.json
 recursive-include docs *.md *.jpg
 recursive-include examples *.py *.json *.csv *.md *.txt
 recursive-include tests *.py *.cjs *.mjs

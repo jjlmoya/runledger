@@ -1,0 +1,36 @@
+name: Distribution report
+
+on:
+  schedule:
+    - cron: '17 8 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Collect public distribution signals
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/distribution"
+          python3 tools/distribution_report.py \
+            --compare docs/distribution-baseline.json \
+            --snapshot "$RUNNER_TEMP/distribution/current.json" \
+            > "$RUNNER_TEMP/distribution/report.md"
+          cat "$RUNNER_TEMP/distribution/report.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload report and snapshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: distribution-report
+          path: ${{ runner.temp }}/distribution/
+          if-no-files-found: error
+          retention-days: 90

@@ -350,6 +350,7 @@ Runledger fits data pipelines, recurring reports, builds, and multi-step experim
 
 - [Visual use case gallery](docs/use-cases.md) — reports, inventory, builds, recovery, CI and performance
 - [Release candidates](docs/release-candidates.md) — build, verify and install GitHub Actions artifacts
+- [Distribution reports](docs/distribution.md) — compare public GitHub signals over time
 - [Command and options guide](docs/usage.en.md) · [Spanish version](docs/usage.md)
 - [Changelog](CHANGELOG.md)
 - [Contributing guide](CONTRIBUTING.md)

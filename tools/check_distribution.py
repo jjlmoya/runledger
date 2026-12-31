@@ -81,6 +81,7 @@ def main():
                     "tools/check_install.py", "tools/check_distribution.py", "tests/dashboard_live.test.cjs",
                     "tools/release_candidate.py", "tests/test_release_candidate.py", "docs/release-candidates.md",
                     "action.yml", "tools/sync_action.py", ".github/actions/runledger/action.yml", ".github/workflows/tests.yml",
+                    "docs/distribution-baseline.json", "tools/distribution_report.py", ".github/workflows/distribution.yml",
                     "examples/release-check/workflow.json", "examples/release-check/requirements.txt",
                     "examples/release-check/check_versions.py",
                     ".github/workflows/release-candidate.yml"}
