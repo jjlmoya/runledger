@@ -3,6 +3,13 @@
 Reconcile receipt CSV files into `build/stock.json`, then produce
 `build/report.md`. Files under `receipts/drafts/` are excluded from both the
 workflow's input selection and the reconciliation command.
+The reconciliation task requires at least one matching receipt file after
+exclusions. If none are available, Runledger blocks the task before it can
+produce an empty stock report. Run `doctor` to check the input pattern.
+
+```sh
+python3 -m runledger doctor examples/inventory/workflow.json report --language en
+```
 
 From the repository root, run the following. On Windows, replace `python3` with `py -3`.
 

@@ -23,7 +23,7 @@ py -3 -m venv .venv
 Then install the [GitHub release](https://github.com/jjlmoya/runledger/releases/latest) and check the version
 
 ```sh
-python -m pip install --use-feature=truststore https://github.com/jjlmoya/runledger/releases/download/v0.8.7/runledger-0.8.7-py3-none-any.whl
+python -m pip install --use-feature=truststore https://github.com/jjlmoya/runledger/releases/download/v0.8.8/runledger-0.8.8-py3-none-any.whl
 runledger --version
 ```
 
@@ -89,7 +89,7 @@ For files that arrive over time, quote a glob so the shell leaves it intact. For
 runledger init . --script inventory.py --arg=reconcile --input-glob 'receipts/**/*.csv' --exclude-glob 'receipts/drafts/**' --pass-env WAREHOUSE_ID --output build/stock.json
 ```
 
-Runledger discovers matching files on each run. Set `WAREHOUSE_ID` in your environment before running. Only the variable name is saved in the workflow; changing its value invalidates the cached result. Exclusions apply to glob matches, while explicit `--input` files remain tracked. Repeat `--input-glob`, `--exclude-glob` or `--pass-env` as needed. The same options work with `task add`.
+Runledger discovers matching files on each run. Set `WAREHOUSE_ID` in your environment before running. Only the variable name is saved in the workflow; changing its value invalidates the cached result. Exclusions apply to glob matches, while explicit `--input` files remain tracked. Add `--require-input-globs` to block execution if any pattern has no files after exclusions. Repeat `--input-glob`, `--exclude-glob` or `--pass-env` as needed. The same options work with `task add`.
 
 ## Add a dependent script
 

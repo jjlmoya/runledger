@@ -5,6 +5,7 @@
       "inputs": ["inventory.py"],
       "input_globs": ["receipts/**/*.csv"],
       "input_excludes": ["receipts/drafts/**"],
+      "require_input_globs": true,
       "outputs": ["build/stock.json"],
       "cache": true
     },
