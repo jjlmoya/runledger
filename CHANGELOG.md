@@ -2,6 +2,13 @@
 
 Changes to Runledger are recorded here.
 
+## 0.8.10 — 2026-12-31
+
+### Workflow task removal
+
+- Add `task remove` with a read-only preview and optional removal of dependent task definitions.
+- Validate and atomically update the workflow while preserving scripts, outputs and history.
+
 ## 0.8.9 — 2026-12-31
 
 ### Required input verification
