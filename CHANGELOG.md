@@ -2,6 +2,14 @@
 
 Changes to Runledger are recorded here.
 
+## 0.8.1 — 2026-12-31
+
+### Input symlink reliability
+
+- Invalidate cached results when an input symlink or its resolved destination changes, even when file contents are identical.
+- Check link fingerprints during input verification and detect changes while a task runs.
+- Mark older records with inputs but no link fingerprints as unverifiable when checking inputs.
+
 ## 0.8.0 — 2026-12-31
 
 ### GitHub Actions dependencies
