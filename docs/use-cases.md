@@ -1,20 +1,72 @@
 # Runledger use case catalog
 
-[Leer en español](use-cases.es.md)
+<div align="center">
+  <h3>From a pile of scripts to a workflow you can see.</h3>
+  <p>Pick a scenario below to see what Runledger does, what the result looks like, and how to try it.</p>
+  <a href="screenshots/overview.jpg"><img src="screenshots/overview.jpg" alt="Runledger dashboard with task dependencies, selected task details and run history" width="880"></a>
+  <p><em>Real dashboard · dependencies, task results and execution history in one view</em></p>
+</div>
 
-Runledger is useful when a process has several commands, files move between steps, and you want to know what needs to run again. Each example below uses files included in this repository.
+## Explore the scenarios
 
-## Find your use case
-
-| If you want to… | Try | What you will see |
-| --- | --- | --- |
-| Generate a report from data | [Recurring reports](#recurring-reports) | Unchanged steps reuse their results |
-| Process a growing folder of CSVs | [Inventory batches](#inventory-batches) | New receipts trigger a fresh calculation |
-| Build several services together | [Monorepo builds](#monorepo-builds) | Independent builds can run in parallel |
-| Recover after a failed validation | [Failure recovery](#failure-recovery) | The successful step is reused on resume |
-| Find what a code change affects | [Change impact](#change-impact) | Only affected tasks and their prerequisites are selected |
-| Catch a slower pipeline | [Performance budgets](#performance-budgets) | A comparison flags a task over its time budget |
-| Share evidence of a run | [Portable reports](#portable-reports) | A report and verified bundle can be inspected later |
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="#recurring-reports"><img src="screenshots/cache.jpg" alt="Dashboard showing four cached results and a 13 ms demo run" width="420"></a><br>
+      <strong>Run reports without repeating every step</strong><br>
+      Reuse verified results when your data and commands still match.<br>
+      <a href="#recurring-reports">Explore recurring reports →</a>
+    </td>
+    <td width="50%" valign="top">
+      <a href="#inventory-batches"><img src="screenshots/catalog-inventory.jpg" alt="Inventory dashboard showing reconcile and report tasks" width="420"></a><br>
+      <strong>Keep inventory in sync as CSVs arrive</strong><br>
+      Track new receipts and exclude drafts from the calculation.<br>
+      <a href="#inventory-batches">Explore inventory batches →</a>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="#monorepo-builds"><img src="screenshots/catalog-monorepo.jpg" alt="Monorepo dashboard showing API and worker tasks feeding deployment" width="420"></a><br>
+      <strong>Build services side by side</strong><br>
+      Run independent builds together and wait for both before deployment.<br>
+      <a href="#monorepo-builds">Explore monorepo builds →</a>
+    </td>
+    <td width="50%" valign="top">
+      <a href="#failure-recovery"><img src="screenshots/diagnosis.jpg" alt="Failure diagnosis showing validate failed and publish skipped" width="420"></a><br>
+      <strong>Find the failure and pick up where you left off</strong><br>
+      See which step blocked the workflow and resume verified work.<br>
+      <a href="#failure-recovery">Explore failure recovery →</a>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="#change-impact"><img src="screenshots/affected-plan.jpg" alt="Affected task plan showing execution rounds and cache decisions" width="420"></a><br>
+      <strong>Know what a change will trigger</strong><br>
+      Preview affected tasks and their dependencies before running them.<br>
+      <a href="#change-impact">Explore change impact →</a>
+    </td>
+    <td width="50%" valign="top">
+      <a href="#performance-budgets"><img src="screenshots/task-budget.jpg" alt="Run comparison showing a task exceeding its time budget" width="420"></a><br>
+      <strong>Catch slowdowns before they spread</strong><br>
+      Compare fresh runs and flag tasks that exceed a timing budget.<br>
+      <a href="#performance-budgets">Explore performance budgets →</a>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="#reproducibility-checks"><img src="screenshots/reproducibility.jpg" alt="Reproducibility check showing four matching task fingerprints" width="420"></a><br>
+      <strong>Check whether a past run still matches</strong><br>
+      Verify current files and execution fingerprints without running commands.<br>
+      <a href="#reproducibility-checks">Explore reproducibility checks →</a>
+    </td>
+    <td width="50%" valign="top">
+      <a href="#portable-reports"><img src="screenshots/report.jpg" alt="Standalone HTML report with execution graph and task timeline" width="420"></a><br>
+      <strong>Share the full picture with your team</strong><br>
+      Export a browser-ready report and a verifiable evidence bundle.<br>
+      <a href="#portable-reports">Explore portable reports →</a>
+    </td>
+  </tr>
+</table>
 
 ## Try the examples
 
@@ -105,6 +157,17 @@ python3 -m runledger run examples/timing-budget/workflow.json --no-cache --json
 Copy the example first if you plan to change it. Follow the walkthrough to increase the delay, record a second fresh run, and compare the IDs with `timing --baseline`. A task budget can make a CI check fail when the measured increase exceeds your limit.
 
 [Timing budget walkthrough](../examples/timing-budget/README.md)
+
+### Reproducibility checks
+
+**Use it when** you need to know whether a saved result still matches the current workflow, files and environment. The check compares fingerprints without executing your commands.
+
+```sh
+python3 -m runledger run examples/basic/workflow.json report --language en
+python3 -m runledger verify ID --root examples/basic --workflow examples/basic/workflow.json --json
+```
+
+Replace `ID` with the run ID from the first command. Change a measurement in a copy of the example and check again to see what changed.
 
 ### Portable reports
 

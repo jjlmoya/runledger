@@ -21,7 +21,7 @@ On each run, it checks the declared inputs and outputs. For cache-enabled tasks,
 
 **The payoff:** less waiting, fewer manual steps, and a clear trail when something fails.
 
-**Wonder whether it fits your project?** Browse the [use case catalog](docs/use-cases.md) for practical examples, expected results, and commands you can try. Also available [in Spanish](docs/use-cases.es.md).
+**Wonder whether it fits your project?** Explore the [visual use case gallery](docs/use-cases.md) for real dashboard screenshots, practical examples, and commands you can try.
 
 ## See the workflow before running it
 
@@ -322,7 +322,7 @@ Runledger fits data pipelines, recurring reports, builds, and multi-step experim
 
 ## Explore further
 
-- [Use case catalog](docs/use-cases.md) — reports, inventory, builds, recovery, CI and performance
+- [Visual use case gallery](docs/use-cases.md) — reports, inventory, builds, recovery, CI and performance
 - [Command and options guide](docs/usage.en.md) · [Spanish version](docs/usage.md)
 - [Changelog](CHANGELOG.md)
 - [Contributing guide](CONTRIBUTING.md)

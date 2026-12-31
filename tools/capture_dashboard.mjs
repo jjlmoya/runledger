@@ -1,6 +1,6 @@
 // Capture the real demo dashboard with Chrome and Node.js 22 or newer.
 import {execFile, spawn} from "node:child_process";
-import {copyFile, mkdtemp, mkdir, readFile, rm, writeFile} from "node:fs/promises";
+import {copyFile, cp, mkdtemp, mkdir, readFile, rm, writeFile} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {dirname, join, resolve} from "node:path";
 import {fileURLToPath} from "node:url";
@@ -68,6 +68,8 @@ async function connect(url) {
 const profile = await mkdtemp(join(tmpdir(), "runledger-capture-"));
 const performanceProject = await mkdtemp(join(tmpdir(), "runledger-performance-"));
 const failureProject = await mkdtemp(join(tmpdir(), "runledger-failure-"));
+const catalogProjects = await mkdtemp(join(tmpdir(), "runledger-catalog-"));
+const catalogServers = [];
 let server, performanceServer, failureServer, browser, client;
 try {
   server = launch(python, ["-u", "-m", "runledger", "dashboard", "--no-browser"]);
@@ -279,6 +281,28 @@ try {
   const diagnosis = (await client.send("Page.captureScreenshot", {
     format: "jpeg", quality: 90, captureBeyondViewport: true, clip: diagnosisBounds,
   })).data;
+  for (const [name, target] of [["inventory", "report"], ["monorepo", "deploy"]]) {
+    const project = join(catalogProjects, name);
+    await cp(join(root, "examples", name), project, {
+      recursive: true,
+      filter: (source) => ![".runledger", "build", "__pycache__"].includes(source.split(/[\\/]/).at(-1)),
+    });
+    const workflow = join(project, "workflow.json");
+    await execute(python, ["-m", "runledger", "run", workflow, target, "--jobs", "2", "--json"], {cwd: root});
+    const dashboard = launch(python, ["-u", "-m", "runledger", "dashboard", "--root", project,
+      "--workflow", workflow, "--no-browser"]);
+    catalogServers.push(dashboard);
+    let outputText = "";
+    dashboard.stdout.on("data", chunk => {outputText += chunk;});
+    const url = await until(() => outputText.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0], name + " dashboard", dashboard);
+    await client.send("Page.navigate", {url});
+    await until(() => evaluate("document.querySelector('#metric-tasks')?.textContent === '" +
+      (name === "inventory" ? "2" : "3") + "'"), name + " tasks");
+    await sleep(400);
+    const screenshot = await capture();
+    await mkdir(output, {recursive: true});
+    await writeFile(join(output, "catalog-" + name + ".jpg"), Buffer.from(screenshot, "base64"));
+  }
   await mkdir(output, {recursive: true});
   await writeFile(join(output, "affected-plan.jpg"), Buffer.from(affectedPlan, "base64"));
   await writeFile(join(output, "plan-explanation.jpg"), Buffer.from(planExplanation, "base64"));
@@ -302,8 +326,10 @@ try {
   server?.kill("SIGINT");
   performanceServer?.kill("SIGINT");
   failureServer?.kill("SIGINT");
+  for (const dashboard of catalogServers) dashboard.kill("SIGINT");
   await sleep(500);
   await rm(profile, {recursive: true, force: true, maxRetries: 5, retryDelay: 200});
   await rm(performanceProject, {recursive: true, force: true, maxRetries: 5, retryDelay: 200});
   await rm(failureProject, {recursive: true, force: true, maxRetries: 5, retryDelay: 200});
+  await rm(catalogProjects, {recursive: true, force: true, maxRetries: 5, retryDelay: 200});
 }
