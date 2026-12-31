@@ -7,12 +7,11 @@ from html.parser import HTMLParser
 import json
 import os
 from pathlib import Path
-import queue
 import re
 import subprocess
 import sys
 import tempfile
-import threading
+import time
 from urllib.request import urlopen
 
 
@@ -57,33 +56,35 @@ def guide_blocks() -> dict[str, str]:
 
 
 def check_dashboard(python: Path, project: Path, cwd: Path, env: dict[str, str]) -> None:
-    process = subprocess.Popen([str(python), "-m", "runledger", "dashboard", "--root", str(project),
-                                "--port", "0", "--no-browser"], cwd=cwd, env=env,
-                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8")
-    lines: queue.Queue[str] = queue.Queue()
-    def read_line():
-        lines.put(process.stdout.readline())
-    threading.Thread(target=read_line, daemon=True).start()
-    try:
+    log = cwd / "dashboard-smoke.log"
+    with log.open("wb") as output:
+        process = subprocess.Popen([str(python), "-m", "runledger", "dashboard", "--root", str(project),
+                                    "--port", "0", "--no-browser"], cwd=cwd,
+                                   env={**env, "PYTHONUNBUFFERED": "1"}, stdout=output, stderr=subprocess.STDOUT)
         try:
-            line = lines.get(timeout=30)
-        except queue.Empty as exc:
-            raise RuntimeError("Dashboard did not start") from exc
-        match = re.search(r"http://127\.0\.0\.1:[0-9]+", line)
-        if not match:
-            raise RuntimeError(f"Dashboard did not report a local address: {line!r}")
-        with urlopen(match.group() + "/api/state", timeout=10) as response:
-            state = json.load(response)
-        if not isinstance(state, dict) or not state.get("runs"):
-            raise RuntimeError("Dashboard did not expose the new run history")
-    finally:
-        process.terminate()
-        try:
-            process.wait(timeout=10)
-        except subprocess.TimeoutExpired:
-            process.kill()
-            process.wait()
-        process.stdout.close()
+            deadline = time.monotonic() + 90
+            while True:
+                details = log.read_text(encoding="utf-8", errors="replace")
+                match = re.search(r"http://127\.0\.0\.1:[0-9]+", details)
+                if match:
+                    break
+                if process.poll() is not None:
+                    raise RuntimeError(f"Dashboard exited with {process.returncode}: {details[-2000:]}")
+                if time.monotonic() >= deadline:
+                    raise RuntimeError(f"Dashboard did not start within 90 seconds: {details[-2000:]}")
+                time.sleep(0.2)
+            with urlopen(match.group() + "/api/state", timeout=10) as response:
+                state = json.load(response)
+            if not isinstance(state, dict) or not state.get("runs"):
+                raise RuntimeError("Dashboard did not expose the new run history")
+        finally:
+            if process.poll() is None:
+                process.terminate()
+                try:
+                    process.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait()
 
 
 def check(wheel: Path) -> None:
