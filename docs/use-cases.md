@@ -3,8 +3,7 @@
 <div align="center">
   <h3>From a pile of scripts to a workflow you can see.</h3>
   <p>Pick a scenario below to see what Runledger does, what the result looks like, and how to try it.</p>
-  <a href="screenshots/overview.jpg"><img src="screenshots/overview.jpg" alt="Runledger dashboard with task dependencies, selected task details and run history" width="880"></a>
-  <p><em>Real dashboard · dependencies, task results and execution history in one view</em></p>
+  <p><em>Real dashboard screenshots · 8 practical walkthroughs</em></p>
 </div>
 
 ## Explore the scenarios
