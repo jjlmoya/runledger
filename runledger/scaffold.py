@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+from importlib.resources import files as package_files
 from pathlib import Path
 from typing import Any
 
@@ -89,20 +90,58 @@ The project dashboard is read-only. Use Ctrl+C to stop the server. Edit
 `workflow.json` to change the commands, declared files, or dependencies.
 '''
 
+_RECOVERY_README = '''# Diagnose and resume a failed workflow
 
-def initialize_project(directory: str | Path = ".") -> dict[str, Any]:
+This example deliberately sets a limit of 10 units for 12 units of sales.
+The collect task succeeds, validation fails and publishing is skipped.
+
+## Run and diagnose
+
+```sh
+runledger run workflow.json --keep-going --json
+```
+
+The command exits with 1. Copy the run ID from the JSON output, then run
+
+```sh
+runledger diagnose ID --markdown --language en
+```
+
+Change `maximum_units` in `rules.json` from 10 to 20. Replace `ID` with the
+failed run ID and resume
+
+```sh
+runledger run workflow.json --resume ID --explain --language en
+runledger dashboard --root .
+```
+
+Runledger verifies and resumes the collected data, then validates and publishes.
+The report appears in `build/report.md`. Press Ctrl+C to stop the read-only dashboard.
+'''
+
+
+def initialize_project(directory: str | Path = ".", *, template: str = "sales") -> dict[str, Any]:
+    if template not in ("sales", "failure-recovery"):
+        raise WorkflowError(f"Plantilla desconocida: {template}")
     root = Path(directory).resolve()
     root.mkdir(parents=True, exist_ok=True)
-    files = {
-        "workflow.json": json.dumps(_WORKFLOW, indent=2) + "\n",
-        "tasks.py": _TASKS,
-        "sales.csv": "product,units\nNotebook,12\nPencil,20\nNotebook,3\n",
-    }
+    if template == "sales":
+        files = {
+            "workflow.json": json.dumps(_WORKFLOW, indent=2) + "\n",
+            "tasks.py": _TASKS,
+            "sales.csv": "product,units\nNotebook,12\nPencil,20\nNotebook,3\n",
+        }
+        readme = _README
+    else:
+        source = package_files("runledger").joinpath("templates", "failure-recovery")
+        files = {name: source.joinpath(name).read_text(encoding="utf-8")
+                 for name in ("workflow.json", "process.py", "rules.json", "sales.csv")}
+        readme = _RECOVERY_README
     conflicts = [name for name in files if (root / name).exists() or (root / name).is_symlink()]
     if conflicts:
         raise WorkflowError("Ya existen archivos del ejemplo: " + ", ".join(conflicts))
     preserved = []
-    for name, content in ((".gitignore", ".runledger/\nbuild/\n__pycache__/\n"), ("README.md", _README)):
+    for name, content in ((".gitignore", ".runledger/\nbuild/\n__pycache__/\n"), ("README.md", readme)):
         path = root / name
         if path.exists() or path.is_symlink():
             preserved.append(name)

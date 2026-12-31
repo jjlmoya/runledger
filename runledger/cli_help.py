@@ -3,6 +3,7 @@
 import os
 
 _ENGLISH = {
+    "Plantilla del proyecto inicial": "Starter project template",
     "Mostrar el esquema de eventos de seguimiento": "Show the watch event schema",
     "Idioma del resumen de creación": "Language for the project creation summary",
     "Idioma del resumen de ejecución": "Language for the human-readable run summary",

@@ -88,6 +88,18 @@ def main() -> None:
                 or not (root / "starter/build/report.md").is_file()
                 or "Cache: Reused verified result" not in english.stdout):
             raise AssertionError("El proyecto inicial instalado falló")
+        recovery = invoke("init", "recovery", "--template", "failure-recovery", "--json")
+        if "rules.json" not in recovery["files"]:
+            raise AssertionError("La plantilla de recuperación instalada está incompleta")
+        failure = subprocess.run([str(executable), "run", "recovery/workflow.json", "--keep-going", "--json"],
+                                 cwd=root, env=env, capture_output=True, text=True, encoding="utf-8")
+        failed = json.loads(failure.stdout)
+        if failure.returncode != 1 or failed["status"] != "failed":
+            raise AssertionError("El fallo de la plantilla instalada no se reprodujo")
+        (root / "recovery/rules.json").write_text('{"maximum_units": 20}\n', encoding="utf-8")
+        resumed = invoke("run", "recovery/workflow.json", "--resume", failed["id"], "--json")
+        if resumed["status"] != "succeeded" or not (root / "recovery/build/report.md").is_file():
+            raise AssertionError("La recuperación de la plantilla instalada falló")
         event_run = subprocess.run([str(executable), "run", "starter/workflow.json", "--events"],
                                    cwd=root, env=env, capture_output=True, text=True, encoding="utf-8", check=True)
         events = [json.loads(line) for line in event_run.stdout.splitlines()]

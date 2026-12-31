@@ -91,6 +91,14 @@ python -m runledger run my-project/workflow.json report --explain
 
 This creates `workflow.json`, `tasks.py` and `sales.csv`, plus a README with instructions and a `.gitignore` when those files do not exist. Existing README and ignore files are preserved. If any of the three starter files already exists, initialization stops without overwriting it. The workflow uses `python` from the active environment. Change `sales.csv` and run again to see cache invalidation.
 
+To create the failure recovery walkthrough from an installed package, use
+
+```sh
+python -m runledger init recovery-demo --template failure-recovery --language en
+```
+
+This template creates `process.py`, `rules.json`, `sales.csv` and `workflow.json`. Its README explains how to diagnose the intentional failure and resume after editing the rule. Existing template files are protected from overwrites. The default template is `sales`.
+
 From the repository directory, try
 
 ```sh

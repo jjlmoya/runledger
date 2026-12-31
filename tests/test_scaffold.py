@@ -20,6 +20,28 @@ class ScaffoldTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name).resolve()
 
+    def test_failure_recovery_template_matches_example_and_can_resume(self):
+        project = self.root / "recovery"
+        cli = subprocess.run([sys.executable, "-m", "runledger", "init", str(project),
+                              "--template", "failure-recovery", "--language", "en"],
+                             capture_output=True, encoding="utf-8", check=True)
+        self.assertIn("runledger run workflow.json --language en", cli.stdout)
+        example = Path(__file__).resolve().parents[1] / "examples/failure-recovery"
+        for name in ("workflow.json", "process.py", "rules.json", "sales.csv"):
+            self.assertEqual((project / name).read_bytes(), (example / name).read_bytes())
+        workflow = load_workflow(project / "workflow.json")
+        failed = run_workflow(workflow, keep_going=True)
+        self.assertEqual(failed["status"], "failed")
+        self.assertEqual([task["status"] for task in failed["tasks"]], ["succeeded", "failed", "skipped"])
+        (project / "rules.json").write_text('{"maximum_units": 20}\n', encoding="utf-8")
+        resumed = run_workflow(workflow, resume=failed["id"])
+        self.assertEqual(resumed["status"], "succeeded")
+        self.assertEqual(resumed["tasks"][0]["status"], "resumed")
+        self.assertTrue((project / "build/report.md").is_file())
+        with self.assertRaisesRegex(WorkflowError, "Ya existen"):
+            initialize_project(project, template="failure-recovery")
+        self.assertIn("20", (project / "rules.json").read_text(encoding="utf-8"))
+
     def test_cli_creates_portable_project_and_cache_tracks_changes(self):
         project = self.root / "my project"
         cli = subprocess.run([sys.executable, "-m", "runledger", "init", str(project), "--json"],

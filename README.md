@@ -15,10 +15,10 @@
 
 ## Install
 
-Download the wheel from the [latest GitHub release](https://github.com/jjlmoya/runledger/releases/latest), or install v0.1.0 directly into an active Python 3.11+ virtual environment.
+Download the wheel from the [latest GitHub release](https://github.com/jjlmoya/runledger/releases/latest), or install v0.2.0 directly into an active Python 3.11+ virtual environment.
 
 ```sh
-python -m pip install https://github.com/jjlmoya/runledger/releases/download/v0.1.0/runledger-0.1.0-py3-none-any.whl
+python -m pip install https://github.com/jjlmoya/runledger/releases/download/v0.2.0/runledger-0.2.0-py3-none-any.whl
 runledger dashboard
 ```
 
@@ -140,6 +140,8 @@ A failed validation can block the report that depends on it. Select **Diagnose f
 ![Runledger history showing a failed validation and the publish task skipped because of it](docs/screenshots/diagnosis.jpg)
 
 The [failure and recovery example](examples/failure-recovery/README.md) walks through a real failed run, a rule change and a successful resume.
+
+With Runledger installed, create this example anywhere with `runledger init recovery-demo --template failure-recovery --language en`. Open `recovery-demo/README.md` for the walkthrough.
 
 ## See the difference on the next run
 

@@ -21,7 +21,7 @@ py -3 -m venv .venv
 Then install the [GitHub release](https://github.com/jjlmoya/runledger/releases/latest) and check the version
 
 ```sh
-python -m pip install https://github.com/jjlmoya/runledger/releases/download/v0.1.0/runledger-0.1.0-py3-none-any.whl
+python -m pip install https://github.com/jjlmoya/runledger/releases/download/v0.2.0/runledger-0.2.0-py3-none-any.whl
 runledger --version
 ```
 
@@ -51,3 +51,5 @@ runledger dashboard --root my-project
 Open the local address printed in the terminal if the browser does not open automatically. Select a run to inspect its tasks and outputs. Press Ctrl+C to stop the server. The project dashboard is read-only by default.
 
 For more examples, visit the [visual use case catalog](use-cases.md). For command options, see the [English command reference](usage.en.md).
+
+To practice recovering a failed run, create a second project with `runledger init recovery-demo --template failure-recovery --language en`. Follow the generated README to diagnose the failure, change the rule and resume.

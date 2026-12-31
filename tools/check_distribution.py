@@ -45,7 +45,9 @@ def main():
         required = {"runledger/__init__.py", "runledger/junit.py", "runledger/pins.py", "runledger/run_summary.py",
                     "runledger/workflow.schema.json", "runledger/events.schema.json", "runledger/watch.schema.json",
                     "runledger/dashboard_assets/index.html", "runledger/dashboard_assets/dashboard.js",
-                    "runledger/dashboard_assets/dashboard.css", "runledger/demo_tasks.py"}
+                    "runledger/dashboard_assets/dashboard.css", "runledger/demo_tasks.py",
+                    "runledger/templates/failure-recovery/workflow.json", "runledger/templates/failure-recovery/process.py",
+                    "runledger/templates/failure-recovery/rules.json", "runledger/templates/failure-recovery/sales.csv"}
         if not required <= set(wheel.namelist()):
             raise SystemExit("Wheel is missing runtime files")
         metadata_paths = [name for name in wheel.namelist() if name.endswith(".dist-info/METADATA")]

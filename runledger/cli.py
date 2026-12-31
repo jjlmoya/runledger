@@ -82,6 +82,8 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("directory", nargs="?", default=".", help=help_text("Directorio del proyecto"))
     sub.add_argument("--json", action="store_true")
     sub.add_argument("--language", choices=("es", "en"), default="es", help=help_text("Idioma del resumen de creación"))
+    sub.add_argument("--template", choices=("sales", "failure-recovery"), default="sales",
+                     help=help_text("Plantilla del proyecto inicial"))
     sub = commands.add_parser("bundle", help=help_text("Exportar y verificar paquetes de ejecución"))
     bundles = sub.add_subparsers(dest="bundle_command", required=True)
     export = bundles.add_parser("export", help=help_text("Crear un paquete sin sobrescribir archivos"))
@@ -559,7 +561,7 @@ def main(argv: list[str] | None = None) -> int:
                         print(f"  {task['name']}: {task['status']}")
             return 0
         if args.command == "init":
-            result = initialize_project(args.directory)
+            result = initialize_project(args.directory, template=args.template)
             if args.json:
                 _json(result)
             elif args.language == "en":
@@ -568,14 +570,16 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"  {name}")
                 for name in result["preserved"]:
                     print(f"  {name} (preserved)")
-                print("From the project directory, run: runledger run workflow.json report --language en")
+                target = " report" if args.template == "sales" else ""
+                print(f"From the project directory, run: runledger run workflow.json{target} --language en")
             else:
                 print(f"Proyecto creado en {result['directory']}")
                 for name in result["files"]:
                     print(f"  {name}")
                 for name in result["preserved"]:
                     print(f"  {name} (conservado)")
-                print("Con Runledger instalado, ejecuta desde el proyecto: runledger run workflow.json report")
+                target = " report" if args.template == "sales" else ""
+                print(f"Con Runledger instalado, ejecuta desde el proyecto: runledger run workflow.json{target}")
             return 0
         if args.command == "dashboard":
             from pathlib import Path

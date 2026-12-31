@@ -2,6 +2,13 @@
 
 Changes to Runledger are recorded here.
 
+## 0.2.0 — 2026-12-31
+
+### Starter projects
+
+- Add `init --template failure-recovery` to create the runnable failure and resume example from an installed package.
+- Verify the template in built wheels and exercise failure recovery during installation checks.
+
 ## 0.1.0 — 2026-12-31
 
 ### Distribution
