@@ -88,7 +88,7 @@ def main():
                     "examples/existing-scripts/scripts/report.py", "examples/existing-scripts/scripts/publish.py",
                     "examples/existing-scripts/data/sales.csv",
                     "docs/screenshots/catalog-existing-scripts.jpg",
-                    "tests/test_task_remove.py",
+                    "tests/test_task_remove.py", "tests/test_task_rename.py",
                     ".devcontainer/devcontainer.json", "tools/start_codespace.py", "tests/test_codespace.py",
                     "examples/release-check/workflow.json", "examples/release-check/requirements.txt",
                     "examples/release-check/check_versions.py", "examples/release-check/version_rules.py",

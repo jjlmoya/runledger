@@ -2,6 +2,13 @@
 
 Changes to Runledger are recorded here.
 
+## 0.8.11 — 2026-12-31
+
+### Workflow task renaming
+
+- Add `task rename` with a read-only preview and automatic updates to direct dependencies.
+- Validate the edited workflow before saving and preserve existing run history.
+
 ## 0.8.10 — 2026-12-31
 
 ### Workflow task removal
