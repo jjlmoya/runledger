@@ -1,0 +1,126 @@
+# Runledger use case catalog
+
+[Leer en español](use-cases.es.md)
+
+Runledger is useful when a process has several commands, files move between steps, and you want to know what needs to run again. Each example below uses files included in this repository.
+
+## Find your use case
+
+| If you want to… | Try | What you will see |
+| --- | --- | --- |
+| Generate a report from data | [Recurring reports](#recurring-reports) | Unchanged steps reuse their results |
+| Process a growing folder of CSVs | [Inventory batches](#inventory-batches) | New receipts trigger a fresh calculation |
+| Build several services together | [Monorepo builds](#monorepo-builds) | Independent builds can run in parallel |
+| Recover after a failed validation | [Failure recovery](#failure-recovery) | The successful step is reused on resume |
+| Find what a code change affects | [Change impact](#change-impact) | Only affected tasks and their prerequisites are selected |
+| Catch a slower pipeline | [Performance budgets](#performance-budgets) | A comparison flags a task over its time budget |
+| Share evidence of a run | [Portable reports](#portable-reports) | A report and verified bundle can be inspected later |
+
+## Try the examples
+
+Run the commands from the cloned repository with Python 3.11 or newer. On Windows, replace `python3` with `py -3`. Running examples creates local build files and a `.runledger` history in the example directory. Copy an example to a new directory before editing its files if you want to keep the checkout unchanged.
+
+### Recurring reports
+
+**Use it when** a daily or weekly report depends on a data file and a processing script. The basic example aggregates service latency measurements and writes a Markdown report.
+
+```sh
+python3 -m runledger run examples/basic/workflow.json report --explain --language en
+python3 -m runledger run examples/basic/workflow.json report --explain --language en
+```
+
+The second run should show `cached` for both tasks. Change a measurement in `measurements.csv` in your copy and run again to regenerate the report.
+
+[Workflow definition](../examples/basic/workflow.json)
+
+### Inventory batches
+
+**Use it when** new files arrive in a folder and drafts should be ignored. This example reconciles warehouse receipts into stock totals, then writes a report.
+
+```sh
+python3 -m runledger run examples/inventory/workflow.json report --explain --language en
+python3 -m runledger preview examples/inventory/workflow.json report
+```
+
+Add a receipt with `warehouse,sku,units` columns under `receipts/` in your copy. The next run includes it. Files under `receipts/drafts/` are excluded.
+
+[Inventory walkthrough](../examples/inventory/README.md)
+
+### Monorepo builds
+
+**Use it when** separate services can build independently but a final package needs both. The example builds an API and a worker from their own directories, then creates a deployment manifest.
+
+```sh
+python3 -m runledger plan examples/monorepo/workflow.json deploy --schedule --jobs 2
+python3 -m runledger run examples/monorepo/workflow.json deploy --jobs 2 --explain --language en
+```
+
+The API and worker can run together. Deployment waits for both. Changing only the API configuration in your copy lets the worker remain cached.
+
+[Monorepo walkthrough](../examples/monorepo/README.md)
+
+### Failure recovery
+
+**Use it when** a late validation fails after an expensive earlier step. The example intentionally rejects a sales total above its configured limit.
+
+Copy `examples/failure-recovery` to a new directory named `recovery-demo`, then run
+
+```sh
+python3 -m runledger run recovery-demo/workflow.json --json
+```
+
+The command exits with 1. Copy the returned run ID into the commands below. Change `maximum_units` in `recovery-demo/rules.json` from 10 to 20 before resuming.
+
+```sh
+python3 -m runledger diagnose FAILED_ID --root recovery-demo --markdown --language en
+python3 -m runledger run recovery-demo/workflow.json --resume FAILED_ID --explain --language en
+```
+
+The diagnosis identifies the failed validation and blocked publish step. Resume checks and reuses the successful collection step.
+
+[Failure and recovery walkthrough](../examples/failure-recovery/README.md)
+
+### Change impact
+
+**Use it when** you want to see which tasks a changed file can affect before running them. This is useful locally and in CI when a repository contains several workflows.
+
+```sh
+python3 -m runledger impact examples/basic/workflow.json --git
+python3 -m runledger preview examples/basic/workflow.json report --affected measurements.csv
+python3 -m runledger run examples/basic/workflow.json report --affected measurements.csv --explain --language en
+```
+
+The first command reads Git changes. The next two explicitly select the sample CSV. Runledger follows dependencies and checks whether selected tasks can reuse results. Use `run --git` to execute tasks affected by actual Git changes.
+
+[Change selection guide](usage.en.md#check-the-impact-of-changes)
+
+### Performance budgets
+
+**Use it when** a pipeline still produces correct results but has become slower. The timing example simulates a slower aggregation and compares fresh runs.
+
+```sh
+python3 -m runledger run examples/timing-budget/workflow.json --no-cache --json
+```
+
+Copy the example first if you plan to change it. Follow the walkthrough to increase the delay, record a second fresh run, and compare the IDs with `timing --baseline`. A task budget can make a CI check fail when the measured increase exceeds your limit.
+
+[Timing budget walkthrough](../examples/timing-budget/README.md)
+
+### Portable reports
+
+**Use it when** a teammate needs to inspect a run or its failure after the original machine is unavailable. Run a workflow, then replace `ID` with its returned run ID.
+
+```sh
+python3 -m runledger run examples/basic/workflow.json report --language en
+python3 -m runledger report ID --root examples/basic --html --language en > report.html
+python3 -m runledger bundle export ID run.zip --root examples/basic
+python3 -m runledger bundle verify run.zip
+```
+
+Open `report.html` in a browser. The bundle contains recorded evidence and can be verified without extraction. Console logs and output artifacts are excluded by default. Review task names and file paths before sharing.
+
+## Use your own commands
+
+Start with `python3 -m runledger init my-project --language en`, then inspect `my-project/workflow.json`. Replace the sample commands and declare their inputs, outputs and dependencies. See the [command and workflow guide](usage.en.md) for options.
+
+[Back to the README](../README.md)
