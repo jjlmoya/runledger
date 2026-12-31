@@ -28,7 +28,8 @@ class ScaffoldTests(unittest.TestCase):
         self.assertIn("runledger run workflow.json --language en", cli.stdout)
         example = Path(__file__).resolve().parents[1] / "examples/failure-recovery"
         for name in ("workflow.json", "process.py", "rules.json", "sales.csv"):
-            self.assertEqual((project / name).read_bytes(), (example / name).read_bytes())
+            self.assertEqual((project / name).read_text(encoding="utf-8"),
+                             (example / name).read_text(encoding="utf-8"))
         workflow = load_workflow(project / "workflow.json")
         failed = run_workflow(workflow, keep_going=True)
         self.assertEqual(failed["status"], "failed")
