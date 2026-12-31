@@ -583,6 +583,13 @@ test("reproducibility checks use the configured workflow and discard stale respo
   const unavailable = target.children[3].children[0];
   assert.equal(unavailable.children[2].textContent, "Dependency could not be verified");
   assert.equal(unavailable.children[3].textContent, "Dependencies · build");
+  f.context.fetch = async () => ({ok: true, json: async () => ({status: "changed", inputs: [], files: [],
+    unavailable_inputs: [], reproducibility: {status: "changed", tasks: [{name: "build", status: "changed",
+      reason: "required_input_globs_missing", fields: ["glob_inputs"], patterns: ["*.csv"], paths: ["source.csv"]}]}})});
+  await f.evaluate("requestVerification(true)");
+  const missing = target.children[3].children[0];
+  assert.equal(missing.children[2].textContent, "Input patterns matched no files");
+  assert.equal(missing.children[4].textContent, "Input patterns matched no files · *.csv");
   f.context.fetch = async () => ({ok: true, json: async () => ({status: "unverifiable", inputs: [], files: [],
     unavailable_inputs: [], reproducibility: {status: "unverifiable", tasks: [
       {name: "build", status: "unverifiable", reason: "snapshot_unavailable", files: [{path: "source", code: "input_not_file"}]},

@@ -251,6 +251,9 @@ def diagnose_record(record: dict[str, Any]) -> dict[str, Any]:
                 continue
             paths = item.get("paths") if isinstance(item.get("paths"), list) else []
             task = {"name": item["name"], "paths": [path for path in paths if is_local_path(path)]}
+            if reason == "fingerprint_unverified" and item.get("reason") == "required_input_globs_missing":
+                task["reason"] = "required_input_globs_missing"
+                task.update(_failure_details({"failure_details": {"patterns": item.get("patterns")}}, "unmatched_input_globs"))
             if reason == "fingerprint_unverified" and item.get("reason") == "missing_environment":
                 task["reason"] = "missing_environment"
                 variables = _failure_details({"failure_details": {"variables": item.get("variables")}}, "missing_environment")
@@ -413,7 +416,7 @@ def render_diagnosis_text(result: dict[str, Any]) -> str:
     def details_lines(details: dict[str, Any], *, path_title: str = "Changed inputs") -> list[str]:
         lines = []
         for key, title in (("variables", "Missing variables"), ("paths", path_title),
-                           ("dependencies", "Dependencies")):
+                           ("patterns", "Unmatched patterns"), ("dependencies", "Dependencies")):
             value = details.get(key)
             if isinstance(value, list) and value:
                 lines.append("      " + title + ": " + ", ".join(value))
@@ -444,6 +447,8 @@ def render_diagnosis_text(result: dict[str, Any]) -> str:
                                        else "Changed inputs"))
             if task.get("reason") in ("dependency_changed", "dependency_unverifiable"):
                 lines.append("      Dependency changed" if task["reason"] == "dependency_changed" else "Dependency could not be verified")
+            elif task.get("reason") == "required_input_globs_missing":
+                lines.append("      Required input patterns matched no files")
             elif task.get("reason") == "unavailable_executable" or task.get("executable_unavailable"):
                 lines.append("      Executable unavailable")
     if not result["issues"] and not interruption:

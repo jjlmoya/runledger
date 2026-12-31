@@ -29,6 +29,7 @@ from .html_report import render_html_report
 from .logs import attempt_log_ranges, task_log_paths
 from .attempts import display_attempts
 from .model import Workflow, WorkflowError, is_local_path, load_workflow
+from .patterns import valid_pattern
 from .preview import preview_workflow
 from .report import render_comparison
 from .resume import resume_targets
@@ -146,7 +147,10 @@ def public_run(record: dict[str, Any]) -> dict[str, Any]:
                     and check.get("status") in ("changed", "unverifiable")):
                 paths = check.get("paths") if isinstance(check.get("paths"), list) else []
                 fingerprint_checks.append({"name": check["name"], "status": check["status"],
-                                           "paths": [path for path in paths if is_local_path(path)]})
+                                           "paths": [path for path in paths if is_local_path(path)],
+                                           **({"patterns": [p for p in check["patterns"] if is_local_path(p) and valid_pattern(p)]}
+                                              if check.get("reason") == "required_input_globs_missing"
+                                              and isinstance(check.get("patterns"), list) else {})})
     selection = record.get("selection")
     impact = selection.get("impact") if isinstance(selection, dict) else None
     selection_summary = None

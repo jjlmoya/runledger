@@ -680,6 +680,7 @@ function renderDiagnosis(result) {
     for (const task of result.interruption_tasks || []) {
       target.append(element("p", "log-note", task.name + (task.paths.length && !task.files?.length ? " · " + task.paths.join(", ") : "")));
       if (task.variables?.length) target.append(element("p", "log-note", tr("Variables") + " · " + task.variables.join(", ")));
+      if (task.patterns?.length) target.append(element("p", "log-note", tr("Patrones sin archivos") + " · " + task.patterns.join(", ")));
       if (task.dependencies?.length) target.append(element("p", "log-note", tr("Dependencias") + " · " + task.dependencies.join(", ")));
       for (const file of task.files || []) target.append(element("p", "log-note", file.path + " · " + tr(file.code === "input_missing" ? "Archivo ausente" : "No es un archivo")));
       if (task.directory_status) target.append(element("p", "log-note", tr(task.directory_status === "missing" ? "Directorio de trabajo ausente" : "Directorio de trabajo no válido") + (task.directory ? " · " + task.directory : "")));
@@ -1138,6 +1139,7 @@ async function requestVerification(reproducibility = false) {
         dependency_unverifiable: "Dependencia sin verificar",
         unavailable_executable: "Ejecutable no disponible",
         working_directory_unavailable: "Directorio de trabajo no disponible",
+        required_input_globs_missing: "Patrones sin archivos",
         fingerprint_changed: "Huella modificada", missing_plan: "Datos insuficientes",
         missing_environment: "Entorno ausente",
         missing_recorded_result: "Datos insuficientes", snapshot_unavailable: "Datos insuficientes", incomplete_run: "Datos insuficientes"};
@@ -1146,7 +1148,8 @@ async function requestVerification(reproducibility = false) {
       const list = element("div", "repro-grid");
       for (const task of check.tasks) {
         const status = {match: "Coincide", changed: "Cambió", unverifiable: "Datos insuficientes"}[task.status] || task.status;
-        const detail = task.fields?.map((field) => tr(fieldLabels[field] || field)).join(", ") ||
+        const detail = (task.reason === "required_input_globs_missing" ? tr(reasons[task.reason]) : "") ||
+          task.fields?.map((field) => tr(fieldLabels[field] || field)).join(", ") ||
           (task.reason ? tr(reasons[task.reason] || task.reason) : "");
         const card = element("div", "repro-card");
         card.append(element("strong", "", task.name), element("span", "repro-state " + task.status, tr(status)));
@@ -1154,6 +1157,7 @@ async function requestVerification(reproducibility = false) {
         if (task.files?.length) {
           for (const file of task.files) card.append(element("small", "log-note", file.path + " · " + tr(file.code === "input_missing" ? "Archivo ausente" : "No es un archivo")));
         } else if (task.paths?.length) card.append(element("small", "log-note", tr("Entradas") + " · " + task.paths.join(", ")));
+        if (task.patterns?.length) card.append(element("small", "log-note", tr("Patrones sin archivos") + " · " + task.patterns.join(", ")));
         if (task.directory_status) card.append(element("small", "log-note", tr(task.directory_status === "missing" ? "Directorio de trabajo ausente" : "Directorio de trabajo no válido") + (task.directory ? " · " + task.directory : "")));
         if (task.reason === "unavailable_executable" && task.executable) card.append(element("small", "log-note", task.executable));
         if (task.executable_unavailable && task.reason !== "unavailable_executable") card.append(element("small", "log-note", tr("Ejecutable no disponible") + (task.executable ? " · " + task.executable : "")));

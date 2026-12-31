@@ -60,6 +60,8 @@ from .workflow_edit import add_script_task
 
 
 def _print_fingerprint_details(task: dict) -> None:
+    if task.get("patterns"):
+        print("      Patrones sin archivos: " + ", ".join(task["patterns"]))
     if task.get("files"):
         for item in task["files"]:
             print("      " + ("Archivo ausente" if item["code"] == "input_missing" else "No es un archivo") + ": " + item["path"])

@@ -7,7 +7,7 @@ from threading import Thread
 import unittest
 from urllib.request import urlopen
 
-from runledger.dashboard import DashboardServer
+from runledger.dashboard import DashboardServer, public_run
 from runledger.diagnose import diagnose_run, render_diagnosis_text
 from runledger.doctor import inspect_prerequisites
 from runledger.engine import run_workflow
@@ -80,6 +80,24 @@ class RequiredGlobTests(unittest.TestCase):
         run = run_workflow(workflow)
         self.assertEqual(run["tasks"][0]["failure_kind"], "snapshot_changed")
         self.assertEqual(run["tasks"][0]["snapshot_paths"], ["data.csv"])
+
+    def test_final_check_reports_required_pattern_removed_by_later_task(self):
+        (self.root / "receipt.csv").write_text("data", encoding="utf-8")
+        workflow = self.workflow({
+            "read": {"argv": [sys.executable, "-c", "pass"], "input_globs": ["*.csv"], "require_input_globs": True},
+            "remove": {"argv": [sys.executable, "-c", "from pathlib import Path; Path('receipt.csv').unlink()"],
+                       "depends_on": ["read"]},
+        })
+        run = run_workflow(workflow)
+        self.assertEqual((run["status"], run["interruption"]), ("interrupted", "fingerprint_unverified"))
+        check = run["fingerprint_checks"][0]
+        self.assertEqual((check["reason"], check["patterns"], check["paths"]),
+                         ("required_input_globs_missing", ["*.csv"], ["receipt.csv"]))
+        diagnosis = diagnose_run(run["id"], self.root)
+        self.assertEqual(diagnosis["interruption_tasks"][0]["patterns"], ["*.csv"])
+        self.assertIn("Unmatched patterns: *.csv", render_diagnosis_text(diagnosis))
+        check["patterns"].extend(["../secret", "bad\npath"])
+        self.assertEqual(public_run(run)["fingerprint_checks"][0]["patterns"], ["*.csv"])
 
     def test_empty_patterns_remain_valid_by_default(self):
         workflow = self.workflow({"a": {"argv": [sys.executable, "-c", "pass"], "input_globs": ["*.csv"]}})

@@ -40,7 +40,7 @@ def render_run_summary(record: dict[str, Any], *, explain: bool = False) -> str:
         lines.append(f"    {name}: " + ", ".join(paths))
     for task in record.get("fingerprint_checks", []):
         lines.append(f"    {task['name']}: {task['status']}")
-        for key, label in (("paths", "Inputs"), ("variables", "Missing variables"), ("dependencies", "Dependencies")):
+        for key, label in (("paths", "Inputs"), ("patterns", "Unmatched patterns"), ("variables", "Missing variables"), ("dependencies", "Dependencies")):
             if task.get(key):
                 lines.append(f"      {label}: " + ", ".join(task[key]))
         if task.get("directory_status"):
