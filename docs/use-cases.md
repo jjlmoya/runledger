@@ -97,6 +97,8 @@ Add a receipt with `warehouse,sku,units` columns under `receipts/` in your copy.
 
 [Inventory walkthrough](../examples/inventory/README.md)
 
+[Explore the web guide and real inventory report](https://jjlmoya.github.io/runledger/use-cases/python-inventory-csv.html)
+
 ### Monorepo builds
 
 **Use it when** separate services can build independently but a final package needs both. The example builds an API and a worker from their own directories, then creates a deployment manifest.
@@ -130,6 +132,8 @@ python3 -m runledger run recovery-demo/workflow.json --resume FAILED_ID --explai
 The diagnosis identifies the failed validation and blocked publish step. Resume checks and reuses the successful collection step.
 
 [Failure and recovery walkthrough](../examples/failure-recovery/README.md)
+
+[Explore the web guide and failed run report](https://jjlmoya.github.io/runledger/use-cases/python-workflow-failure-recovery.html)
 
 ### Change impact
 
