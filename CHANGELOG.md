@@ -2,6 +2,13 @@
 
 Changes to Runledger are recorded here.
 
+## 0.4.0 — 2026-12-31
+
+### Existing workflows
+
+- Add script tasks to an existing workflow with `task add`, including inputs, outputs, arguments and dependencies.
+- Validate the complete workflow before replacing the file and reject detected concurrent edits.
+
 ## 0.3.0 — 2026-12-31
 
 ### Existing projects

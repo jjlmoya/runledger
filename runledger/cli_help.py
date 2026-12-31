@@ -3,6 +3,10 @@
 import os
 
 _ENGLISH = {
+    "Modificar tareas de un flujo": "Edit workflow tasks",
+    "Añadir una tarea de script a un flujo": "Add a script task to a workflow",
+    "Nombre de la nueva tarea": "Name of the new task",
+    "Tarea previa; se puede repetir": "Dependency task; repeat as needed",
     "Script de Python existente relativo al proyecto": "Existing Python script relative to the project",
     "Archivo de entrada relativo; se puede repetir": "Project-relative input file; repeat as needed",
     "Archivo de salida relativo; se puede repetir": "Project-relative output file; repeat as needed",

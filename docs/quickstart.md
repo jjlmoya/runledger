@@ -21,7 +21,7 @@ py -3 -m venv .venv
 Then install the [GitHub release](https://github.com/jjlmoya/runledger/releases/latest) and check the version
 
 ```sh
-python -m pip install https://github.com/jjlmoya/runledger/releases/download/v0.3.0/runledger-0.3.0-py3-none-any.whl
+python -m pip install https://github.com/jjlmoya/runledger/releases/download/v0.4.0/runledger-0.4.0-py3-none-any.whl
 runledger --version
 ```
 
@@ -66,3 +66,14 @@ runledger run workflow.json --explain --language en
 The initializer creates only `workflow.json` and refuses to replace an existing one. Paths are relative to the project directory. The script is always included as an input. Repeat `--input` and `--output` for other files, and use `--arg=VALUE` for script arguments, including values starting with a dash.
 
 Declare every file that affects the result. With at least one output, Runledger can reuse a verified result on the next run. Without outputs, caching is disabled. Your script must create its declared outputs. Arguments are saved in `workflow.json`, so avoid putting secrets in them. Review the generated workflow before running it.
+
+## Add a dependent script
+
+For example, if the first script creates `build/report.md`, add a second script that reads it
+
+```sh
+runledger task add workflow.json publish --script scripts/publish.py --input build/report.md --output build/published.md --depends-on run
+runledger run workflow.json publish --explain --language en
+```
+
+The initial task created by `init --script` is named `run`. Repeat `--depends-on` for additional prerequisites. Runledger validates the whole workflow before saving and rejects missing dependencies or shared outputs. The command rewrites the JSON with two-space indentation. Avoid editing the file concurrently and review the diff before committing it.

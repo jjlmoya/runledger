@@ -55,6 +55,7 @@ from .verify import verify_run
 from .watch import watch_workflow
 from .validation import validate_workflow, workflow_diagnostic
 from .workflow_diff import compare_workflows, workflow_from_git
+from .workflow_edit import add_script_task
 
 
 def _print_fingerprint_details(task: dict) -> None:
@@ -89,6 +90,18 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--input", action="append", default=[], help=help_text("Archivo de entrada relativo; se puede repetir"))
     sub.add_argument("--output", action="append", default=[], help=help_text("Archivo de salida relativo; se puede repetir"))
     sub.add_argument("--arg", action="append", default=[], help=help_text("Argumento para el script; se puede repetir"))
+    task = commands.add_parser("task", help=help_text("Modificar tareas de un flujo"))
+    task_commands = task.add_subparsers(dest="task_command", required=True)
+    add = task_commands.add_parser("add", help=help_text("Añadir una tarea de script a un flujo"))
+    add.add_argument("workflow", help=help_text("Archivo JSON del flujo"))
+    add.add_argument("name", help=help_text("Nombre de la nueva tarea"))
+    add.add_argument("--script", required=True, help=help_text("Script de Python existente relativo al proyecto"))
+    add.add_argument("--input", action="append", default=[], help=help_text("Archivo de entrada relativo; se puede repetir"))
+    add.add_argument("--output", action="append", default=[], help=help_text("Archivo de salida relativo; se puede repetir"))
+    add.add_argument("--arg", action="append", default=[], help=help_text("Argumento para el script; se puede repetir"))
+    add.add_argument("--depends-on", action="append", default=[], help=help_text("Tarea previa; se puede repetir"))
+    add.add_argument("--json", action="store_true")
+    add.add_argument("--language", choices=("es", "en"), default="en")
     sub = commands.add_parser("bundle", help=help_text("Exportar y verificar paquetes de ejecución"))
     bundles = sub.add_subparsers(dest="bundle_command", required=True)
     export = bundles.add_parser("export", help=help_text("Crear un paquete sin sobrescribir archivos"))
@@ -564,6 +577,14 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"Estado: {summary['status']} | Inicio: {summary['started_at']}")
                     for task in summary["tasks"]:
                         print(f"  {task['name']}: {task['status']}")
+            return 0
+        if args.command == "task":
+            result = add_script_task(args.workflow, args.name, args.script, inputs=args.input,
+                                     outputs=args.output, args=args.arg, depends_on=args.depends_on)
+            if args.json:
+                _json(result)
+            else:
+                print(("Task added" if args.language == "en" else "Tarea añadida") + f": {result['task']}")
             return 0
         if args.command == "init":
             if not args.script and (args.input or args.output or args.arg):
@@ -1207,7 +1228,7 @@ def main(argv: list[str] | None = None) -> int:
             pass
         return 1
     except (WorkflowError, OSError) as exc:
-        if isinstance(exc, WorkflowError) and args.command == "init" and args.language == "en":
+        if isinstance(exc, WorkflowError) and args.command in ("init", "task") and args.language == "en":
             diagnostic = workflow_diagnostic(exc, language="en")
             print(f"runledger: {diagnostic['code']}: {diagnostic['message']}", file=sys.stderr)
             if diagnostic["location"] is not None:

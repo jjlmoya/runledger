@@ -8,7 +8,7 @@ from importlib.resources import files as package_files
 from pathlib import Path
 from typing import Any
 
-from .model import Workflow, WorkflowError, parse_workflow
+from .model import Workflow, WorkflowError, _path_key, parse_workflow
 
 
 _TASKS = '''\
@@ -120,6 +120,23 @@ The report appears in `build/report.md`. Press Ctrl+C to stop the read-only dash
 '''
 
 
+def script_task(root: Path, destination: Path, script: str, *, inputs: list[str] | None = None,
+                outputs: list[str] | None = None, args: list[str] | None = None) -> dict[str, Any]:
+    """Describe a project-relative Python script as a workflow task."""
+    project = Workflow(root, {})
+    script_path = project.path(script)
+    if not script_path.is_file():
+        raise WorkflowError(f"No se encuentra el script de Python: {script}",
+                            code="missing_script", english=f"Python script not found: {script}")
+    declared_inputs = list(dict.fromkeys([script, *(inputs or [])]))
+    declared_outputs = outputs or []
+    if any(_path_key(project.path(path)) == _path_key(destination) for path in declared_outputs):
+        raise WorkflowError(f"{destination.name} no puede ser una salida de la tarea", code="invalid_output",
+                            english=f"{destination.name} cannot be a task output.")
+    return {"argv": ["{python}", "--", script, *(args or [])], "inputs": declared_inputs,
+            "outputs": declared_outputs, "cache": bool(declared_outputs)}
+
+
 def initialize_script_project(directory: str | Path, script: str, *, inputs: list[str] | None = None,
                               outputs: list[str] | None = None, args: list[str] | None = None) -> dict[str, Any]:
     """Create a workflow for an existing Python script without modifying project files."""
@@ -127,21 +144,10 @@ def initialize_script_project(directory: str | Path, script: str, *, inputs: lis
     if not root.is_dir():
         raise WorkflowError(f"El directorio del proyecto no existe: {root}",
                             code="missing_project", english=f"Project directory does not exist: {root}")
-    project = Workflow(root, {})
-    script_path = project.path(script)
-    if not script_path.is_file():
-        raise WorkflowError(f"No se encuentra el script de Python: {script}",
-                            code="missing_script", english=f"Python script not found: {script}")
     destination = root / "workflow.json"
     if destination.exists() or destination.is_symlink():
         raise WorkflowError("Ya existe workflow.json", code="workflow_exists", english="workflow.json already exists.")
-    declared_inputs = list(dict.fromkeys([script, *(inputs or [])]))
-    declared_outputs = outputs or []
-    if any(project.path(path) == destination for path in declared_outputs):
-        raise WorkflowError("workflow.json no puede ser una salida de la tarea", code="invalid_output",
-                            english="workflow.json cannot be a task output.")
-    task = {"argv": ["{python}", "--", script, *(args or [])], "inputs": declared_inputs,
-            "outputs": declared_outputs, "cache": bool(declared_outputs)}
+    task = script_task(root, destination, script, inputs=inputs, outputs=outputs, args=args)
     document = {"$schema": _WORKFLOW["$schema"], "tasks": {"run": task}}
     content = (json.dumps(document, indent=2) + "\n").encode("utf-8")
     parse_workflow(content, destination)

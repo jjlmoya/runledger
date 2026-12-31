@@ -111,6 +111,13 @@ def main() -> None:
         if (created["files"] != ["workflow.json"] or script_run["tasks"][0]["status"] != "succeeded"
                 or script_cached["tasks"][0]["status"] != "cached" or (existing / "out.txt").read_text() != "hello"):
             raise AssertionError("La inicialización de un script existente falló")
+        (existing / "finish.py").write_text(
+            "from pathlib import Path\nPath('final.txt').write_text(Path('out.txt').read_text())\n", encoding="utf-8")
+        added = invoke("task", "add", "existing/workflow.json", "finish", "--script", "finish.py",
+                       "--input", "out.txt", "--output", "final.txt", "--depends-on", "run", "--json")
+        combined = invoke("run", "existing/workflow.json", "--json")
+        if added["task"] != "finish" or combined["status"] != "succeeded" or (existing / "final.txt").read_text() != "hello":
+            raise AssertionError("La tarea añadida al flujo instalado falló")
         event_run = subprocess.run([str(executable), "run", "starter/workflow.json", "--events"],
                                    cwd=root, env=env, capture_output=True, text=True, encoding="utf-8", check=True)
         events = [json.loads(line) for line in event_run.stdout.splitlines()]

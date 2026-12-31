@@ -108,6 +108,14 @@ python -m runledger run workflow.json --explain --language en
 
 The script is included as an input automatically. Repeat `--input`, `--output` and `--arg=VALUE` as needed. All file paths are project-relative. Caching is enabled when outputs are declared. Include all files that influence the result and review the generated command before running it. An existing `workflow.json` is never overwritten.
 
+Add another script task to an existing workflow
+
+```sh
+python -m runledger task add workflow.json publish --script scripts/publish.py --input build/report.md --output build/published.md --depends-on run
+```
+
+Repeat `--depends-on` for additional prerequisites. The workflow is validated before it is saved and is formatted with two-space indentation. Review the diff and avoid concurrent edits to the same file.
+
 From the repository directory, try
 
 ```sh
