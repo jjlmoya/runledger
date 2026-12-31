@@ -21,6 +21,18 @@ The [Distribution report workflow](https://github.com/jjlmoya/runledger/actions/
 
 Compare observations over time. Stars and forks indicate interest, while wheel and source downloads indicate distribution activity. Asset counts include repeated downloads, automated checks and maintainers' own verification. Different assets can be downloaded by the same person. GitHub's open issue count also includes pull requests.
 
+## Measure search visibility
+
+The weekly workflow also searches public GitHub repositories for a fixed set of Python workflow queries. It uploads a separate search report and snapshot. Run it locally with the GitHub CLI authenticated.
+
+```sh
+python3 -m tools.search_visibility
+python3 -m tools.search_visibility --compare docs/search-visibility-baseline.json
+python3 -m tools.search_visibility --snapshot search-current.json
+```
+
+The [initial search snapshot](search-visibility-baseline.json) records the first page of up to 100 results per query, using GitHub's default ranking. A missing position means the repository was outside the sampled results. Incomplete searches are labeled separately. Rankings can change as GitHub indexes repositories. They do not measure visits, installations or users. Search requests are subject to GitHub API rate limits.
+
 ## Initial observation
 
 On 2026-12-31, the repository had 0 stars, 0 forks and 0 open issues or pull requests. The v0.1.0 wheel and source archive each showed 2 downloads. Release verification included downloads by the maintainer, so these counts provide no evidence of external adoption. [Release details](https://github.com/jjlmoya/runledger/releases/tag/v0.1.0) remain available for independent checking.

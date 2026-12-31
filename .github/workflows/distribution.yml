@@ -34,3 +34,28 @@ jobs:
           path: ${{ runner.temp }}/distribution/
           if-no-files-found: error
           retention-days: 90
+
+  search-visibility:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Measure public repository search
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/search-visibility"
+          python3 -m tools.search_visibility \
+            --compare docs/search-visibility-baseline.json \
+            --snapshot "$RUNNER_TEMP/search-visibility/current.json" \
+            > "$RUNNER_TEMP/search-visibility/report.md"
+          cat "$RUNNER_TEMP/search-visibility/report.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload search report
+        uses: actions/upload-artifact@v4
+        with:
+          name: search-visibility
+          path: ${{ runner.temp }}/search-visibility/
+          if-no-files-found: error
+          retention-days: 90
