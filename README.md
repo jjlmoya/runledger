@@ -24,6 +24,8 @@ runledger dashboard
 
 The release includes SHA-256 checksums and a source archive. See the [verification guide](docs/release-candidates.md#verify-and-install) for checking downloaded files. The PyPI project named `runledger` is a different project.
 
+For virtual environment commands on macOS, Linux and Windows, follow the [visual first-run guide](https://jjlmoya.github.io/runledger/get-started.html). It also covers certificate errors.
+
 **Ready to use your own files?** Follow the [five-minute quickstart](docs/quickstart.md) to create a project, see a cache hit, and inspect its run history. No checkout is needed after installation.
 
 ## What does Runledger solve?

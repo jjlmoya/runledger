@@ -25,6 +25,18 @@ python -m pip install https://github.com/jjlmoya/runledger/releases/download/v0.
 runledger --version
 ```
 
+### Certificate errors
+
+If pip cannot verify GitHub's certificate, your Python installation may lack a certificate trusted by your operating system. With pip 22.2 or newer and Python 3.10 or newer, try the system certificate store
+
+```sh
+python -m pip install --use-feature=truststore https://github.com/jjlmoya/runledger/releases/download/v0.8.0/runledger-0.8.0-py3-none-any.whl
+```
+
+If that fails, check your organization's certificate configuration or download the wheel and `SHA256SUMS` from the [release page](https://github.com/jjlmoya/runledger/releases/latest). Compare the wheel's SHA-256 with its entry in `SHA256SUMS` before installing the downloaded file with `python -m pip install PATH_TO_WHEEL`.
+
+On macOS, calculate the checksum with `shasum -a 256 PATH_TO_WHEEL`. On Linux, use `sha256sum PATH_TO_WHEEL`. On Windows PowerShell, use `Get-FileHash PATH_TO_WHEEL -Algorithm SHA256`. Avoid disabling TLS verification.
+
 ## Generate a report
 
 Run these commands from the directory where you want to create `my-project`.
