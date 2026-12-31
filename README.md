@@ -15,10 +15,10 @@
 
 ## Install
 
-Download the wheel from the [latest GitHub release](https://github.com/jjlmoya/runledger/releases/latest), or install v0.5.0 directly into an active Python 3.11+ virtual environment.
+Download the wheel from the [latest GitHub release](https://github.com/jjlmoya/runledger/releases/latest), or install v0.6.0 directly into an active Python 3.11+ virtual environment.
 
 ```sh
-python -m pip install https://github.com/jjlmoya/runledger/releases/download/v0.5.0/runledger-0.5.0-py3-none-any.whl
+python -m pip install https://github.com/jjlmoya/runledger/releases/download/v0.6.0/runledger-0.6.0-py3-none-any.whl
 runledger dashboard
 ```
 
@@ -121,7 +121,7 @@ Run these commands from the cloned repository to use `runledger` anywhere in the
 - **See the impact of a change.** Use `impact --git` to see which tasks depend on local changes, or `run --git` to execute the affected tasks.
 - **Keep a workflow running during development.** Use `watch` to rerun affected tasks when declared source files change.
 - **Keep independent work moving.** With `--keep-going`, branches that do not depend on a failed task can finish.
-- **Run workflows in GitHub Actions.** The [composite action](docs/usage.en.md#github-actions) adds a Markdown report to the job summary.
+- **Run workflows in GitHub Actions.** Use `jjlmoya/runledger@v0.6.0` to run a workflow and add a Markdown report to the job summary. See the [complete action example](docs/usage.en.md#github-actions).
 - **Catch slower workflows in CI.** Set a wall-time budget against a recorded baseline to flag regressions in the GitHub Actions step.
 
 <details>

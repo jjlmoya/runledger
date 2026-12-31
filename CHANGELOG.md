@@ -2,6 +2,13 @@
 
 Changes to Runledger are recorded here.
 
+## 0.6.0 — 2026-12-31
+
+### GitHub Actions
+
+- Expose the composite action at the repository root for `uses: jjlmoya/runledger@v0.6.0`.
+- Keep the previous subdirectory action available and check both definitions for drift.
+
 ## 0.5.0 — 2026-12-31
 
 ### Existing workflows

@@ -275,7 +275,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: jjlmoya/runledger/.github/actions/runledger@main
+      - uses: jjlmoya/runledger@v0.6.0
         id: ledger
         with:
           workflow: workflow.json
@@ -283,7 +283,7 @@ jobs:
           jobs: '2'
 ```
 
-Pin the action to a full commit SHA for reproducible builds. The action accepts `workflow`, space-separated `targets`, `base`, `jobs`, `no-cache`, `restore`, `keep-going`, `summary` and `show-logs`. Boolean inputs use `true` or `false`. The `run-id` and `status` outputs identify the recorded run. A failed workflow fails the action step. The summary omits command arguments, environment values and console output, but includes task names and file paths. Review those before sharing.
+The root action is available from v0.6.0. Earlier releases use `jjlmoya/runledger/.github/actions/runledger@REF`, which remains supported. Pin the action to a full commit SHA for reproducible builds. The action accepts `workflow`, space-separated `targets`, `base`, `jobs`, `no-cache`, `restore`, `keep-going`, `summary` and `show-logs`. Boolean inputs use `true` or `false`. The `run-id` and `status` outputs identify the recorded run. A failed workflow fails the action step. The summary omits command arguments, environment values and console output, but includes task names and file paths. Review those before sharing.
 
 Before starting a run, the action validates the workflow and target names. Invalid workflows report a diagnostic code and, when available, a JSON pointer or line and column. The diagnostic omits command arguments and environment values.
 
