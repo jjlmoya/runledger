@@ -26,4 +26,6 @@ The Python test runner fails if it discovers no tests and prints the slowest tes
 
 Keep changes focused and add a regression test for behavior fixes. Update the [English command guide](docs/usage.en.md) when changing the CLI or workflow format. For dashboard changes, run the demo with `python -m runledger dashboard` and check the affected interaction in your browser.
 
+The [distribution report](docs/distribution.md) documents how maintainers can review public GitHub signals.
+
 Open a pull request against `main` with a short description of the change and the checks you ran. If a check fails or is skipped, include that information in the pull request.
