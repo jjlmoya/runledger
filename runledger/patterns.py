@@ -61,6 +61,11 @@ def matches_input(patterns: tuple[str, ...] | list[str], excludes: tuple[str, ..
             and not any(matches_pattern(pattern, path) for pattern in excludes))
 
 
+def unmatched_patterns(patterns: tuple[str, ...], paths: tuple[str, ...] | set[str]) -> tuple[str, ...]:
+    """Find patterns with no matches among already filtered input files."""
+    return tuple(pattern for pattern in patterns if not any(matches_pattern(pattern, path) for path in paths))
+
+
 def _matching_names(workflow: Workflow, patterns: tuple[str, ...] | list[str],
                     excludes: tuple[str, ...] | list[str]):
     """Yield matching names without traversing symlink directories."""

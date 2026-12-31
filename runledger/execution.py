@@ -15,9 +15,10 @@ from .artifacts import ArtifactStore, capture_outputs, restore_outputs
 from .cache import CacheDecision, OriginRecords, inspect_entry
 from .control import Cancellation, RunCancelled
 from .executable import UnavailableExecutable
-from .fingerprint import (MissingEnvironment, UnavailableInputs, UnavailableWorkingDirectory, digest_json, file_modes, hash_files,
+from .fingerprint import (MissingEnvironment, UnavailableInputs, UnmatchedInputGlobs, UnavailableWorkingDirectory, digest_json, file_modes, hash_files,
                           snapshot_provenance, task_environment, task_snapshot)
 from .model import Task, Workflow, WorkflowError
+from .patterns import matches_pattern
 from .process import run_process
 from .storage import write_json
 from .resume import matches
@@ -78,6 +79,11 @@ def execute_task(
             except UnavailableInputs as exc:
                 result["snapshot_changes"] = ["inputs"]
                 result["snapshot_paths"] = sorted({item["path"] for item in exc.issues})
+                raise WorkflowError("Las entradas cambiaron durante la tarea") from exc
+            except UnmatchedInputGlobs as exc:
+                result["snapshot_changes"] = ["inputs", "glob_inputs"]
+                result["snapshot_paths"] = sorted(path for path in snapshot["inputs"]
+                                                  if any(matches_pattern(pattern, path) for pattern in exc.patterns))
                 raise WorkflowError("Las entradas cambiaron durante la tarea") from exc
             if current != snapshot:
                 result["snapshot_changes"] = sorted(
@@ -223,6 +229,7 @@ def execute_task(
                 "unavailable_executable" if isinstance(exc, UnavailableExecutable) else
                 "unavailable_working_directory" if isinstance(exc, UnavailableWorkingDirectory) else
                 "missing_environment" if isinstance(exc, MissingEnvironment) else
+                "unmatched_input_globs" if isinstance(exc, UnmatchedInputGlobs) else
                 "unavailable_file" if isinstance(exc, UnavailableInputs) else
                 "os_error" if isinstance(exc, OSError) else "task_error")
         result.update(status="failed", failure_kind=kind, error=str(exc))
@@ -232,6 +239,8 @@ def execute_task(
             result["failure_details"] = {"executable": exc.label}
         elif isinstance(exc, UnavailableInputs):
             result["failure_details"] = {"files": exc.issues}
+        elif isinstance(exc, UnmatchedInputGlobs):
+            result["failure_details"] = {"patterns": list(exc.patterns)}
         elif isinstance(exc, UnavailableWorkingDirectory):
             result["failure_details"] = {"directory_status": exc.code, "directory": exc.path}
     finally:

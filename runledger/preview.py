@@ -7,7 +7,7 @@ from typing import Any
 from .artifacts import ArtifactStore, prepare_restore
 from .cache import OriginRecords, inspect_entry, validate_forced_tasks
 from .executable import executable_path_keys
-from .fingerprint import (MissingEnvironment, UnavailableInputs, digest_json, file_modes, snapshot_provenance,
+from .fingerprint import (MissingEnvironment, UnavailableInputs, UnmatchedInputGlobs, digest_json, file_modes, snapshot_provenance,
                           task_environment, task_snapshot)
 from .model import Workflow, WorkflowError, _path_key
 from .resume import load_candidates, matches, resume_targets
@@ -142,6 +142,9 @@ def _preview_workflow(workflow: Workflow, targets: list[str] | None = None, *,
             blocked.add(name)
         except UnavailableInputs as exc:
             result.update(status="blocked", reason="unavailable_input", issues=exc.issues, error=str(exc))
+            blocked.add(name)
+        except UnmatchedInputGlobs as exc:
+            result.update(status="blocked", reason="unmatched_input_globs", patterns=list(exc.patterns), error=str(exc))
             blocked.add(name)
         except (OSError, WorkflowError) as exc:
             result.update(status="blocked", reason="unavailable_input", error=str(exc))

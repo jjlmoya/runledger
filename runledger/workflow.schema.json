@@ -54,6 +54,7 @@
         "inputs": {"$ref": "#/$defs/paths"},
         "python_imports": {"anyOf": [{"$ref": "#/$defs/path"}, {"type": "null"}]},
         "input_globs": {"$ref": "#/$defs/patterns"},
+        "require_input_globs": {"type": "boolean"},
         "input_excludes": {"$ref": "#/$defs/patterns"},
         "outputs": {"$ref": "#/$defs/paths"},
         "pass_env": {"type": "array", "uniqueItems": true, "items": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"}},
@@ -76,6 +77,9 @@
       "then": {"required": ["outputs"], "properties": {"outputs": {"minItems": 1}}},
       "allOf": [{
         "if": {"required": ["input_excludes"], "properties": {"input_excludes": {"minItems": 1}}},
+        "then": {"required": ["input_globs"], "properties": {"input_globs": {"minItems": 1}}}
+      }, {
+        "if": {"required": ["require_input_globs"], "properties": {"require_input_globs": {"const": true}}},
         "then": {"required": ["input_globs"], "properties": {"input_globs": {"minItems": 1}}}
       }]
     }

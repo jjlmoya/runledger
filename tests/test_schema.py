@@ -28,6 +28,15 @@ def event_schema():
 
 
 class SchemaTests(unittest.TestCase):
+    @unittest.skipIf(Draft202012Validator is None, "Install the test extra to validate the schema")
+    def test_required_input_globs_schema(self):
+        validator = Draft202012Validator(schema())
+        task = {"argv": ["python"], "require_input_globs": True}
+        self.assertFalse(validator.is_valid({"tasks": {"a": task}}))
+        self.assertFalse(validator.is_valid({"tasks": {"a": {**task, "input_globs": []}}}))
+        self.assertTrue(validator.is_valid({"tasks": {"a": {**task, "input_globs": ["*.csv"]}}}))
+        self.assertFalse(validator.is_valid({"tasks": {"a": {**task, "require_input_globs": 1}}}))
+
     def test_watch_schema_cli_returns_packaged_schema(self):
         document = json.loads(files("runledger").joinpath("watch.schema.json").read_text(encoding="utf-8"))
         result = subprocess.run([sys.executable, "-m", "runledger", "schema", "--watch"],

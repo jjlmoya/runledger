@@ -19,6 +19,7 @@ _ENGLISH_MESSAGES = {
     "invalid_list": "Expected a list of nonempty strings.",
     "empty_list": "The list must contain at least one entry.",
     "invalid_input_globs": "Input globs must be valid, unique relative patterns.",
+    "invalid_require_input_globs": "require_input_globs must be a boolean and requires input globs when enabled.",
     "invalid_input_excludes": "Input excludes must be valid, unique patterns and require input globs.",
     "invalid_resources": "Resource names must be valid and unique.",
     "duplicate_item": "Task dependencies, inputs and outputs must each be unique.",

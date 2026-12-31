@@ -8,7 +8,7 @@ from typing import Any
 from .executable import executable_path_keys, resolve_executable
 from .fingerprint import task_environment
 from .model import Workflow, WorkflowError, _path_key
-from .patterns import expand_patterns, matches_input, matches_pattern
+from .patterns import expand_patterns, matches_input, unmatched_patterns
 from .python_inputs import local_python_inputs, python_search_roots
 
 
@@ -106,8 +106,10 @@ def inspect_prerequisites(workflow: Workflow, targets: list[str] | None = None, 
                 matched.update(path for owner in order for path in workflow.tasks[owner].outputs
                                if matches_input(task.input_globs, task.input_excludes, path))
                 declared_inputs.extend(sorted(matched))
-                for pattern in task.input_globs:
-                    if not any(matches_pattern(pattern, path) for path in matched):
+                for pattern in unmatched_patterns(task.input_globs, matched):
+                    if task.require_input_globs:
+                        issue("input_glob_empty", pattern)
+                    else:
                         warning = {"task": name, "code": "input_glob_empty", "path": pattern}
                         if hints:
                             warning["hint"] = _HINTS["input_glob_empty"][0 if language == "en" else 1]

@@ -9,10 +9,11 @@ from .attempts import display_attempts
 from .control import interruption_description
 from .executable import executable_label
 from .model import WorkflowError, is_local_path
+from .patterns import valid_pattern
 from .storage import show_run
 
 _KINDS = {"task_deadline", "timeout", "snapshot_changed", "exit_code", "os_error", "task_error",
-          "missing_environment", "unavailable_file", "unavailable_executable", "unavailable_working_directory"}
+          "missing_environment", "unavailable_file", "unavailable_executable", "unavailable_working_directory", "unmatched_input_globs"}
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 
 
@@ -33,6 +34,11 @@ def _failure_details(task: dict[str, Any], kind: str) -> dict[str, Any]:
     """Expose local identifiers only, never raw exception text or environment values."""
     details = task.get("failure_details")
     details = details if isinstance(details, dict) else {}
+    if kind == "unmatched_input_globs":
+        patterns = details.get("patterns")
+        if isinstance(patterns, list):
+            valid = [pattern for pattern in patterns if is_local_path(pattern) and valid_pattern(pattern)]
+            return {"patterns": valid} if valid else {}
     if kind == "unavailable_working_directory" and details.get("directory_status") in ("missing", "not_directory"):
         result = {"directory_status": details["directory_status"]}
         if is_local_path(details.get("directory")):
@@ -62,7 +68,7 @@ def _failure_details(task: dict[str, Any], kind: str) -> dict[str, Any]:
     if kind == "snapshot_changed":
         fields = task.get("snapshot_changes")
         allowed = {"root", "platform", "task", "argv", "env", "executable", "cwd", "resolved_cwd",
-                   "inputs", "input_modes", "input_links", "python_imports", "python_inputs", "python_roots", "input_globs", "glob_inputs", "input_excludes", "outputs",
+                   "inputs", "input_modes", "input_links", "python_imports", "python_inputs", "python_roots", "input_globs", "glob_inputs", "input_excludes", "require_input_globs", "outputs",
                    "timeout", "resources", "total_timeout", "retries", "retry_delay", "retry_codes", "dependencies"}
         result = {}
         if isinstance(fields, list):
@@ -302,6 +308,7 @@ _LABELS = {
     "missing_environment": ("Entorno ausente", "Missing environment"),
     "unavailable_executable": ("Ejecutable no disponible", "Executable unavailable"),
     "unavailable_file": ("Archivo no disponible", "File unavailable"),
+    "unmatched_input_globs": ("Patrones sin archivos", "Input patterns matched no files"),
     "unavailable_working_directory": ("Directorio de trabajo no disponible", "Working directory unavailable"),
     "unknown": ("Desconocida", "Unknown"),
 }
@@ -311,6 +318,7 @@ _CHECKS = {
     "unavailable_working_directory": ("Comprueba que cwd exista y sea un directorio.", "Check that cwd exists and is a directory."),
     "unavailable_executable": ("Comprueba el ejecutable y el PATH de la tarea.", "Check the executable and the task's PATH."),
     "unavailable_file": ("Comprueba las rutas de entrada de la tarea.", "Check the task's input file paths."),
+    "unmatched_input_globs": ("Comprueba los patrones de entrada y sus exclusiones.", "Check the input patterns and exclusions."),
     "snapshot_changed": ("Comprueba si las entradas cambiaron durante la tarea.", "Check whether inputs changed during the task."),
     "timeout": ("Revisa el límite de tiempo de la tarea.", "Review the task time limit."),
     "task_deadline": ("Revisa el límite total de la tarea y sus reintentos.", "Review the total task time limit and retries."),
@@ -417,6 +425,8 @@ def render_diagnosis_text(result: dict[str, Any]) -> str:
             lines.append("      " + title + (": " + details["directory"] if details.get("directory") else ""))
         if details.get("executable"):
             lines.append("      Executable: " + details["executable"])
+        if details.get("patterns"):
+            lines.append("      Unmatched patterns: " + ", ".join(details["patterns"]))
         for file in details.get("files", []):
             title = "Missing file" if file["code"] == "input_missing" else "Not a file"
             lines.append("      " + title + ": " + file["path"])
@@ -443,6 +453,7 @@ def render_diagnosis_text(result: dict[str, Any]) -> str:
         "unavailable_working_directory": "Check that cwd exists and is a directory.",
         "unavailable_executable": "Check the executable and the task's PATH.",
         "unavailable_file": "Check the input file paths.",
+        "unmatched_input_globs": "Check the input patterns and exclusions.",
         "snapshot_changed": "Check which inputs changed during the task.",
         "timeout": "Review the task time limit.",
         "task_deadline": "Review the total task time limit and retries.",

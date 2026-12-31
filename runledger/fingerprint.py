@@ -11,7 +11,7 @@ from typing import Any
 
 from .model import Task, Workflow, WorkflowError, _path_key
 from .executable import resolve_executable
-from .patterns import expand_patterns, matches_input
+from .patterns import expand_patterns, matches_input, unmatched_patterns
 from .python_inputs import local_python_inputs, python_search_roots
 
 
@@ -34,6 +34,14 @@ class UnavailableInputs(WorkflowError):
     def __init__(self, issues: list[dict[str, str]]):
         super().__init__("Archivo ausente o no regular: " + ", ".join(item["path"] for item in issues))
         self.issues = issues
+
+
+class UnmatchedInputGlobs(WorkflowError):
+    """Required input patterns with no files after exclusions."""
+
+    def __init__(self, patterns: tuple[str, ...]):
+        super().__init__("Patrones de entrada sin archivos: " + ", ".join(patterns))
+        self.patterns = patterns
 
 
 class UnavailableWorkingDirectory(WorkflowError):
@@ -134,6 +142,10 @@ def task_snapshot(
                                                   available_paths=set(restored_by_path) | set(owners))) |
                                {name for name in restored_files
                                 if matches_input(task.input_globs, task.input_excludes, name)}))
+    if task.require_input_globs:
+        missing = unmatched_patterns(task.input_globs, glob_inputs)
+        if missing:
+            raise UnmatchedInputGlobs(missing)
     python_roots = python_search_roots(workflow, task, env) if task.python_imports else ()
     python_inputs = local_python_inputs(workflow, task.python_imports, roots=python_roots) if task.python_imports else ()
     if glob_inputs or python_inputs:
@@ -168,6 +180,7 @@ def task_snapshot(
            if task.python_imports else {}),
         **({"input_globs": task.input_globs, "glob_inputs": glob_inputs} if task.input_globs else {}),
         **({"input_excludes": task.input_excludes} if task.input_excludes else {}),
+        **({"require_input_globs": True} if task.require_input_globs else {}),
         "outputs": task.outputs,
         "timeout": task.timeout,
         **({"resources": task.resources} if task.resources else {}),
@@ -206,6 +219,7 @@ def snapshot_provenance(task: Task, snapshot: dict[str, Any]) -> dict[str, Any]:
         **({"input_globs": list(task.input_globs), "glob_inputs": list(snapshot["glob_inputs"])}
            if task.input_globs else {}),
         **({"input_excludes": list(task.input_excludes)} if task.input_excludes else {}),
+        **({"require_input_globs": True} if task.require_input_globs else {}),
         "dependencies": snapshot["dependencies"],
         "environment_keys": sorted(snapshot["env"]),
         "environment_sha256": digest_json(snapshot["env"]),
