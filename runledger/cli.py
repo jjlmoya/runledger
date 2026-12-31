@@ -56,7 +56,7 @@ from .verify import verify_run
 from .watch import watch_workflow
 from .validation import validate_workflow, workflow_diagnostic
 from .workflow_diff import compare_workflows, workflow_from_git
-from .workflow_edit import add_script_task, remove_task
+from .workflow_edit import add_script_task, remove_task, rename_task
 
 
 def _print_fingerprint_details(task: dict) -> None:
@@ -122,6 +122,13 @@ def _parser() -> argparse.ArgumentParser:
     remove.add_argument("--dry-run", action="store_true", help=help_text("Previsualizar sin modificar el flujo"))
     remove.add_argument("--json", action="store_true")
     remove.add_argument("--language", choices=("es", "en"), default="en")
+    rename = task_commands.add_parser("rename", help=help_text("Renombrar una tarea y sus referencias"))
+    rename.add_argument("workflow", help=help_text("Archivo JSON del flujo"))
+    rename.add_argument("name", help=help_text("Nombre actual de la tarea"))
+    rename.add_argument("new_name", help=help_text("Nuevo nombre de la tarea"))
+    rename.add_argument("--dry-run", action="store_true", help=help_text("Previsualizar sin modificar el flujo"))
+    rename.add_argument("--json", action="store_true")
+    rename.add_argument("--language", choices=("es", "en"), default="en")
     ci = commands.add_parser("ci", help=help_text("Configurar integraciones de CI"))
     ci_commands = ci.add_subparsers(dest="ci_command", required=True)
     ci_init = ci_commands.add_parser("init", help=help_text("Crear una integración de GitHub Actions"))
@@ -623,6 +630,17 @@ def main(argv: list[str] | None = None) -> int:
                 print("Review the workflow before committing." if args.language == "en" else "Revisa el flujo antes de confirmarlo.")
             return 0
         if args.command == "task":
+            if args.task_command == "rename":
+                result = rename_task(args.workflow, args.name, args.new_name, dry_run=args.dry_run)
+                if args.json:
+                    _json(result)
+                else:
+                    label = ("Would rename" if args.dry_run else "Renamed") if args.language == "en" else ("Se renombraría" if args.dry_run else "Renombrada")
+                    print(f"{label} {result['name']} → {result['new_name']}")
+                    if result["updated_dependents"]:
+                        label = ("Would update dependencies" if args.dry_run else "Updated dependencies") if args.language == "en" else ("Se actualizarían las dependencias" if args.dry_run else "Dependencias actualizadas")
+                        print(label + ": " + ", ".join(result["updated_dependents"]))
+                return 0
             if args.task_command == "remove":
                 result = remove_task(args.workflow, args.name, cascade=args.cascade, dry_run=args.dry_run)
                 if args.json:

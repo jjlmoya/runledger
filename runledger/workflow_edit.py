@@ -106,3 +106,26 @@ def remove_task(filename: str | Path, name: str, *, cascade: bool = False, dry_r
     else:
         _replace_workflow(path, identity, original, document)
     return {"workflow": str(path), "tasks": removed, "dry_run": dry_run}
+
+
+def rename_task(filename: str | Path, name: str, new_name: str, *, dry_run: bool = False) -> dict[str, Any]:
+    """Rename a task and update its direct dependency references."""
+    path, identity, original, workflow = _read_workflow(filename, require_writable=not dry_run)
+    if name not in workflow.tasks:
+        raise WorkflowError(f"Tarea desconocida: {name}", code="unknown_task", english=f"Unknown task: {name}")
+    if new_name in workflow.tasks:
+        raise WorkflowError(f"La tarea ya existe: {new_name}", code="duplicate_task_name",
+                            english=f"Task already exists: {new_name}")
+    document = json.loads(original)
+    document["tasks"] = {new_name if key == name else key: value for key, value in document["tasks"].items()}
+    updated = []
+    for task_name, task in document["tasks"].items():
+        if name in task.get("depends_on", []):
+            task["depends_on"] = [new_name if dep == name else dep for dep in task["depends_on"]]
+            updated.append(task_name)
+    if dry_run:
+        parse_workflow(json.dumps(document, ensure_ascii=False).encode("utf-8"), path)
+    else:
+        _replace_workflow(path, identity, original, document)
+    return {"workflow": str(path), "name": name, "new_name": new_name, "updated_dependents": updated,
+            "dry_run": dry_run}
