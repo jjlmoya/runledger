@@ -263,6 +263,8 @@ The dashboard also offers **Historical timings**. Select **Load timings** to vie
 
 ## GitHub Actions
 
+Use `ci init --python-version 3.13` to select the interpreter for both dependency installation and task execution. The default is 3.11. A patch version such as 3.13.2 is also accepted. When configuring the action directly, set its `python-version` input to the same version used by `actions/setup-python`.
+
 From the repository root, use `runledger ci init workflow.json --target report` to create `.github/workflows/runledger.yml`. Repeat `--target` for multiple tasks, or omit it to run all tasks. `--jobs` sets concurrency. The command validates the workflow and refuses to overwrite an existing Actions file. It reports required `pass_env` names so you can configure them explicitly in the job. Review the generated workflow and add dependency installation steps as needed. Avoid exposing secrets to untrusted pull request code.
 
 Pass `--requirements requirements.txt` to add a Python dependency installation step before the action. The file must exist inside the repository. Include `.` in the requirements file if your project also needs to be installed. See the [release version checker](../examples/release-check/README.md) for a working example.

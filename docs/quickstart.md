@@ -21,7 +21,7 @@ py -3 -m venv .venv
 Then install the [GitHub release](https://github.com/jjlmoya/runledger/releases/latest) and check the version
 
 ```sh
-python -m pip install https://github.com/jjlmoya/runledger/releases/download/v0.8.2/runledger-0.8.2-py3-none-any.whl
+python -m pip install https://github.com/jjlmoya/runledger/releases/download/v0.8.3/runledger-0.8.3-py3-none-any.whl
 runledger --version
 ```
 
@@ -30,7 +30,7 @@ runledger --version
 If pip cannot verify GitHub's certificate, your Python installation may lack a certificate trusted by your operating system. With pip 22.2 or newer and Python 3.10 or newer, try the system certificate store
 
 ```sh
-python -m pip install --use-feature=truststore https://github.com/jjlmoya/runledger/releases/download/v0.8.2/runledger-0.8.2-py3-none-any.whl
+python -m pip install --use-feature=truststore https://github.com/jjlmoya/runledger/releases/download/v0.8.3/runledger-0.8.3-py3-none-any.whl
 ```
 
 If that fails, check your organization's certificate configuration or download the wheel and `SHA256SUMS` from the [release page](https://github.com/jjlmoya/runledger/releases/latest). Compare the wheel's SHA-256 with its entry in `SHA256SUMS` before installing the downloaded file with `python -m pip install PATH_TO_WHEEL`.
@@ -109,5 +109,7 @@ runledger ci init workflow.json --target run
 This creates `.github/workflows/runledger.yml` without overwriting an existing file. Omit `--target` to run all tasks, or repeat it for multiple targets. Add `--jobs 2` to allow two tasks to run concurrently. Review the generated file, add any Python dependency installation steps and configure required environment variables before committing it. The generated job runs on pushes and pull requests with read-only repository permissions.
 
 The action is pinned to a verified Runledger release. GitHub-hosted runners start with a fresh local history, so results are not automatically cached across jobs. Avoid exposing secrets to untrusted pull request code.
+
+To use a newer interpreter, add `--python-version 3.13`. The generated workflow uses that version for dependency installation and the action. The default is Python 3.11.
 
 If your script needs Python packages, add `--requirements requirements.txt` to the command. The generated job installs that repository-relative file before running the action. You can include `.` in the requirements file to install your own Python package. Try the [release version checker](../examples/release-check/README.md) for a runnable example.

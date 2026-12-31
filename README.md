@@ -15,10 +15,10 @@
 
 ## Install
 
-Download the wheel from the [latest GitHub release](https://github.com/jjlmoya/runledger/releases/latest), or install v0.8.2 directly into an active Python 3.11+ virtual environment.
+Download the wheel from the [latest GitHub release](https://github.com/jjlmoya/runledger/releases/latest), or install v0.8.3 directly into an active Python 3.11+ virtual environment.
 
 ```sh
-python -m pip install https://github.com/jjlmoya/runledger/releases/download/v0.8.2/runledger-0.8.2-py3-none-any.whl
+python -m pip install https://github.com/jjlmoya/runledger/releases/download/v0.8.3/runledger-0.8.3-py3-none-any.whl
 runledger dashboard
 ```
 
