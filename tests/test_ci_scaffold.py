@@ -1,6 +1,7 @@
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -63,6 +64,20 @@ class CiScaffoldTests(unittest.TestCase):
         self.assertIn('RUNLEDGER_REQUIREMENTS: "project/requirements with spaces.txt"', content)
         self.assertIn('python -m pip install --requirement="$RUNLEDGER_REQUIREMENTS"', content)
         self.assertLess(content.index("Install Python dependencies"), content.index(ACTION_REF))
+
+    def test_release_example_matches_generated_workflow_and_smoke_test(self):
+        repository = Path(__file__).resolve().parents[1]
+        example = Path("examples/release-check")
+        (self.root / example).mkdir(parents=True)
+        for name in ("workflow.json", "requirements.txt"):
+            shutil.copyfile(repository / example / name, self.root / example / name)
+        initialize_github_actions(example / "workflow.json", root=self.root, targets=["report"], jobs=2,
+                                  requirements=example / "requirements.txt")
+        generated = (self.root / DESTINATION).read_text(encoding="utf-8")
+        committed = (repository / DESTINATION).read_text(encoding="utf-8")
+        self.assertEqual(generated, committed)
+        smoke = (repository / ".github/workflows/tests.yml").read_text(encoding="utf-8")
+        self.assertIn(f"uses: {ACTION_REF}", smoke)
 
     def test_rejects_missing_external_and_expression_requirements(self):
         unsafe = self.root / "${{ secrets.TOKEN }}.txt"

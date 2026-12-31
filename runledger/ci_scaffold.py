@@ -10,7 +10,7 @@ from typing import Any
 from .model import WorkflowError, load_workflow
 
 
-ACTION_REF = "jjlmoya/runledger@52eedb4e0a948d6a15e1b450221a8c28f8f212c7"  # v0.6.0
+ACTION_REF = "jjlmoya/runledger@bcf971b24f754b398aaa0ada9b6ec00fd70b227f"  # v0.8.1
 DESTINATION = Path(".github/workflows/runledger.yml")
 
 
