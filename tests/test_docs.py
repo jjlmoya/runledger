@@ -19,6 +19,24 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class DocumentationTests(unittest.TestCase):
+    def test_installed_style_quickstart_commands(self):
+        guide = (ROOT / "docs" / "quickstart.md").read_text(encoding="utf-8")
+        block = re.search(r"```sh\n(runledger init .*?)\n```", guide, re.S)
+        self.assertIsNotNone(block)
+        with tempfile.TemporaryDirectory() as directory:
+            env = {**os.environ, "PYTHONPATH": str(ROOT)}
+            outputs = []
+            for line in block.group(1).splitlines():
+                args = shlex.split(line)
+                self.assertEqual(args[0], "runledger")
+                result = subprocess.run([sys.executable, "-m", "runledger", *args[1:]], cwd=directory,
+                                        env=env, check=True, capture_output=True, text=True, encoding="utf-8")
+                outputs.append(result.stdout)
+            self.assertIn("Cache: No cached result", outputs[1])
+            self.assertIn("Cache: Reused verified result", outputs[2])
+            self.assertTrue((Path(directory) / "my-project/build/report.md").is_file())
+            self.assertTrue(outputs[3].strip())
+
     def test_development_workflow_tracks_both_test_suites(self):
         workflow = load_workflow(ROOT / "runledger.dev.json")
         self.assertEqual(set(workflow.plan()), {"python-tests", "dashboard-tests"})
