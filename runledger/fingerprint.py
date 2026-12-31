@@ -60,6 +60,28 @@ def hash_files(workflow: Workflow, names: tuple[str, ...]) -> dict[str, str]:
 def file_modes(workflow: Workflow, names: tuple[str, ...]) -> dict[str, int]:
     return {name: workflow.path(name).stat().st_mode & 0o777 for name in names}
 
+
+def input_link_fingerprints(workflow: Workflow, names: tuple[str, ...]) -> dict[str, str]:
+    """Hash link destinations and resolved paths without recording link text."""
+    result = {}
+    link_targets: dict[str, str | None] = {}
+    for name in names:
+        resolved = workflow.path(name)
+        candidate = workflow.root
+        links = []
+        parts = name.split("/")
+        for index, part in enumerate(parts):
+            candidate = candidate / part
+            prefix = "/".join(parts[:index + 1])
+            if prefix not in link_targets:
+                link_targets[prefix] = os.readlink(candidate) if candidate.is_symlink() else None
+            if link_targets[prefix] is not None:
+                links.append((prefix, link_targets[prefix]))
+        if links or resolved != candidate:
+            result[name] = digest_json({"resolved": resolved.relative_to(workflow.root).as_posix(), "links": links})
+    return result
+
+
 class MissingEnvironment(WorkflowError):
     """A required inherited variable is absent."""
 
@@ -126,6 +148,7 @@ def task_snapshot(
         restored = restored_by_path.get(_path_key(workflow.path(name)))
         if restored is not None:
             hashes[name], modes[name] = restored
+    links = input_link_fingerprints(workflow, inputs)
     return {
         "format": 4,
         "root": str(workflow.root),
@@ -137,6 +160,7 @@ def task_snapshot(
         **({"cwd": task.cwd, "resolved_cwd": cwd.relative_to(workflow.root).as_posix()} if task.cwd else {}),
         "inputs": hashes,
         "input_modes": modes,
+        **({"input_links": links} if links else {}),
         **({"input_globs": task.input_globs, "glob_inputs": glob_inputs} if task.input_globs else {}),
         **({"input_excludes": task.input_excludes} if task.input_excludes else {}),
         "outputs": task.outputs,
@@ -170,6 +194,7 @@ def snapshot_provenance(task: Task, snapshot: dict[str, Any]) -> dict[str, Any]:
         **({"cwd": snapshot["cwd"], "resolved_cwd": snapshot["resolved_cwd"]} if task.cwd else {}),
         "inputs": snapshot["inputs"],
         "input_modes": snapshot["input_modes"],
+        "input_links": snapshot.get("input_links", {}),
         **({"input_globs": list(task.input_globs), "glob_inputs": list(snapshot["glob_inputs"])}
            if task.input_globs else {}),
         **({"input_excludes": list(task.input_excludes)} if task.input_excludes else {}),

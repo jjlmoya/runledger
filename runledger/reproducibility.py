@@ -80,10 +80,14 @@ def check_reproducibility(record: dict[str, Any], workflow: Workflow) -> dict[st
             check.update(status="changed", reason="fingerprint_changed", fields=fields or ["fingerprint"])
             old_inputs, new_inputs = old.get("inputs"), current["inputs"]
             old_modes, new_modes = old.get("input_modes"), current["input_modes"]
+            old_links, new_links = old.get("input_links", {}), current.get("input_links", {})
+            if not isinstance(old_links, dict):
+                old_links = {}
             if isinstance(old_inputs, dict) and isinstance(old_modes, dict):
                 paths = sorted(path for path in old_inputs.keys() | new_inputs.keys()
                                if is_local_path(path) and (old_inputs.get(path) != new_inputs.get(path)
-                                   or old_modes.get(path) != new_modes.get(path)))
+                                   or old_modes.get(path) != new_modes.get(path)
+                                   or old_links.get(path) != new_links.get(path)))
                 if paths:
                     check["paths"] = paths
             changed.add(name)

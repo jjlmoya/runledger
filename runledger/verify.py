@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 from typing import Any
 
-from .fingerprint import digest_file
+from .fingerprint import digest_file, input_link_fingerprints
 from .model import Workflow, WorkflowError, load_workflow
 from .patterns import expand_patterns, valid_pattern
 from .reproducibility import check_reproducibility
@@ -73,15 +73,31 @@ def verify_run(identifier: str, root: str | Path = ".", *, inputs: bool = False,
             provenance = task.get("provenance")
             hashes = provenance.get("inputs") if isinstance(provenance, dict) else None
             modes = provenance.get("input_modes") if isinstance(provenance, dict) else None
+            links = provenance.get("input_links") if isinstance(provenance, dict) else None
             if (not isinstance(hashes, dict) or not isinstance(modes, dict) or set(hashes) != set(modes)
                     or any(not isinstance(name, str) or not name or "\0" in name
                            or not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest)
                            for name, digest in hashes.items())
-                    or any(type(mode) is not int or not 0 <= mode <= 0o777 for mode in modes.values())):
+                    or any(type(mode) is not int or not 0 <= mode <= 0o777 for mode in modes.values())
+                    or ("input_links" in provenance and (not isinstance(links, dict) or not set(links) <= set(hashes)
+                        or any(not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value)
+                               for value in links.values())))):
                 unavailable.append(task["name"])
                 continue
+            if links is None and hashes:
+                # Older records did not capture whether an input was a link.
+                unavailable.append(task["name"])
             for name, expected in hashes.items():
-                input_files.append(_check_file(workflow, task["name"], name, expected, modes))
+                item = _check_file(workflow, task["name"], name, expected, modes)
+                if item["status"] in ("match", "changed"):
+                    try:
+                        actual_link = input_link_fingerprints(workflow, (name,)).get(name)
+                        if links is not None and actual_link != links.get(name):
+                            item.update(status="changed", expected_link_sha256=links.get(name),
+                                        actual_link_sha256=actual_link)
+                    except (OSError, WorkflowError):
+                        item["status"] = "unreadable"
+                input_files.append(item)
             if any(key in provenance for key in ("input_globs", "glob_inputs", "input_excludes")):
                 patterns, recorded = provenance.get("input_globs"), provenance.get("glob_inputs")
                 excludes = provenance.get("input_excludes", [])
