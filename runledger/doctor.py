@@ -9,6 +9,7 @@ from .executable import executable_path_keys, resolve_executable
 from .fingerprint import task_environment
 from .model import Workflow, WorkflowError, _path_key
 from .patterns import expand_patterns, matches_input
+from .python_inputs import local_python_inputs, python_search_roots
 
 
 _HINTS = {
@@ -20,6 +21,8 @@ _HINTS = {
                                "Comprueba los permisos y la ruta del ejecutable."),
     "input_glob_unavailable": ("Check input glob paths and permissions inside the project.",
                                "Comprueba las rutas y permisos de los patrones de entrada."),
+    "python_imports_unavailable": ("Check the Python source and its local imports for syntax or access errors.",
+                                   "Comprueba la sintaxis y los permisos del código Python local."),
     "input_not_file": ("Point the input to a file, or correct the existing directory.",
                        "Indica un archivo como entrada o corrige el directorio existente."),
     "input_missing": ("Create the input file or declare a dependency on its producer.",
@@ -90,6 +93,11 @@ def inspect_prerequisites(workflow: Workflow, targets: list[str] | None = None, 
             issue("executable_unavailable")
 
         declared_inputs = list(task.inputs)
+        if task.python_imports:
+            try:
+                declared_inputs.extend(local_python_inputs(workflow, task.python_imports, roots=python_search_roots(workflow, task)))
+            except (OSError, WorkflowError):
+                issue("python_imports_unavailable", task.python_imports)
         if task.input_globs:
             try:
                 declared_inputs.extend(expand_patterns(workflow, task.input_globs, task.input_excludes))

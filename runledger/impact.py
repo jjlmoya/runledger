@@ -10,6 +10,7 @@ from typing import Any
 
 from .model import Workflow, WorkflowError, _path_key
 from .patterns import linked_input_targets, matches_input
+from .python_inputs import local_python_inputs, python_search_roots
 
 
 def analyze_impact(workflow: Workflow, paths: list[str],
@@ -48,7 +49,10 @@ def analyze_impact(workflow: Workflow, paths: list[str],
     results = []
     for name in workflow.plan(targets):
         task = workflow.tasks[name]
-        inputs = [path for path in task.inputs if _path_key(workflow.path(path)) in changed]
+        python_inputs = (local_python_inputs(workflow, task.python_imports, roots=python_search_roots(workflow, task),
+                                            extra_paths=changed.values()) if task.python_imports else ())
+        task_inputs = (*task.inputs, *python_inputs)
+        inputs = list(dict.fromkeys(path for path in task_inputs if _path_key(workflow.path(path)) in changed))
         glob_matches = {key: path for key, path in changed.items()
                         if matches_input(task.input_globs, task.input_excludes, path)}
         if changed and task.input_globs:
@@ -62,7 +66,7 @@ def analyze_impact(workflow: Workflow, paths: list[str],
         if not (workflow_changed or inputs or outputs or dependencies):
             continue
         affected.add(name)
-        matched.update(_path_key(workflow.path(path)) for path in task.inputs + task.outputs
+        matched.update(_path_key(workflow.path(path)) for path in task_inputs + task.outputs
                        if _path_key(workflow.path(path)) in changed)
         matched.update(glob_matches)
         results.append({"name": name, "inputs": inputs, "outputs": outputs, "dependencies": dependencies})

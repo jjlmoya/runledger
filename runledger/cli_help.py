@@ -8,6 +8,7 @@ _ENGLISH = {
     "Tarea objetivo; se puede repetir": "Target task; repeat as needed",
     "Número máximo de tareas simultáneas": "Maximum concurrent tasks",
     "Archivo de dependencias de Python relativo al repositorio": "Repository-relative Python requirements file",
+    "Desactivar el seguimiento de importaciones locales": "Disable tracking of local Python imports",
     "Versión de Python para ejecutar la acción": "Python version for the action",
     "Modificar tareas de un flujo": "Edit workflow tasks",
     "Añadir una tarea de script a un flujo": "Add a script task to a workflow",

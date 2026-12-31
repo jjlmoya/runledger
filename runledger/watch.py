@@ -13,6 +13,7 @@ from .fingerprint import digest_file
 from .impact import analyze_impact
 from .model import Workflow, WorkflowError, _path_key, load_workflow
 from .patterns import expand_patterns
+from .python_inputs import local_python_inputs, python_search_roots
 
 
 def watch_snapshot(workflow: Workflow, targets: list[str] | None = None) -> dict[str, tuple | None]:
@@ -23,6 +24,8 @@ def watch_snapshot(workflow: Workflow, targets: list[str] | None = None) -> dict
     for name in order:
         task = workflow.tasks[name]
         names.update(task.inputs)
+        if task.python_imports:
+            names.update(local_python_inputs(workflow, task.python_imports, roots=python_search_roots(workflow, task)))
         names.update(expand_patterns(workflow, task.input_globs, task.input_excludes))
     snapshot = {}
     for name in sorted(names):

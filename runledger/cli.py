@@ -88,6 +88,7 @@ def _parser() -> argparse.ArgumentParser:
     source.add_argument("--template", choices=("sales", "failure-recovery"),
                         help=help_text("Plantilla del proyecto inicial"))
     source.add_argument("--script", help=help_text("Script de Python existente relativo al proyecto"))
+    sub.add_argument("--no-python-imports", action="store_true", help=help_text("Desactivar el seguimiento de importaciones locales"))
     sub.add_argument("--input", action="append", default=[], help=help_text("Archivo de entrada relativo; se puede repetir"))
     sub.add_argument("--input-glob", action="append", default=[], help=help_text("Patrón de entrada relativo; se puede repetir"))
     sub.add_argument("--exclude-glob", action="append", default=[], help=help_text("Patrón de exclusión relativo; se puede repetir"))
@@ -100,6 +101,7 @@ def _parser() -> argparse.ArgumentParser:
     add.add_argument("workflow", help=help_text("Archivo JSON del flujo"))
     add.add_argument("name", help=help_text("Nombre de la nueva tarea"))
     add.add_argument("--script", required=True, help=help_text("Script de Python existente relativo al proyecto"))
+    add.add_argument("--no-python-imports", action="store_true", help=help_text("Desactivar el seguimiento de importaciones locales"))
     add.add_argument("--input", action="append", default=[], help=help_text("Archivo de entrada relativo; se puede repetir"))
     add.add_argument("--input-glob", action="append", default=[], help=help_text("Patrón de entrada relativo; se puede repetir"))
     add.add_argument("--exclude-glob", action="append", default=[], help=help_text("Patrón de exclusión relativo; se puede repetir"))
@@ -611,20 +613,22 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "task":
             result = add_script_task(args.workflow, args.name, args.script, inputs=args.input,
                                      outputs=args.output, args=args.arg, depends_on=args.depends_on,
-                                     input_globs=args.input_glob, input_excludes=args.exclude_glob, pass_env=args.pass_env)
+                                     input_globs=args.input_glob, input_excludes=args.exclude_glob, pass_env=args.pass_env,
+                                     track_python_imports=not args.no_python_imports)
             if args.json:
                 _json(result)
             else:
                 print(("Task added" if args.language == "en" else "Tarea añadida") + f": {result['task']}")
             return 0
         if args.command == "init":
-            if not args.script and (args.input or args.output or args.arg or args.input_glob or args.exclude_glob or args.pass_env):
+            if not args.script and (args.input or args.output or args.arg or args.input_glob or args.exclude_glob or args.pass_env or args.no_python_imports):
                 raise WorkflowError("Las opciones de script requieren --script", code="missing_script",
                                     english="Script options require --script.")
             if args.script is not None:
                 result = initialize_script_project(args.directory, args.script, inputs=args.input,
                                                    outputs=args.output, args=args.arg, input_globs=args.input_glob,
-                                                   input_excludes=args.exclude_glob, pass_env=args.pass_env)
+                                                   input_excludes=args.exclude_glob, pass_env=args.pass_env,
+                                                   track_python_imports=not args.no_python_imports)
             else:
                 result = initialize_project(args.directory, template=args.template or "sales")
             if args.json:

@@ -52,6 +52,7 @@
         "depends_on": {"$ref": "#/$defs/strings"},
         "resources": {"type": "array", "uniqueItems": true, "items": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"}},
         "inputs": {"$ref": "#/$defs/paths"},
+        "python_imports": {"anyOf": [{"$ref": "#/$defs/path"}, {"type": "null"}]},
         "input_globs": {"$ref": "#/$defs/patterns"},
         "input_excludes": {"$ref": "#/$defs/patterns"},
         "outputs": {"$ref": "#/$defs/paths"},

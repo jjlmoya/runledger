@@ -72,6 +72,10 @@ def _preview_workflow(workflow: Workflow, targets: list[str] | None = None, *,
                 continue
             env = task_environment(task)
             if restored_files:
+                # The restored source may have different imports than the file on disk.
+                if task.python_imports and any(path.endswith(".py") for path in restored_files):
+                    result.update(status="deferred", reason="dependency_pending")
+                    continue
                 restored_keys = {_path_key(workflow.path(path)) for path in restored_files}
                 # Lookup may change when a dependency restores an executable.
                 if executable_path_keys(cwd, task.argv[0], env) & restored_keys:

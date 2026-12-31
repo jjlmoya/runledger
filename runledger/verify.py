@@ -7,8 +7,9 @@ import re
 from typing import Any
 
 from .fingerprint import digest_file, input_link_fingerprints
-from .model import Workflow, WorkflowError, load_workflow
+from .model import Workflow, WorkflowError, is_local_path, load_workflow
 from .patterns import expand_patterns, valid_pattern
+from .python_inputs import local_python_inputs
 from .reproducibility import check_reproducibility
 from .storage import declared_outputs_match, show_run
 
@@ -49,6 +50,7 @@ def verify_run(identifier: str, root: str | Path = ".", *, inputs: bool = False,
     input_files = []
     unavailable = []
     glob_changes = []
+    python_changes = []
     record_issues = []
     if record["status"] == "succeeded":
         names = [task["name"] for task in record["tasks"]]
@@ -98,6 +100,29 @@ def verify_run(identifier: str, root: str | Path = ".", *, inputs: bool = False,
                     except (OSError, WorkflowError):
                         item["status"] = "unreadable"
                 input_files.append(item)
+            if any(key in provenance for key in ("python_imports", "python_inputs", "python_roots")):
+                script, recorded, roots = (provenance.get("python_imports"), provenance.get("python_inputs"),
+                                           provenance.get("python_roots"))
+                if (not isinstance(script, str) or script not in hashes or not isinstance(recorded, list)
+                        or not all(isinstance(path, str) and path in hashes for path in recorded)
+                        or len(set(recorded)) != len(recorded) or not isinstance(roots, list) or not roots
+                        or not all(path == "." or is_local_path(path) for path in roots)):
+                    unavailable.append(task["name"])
+                    continue
+                try:
+                    for path in roots:
+                        if path != ".":
+                            workflow.path(path)
+                    current = set(local_python_inputs(workflow, script, roots=roots))
+                except (OSError, WorkflowError):
+                    unavailable.append(task["name"])
+                    continue
+                if current != set(recorded):
+                    added = sorted(current - set(recorded))
+                    python_changes.append({"task": task["name"], "added": added,
+                                           "removed": sorted(set(recorded) - current)})
+                    input_files.extend({"task": task["name"], "path": path, "status": "added",
+                                        "expected": None, "actual": None} for path in added)
             if any(key in provenance for key in ("input_globs", "glob_inputs", "input_excludes")):
                 patterns, recorded = provenance.get("input_globs"), provenance.get("glob_inputs")
                 excludes = provenance.get("input_excludes", [])
@@ -122,7 +147,7 @@ def verify_run(identifier: str, root: str | Path = ".", *, inputs: bool = False,
         status = "incomplete"
     elif record_issues:
         status = "unverifiable"
-    elif (glob_changes or any(item["status"] != "match" for item in files + input_files)
+    elif (glob_changes or python_changes or any(item["status"] != "match" for item in files + input_files)
           or (reproducibility and reproducibility["status"] == "changed")):
         status = "changed"
     elif unavailable or (reproducibility and reproducibility["status"] == "unverifiable"):
@@ -140,4 +165,6 @@ def verify_run(identifier: str, root: str | Path = ".", *, inputs: bool = False,
         result.update(inputs=input_files, unavailable_inputs=unavailable)
         if glob_changes:
             result["input_glob_changes"] = glob_changes
+        if python_changes:
+            result["python_input_changes"] = python_changes
     return result

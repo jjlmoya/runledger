@@ -43,7 +43,7 @@ def main():
         raise SystemExit("Expected one wheel and one source distribution")
     with zipfile.ZipFile(wheels[0]) as wheel:
         required = {"runledger/__init__.py", "runledger/junit.py", "runledger/pins.py", "runledger/run_summary.py",
-                    "runledger/workflow.schema.json", "runledger/events.schema.json", "runledger/watch.schema.json",
+                    "runledger/workflow.schema.json", "runledger/events.schema.json", "runledger/watch.schema.json", "runledger/python_inputs.py",
                     "runledger/dashboard_assets/index.html", "runledger/dashboard_assets/dashboard.js",
                     "runledger/dashboard_assets/dashboard.css", "runledger/demo_tasks.py",
                     "runledger/templates/failure-recovery/workflow.json", "runledger/templates/failure-recovery/process.py",
@@ -83,6 +83,7 @@ def main():
                     "action.yml", "tools/sync_action.py", ".github/actions/runledger/action.yml", ".github/workflows/tests.yml",
                     "docs/distribution-baseline.json", "tools/distribution_report.py", ".github/workflows/distribution.yml",
                     "docs/search-visibility-baseline.json", "tools/search_visibility.py", "tests/test_search_visibility.py",
+                    "tests/test_python_inputs.py",
                     "examples/release-check/workflow.json", "examples/release-check/requirements.txt",
                     "examples/release-check/check_versions.py",
                     ".github/workflows/release-candidate.yml"}

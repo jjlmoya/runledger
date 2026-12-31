@@ -62,7 +62,7 @@ def _failure_details(task: dict[str, Any], kind: str) -> dict[str, Any]:
     if kind == "snapshot_changed":
         fields = task.get("snapshot_changes")
         allowed = {"root", "platform", "task", "argv", "env", "executable", "cwd", "resolved_cwd",
-                   "inputs", "input_modes", "input_links", "input_globs", "glob_inputs", "input_excludes", "outputs",
+                   "inputs", "input_modes", "input_links", "python_imports", "python_inputs", "python_roots", "input_globs", "glob_inputs", "input_excludes", "outputs",
                    "timeout", "resources", "total_timeout", "retries", "retry_delay", "retry_codes", "dependencies"}
         result = {}
         if isinstance(fields, list):

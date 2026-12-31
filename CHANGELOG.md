@@ -2,6 +2,15 @@
 
 Changes to Runledger are recorded here.
 
+## 0.8.4 — 2026-12-31
+
+### Local Python imports
+
+- Track statically imported project Python files for scripts created with `init --script` and `task add`.
+- Check imported files during cache reuse, verification, impact analysis and watching.
+- Isolate Python bytecode caches for tracked scripts to avoid stale bytecode after rapid edits.
+- Add `--no-python-imports` for projects that declare all inputs manually.
+
 ## 0.8.3 — 2026-12-31
 
 ### Python versions in GitHub Actions

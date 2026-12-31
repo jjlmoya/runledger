@@ -12,6 +12,7 @@ from typing import Any
 from .model import Task, Workflow, WorkflowError, _path_key
 from .executable import resolve_executable
 from .patterns import expand_patterns, matches_input
+from .python_inputs import local_python_inputs, python_search_roots
 
 
 def digest_file(path: Path) -> str:
@@ -128,18 +129,20 @@ def task_snapshot(
     # produced yet. Include it when checking ownership, even if it is dangling.
     owners = ({_path_key(workflow.path(output)): owner.name
                for owner in workflow.tasks.values() for output in owner.outputs}
-              if task.input_globs else {})
+              if task.input_globs or task.python_imports else {})
     glob_inputs = tuple(sorted(set(expand_patterns(workflow, task.input_globs, task.input_excludes,
                                                   available_paths=set(restored_by_path) | set(owners))) |
                                {name for name in restored_files
                                 if matches_input(task.input_globs, task.input_excludes, name)}))
-    if glob_inputs:
+    python_roots = python_search_roots(workflow, task, env) if task.python_imports else ()
+    python_inputs = local_python_inputs(workflow, task.python_imports, roots=python_roots) if task.python_imports else ()
+    if glob_inputs or python_inputs:
         ancestors = set(workflow.plan(list(task.depends_on))) if task.depends_on else set()
-        for path in glob_inputs:
+        for path in (*glob_inputs, *python_inputs):
             owner = owners.get(_path_key(workflow.path(path)))
             if owner and owner not in ancestors:
                 raise WorkflowError(f"{task.name} debe depender de {owner} para leer {path}")
-    inputs = tuple(dict.fromkeys((*task.inputs, *glob_inputs)))
+    inputs = tuple(dict.fromkeys((*task.inputs, *glob_inputs, *python_inputs)))
     on_disk = (tuple(name for name in inputs if _path_key(workflow.path(name)) not in restored_by_path)
                if restored_by_path else inputs)
     hashes = hash_files(workflow, on_disk)
@@ -161,6 +164,8 @@ def task_snapshot(
         "inputs": hashes,
         "input_modes": modes,
         **({"input_links": links} if links else {}),
+        **({"python_imports": task.python_imports, "python_inputs": python_inputs, "python_roots": python_roots}
+           if task.python_imports else {}),
         **({"input_globs": task.input_globs, "glob_inputs": glob_inputs} if task.input_globs else {}),
         **({"input_excludes": task.input_excludes} if task.input_excludes else {}),
         "outputs": task.outputs,
@@ -195,6 +200,9 @@ def snapshot_provenance(task: Task, snapshot: dict[str, Any]) -> dict[str, Any]:
         "inputs": snapshot["inputs"],
         "input_modes": snapshot["input_modes"],
         "input_links": snapshot.get("input_links", {}),
+        **({"python_imports": task.python_imports, "python_inputs": list(snapshot["python_inputs"]),
+            "python_roots": list(snapshot["python_roots"])}
+           if task.python_imports else {}),
         **({"input_globs": list(task.input_globs), "glob_inputs": list(snapshot["glob_inputs"])}
            if task.input_globs else {}),
         **({"input_excludes": list(task.input_excludes)} if task.input_excludes else {}),

@@ -1,0 +1,148 @@
+import json
+import os
+from pathlib import Path
+import py_compile
+import tempfile
+import unittest
+
+from runledger.doctor import inspect_prerequisites
+from runledger.engine import run_workflow
+from runledger.impact import analyze_impact
+from runledger.model import WorkflowError, load_workflow
+from runledger.preview import preview_workflow
+from runledger.python_inputs import local_python_inputs
+from runledger.scaffold import initialize_script_project
+from runledger.verify import verify_run
+from runledger.watch import watch_snapshot
+
+
+class PythonInputTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name).resolve()
+
+    def write(self, name, content):
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+        return path
+
+    def scaffold(self, script="report.py"):
+        initialize_script_project(self.root, script, outputs=["result.txt"])
+        return load_workflow(self.root / "workflow.json")
+
+    def test_import_changes_invalidate_cache_and_ignore_stale_bytecode(self):
+        self.write("report.py", "from helper import value\nfrom pathlib import Path\nPath('result.txt').write_text(value())\n")
+        helper = self.write("helper.py", "def value(): return 'old'\n")
+        timestamp = helper.stat().st_mtime
+        py_compile.compile(str(helper), doraise=True)
+        workflow = self.scaffold()
+        first = run_workflow(workflow)
+        self.assertEqual(first["status"], "succeeded")
+        self.assertEqual(run_workflow(workflow)["tasks"][0]["status"], "cached")
+        helper.write_text("def value(): return 'new'\n", encoding="utf-8")
+        os.utime(helper, (timestamp, timestamp))
+        self.assertEqual(verify_run(first["id"], self.root, inputs=True)["status"], "changed")
+        self.assertEqual(preview_workflow(workflow)[0]["status"], "execute")
+        second = run_workflow(workflow)
+        self.assertEqual(second["tasks"][0]["status"], "succeeded")
+        self.assertEqual((self.root / "result.txt").read_text(), "new")
+        self.assertEqual(second["tasks"][0]["provenance"]["python_inputs"], ["helper.py"])
+
+    def test_nested_relative_imports_impact_and_watch(self):
+        self.write("report.py", "from package import report\nfrom pathlib import Path\nPath('result.txt').write_text(report.value())\n")
+        self.write("package/__init__.py", "")
+        self.write("package/report.py", "from .nested import value\n")
+        self.write("package/nested/__init__.py", "from .data import value\n")
+        self.write("package/nested/data.py", "def value(): return 'one'\n")
+        workflow = self.scaffold()
+        expected = ("package/__init__.py", "package/nested/__init__.py", "package/nested/data.py", "package/report.py")
+        self.assertEqual(local_python_inputs(workflow, "report.py"), expected)
+        before = watch_snapshot(workflow)
+        self.write("package/nested/data.py", "def value(): return 'two'\n")
+        self.assertNotEqual(before, watch_snapshot(workflow))
+        impact = analyze_impact(workflow, ["package/nested/data.py"])
+        self.assertEqual(impact["tasks"][0]["inputs"], ["package/nested/data.py"])
+        (self.root / "package/nested/data.py").unlink()
+        deleted = analyze_impact(workflow, ["package/nested/data.py"])
+        self.assertEqual(deleted["tasks"][0]["inputs"], ["package/nested/data.py"])
+
+    def test_new_local_module_is_discovered_and_verified(self):
+        self.write("report.py", "try:\n import optional_local\nexcept ImportError:\n optional_local = None\n"
+                   "from pathlib import Path\nPath('result.txt').write_text(str(optional_local is not None))\n")
+        workflow = self.scaffold()
+        first = run_workflow(workflow)
+        self.assertEqual(first["status"], "succeeded")
+        self.write("optional_local.py", "value = 1\n")
+        verification = verify_run(first["id"], self.root, inputs=True)
+        self.assertEqual(verification["status"], "changed")
+        self.assertEqual(verification["python_input_changes"][0]["added"], ["optional_local.py"])
+        self.assertEqual(run_workflow(workflow)["tasks"][0]["status"], "succeeded")
+        self.assertEqual((self.root / "result.txt").read_text(), "True")
+
+    def test_project_pythonpath_and_src_layout_are_tracked(self):
+        self.write("report.py", "from demo import value\nfrom pathlib import Path\nPath('result.txt').write_text(value)\n")
+        self.write("lib/demo/__init__.py", "from .data import value\n")
+        self.write("lib/demo/data.py", "value = 'one'\n")
+        workflow = self.scaffold()
+        document = json.loads((self.root / "workflow.json").read_text())
+        document["tasks"]["run"]["env"] = {"PYTHONPATH": "lib"}
+        (self.root / "workflow.json").write_text(json.dumps(document), encoding="utf-8")
+        workflow = load_workflow(self.root / "workflow.json")
+        first = run_workflow(workflow)
+        self.assertEqual(first["status"], "succeeded")
+        self.assertIn("lib/demo/data.py", first["tasks"][0]["provenance"]["python_inputs"])
+        self.write("lib/demo/data.py", "value = 'two'\n")
+        self.assertEqual(verify_run(first["id"], self.root, inputs=True)["status"], "changed")
+        self.assertEqual(run_workflow(workflow)["tasks"][0]["status"], "succeeded")
+        self.assertEqual((self.root / "result.txt").read_text(), "two")
+        self.write("src/other/__init__.py", "")
+        self.write("src/other/data.py", "value = 1\n")
+        self.write("report.py", "from other.data import value\n")
+        self.assertIn("src/other/data.py", local_python_inputs(workflow, "report.py"))
+
+    def test_scaffold_can_disable_import_tracking(self):
+        self.write("report.py", "pass\n")
+        initialize_script_project(self.root, "report.py", track_python_imports=False)
+        task = json.loads((self.root / "workflow.json").read_text())["tasks"]["run"]
+        self.assertNotIn("python_imports", task)
+
+    def test_generated_module_requires_a_dependency(self):
+        self.write("report.py", "import generated\nfrom pathlib import Path\nPath('result.txt').write_text(generated.value)\n")
+        self.write("produce.py", "from pathlib import Path\nPath('generated.py').write_text(\"value = 'ready'\\n\")\n")
+        document = {"tasks": {
+            "produce": {"argv": ["{python}", "produce.py"], "inputs": ["produce.py"], "outputs": ["generated.py"]},
+            "report": {"argv": ["{python}", "report.py"], "inputs": ["report.py"], "python_imports": "report.py",
+                       "outputs": ["result.txt"], "cache": True}
+        }}
+        path = self.write("workflow.json", json.dumps(document))
+        workflow = load_workflow(path)
+        result = run_workflow(workflow, ["report"])
+        self.assertEqual(result["status"], "failed")
+        document["tasks"]["report"]["depends_on"] = ["produce"]
+        path.write_text(json.dumps(document), encoding="utf-8")
+        result = run_workflow(load_workflow(path), ["report"])
+        self.assertEqual(result["status"], "succeeded")
+        self.assertEqual((self.root / "result.txt").read_text(), "ready")
+
+    def test_invalid_source_is_reported_without_executing(self):
+        self.write("report.py", "import helper\n")
+        self.write("helper.py", "def broken(:\n")
+        workflow = self.scaffold()
+        diagnostics = inspect_prerequisites(workflow)
+        self.assertIn("python_imports_unavailable", [issue["code"] for issue in diagnostics["issues"]])
+        self.assertEqual(run_workflow(workflow)["status"], "failed")
+        self.assertFalse((self.root / "result.txt").exists())
+
+    def test_import_source_must_be_an_explicit_input(self):
+        self.write("report.py", "pass\n")
+        path = self.write("workflow.json", json.dumps({"tasks": {
+            "report": {"argv": ["{python}", "report.py"], "python_imports": "report.py"}
+        }}))
+        with self.assertRaises(WorkflowError):
+            load_workflow(path)
+
+
+if __name__ == "__main__":
+    unittest.main()

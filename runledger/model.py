@@ -80,6 +80,7 @@ class Task:
     input_globs: tuple[str, ...] = ()
     input_excludes: tuple[str, ...] = ()
     cwd: str | None = None
+    python_imports: str | None = None
 
 
 @dataclass(frozen=True)
@@ -236,7 +237,7 @@ def parse_workflow(raw_bytes: bytes, filename: str | Path) -> Workflow:
         raise WorkflowError("'tasks' debe ser un objeto no vacío", code="invalid_structure", location="/tasks")
 
     tasks: dict[str, Task] = {}
-    allowed = {"argv", "depends_on", "inputs", "input_globs", "input_excludes", "outputs", "env", "pass_env", "cache", "timeout", "retries", "retry_delay", "retry_codes", "total_timeout", "resources", "cwd"}
+    allowed = {"argv", "depends_on", "inputs", "input_globs", "input_excludes", "outputs", "env", "pass_env", "cache", "timeout", "retries", "retry_delay", "retry_codes", "total_timeout", "resources", "cwd", "python_imports"}
     task_names: set[str] = set()
     for name, raw in raw_tasks.items():
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", name):
@@ -265,6 +266,11 @@ def parse_workflow(raw_bytes: bytes, filename: str | Path) -> Workflow:
             cwd = None
         depends = _strings(raw.get("depends_on", []), f"{name}.depends_on", location=_pointer("tasks", name, "depends_on"))
         inputs = _strings(raw.get("inputs", []), f"{name}.inputs", location=_pointer("tasks", name, "inputs"))
+        python_imports = raw.get("python_imports")
+        if python_imports is not None and (not isinstance(python_imports, str) or python_imports not in inputs):
+            raise WorkflowError(f"{name}.python_imports debe ser una entrada explícita", code="invalid_python_imports",
+                                location=_pointer("tasks", name, "python_imports"),
+                                english=f"{name}.python_imports must be an explicit input path.")
         input_globs = _strings(raw.get("input_globs", []), f"{name}.input_globs", location=_pointer("tasks", name, "input_globs"))
         if len(set(input_globs)) != len(input_globs) or any(not valid_pattern(p) for p in input_globs):
             raise WorkflowError(f"{name}.input_globs debe contener patrones relativos únicos válidos",
@@ -332,7 +338,7 @@ def parse_workflow(raw_bytes: bytes, filename: str | Path) -> Workflow:
             ) or len(set(codes)) != len(codes)):
                 raise WorkflowError(f"{name}.retry_codes debe contener códigos enteros distintos y no nulos", code="invalid_retry_codes", location=_pointer("tasks", name, "retry_codes"))
             codes = tuple(sorted(int(code) for code in codes))
-        tasks[name] = Task(name, argv, depends, inputs, outputs, env, cache, timeout, int(retries), retry_delay, codes, total_timeout, tuple(sorted(resources)), pass_env, input_globs, input_excludes, cwd)
+        tasks[name] = Task(name, argv, depends, inputs, outputs, env, cache, timeout, int(retries), retry_delay, codes, total_timeout, tuple(sorted(resources)), pass_env, input_globs, input_excludes, cwd, python_imports)
 
     workflow = Workflow(path.parent, tasks, path.name, hashlib.sha256(raw_bytes).hexdigest())
     owners: dict[str, str] = {}

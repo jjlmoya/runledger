@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import subprocess
 import os
+from contextlib import nullcontext
+import tempfile
 from threading import Event
 import time
 from pathlib import Path
@@ -174,10 +176,16 @@ def execute_task(
                             })
 
                     try:
-                        returncode = run_process(
-                            task.argv, cwd=workflow.working_directory(task), env=env, stdout=stdout, stderr=stderr,
-                            timeout=attempt_timeout, cancelled=cancelled,
-                        )
+                        # Timestamp-based .pyc files can be stale after a same-size edit
+                        # within one second. Use an empty cache location for tracked scripts.
+                        cache_dir = tempfile.TemporaryDirectory(prefix="runledger-pycache-") if task.python_imports else nullcontext()
+                        with cache_dir as isolated_cache:
+                            process_env = ({**env, "PYTHONPYCACHEPREFIX": isolated_cache, "PYTHONDONTWRITEBYTECODE": "1"}
+                                           if isolated_cache else env)
+                            returncode = run_process(
+                                task.argv, cwd=workflow.working_directory(task), env=process_env, stdout=stdout, stderr=stderr,
+                                timeout=attempt_timeout, cancelled=cancelled,
+                            )
                     except subprocess.TimeoutExpired:
                         record_attempt("timeout", None)
                         if budget_limited:
