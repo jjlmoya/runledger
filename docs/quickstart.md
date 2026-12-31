@@ -23,7 +23,7 @@ py -3 -m venv .venv
 Then install the [GitHub release](https://github.com/jjlmoya/runledger/releases/latest) and check the version
 
 ```sh
-python -m pip install --use-feature=truststore https://github.com/jjlmoya/runledger/releases/download/v0.8.9/runledger-0.8.9-py3-none-any.whl
+python -m pip install --use-feature=truststore https://github.com/jjlmoya/runledger/releases/download/v0.8.10/runledger-0.8.10-py3-none-any.whl
 runledger --version
 ```
 
@@ -101,6 +101,8 @@ runledger run workflow.json publish --explain --language en
 ```
 
 The initial task created by `init --script` is named `run`. Repeat `--depends-on` for additional prerequisites. Runledger validates the whole workflow before saving and rejects missing dependencies or shared outputs. The command rewrites the JSON with two-space indentation. Avoid editing the file concurrently and review the diff before committing it.
+
+To remove the publishing task, run `runledger task remove workflow.json publish --dry-run` to preview, then repeat without `--dry-run`. Add `--cascade` to preview or remove dependent tasks as well. Files and run history are preserved.
 
 ## Run the workflow in GitHub Actions
 

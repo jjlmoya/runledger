@@ -122,6 +122,15 @@ python -m runledger task add workflow.json publish --script scripts/publish.py -
 
 Repeat `--depends-on` for additional prerequisites. The workflow is validated before it is saved and is formatted with two-space indentation. Review the diff and avoid concurrent edits to the same file.
 
+To remove a task definition, preview the change first
+
+```sh
+runledger task remove workflow.json publish --dry-run
+runledger task remove workflow.json publish
+```
+
+Tasks with dependents cannot be removed by default. Use `--cascade --dry-run` to list the task and its transitive dependents in removal order, then omit `--dry-run` to apply the change. At least one task must remain. Only definitions in the workflow are removed. Scripts, outputs and run history stay on disk. Use `--json` for a machine-readable result.
+
 From the repository directory, try
 
 ```sh
