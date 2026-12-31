@@ -85,7 +85,7 @@ def main():
                     "docs/search-visibility-baseline.json", "tools/search_visibility.py", "tests/test_search_visibility.py",
                     "tests/test_python_inputs.py",
                     "examples/release-check/workflow.json", "examples/release-check/requirements.txt",
-                    "examples/release-check/check_versions.py",
+                    "examples/release-check/check_versions.py", "examples/release-check/version_rules.py",
                     ".github/workflows/release-candidate.yml"}
         names = {member.name.removeprefix(root + "/") for member in members}
         if not required <= names:

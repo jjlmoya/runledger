@@ -2,6 +2,8 @@ import json
 import os
 from pathlib import Path
 import py_compile
+import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -107,6 +109,18 @@ class PythonInputTests(unittest.TestCase):
         initialize_script_project(self.root, "report.py", track_python_imports=False)
         task = json.loads((self.root / "workflow.json").read_text())["tasks"]["run"]
         self.assertNotIn("python_imports", task)
+
+    def test_cli_can_disable_tracking_for_init_and_added_tasks(self):
+        self.write("report.py", "pass\n")
+        def cli(*args):
+            env = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1])}
+            subprocess.run([sys.executable, "-m", "runledger", *args], cwd=self.root, env=env,
+                           check=True, capture_output=True)
+        cli("init", ".", "--script", "report.py", "--no-python-imports")
+        cli("task", "add", "workflow.json", "other", "--script", "report.py", "--no-python-imports")
+        tasks = json.loads((self.root / "workflow.json").read_text())["tasks"]
+        self.assertNotIn("python_imports", tasks["run"])
+        self.assertNotIn("python_imports", tasks["other"])
 
     def test_generated_module_requires_a_dependency(self):
         self.write("report.py", "import generated\nfrom pathlib import Path\nPath('result.txt').write_text(generated.value)\n")

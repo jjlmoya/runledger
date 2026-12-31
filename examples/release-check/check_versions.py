@@ -3,13 +3,11 @@
 import json
 from pathlib import Path
 
-from packaging.version import Version
+from version_rules import parse_versions
 
 
 versions = json.loads(Path("versions.json").read_text(encoding="utf-8"))
-parsed = [Version(value) for value in versions]
-if not parsed or any(left >= right for left, right in zip(parsed, parsed[1:])):
-    raise SystemExit("Release versions must be nonempty and strictly increasing")
+parsed = parse_versions(versions)
 
 Path("build").mkdir(exist_ok=True)
 Path("build/releases.md").write_text(

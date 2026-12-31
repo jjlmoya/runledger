@@ -97,7 +97,7 @@ jobs:
           python -c 'import os, xml.etree.ElementTree as ET; suite = ET.parse(os.environ["JUNIT_PATH"]).find("testsuite"); assert int(suite.attrib["tests"]) > 0 and suite.attrib["failures"] == "0"'
       - name: Run the published action from GitHub
         id: published
-        uses: jjlmoya/runledger@be7c34e7ba3574938f9f374767720f8958f5ea4a
+        uses: jjlmoya/runledger@99a52a6561117c110c46569a2e50fc7289782cb7
         with:
           workflow: examples/basic/workflow.json
           targets: report

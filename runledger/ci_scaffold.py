@@ -11,7 +11,7 @@ from typing import Any
 from .model import WorkflowError, load_workflow
 
 
-ACTION_REF = "jjlmoya/runledger@be7c34e7ba3574938f9f374767720f8958f5ea4a"
+ACTION_REF = "jjlmoya/runledger@99a52a6561117c110c46569a2e50fc7289782cb7"
 DESTINATION = Path(".github/workflows/runledger.yml")
 
 
