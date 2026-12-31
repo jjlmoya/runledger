@@ -5,12 +5,13 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import re
 from typing import Any
 
 from .model import WorkflowError, load_workflow
 
 
-ACTION_REF = "jjlmoya/runledger@bcf971b24f754b398aaa0ada9b6ec00fd70b227f"  # v0.8.1
+ACTION_REF = "jjlmoya/runledger@be7c34e7ba3574938f9f374767720f8958f5ea4a"
 DESTINATION = Path(".github/workflows/runledger.yml")
 
 
@@ -32,13 +33,18 @@ def project_file(root: Path, filename: str | Path) -> str:
 
 def initialize_github_actions(filename: str | Path, *, root: str | Path = ".",
                               targets: list[str] | None = None, jobs: int = 1,
-                              requirements: str | Path | None = None) -> dict[str, Any]:
+                              requirements: str | Path | None = None,
+                              python_version: str = "3.11") -> dict[str, Any]:
     """Write a new Actions file in the repository root without replacing existing files."""
     root = Path(root).resolve()
     relative = project_file(root, filename)
     requirements_file = project_file(root, requirements) if requirements is not None else None
     if type(jobs) is not int or jobs < 1:
         raise WorkflowError("jobs debe ser positivo", code="invalid_jobs", english="jobs must be positive.")
+    version = re.fullmatch(r"3\.([1-9][0-9])(?:\.([0-9]{1,3}))?", python_version) if isinstance(python_version, str) else None
+    if not version or int(version.group(1)) < 11:
+        raise WorkflowError("Versión de Python no válida", code="invalid_python_version",
+                            english="Use a Python version such as 3.11 or 3.13.2, at least 3.11.")
     workflow = load_workflow(root / relative)
     plan = workflow.plan(targets)
     required_env = sorted({key for name in plan for key in workflow.tasks[name].pass_env})
@@ -53,7 +59,7 @@ def initialize_github_actions(filename: str | Path, *, root: str | Path = ".",
     lines = ["name: Runledger", "on: [push, pull_request]", "permissions:", "  contents: read", "jobs:",
              "  workflow:", "    runs-on: ubuntu-latest", "    steps:", "      - uses: actions/checkout@v7",
              "        with:", "          persist-credentials: false", "      - uses: actions/setup-python@v7",
-             "        with:", "          python-version: '3.11'"]
+             "        with:", f"          python-version: '{python_version}'"]
     if requirements_file:
         lines.extend(["      - name: Install Python dependencies", "        env:",
                       f"          RUNLEDGER_REQUIREMENTS: {json.dumps(requirements_file)}", "        run: >-",
@@ -65,6 +71,7 @@ def initialize_github_actions(filename: str | Path, *, root: str | Path = ".",
     if targets:
         lines.append(f"          targets: {json.dumps(' '.join(targets))}")
     lines.append(f"          jobs: '{jobs}'")
+    lines.append(f"          python-version: '{python_version}'")
     content = "\n".join(lines) + "\n"
     destination.parent.mkdir(parents=True, exist_ok=True)
     identity = None
@@ -84,4 +91,5 @@ def initialize_github_actions(filename: str | Path, *, root: str | Path = ".",
                 pass
         raise
     return {"file": DESTINATION.as_posix(), "workflow": relative, "targets": targets or [],
-            "required_env": required_env, "requirements": requirements_file, "action": ACTION_REF}
+            "required_env": required_env, "requirements": requirements_file, "action": ACTION_REF,
+            "python_version": python_version}

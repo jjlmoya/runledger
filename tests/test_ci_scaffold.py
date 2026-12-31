@@ -65,6 +65,20 @@ class CiScaffoldTests(unittest.TestCase):
         self.assertIn('python -m pip install --requirement="$RUNLEDGER_REQUIREMENTS"', content)
         self.assertLess(content.index("Install Python dependencies"), content.index(ACTION_REF))
 
+    def test_python_version_is_used_for_setup_and_action(self):
+        result = self.cli("project/workflow.json", "--python-version", "3.13", "--json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["python_version"], "3.13")
+        content = (self.root / DESTINATION).read_text(encoding="utf-8")
+        self.assertEqual(content.count("python-version: '3.13'"), 2)
+
+    def test_rejects_invalid_python_versions_without_writing(self):
+        for version in ("3.10", "2.7", "3", "3.13\nother: value", "${{ secrets.VERSION }}", "latest"):
+            with self.subTest(version=version):
+                result = self.cli("project/workflow.json", "--python-version", version)
+                self.assertEqual(result.returncode, 2)
+                self.assertFalse((self.root / ".github").exists())
+
     def test_release_example_matches_generated_workflow_and_smoke_test(self):
         repository = Path(__file__).resolve().parents[1]
         example = Path("examples/release-check")
@@ -72,7 +86,7 @@ class CiScaffoldTests(unittest.TestCase):
         for name in ("workflow.json", "requirements.txt"):
             shutil.copyfile(repository / example / name, self.root / example / name)
         initialize_github_actions(example / "workflow.json", root=self.root, targets=["report"], jobs=2,
-                                  requirements=example / "requirements.txt")
+                                  requirements=example / "requirements.txt", python_version="3.13")
         generated = (self.root / DESTINATION).read_text(encoding="utf-8")
         committed = (repository / DESTINATION).read_text(encoding="utf-8")
         self.assertEqual(generated, committed)

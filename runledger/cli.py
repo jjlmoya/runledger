@@ -116,6 +116,7 @@ def _parser() -> argparse.ArgumentParser:
     ci_init.add_argument("--target", action="append", default=[], help=help_text("Tarea objetivo; se puede repetir"))
     ci_init.add_argument("--jobs", type=int, default=1, help=help_text("Número máximo de tareas simultáneas"))
     ci_init.add_argument("--requirements", help=help_text("Archivo de dependencias de Python relativo al repositorio"))
+    ci_init.add_argument("--python-version", default="3.11", help=help_text("Versión de Python para ejecutar la acción"))
     ci_init.add_argument("--json", action="store_true")
     ci_init.add_argument("--language", choices=("es", "en"), default="en")
     sub = commands.add_parser("bundle", help=help_text("Exportar y verificar paquetes de ejecución"))
@@ -597,7 +598,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "ci":
             from pathlib import Path
             result = initialize_github_actions(args.workflow, root=Path.cwd(), targets=args.target, jobs=args.jobs,
-                                               requirements=args.requirements)
+                                               requirements=args.requirements, python_version=args.python_version)
             if args.json:
                 _json(result)
             else:
