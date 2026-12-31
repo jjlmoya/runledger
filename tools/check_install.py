@@ -120,6 +120,11 @@ def main() -> None:
         combined = invoke("run", "existing/workflow.json", "--json")
         if added["task"] != "finish" or combined["status"] != "succeeded" or (existing / "final.txt").read_text() != "hello":
             raise AssertionError("La tarea añadida al flujo instalado falló")
+        ci = invoke("ci", "init", "existing/workflow.json", "--target", "finish", "--json")
+        ci_file = root / ".github/workflows/runledger.yml"
+        if (ci["file"] != ".github/workflows/runledger.yml" or not ci_file.is_file()
+                or 'targets: "finish"' not in ci_file.read_text(encoding="utf-8")):
+            raise AssertionError("La integración de GitHub Actions instalada falló")
         event_run = subprocess.run([str(executable), "run", "starter/workflow.json", "--events"],
                                    cwd=root, env=env, capture_output=True, text=True, encoding="utf-8", check=True)
         events = [json.loads(line) for line in event_run.stdout.splitlines()]

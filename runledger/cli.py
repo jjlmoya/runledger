@@ -21,6 +21,7 @@ from .attempts import display_attempts
 from .bundle import bundle_graph, bundle_timing, bundle_trace, diagnose_bundle, export_bundle, inspect_bundle, report_bundle, unpack_bundle, verify_bundle
 from .cache import validate_forced_tasks
 from .cache_retention import prune_cache
+from .ci_scaffold import initialize_github_actions
 from .compare import changed_tasks_only, compare_bundle_timing, compare_bundles, compare_runs
 from .control import cancel_run, interruption_description
 from .doctor import inspect_prerequisites
@@ -108,6 +109,14 @@ def _parser() -> argparse.ArgumentParser:
     add.add_argument("--depends-on", action="append", default=[], help=help_text("Tarea previa; se puede repetir"))
     add.add_argument("--json", action="store_true")
     add.add_argument("--language", choices=("es", "en"), default="en")
+    ci = commands.add_parser("ci", help=help_text("Configurar integraciones de CI"))
+    ci_commands = ci.add_subparsers(dest="ci_command", required=True)
+    ci_init = ci_commands.add_parser("init", help=help_text("Crear una integración de GitHub Actions"))
+    ci_init.add_argument("workflow", help=help_text("Archivo JSON del flujo"))
+    ci_init.add_argument("--target", action="append", default=[], help=help_text("Tarea objetivo; se puede repetir"))
+    ci_init.add_argument("--jobs", type=int, default=1, help=help_text("Número máximo de tareas simultáneas"))
+    ci_init.add_argument("--json", action="store_true")
+    ci_init.add_argument("--language", choices=("es", "en"), default="en")
     sub = commands.add_parser("bundle", help=help_text("Exportar y verificar paquetes de ejecución"))
     bundles = sub.add_subparsers(dest="bundle_command", required=True)
     export = bundles.add_parser("export", help=help_text("Crear un paquete sin sobrescribir archivos"))
@@ -583,6 +592,18 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"Estado: {summary['status']} | Inicio: {summary['started_at']}")
                     for task in summary["tasks"]:
                         print(f"  {task['name']}: {task['status']}")
+            return 0
+        if args.command == "ci":
+            from pathlib import Path
+            result = initialize_github_actions(args.workflow, root=Path.cwd(), targets=args.target, jobs=args.jobs)
+            if args.json:
+                _json(result)
+            else:
+                print(("Created" if args.language == "en" else "Creado") + f" {result['file']}")
+                if result["required_env"]:
+                    label = "Configure required environment variables" if args.language == "en" else "Configura las variables de entorno requeridas"
+                    print(label + ": " + ", ".join(result["required_env"]))
+                print("Review the workflow before committing." if args.language == "en" else "Revisa el flujo antes de confirmarlo.")
             return 0
         if args.command == "task":
             result = add_script_task(args.workflow, args.name, args.script, inputs=args.input,
@@ -1236,7 +1257,7 @@ def main(argv: list[str] | None = None) -> int:
             pass
         return 1
     except (WorkflowError, OSError) as exc:
-        if isinstance(exc, WorkflowError) and args.command in ("init", "task") and args.language == "en":
+        if isinstance(exc, WorkflowError) and args.command in ("init", "task", "ci") and args.language == "en":
             diagnostic = workflow_diagnostic(exc, language="en")
             print(f"runledger: {diagnostic['code']}: {diagnostic['message']}", file=sys.stderr)
             if diagnostic["location"] is not None:

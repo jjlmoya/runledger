@@ -1,0 +1,82 @@
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+from runledger.ci_scaffold import ACTION_REF, DESTINATION, initialize_github_actions
+from runledger.model import WorkflowError
+
+
+class CiScaffoldTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name).resolve()
+        (self.root / "project").mkdir()
+        self.workflow = self.root / "project/workflow.json"
+        self.workflow.write_text(json.dumps({"tasks": {
+            "collect": {"argv": ["{python}", "-c", "print('collect')"], "pass_env": ["API_TOKEN"]},
+            "report": {"argv": ["{python}", "-c", "print('report')"], "depends_on": ["collect"]},
+            "other": {"argv": ["{python}", "-c", "print('other')"], "pass_env": ["OTHER_TOKEN"]},
+        }}), encoding="utf-8")
+
+    def cli(self, *args):
+        env = os.environ.copy()
+        env["PYTHONPATH"] = str(Path(__file__).resolve().parents[1])
+        return subprocess.run([sys.executable, "-m", "runledger", "ci", "init", *args], cwd=self.root,
+                              env=env, capture_output=True, text=True, encoding="utf-8")
+
+    def test_creates_pinned_workflow_for_selected_targets(self):
+        result = self.cli("project/workflow.json", "--target", "report", "--jobs", "2", "--json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        info = json.loads(result.stdout)
+        self.assertEqual(info["required_env"], ["API_TOKEN"])
+        self.assertEqual(info["workflow"], "project/workflow.json")
+        content = (self.root / DESTINATION).read_text(encoding="utf-8")
+        self.assertIn(f"uses: {ACTION_REF}", content)
+        self.assertIn('workflow: "project/workflow.json"', content)
+        self.assertIn('targets: "report"', content)
+        self.assertIn("jobs: '2'", content)
+        self.assertNotIn("API_TOKEN", content)
+        self.assertNotIn("OTHER_TOKEN", content)
+
+    def test_default_runs_all_and_preserves_existing_file(self):
+        info = initialize_github_actions(self.workflow, root=self.root)
+        self.assertEqual(info["required_env"], ["API_TOKEN", "OTHER_TOKEN"])
+        destination = self.root / DESTINATION
+        original = destination.read_bytes()
+        self.assertNotIn("targets:", original.decode())
+        with self.assertRaisesRegex(WorkflowError, "Ya existe"):
+            initialize_github_actions(self.workflow, root=self.root)
+        self.assertEqual(destination.read_bytes(), original)
+
+    def test_rejects_invalid_options_without_creating_files(self):
+        for args in (("--target", "missing"), ("--jobs", "0"), ("--jobs", "-1")):
+            with self.subTest(args=args):
+                result = self.cli("project/workflow.json", *args)
+                self.assertEqual(result.returncode, 2)
+                self.assertFalse((self.root / ".github").exists())
+        with self.assertRaisesRegex(WorkflowError, "dentro"):
+            initialize_github_actions("../outside.json", root=self.root)
+        unsafe = self.root / "${{ secrets.TOKEN }}.json"
+        unsafe.write_bytes(self.workflow.read_bytes())
+        with self.assertRaisesRegex(WorkflowError, "Ruta"):
+            initialize_github_actions(unsafe, root=self.root)
+
+    def test_rejects_symlinked_destination(self):
+        elsewhere = self.root / "elsewhere"
+        elsewhere.mkdir()
+        try:
+            (self.root / ".github").symlink_to(elsewhere, target_is_directory=True)
+        except OSError as exc:
+            self.skipTest(f"Symlinks unavailable: {exc}")
+        with self.assertRaisesRegex(WorkflowError, "enlaces"):
+            initialize_github_actions(self.workflow, root=self.root)
+        self.assertFalse(list(elsewhere.iterdir()))
+
+
+if __name__ == "__main__":
+    unittest.main()
