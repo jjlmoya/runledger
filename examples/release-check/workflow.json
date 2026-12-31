@@ -1,0 +1,10 @@
+{
+  "tasks": {
+    "report": {
+      "argv": ["{python}", "check_versions.py"],
+      "inputs": ["check_versions.py", "versions.json", "requirements.txt"],
+      "outputs": ["build/releases.md"],
+      "cache": true
+    }
+  }
+}

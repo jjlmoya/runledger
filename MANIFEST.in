@@ -1,6 +1,6 @@
 include README.md LICENSE CONTRIBUTING.md DEVELOPMENT.md ROADMAP.md CHANGELOG.md runledger.dev.json action.yml
 recursive-include docs *.md *.jpg
-recursive-include examples *.py *.json *.csv *.md
+recursive-include examples *.py *.json *.csv *.md *.txt
 recursive-include tests *.py *.cjs *.mjs
 recursive-include tools *.py *.mjs
 recursive-include website *.html *.css *.txt *.xml *.mjs
@@ -16,5 +16,7 @@ prune examples/timing-budget/build
 prune examples/timing-budget/.runledger
 prune examples/failure-recovery/build
 prune examples/failure-recovery/.runledger
+prune examples/release-check/build
+prune examples/release-check/.runledger
 global-exclude *.py[cod]
 global-exclude .DS_Store
