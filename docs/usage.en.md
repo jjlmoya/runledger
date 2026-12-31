@@ -279,7 +279,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: jjlmoya/runledger@v0.6.0
+      - uses: jjlmoya/runledger@v0.8.1
         id: ledger
         with:
           workflow: workflow.json

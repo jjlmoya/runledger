@@ -2,6 +2,13 @@
 
 Changes to Runledger are recorded here.
 
+## 0.8.2 — 2026-12-31
+
+### GitHub Actions onboarding
+
+- Pin generated workflows to the verified v0.8.1 action runtime, including input symlink tracking.
+- Check the generated release-check example against the committed workflow and exercise the pinned action in CI.
+
 ## 0.8.1 — 2026-12-31
 
 ### Input symlink reliability

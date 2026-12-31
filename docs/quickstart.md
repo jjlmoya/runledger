@@ -21,7 +21,7 @@ py -3 -m venv .venv
 Then install the [GitHub release](https://github.com/jjlmoya/runledger/releases/latest) and check the version
 
 ```sh
-python -m pip install https://github.com/jjlmoya/runledger/releases/download/v0.8.1/runledger-0.8.1-py3-none-any.whl
+python -m pip install https://github.com/jjlmoya/runledger/releases/download/v0.8.2/runledger-0.8.2-py3-none-any.whl
 runledger --version
 ```
 
@@ -30,7 +30,7 @@ runledger --version
 If pip cannot verify GitHub's certificate, your Python installation may lack a certificate trusted by your operating system. With pip 22.2 or newer and Python 3.10 or newer, try the system certificate store
 
 ```sh
-python -m pip install --use-feature=truststore https://github.com/jjlmoya/runledger/releases/download/v0.8.1/runledger-0.8.1-py3-none-any.whl
+python -m pip install --use-feature=truststore https://github.com/jjlmoya/runledger/releases/download/v0.8.2/runledger-0.8.2-py3-none-any.whl
 ```
 
 If that fails, check your organization's certificate configuration or download the wheel and `SHA256SUMS` from the [release page](https://github.com/jjlmoya/runledger/releases/latest). Compare the wheel's SHA-256 with its entry in `SHA256SUMS` before installing the downloaded file with `python -m pip install PATH_TO_WHEEL`.
