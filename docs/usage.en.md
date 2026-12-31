@@ -263,6 +263,8 @@ The dashboard also offers **Historical timings**. Select **Load timings** to vie
 
 ## GitHub Actions
 
+From the repository root, use `runledger ci init workflow.json --target report` to create `.github/workflows/runledger.yml`. Repeat `--target` for multiple tasks, or omit it to run all tasks. `--jobs` sets concurrency. The command validates the workflow and refuses to overwrite an existing Actions file. It reports required `pass_env` names so you can configure them explicitly in the job. Review the generated workflow and add dependency installation steps as needed. Avoid exposing secrets to untrusted pull request code.
+
 Use the bundled composite action after checking out your project. It installs Runledger, runs the workflow and adds an English report to the job summary.
 
 ```yaml

@@ -21,7 +21,7 @@ py -3 -m venv .venv
 Then install the [GitHub release](https://github.com/jjlmoya/runledger/releases/latest) and check the version
 
 ```sh
-python -m pip install https://github.com/jjlmoya/runledger/releases/download/v0.6.0/runledger-0.6.0-py3-none-any.whl
+python -m pip install https://github.com/jjlmoya/runledger/releases/download/v0.7.0/runledger-0.7.0-py3-none-any.whl
 runledger --version
 ```
 
@@ -85,3 +85,15 @@ runledger run workflow.json publish --explain --language en
 ```
 
 The initial task created by `init --script` is named `run`. Repeat `--depends-on` for additional prerequisites. Runledger validates the whole workflow before saving and rejects missing dependencies or shared outputs. The command rewrites the JSON with two-space indentation. Avoid editing the file concurrently and review the diff before committing it.
+
+## Run the workflow in GitHub Actions
+
+From the repository root, generate a workflow for your existing project
+
+```sh
+runledger ci init workflow.json --target run
+```
+
+This creates `.github/workflows/runledger.yml` without overwriting an existing file. Omit `--target` to run all tasks, or repeat it for multiple targets. Add `--jobs 2` to allow two tasks to run concurrently. Review the generated file, add any Python dependency installation steps and configure required environment variables before committing it. The generated job runs on pushes and pull requests with read-only repository permissions.
+
+The action is pinned to a verified Runledger release. GitHub-hosted runners start with a fresh local history, so results are not automatically cached across jobs. Avoid exposing secrets to untrusted pull request code.

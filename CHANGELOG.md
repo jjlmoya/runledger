@@ -2,6 +2,13 @@
 
 Changes to Runledger are recorded here.
 
+## 0.7.0 — 2026-12-31
+
+### GitHub Actions setup
+
+- Generate a GitHub Actions workflow for an existing project with `ci init`, including target and concurrency options.
+- Validate the workflow, preserve existing CI files and report required environment variable names for configuration.
+
 ## 0.6.0 — 2026-12-31
 
 ### GitHub Actions
