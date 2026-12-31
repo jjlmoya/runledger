@@ -376,7 +376,7 @@ To check local state integrity, use `python -m runledger audit --root PROJECT_DI
 
 For recorded retry logs, the audit checks that attempt byte ranges are ordered and fit the current stdout and stderr files. Truncated or overlapping ranges are reported as `invalid_attempt_ranges`. Older attempts without ranges remain readable.
 
-The audit also checks planned tasks and the origin of cached, restored and resumed task results. Missing, inconsistent or cyclic task references prevent history pruning.
+The audit also checks planned tasks and the origin of cached, restored and resumed task results. Missing, inconsistent or cyclic task references prevent history pruning. Resume and its preview also check the source chain before reusing a result and refuse broken references.
 
 ### Search run history
 

@@ -117,6 +117,23 @@ class ResumeTests(unittest.TestCase):
         with self.assertRaisesRegex(WorkflowError, "duplicados"):
             run_workflow(self.workflow, resume=failed["id"])
 
+    def test_resume_rejects_broken_and_cyclic_reuse_origins(self):
+        first = run_workflow(self.workflow)
+        second = run_workflow(self.workflow, resume=first["id"])
+        third = run_workflow(self.workflow, resume=second["id"])
+        self.assertEqual(preview_workflow(self.workflow, resume=third["id"])[0]["status"], "resumed")
+        path = self.root / ".runledger" / "runs" / second["id"] / "record.json"
+        for source in ("invalid", "0" * 32, second["id"]):
+            with self.subTest(source=source):
+                second["tasks"][0]["resumed_from"] = source
+                write_json(path, second)
+                for operation in (preview_workflow, run_workflow):
+                    with self.assertRaises(WorkflowError):
+                        operation(self.workflow, resume=third["id"])
+        second["tasks"][0]["resumed_from"] = first["id"]
+        write_json(path, second)
+        self.assertEqual(preview_workflow(self.workflow, resume=third["id"])[0]["status"], "resumed")
+
     def test_resume_rejects_another_workflow_even_with_explicit_targets(self):
         failed = run_workflow(self.workflow)
         other = self.root / "other.json"

@@ -347,7 +347,7 @@ Para comprobar la integridad del estado local usa `python -m runledger audit --r
 
 Para los reintentos registrados, la auditoría comprueba que los rangos de bytes estén ordenados y que quepan en los archivos stdout y stderr. Los rangos truncados o superpuestos se indican como `invalid_attempt_ranges`. Los intentos antiguos sin rangos siguen siendo legibles.
 
-La auditoría también comprueba las tareas planificadas y el origen de los resultados reutilizados, restaurados o reanudados. Las referencias ausentes, incoherentes o cíclicas impiden limpiar el historial.
+La auditoría también comprueba las tareas planificadas y el origen de los resultados reutilizados, restaurados o reanudados. Las referencias ausentes, incoherentes o cíclicas impiden limpiar el historial. La reanudación y su vista previa también comprueban la cadena de origen y rechazan referencias rotas antes de reutilizar un resultado.
 
 ### Buscar en el historial
 

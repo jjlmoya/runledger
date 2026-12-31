@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from .fingerprint import file_modes, hash_files
@@ -39,6 +40,40 @@ def load_candidates(identifier: str | None, workflow: Workflow) -> dict[str, dic
     names = [task["name"] for task in record["tasks"]]
     if len(names) != len(set(names)):
         raise WorkflowError("La ejecución contiene nombres de tarea duplicados")
+    # A reused result is only as trustworthy as its chain back to an executed
+    # task. Check the chain before allowing preview or execution to reuse it.
+    records = {record["id"]: {task["name"]: task for task in record["tasks"]}}
+    verified = set()
+    for candidate in record["tasks"]:
+        if candidate["status"] not in ("succeeded", "cached", "restored", "resumed") or not candidate["outputs"]:
+            continue
+        run_id, task = record["id"], candidate
+        chain = set()
+        while (run_id, task["name"]) not in verified:
+            node = (run_id, task["name"])
+            if node in chain:
+                raise WorkflowError("Referencia circular en el origen de la tarea " + task["name"])
+            chain.add(node)
+            if task["status"] == "succeeded":
+                break
+            field = "resumed_from" if task["status"] == "resumed" else "cached_from"
+            source = task.get(field)
+            if not isinstance(source, str) or not re.fullmatch(r"[0-9a-f]{32}", source):
+                raise WorkflowError("Origen de tarea no válido: " + task["name"])
+            if source not in records:
+                origin = show_run(source, workflow.root)
+                origin_names = [item["name"] for item in origin["tasks"]]
+                if origin["status"] == "running" or len(origin_names) != len(set(origin_names)):
+                    raise WorkflowError("Origen de tarea no válido: " + task["name"])
+                records[source] = {item["name"]: item for item in origin["tasks"]}
+            previous = records[source].get(task["name"])
+            if (previous is None or previous["status"] not in ("succeeded", "cached", "restored", "resumed")
+                    or not task.get("fingerprint") or previous.get("fingerprint") != task["fingerprint"]
+                    or previous["outputs"] != task["outputs"]
+                    or previous.get("output_modes") != task.get("output_modes")):
+                raise WorkflowError("Origen de tarea inconsistente: " + task["name"])
+            run_id, task = source, previous
+        verified.update(chain)
     return {
         task["name"]: {"run_id": record["id"], "task": task}
         for task in record["tasks"]
