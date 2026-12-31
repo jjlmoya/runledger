@@ -31,6 +31,7 @@ jobs:
           persist-credentials: false
       - run: node --version
       - run: node tests/dashboard_live.test.cjs
+      - run: node --test tests/replay.test.mjs
   distribution:
     runs-on: ubuntu-latest
     timeout-minutes: 45

@@ -1,4 +1,5 @@
 from html.parser import HTMLParser
+import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -29,6 +30,7 @@ class WebsiteTests(unittest.TestCase):
             self.assertIn(f'<link rel="canonical" href="{homepage}">', page)
             sitemap = ElementTree.parse(site / "sitemap.xml")
             self.assertEqual(sitemap.find("{*}url/{*}loc").text, homepage)
+            self.assertIn(homepage + "replay.html", [node.text for node in sitemap.findall("{*}url/{*}loc")])
             self.assertIn(homepage + "sitemap.xml", (site / "robots.txt").read_text(encoding="utf-8"))
             links = Links()
             links.feed(page)
@@ -42,6 +44,19 @@ class WebsiteTests(unittest.TestCase):
                 self.assertIn("Runledger execution report", report)
             self.assertIn("cached", (site / "reports/cached.html").read_text(encoding="utf-8"))
             self.assertIn("Failure diagnosis", (site / "reports/failed.html").read_text(encoding="utf-8"))
+            recordings = json.loads((site / "recordings.json").read_text(encoding="utf-8"))
+            self.assertEqual([item["name"] for item in recordings], ["fresh", "cached", "failed"])
+            self.assertTrue(all((site / item["report"]).is_file() for item in recordings))
+            self.assertIn({"task": "publish", "status": "skipped"}, recordings[2]["steps"])
+            self.assertTrue(any(step.get("status") == "cached" for step in recordings[1]["steps"]))
+            self.assertTrue(all(set(step) <= {"task", "status"} for item in recordings for step in item["steps"]))
+            replay = Links()
+            replay.feed((site / "replay.html").read_text(encoding="utf-8"))
+            for link in replay.paths:
+                parsed = urlsplit(link)
+                if not parsed.scheme and parsed.path:
+                    with self.subTest(replay_link=link):
+                        self.assertTrue((site / parsed.path).exists())
 
     def test_refuses_to_overwrite_existing_files(self):
         with tempfile.TemporaryDirectory() as temporary:

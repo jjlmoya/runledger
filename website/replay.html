@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Replay recorded Python workflow events in Runledger. Explore cache reuse, task dependencies and failure recovery without installing anything.">
+  <title>Workflow replay · Runledger</title>
+  <link rel="canonical" href="https://jjlmoya.github.io/runledger/replay.html">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="replay.mjs"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./"><span class="mark" aria-hidden="true">R</span> Runledger</a>
+    <nav aria-label="Main navigation"><a href="./">Home</a><a href="https://github.com/jjlmoya/runledger">GitHub ↗</a></nav>
+  </header>
+  <main class="replay-page">
+    <p class="eyebrow">Interactive example</p>
+    <h1>Replay a workflow</h1>
+    <p class="lead">Step through the recorded events from real sample runs. Playback shows event order at an accelerated pace and runs no code in your browser.</p>
+    <section class="replay-panel" aria-label="Workflow replay controls">
+      <label for="recording">Sample run</label>
+      <select id="recording" disabled></select>
+      <div class="replay-controls">
+        <button id="play" class="button primary" disabled>Play</button>
+        <button id="step" class="button secondary" disabled>Next event</button>
+        <button id="reset" class="button secondary" disabled>Reset</button>
+      </div>
+      <label for="position" id="progress">Loading recording…</label>
+      <input id="position" type="range" min="0" max="0" value="0" disabled>
+      <p id="event" class="event-description" role="status" aria-live="polite"></p>
+    </section>
+    <section aria-labelledby="tasks-heading">
+      <div class="replay-heading"><h2 id="tasks-heading">Task states</h2><span id="run-status" class="status-pill">Ready</span></div>
+      <div id="task-list" class="task-list"></div>
+      <p class="replay-report"><a id="report" href="reports/fresh.html">Open the full execution report →</a></p>
+    </section>
+  </main>
+  <footer>Runledger · <a href="./">Back to the project</a></footer>
+</body>
+</html>

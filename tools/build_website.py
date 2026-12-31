@@ -3,23 +3,41 @@
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 import shutil
 import tempfile
 
 from runledger.engine import run_workflow
+from runledger.events import run_journal
 from runledger.html_report import render_html_report
-from runledger.model import load_workflow
+from runledger.model import Workflow, load_workflow
 
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def recording(name: str, workflow: Workflow, run: dict) -> dict:
+    """Export only task names, dependencies and lifecycle states for the public player."""
+    events = run_journal(run["id"], workflow.root)
+    steps = []
+    for event in events:
+        if event["event"] == "task_started":
+            steps.append({"task": event["task"], "status": "running"})
+        elif event["event"] == "task_finished":
+            steps.append({"task": event["task"], "status": event["status"]})
+        elif event["event"] == "run_finished":
+            steps.append({"status": event["status"]})
+    return {"name": name, "report": f"reports/{name}.html",
+            "tasks": [{"name": task, "depends_on": list(workflow.tasks[task].depends_on)}
+                      for task in workflow.plan()], "steps": steps}
 
 
 def build(output: Path) -> None:
     if output.exists() and (not output.is_dir() or any(output.iterdir())):
         raise ValueError("Website output must be a new or empty directory")
     output.mkdir(parents=True, exist_ok=True)
-    for name in ("index.html", "styles.css", "robots.txt", "sitemap.xml"):
+    for name in ("index.html", "replay.html", "replay.mjs", "styles.css", "robots.txt", "sitemap.xml"):
         shutil.copyfile(ROOT / "website" / name, output / name)
     (output / "assets").mkdir()
     shutil.copyfile(ROOT / "docs/screenshots/overview.jpg", output / "assets/overview.jpg")
@@ -32,11 +50,16 @@ def build(output: Path) -> None:
         basic = load_workflow(root / "basic/workflow.json")
         fresh = run_workflow(basic)
         cached = run_workflow(basic)
-        failed = run_workflow(load_workflow(root / "failure-recovery/workflow.json"))
+        failure_workflow = load_workflow(root / "failure-recovery/workflow.json")
+        failed = run_workflow(failure_workflow, keep_going=True)
         if (fresh["status"] != "succeeded" or cached["status"] != "succeeded"
                 or not all(task["status"] == "cached" for task in cached["tasks"])
-                or failed["status"] != "failed"):
+                or failed["status"] != "failed"
+                or not any(task["name"] == "publish" and task["status"] == "skipped" for task in failed["tasks"])):
             raise RuntimeError("Example runs did not produce the expected results")
+        recordings = [recording("fresh", basic, fresh), recording("cached", basic, cached),
+                      recording("failed", failure_workflow, failed)]
+        (output / "recordings.json").write_text(json.dumps(recordings, indent=2) + "\n", encoding="utf-8")
         for name, run, project in (("fresh", fresh, "basic"), ("cached", cached, "basic"),
                                    ("failed", failed, "failure-recovery")):
             report = render_html_report(run["id"], root / project, language="en")

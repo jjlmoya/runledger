@@ -39,4 +39,6 @@ python3 -m http.server --directory /tmp/runledger-site 8000
 
 Open `http://localhost:8000`. The build runs isolated copies of the included examples and renders their reports. The [Pages workflow](.github/workflows/pages.yml) publishes the site from `main` when its inputs change.
 
+The [workflow replay](https://jjlmoya.github.io/runledger/replay.html) uses the validated lifecycle events from those example runs. Run `node --test tests/replay.test.mjs` to check the replay state logic.
+
 Open a pull request against `main` with a short description of the change and the checks you ran. If a check fails or is skipped, include that information in the pull request.

@@ -17,3 +17,14 @@ h1{font-size:clamp(42px,5.1vw,68px);margin:14px 0 20px}h2{font-size:clamp(30px,4
 footer{color:var(--muted);font-size:14px;padding-top:16px;padding-bottom:32px}
 @media(max-width:850px){.hero{grid-template-columns:1fr;padding:40px 0}.cards{grid-template-columns:1fr}.next{align-items:flex-start;flex-direction:column}}
 @media(max-width:420px){nav{gap:9px;font-size:14px}.brand{font-size:19px}.topbar{padding-top:14px;padding-bottom:14px}}
+.replay-page{max-width:960px;padding-top:42px;padding-bottom:40px}.replay-page h1{font-size:clamp(38px,5vw,62px)}
+.replay-panel,.task-card{background:var(--white);border:1px solid var(--line);border-radius:16px;padding:22px}
+.replay-panel{margin:28px 0;display:grid;gap:12px}.replay-panel label{font-weight:750}.replay-panel select{font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:9px;padding:10px;max-width:350px}
+.replay-controls{display:flex;gap:10px;flex-wrap:wrap}.replay-controls button{font:inherit;font-weight:750;cursor:pointer}.replay-controls button:disabled{opacity:.55;cursor:default}
+.replay-panel input[type=range]{width:100%;accent-color:var(--green)}.event-description{color:var(--muted);min-height:1.55em}
+.replay-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}.replay-heading h2{font-size:clamp(27px,4vw,40px)}
+.task-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:12px 0}.task-card h3{font-size:20px;margin-bottom:10px}.task-card p{color:var(--muted);font-size:14px;margin-top:12px}
+.status-pill{display:inline-block;background:#e8eee7;color:var(--ink);border-radius:20px;padding:3px 10px;font-size:13px;font-weight:750}
+.status-pill.running{background:#dbeafe;color:#204b7d}.status-pill.succeeded,.status-pill.cached,.status-pill.resumed{background:#dcefd8;color:#245735}
+.status-pill.failed,.status-pill.interrupted{background:#f9ded8;color:#863c2c}.status-pill.skipped{background:#f4e8cf;color:#72531c}
+.replay-report{margin-top:20px;font-weight:750}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #b57819;outline-offset:3px}
