@@ -108,6 +108,36 @@ jobs:
         run: |
           test "$RUN_STATUS" = succeeded
           [[ "$RUN_ID" =~ ^[0-9a-f]{32}$ ]]
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Prepare a Python 3.13 workflow with a dependency
+        run: |
+          python -m pip install packaging==25.0
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          root = Path(os.environ["RUNNER_TEMP"]) / "runledger-python-version"
+          root.mkdir()
+          (root / "check.py").write_text(
+              "import sys\nfrom pathlib import Path\nfrom packaging.version import Version\n"
+              "assert sys.version_info[:2] == (3, 13), sys.version\n"
+              "Path('result.txt').write_text(str(Version('1.2.3')))\n", encoding="utf-8")
+          (root / "workflow.json").write_text(json.dumps({"tasks": {"check": {
+              "argv": ["{python}", "check.py"], "inputs": ["check.py"], "outputs": ["result.txt"]
+          }}}), encoding="utf-8")
+          PY
+      - uses: ./_runledger_action
+        id: pythonversion
+        with:
+          workflow: ${{ runner.temp }}/runledger-python-version/workflow.json
+          python-version: '3.13'
+      - name: Check requested Python and installed dependency
+        env:
+          RUN_STATUS: ${{ steps.pythonversion.outputs.status }}
+        run: |
+          test "$RUN_STATUS" = succeeded
+          test "$(cat "$RUNNER_TEMP/runledger-python-version/result.txt")" = 1.2.3
       - uses: ./.github/actions/runledger
         id: forced
         with:

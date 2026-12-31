@@ -2,6 +2,13 @@
 
 Changes to Runledger are recorded here.
 
+## 0.8.3 — 2026-12-31
+
+### Python versions in GitHub Actions
+
+- Add a `python-version` input to the action and use it to install Runledger and run tasks.
+- Generate workflows with `ci init --python-version` so dependency installation and task execution use the same interpreter.
+
 ## 0.8.2 — 2026-12-31
 
 ### GitHub Actions onboarding

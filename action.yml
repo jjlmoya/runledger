@@ -4,6 +4,9 @@ branding:
   icon: activity
   color: green
 inputs:
+  python-version:
+    description: Python version used to install Runledger and execute tasks
+    default: '3.11'
   workflow:
     description: Path to the workflow JSON file
     required: true
@@ -121,7 +124,7 @@ runs:
   steps:
     - uses: actions/setup-python@v7
       with:
-        python-version: '3.11'
+        python-version: ${{ inputs.python-version }}
     - shell: bash
       run: python -m pip install "$GITHUB_ACTION_PATH"
     - id: run
