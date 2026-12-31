@@ -121,7 +121,9 @@ The report appears in `build/report.md`. Press Ctrl+C to stop the read-only dash
 
 
 def script_task(root: Path, destination: Path, script: str, *, inputs: list[str] | None = None,
-                outputs: list[str] | None = None, args: list[str] | None = None) -> dict[str, Any]:
+                outputs: list[str] | None = None, args: list[str] | None = None,
+                input_globs: list[str] | None = None, input_excludes: list[str] | None = None,
+                pass_env: list[str] | None = None) -> dict[str, Any]:
     """Describe a project-relative Python script as a workflow task."""
     project = Workflow(root, {})
     script_path = project.path(script)
@@ -133,12 +135,18 @@ def script_task(root: Path, destination: Path, script: str, *, inputs: list[str]
     if any(_path_key(project.path(path)) == _path_key(destination) for path in declared_outputs):
         raise WorkflowError(f"{destination.name} no puede ser una salida de la tarea", code="invalid_output",
                             english=f"{destination.name} cannot be a task output.")
-    return {"argv": ["{python}", "--", script, *(args or [])], "inputs": declared_inputs,
+    task = {"argv": ["{python}", "--", script, *(args or [])], "inputs": declared_inputs,
             "outputs": declared_outputs, "cache": bool(declared_outputs)}
+    for key, values in (("input_globs", input_globs), ("input_excludes", input_excludes), ("pass_env", pass_env)):
+        if values:
+            task[key] = values
+    return task
 
 
 def initialize_script_project(directory: str | Path, script: str, *, inputs: list[str] | None = None,
-                              outputs: list[str] | None = None, args: list[str] | None = None) -> dict[str, Any]:
+                              outputs: list[str] | None = None, args: list[str] | None = None,
+                              input_globs: list[str] | None = None, input_excludes: list[str] | None = None,
+                              pass_env: list[str] | None = None) -> dict[str, Any]:
     """Create a workflow for an existing Python script without modifying project files."""
     root = Path(directory).resolve()
     if not root.is_dir():
@@ -147,7 +155,8 @@ def initialize_script_project(directory: str | Path, script: str, *, inputs: lis
     destination = root / "workflow.json"
     if destination.exists() or destination.is_symlink():
         raise WorkflowError("Ya existe workflow.json", code="workflow_exists", english="workflow.json already exists.")
-    task = script_task(root, destination, script, inputs=inputs, outputs=outputs, args=args)
+    task = script_task(root, destination, script, inputs=inputs, outputs=outputs, args=args,
+                       input_globs=input_globs, input_excludes=input_excludes, pass_env=pass_env)
     document = {"$schema": _WORKFLOW["$schema"], "tasks": {"run": task}}
     content = (json.dumps(document, indent=2) + "\n").encode("utf-8")
     parse_workflow(content, destination)

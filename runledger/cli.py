@@ -88,6 +88,9 @@ def _parser() -> argparse.ArgumentParser:
                         help=help_text("Plantilla del proyecto inicial"))
     source.add_argument("--script", help=help_text("Script de Python existente relativo al proyecto"))
     sub.add_argument("--input", action="append", default=[], help=help_text("Archivo de entrada relativo; se puede repetir"))
+    sub.add_argument("--input-glob", action="append", default=[], help=help_text("Patrón de entrada relativo; se puede repetir"))
+    sub.add_argument("--exclude-glob", action="append", default=[], help=help_text("Patrón de exclusión relativo; se puede repetir"))
+    sub.add_argument("--pass-env", action="append", default=[], help=help_text("Variable de entorno requerida; se puede repetir"))
     sub.add_argument("--output", action="append", default=[], help=help_text("Archivo de salida relativo; se puede repetir"))
     sub.add_argument("--arg", action="append", default=[], help=help_text("Argumento para el script; se puede repetir"))
     task = commands.add_parser("task", help=help_text("Modificar tareas de un flujo"))
@@ -97,6 +100,9 @@ def _parser() -> argparse.ArgumentParser:
     add.add_argument("name", help=help_text("Nombre de la nueva tarea"))
     add.add_argument("--script", required=True, help=help_text("Script de Python existente relativo al proyecto"))
     add.add_argument("--input", action="append", default=[], help=help_text("Archivo de entrada relativo; se puede repetir"))
+    add.add_argument("--input-glob", action="append", default=[], help=help_text("Patrón de entrada relativo; se puede repetir"))
+    add.add_argument("--exclude-glob", action="append", default=[], help=help_text("Patrón de exclusión relativo; se puede repetir"))
+    add.add_argument("--pass-env", action="append", default=[], help=help_text("Variable de entorno requerida; se puede repetir"))
     add.add_argument("--output", action="append", default=[], help=help_text("Archivo de salida relativo; se puede repetir"))
     add.add_argument("--arg", action="append", default=[], help=help_text("Argumento para el script; se puede repetir"))
     add.add_argument("--depends-on", action="append", default=[], help=help_text("Tarea previa; se puede repetir"))
@@ -580,19 +586,21 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.command == "task":
             result = add_script_task(args.workflow, args.name, args.script, inputs=args.input,
-                                     outputs=args.output, args=args.arg, depends_on=args.depends_on)
+                                     outputs=args.output, args=args.arg, depends_on=args.depends_on,
+                                     input_globs=args.input_glob, input_excludes=args.exclude_glob, pass_env=args.pass_env)
             if args.json:
                 _json(result)
             else:
                 print(("Task added" if args.language == "en" else "Tarea añadida") + f": {result['task']}")
             return 0
         if args.command == "init":
-            if not args.script and (args.input or args.output or args.arg):
-                raise WorkflowError("--input, --output y --arg requieren --script", code="missing_script",
-                                    english="--input, --output and --arg require --script.")
+            if not args.script and (args.input or args.output or args.arg or args.input_glob or args.exclude_glob or args.pass_env):
+                raise WorkflowError("Las opciones de script requieren --script", code="missing_script",
+                                    english="Script options require --script.")
             if args.script is not None:
                 result = initialize_script_project(args.directory, args.script, inputs=args.input,
-                                                   outputs=args.output, args=args.arg)
+                                                   outputs=args.output, args=args.arg, input_globs=args.input_glob,
+                                                   input_excludes=args.exclude_glob, pass_env=args.pass_env)
             else:
                 result = initialize_project(args.directory, template=args.template or "sales")
             if args.json:

@@ -52,6 +52,16 @@ class TaskAddTests(unittest.TestCase):
                 workflow_edit.add_script_task(self.workflow, name, "report.py", **options)
             self.assertEqual(self.workflow.read_bytes(), original)
 
+    def test_adds_globs_exclusions_and_environment(self):
+        result = self.cli(self.workflow, "report", "--script", "report.py", "--input", "raw.txt",
+                          "--input-glob", "data/**/*.csv", "--exclude-glob", "data/drafts/**",
+                          "--pass-env", "REPORT_MODE", "--output", "report.txt", "--depends-on", "run")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        task = load_workflow(self.workflow).tasks["report"]
+        self.assertEqual(task.input_globs, ("data/**/*.csv",))
+        self.assertEqual(task.input_excludes, ("data/drafts/**",))
+        self.assertEqual(task.pass_env, ("REPORT_MODE",))
+
     def test_concurrent_edit_is_preserved(self):
         original_task = workflow_edit.script_task
         def edit_during_add(*args, **kwargs):

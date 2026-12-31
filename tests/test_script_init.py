@@ -1,9 +1,11 @@
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from runledger.engine import run_workflow
 from runledger.model import WorkflowError, load_workflow
@@ -50,6 +52,46 @@ class ScriptInitTests(unittest.TestCase):
         initialize_script_project(self.root, "scripts/report.py")
         workflow = load_workflow(self.root / "workflow.json")
         self.assertFalse(workflow.tasks["run"].cache)
+
+    def test_globs_exclusions_and_environment_control_cache(self):
+        (self.root / "receipts/drafts").mkdir(parents=True)
+        (self.root / "receipts/one.csv").write_text("one", encoding="utf-8")
+        (self.root / "receipts/drafts/skip.csv").write_text("draft", encoding="utf-8")
+        (self.root / "scripts/report.py").write_text(
+            "import os\nfrom pathlib import Path\n"
+            "files = sorted(Path('receipts').glob('*.csv'))\n"
+            "Path('report.txt').write_text(os.environ['REPORT_MODE'] + ':' + ','.join(p.read_text() for p in files))\n",
+            encoding="utf-8")
+        result = self.cli("init", self.root, "--script", "scripts/report.py", "--input-glob", "receipts/**/*.csv",
+                          "--exclude-glob", "receipts/drafts/**", "--pass-env", "REPORT_MODE", "--output", "report.txt", "--json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        workflow = load_workflow(self.root / "workflow.json")
+        self.assertEqual(workflow.tasks["run"].pass_env, ("REPORT_MODE",))
+        with patch.dict(os.environ, {"REPORT_MODE": "private-value"}):
+            status = lambda: run_workflow(workflow)["tasks"][0]["status"]
+            self.assertEqual(status(), "succeeded")
+            self.assertEqual(status(), "cached")
+            (self.root / "receipts/drafts/skip.csv").write_text("changed", encoding="utf-8")
+            self.assertEqual(status(), "cached")
+            (self.root / "receipts/two.csv").write_text("two", encoding="utf-8")
+            self.assertEqual(status(), "succeeded")
+            self.assertEqual((self.root / "report.txt").read_text(encoding="utf-8"), "private-value:one,two")
+            os.environ["REPORT_MODE"] = "new-value"
+            self.assertEqual(status(), "succeeded")
+            self.assertEqual((self.root / "report.txt").read_text(encoding="utf-8"), "new-value:one,two")
+        self.assertNotIn("private-value", (self.root / "workflow.json").read_text(encoding="utf-8"))
+
+    def test_invalid_script_options_do_not_create_workflow(self):
+        for options in (("--exclude-glob", "drafts/**"), ("--input-glob", "../*.csv"),
+                        ("--pass-env", "INVALID-NAME")):
+            with self.subTest(options=options):
+                result = self.cli("init", self.root, "--script", "scripts/report.py", *options)
+                self.assertEqual(result.returncode, 2)
+                self.assertFalse((self.root / "workflow.json").exists())
+        for option in ("--input-glob", "--exclude-glob", "--pass-env"):
+            result = self.cli("init", self.root, option, "VALUE", "--language", "en")
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("require --script", result.stderr)
 
     def test_rejects_unsafe_paths_overlap_and_existing_workflow(self):
         for options in ({"script": "../report.py"}, {"script": "missing.py"},

@@ -15,7 +15,8 @@ from .scaffold import script_task
 
 def add_script_task(filename: str | Path, name: str, script: str, *, inputs: list[str] | None = None,
                     outputs: list[str] | None = None, args: list[str] | None = None,
-                    depends_on: list[str] | None = None) -> dict[str, Any]:
+                    depends_on: list[str] | None = None, input_globs: list[str] | None = None,
+                    input_excludes: list[str] | None = None, pass_env: list[str] | None = None) -> dict[str, Any]:
     """Append a task and atomically replace the workflow after validation."""
     path = Path(filename).absolute()
     path = path.parent.resolve() / path.name
@@ -40,7 +41,8 @@ def add_script_task(filename: str | Path, name: str, script: str, *, inputs: lis
     if name in workflow.tasks:
         raise WorkflowError(f"La tarea ya existe: {name}", code="duplicate_task_name",
                             english=f"Task already exists: {name}")
-    task = script_task(path.parent, path, script, inputs=inputs, outputs=outputs, args=args)
+    task = script_task(path.parent, path, script, inputs=inputs, outputs=outputs, args=args,
+                       input_globs=input_globs, input_excludes=input_excludes, pass_env=pass_env)
     if depends_on:
         task["depends_on"] = depends_on
     document = json.loads(original)
