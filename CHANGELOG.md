@@ -2,6 +2,13 @@
 
 Changes to Runledger are recorded here.
 
+## 0.5.0 — 2026-12-31
+
+### Existing workflows
+
+- Declare dynamic input globs, exclusions and required environment variables with `init --script` and `task add`.
+- Validate these options before writing the workflow and track changes through the existing cache rules.
+
 ## 0.4.0 — 2026-12-31
 
 ### Existing workflows

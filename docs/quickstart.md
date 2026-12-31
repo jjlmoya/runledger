@@ -21,7 +21,7 @@ py -3 -m venv .venv
 Then install the [GitHub release](https://github.com/jjlmoya/runledger/releases/latest) and check the version
 
 ```sh
-python -m pip install https://github.com/jjlmoya/runledger/releases/download/v0.4.0/runledger-0.4.0-py3-none-any.whl
+python -m pip install https://github.com/jjlmoya/runledger/releases/download/v0.5.0/runledger-0.5.0-py3-none-any.whl
 runledger --version
 ```
 
@@ -66,6 +66,14 @@ runledger run workflow.json --explain --language en
 The initializer creates only `workflow.json` and refuses to replace an existing one. Paths are relative to the project directory. The script is always included as an input. Repeat `--input` and `--output` for other files, and use `--arg=VALUE` for script arguments, including values starting with a dash.
 
 Declare every file that affects the result. With at least one output, Runledger can reuse a verified result on the next run. Without outputs, caching is disabled. Your script must create its declared outputs. Arguments are saved in `workflow.json`, so avoid putting secrets in them. Review the generated workflow before running it.
+
+For files that arrive over time, quote a glob so the shell leaves it intact. For example, in a project with an inventory script
+
+```sh
+runledger init . --script inventory.py --arg=reconcile --input-glob 'receipts/**/*.csv' --exclude-glob 'receipts/drafts/**' --pass-env WAREHOUSE_ID --output build/stock.json
+```
+
+Runledger discovers matching files on each run. Set `WAREHOUSE_ID` in your environment before running. Only the variable name is saved in the workflow; changing its value invalidates the cached result. Exclusions apply to glob matches, while explicit `--input` files remain tracked. Repeat `--input-glob`, `--exclude-glob` or `--pass-env` as needed. The same options work with `task add`.
 
 ## Add a dependent script
 

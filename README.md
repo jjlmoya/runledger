@@ -15,10 +15,10 @@
 
 ## Install
 
-Download the wheel from the [latest GitHub release](https://github.com/jjlmoya/runledger/releases/latest), or install v0.4.0 directly into an active Python 3.11+ virtual environment.
+Download the wheel from the [latest GitHub release](https://github.com/jjlmoya/runledger/releases/latest), or install v0.5.0 directly into an active Python 3.11+ virtual environment.
 
 ```sh
-python -m pip install https://github.com/jjlmoya/runledger/releases/download/v0.4.0/runledger-0.4.0-py3-none-any.whl
+python -m pip install https://github.com/jjlmoya/runledger/releases/download/v0.5.0/runledger-0.5.0-py3-none-any.whl
 runledger dashboard
 ```
 
@@ -293,7 +293,7 @@ runledger init . --script scripts/report.py --input data/sales.csv --output buil
 runledger run workflow.json --explain --language en
 ~~~
 
-The initializer creates `workflow.json` only if it does not exist. Repeat `--input` and `--output` for additional files. Review the workflow before running it. See the [quickstart](docs/quickstart.md#use-an-existing-python-script) for arguments and caching details.
+The initializer creates `workflow.json` only if it does not exist. Repeat `--input` and `--output` for additional files. Use `--input-glob 'data/**/*.csv'` for arriving files, `--exclude-glob 'data/drafts/**'` to skip drafts and `--pass-env API_TOKEN` to inherit a required variable. Review the workflow before running it. See the [quickstart](docs/quickstart.md#use-an-existing-python-script) for arguments and caching details.
 
 Add another script with `runledger task add workflow.json publish --script scripts/publish.py --input build/report.md --output build/published.md --depends-on run`. The command validates the updated workflow before saving it.
 

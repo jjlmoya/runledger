@@ -105,7 +105,8 @@ def main() -> None:
         (existing / "copy.py").write_text(
             "from pathlib import Path\nPath('out.txt').write_text(Path('input.txt').read_text())\n", encoding="utf-8")
         (existing / "input.txt").write_text("hello", encoding="utf-8")
-        created = invoke("init", "existing", "--script", "copy.py", "--input", "input.txt", "--output", "out.txt", "--json")
+        created = invoke("init", "existing", "--script", "copy.py", "--input", "input.txt", "--output", "out.txt",
+                         "--input-glob", "data/**/*.csv", "--exclude-glob", "data/drafts/**", "--pass-env", "PATH", "--json")
         script_run = invoke("run", "existing/workflow.json", "--json")
         script_cached = invoke("run", "existing/workflow.json", "--json")
         if (created["files"] != ["workflow.json"] or script_run["tasks"][0]["status"] != "succeeded"
@@ -114,7 +115,8 @@ def main() -> None:
         (existing / "finish.py").write_text(
             "from pathlib import Path\nPath('final.txt').write_text(Path('out.txt').read_text())\n", encoding="utf-8")
         added = invoke("task", "add", "existing/workflow.json", "finish", "--script", "finish.py",
-                       "--input", "out.txt", "--output", "final.txt", "--depends-on", "run", "--json")
+                       "--input", "out.txt", "--output", "final.txt", "--depends-on", "run",
+                       "--input-glob", "data/**/*.csv", "--pass-env", "PATH", "--json")
         combined = invoke("run", "existing/workflow.json", "--json")
         if added["task"] != "finish" or combined["status"] != "succeeded" or (existing / "final.txt").read_text() != "hello":
             raise AssertionError("La tarea añadida al flujo instalado falló")

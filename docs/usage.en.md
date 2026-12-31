@@ -108,6 +108,8 @@ python -m runledger run workflow.json --explain --language en
 
 The script is included as an input automatically. Repeat `--input`, `--output` and `--arg=VALUE` as needed. All file paths are project-relative. Caching is enabled when outputs are declared. Include all files that influence the result and review the generated command before running it. An existing `workflow.json` is never overwritten.
 
+Use `--input-glob 'receipts/**/*.csv'` to track files discovered on each run, and `--exclude-glob 'receipts/drafts/**'` to exclude matching files. Quote patterns to prevent shell expansion. Use `--pass-env WAREHOUSE_ID` to require and inherit a variable without saving its value in the workflow. Changes to its value invalidate the cache. These options can be repeated and also work with `task add`. Explicit `--input` files remain tracked even when excluded by a glob.
+
 Add another script task to an existing workflow
 
 ```sh
