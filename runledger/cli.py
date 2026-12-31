@@ -56,7 +56,7 @@ from .verify import verify_run
 from .watch import watch_workflow
 from .validation import validate_workflow, workflow_diagnostic
 from .workflow_diff import compare_workflows, workflow_from_git
-from .workflow_edit import add_script_task
+from .workflow_edit import add_script_task, remove_task
 
 
 def _print_fingerprint_details(task: dict) -> None:
@@ -115,6 +115,13 @@ def _parser() -> argparse.ArgumentParser:
     add.add_argument("--depends-on", action="append", default=[], help=help_text("Tarea previa; se puede repetir"))
     add.add_argument("--json", action="store_true")
     add.add_argument("--language", choices=("es", "en"), default="en")
+    remove = task_commands.add_parser("remove", help=help_text("Quitar tareas de un flujo"))
+    remove.add_argument("workflow", help=help_text("Archivo JSON del flujo"))
+    remove.add_argument("name", help=help_text("Nombre de la tarea a quitar"))
+    remove.add_argument("--cascade", action="store_true", help=help_text("Quitar también las tareas dependientes"))
+    remove.add_argument("--dry-run", action="store_true", help=help_text("Previsualizar sin modificar el flujo"))
+    remove.add_argument("--json", action="store_true")
+    remove.add_argument("--language", choices=("es", "en"), default="en")
     ci = commands.add_parser("ci", help=help_text("Configurar integraciones de CI"))
     ci_commands = ci.add_subparsers(dest="ci_command", required=True)
     ci_init = ci_commands.add_parser("init", help=help_text("Crear una integración de GitHub Actions"))
@@ -616,6 +623,14 @@ def main(argv: list[str] | None = None) -> int:
                 print("Review the workflow before committing." if args.language == "en" else "Revisa el flujo antes de confirmarlo.")
             return 0
         if args.command == "task":
+            if args.task_command == "remove":
+                result = remove_task(args.workflow, args.name, cascade=args.cascade, dry_run=args.dry_run)
+                if args.json:
+                    _json(result)
+                else:
+                    label = ("Would remove" if args.dry_run else "Removed") if args.language == "en" else ("Se quitarían" if args.dry_run else "Quitadas")
+                    print(label + ": " + ", ".join(result["tasks"]))
+                return 0
             result = add_script_task(args.workflow, args.name, args.script, inputs=args.input,
                                      outputs=args.output, args=args.arg, depends_on=args.depends_on,
                                      input_globs=args.input_glob, input_excludes=args.exclude_glob, pass_env=args.pass_env,

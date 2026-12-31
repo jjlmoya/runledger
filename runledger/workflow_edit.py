@@ -1,4 +1,4 @@
-"""Add script tasks to an existing workflow after validating the result."""
+"""Edit workflow tasks atomically after validating the result."""
 
 from __future__ import annotations
 
@@ -9,16 +9,12 @@ import stat
 import tempfile
 from typing import Any
 
-from .model import WorkflowError, parse_workflow
+from .model import Workflow, WorkflowError, parse_workflow
 from .scaffold import script_task
 
 
-def add_script_task(filename: str | Path, name: str, script: str, *, inputs: list[str] | None = None,
-                    outputs: list[str] | None = None, args: list[str] | None = None,
-                    depends_on: list[str] | None = None, input_globs: list[str] | None = None,
-                    input_excludes: list[str] | None = None, pass_env: list[str] | None = None,
-                    track_python_imports: bool = True, require_input_globs: bool = False) -> dict[str, Any]:
-    """Append a task and atomically replace the workflow after validation."""
+def _read_workflow(filename: str | Path, *, require_writable: bool = True) -> tuple[Path, os.stat_result, bytes, Workflow]:
+    """Read a writable regular workflow without following a file link."""
     path = Path(filename).absolute()
     path = path.parent.resolve() / path.name
     try:
@@ -26,7 +22,7 @@ def add_script_task(filename: str | Path, name: str, script: str, *, inputs: lis
         if not stat.S_ISREG(identity.st_mode) or identity.st_nlink != 1:
             raise WorkflowError("El flujo debe ser un archivo regular sin enlaces", code="invalid_file",
                                 english="The workflow must be a regular file without links.")
-        if not identity.st_mode & (stat.S_IWUSR | stat.S_IWGRP | stat.S_IWOTH):
+        if require_writable and not identity.st_mode & (stat.S_IWUSR | stat.S_IWGRP | stat.S_IWOTH):
             raise WorkflowError("El flujo es de solo lectura", code="read_only",
                                 english="The workflow is read-only.")
         flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
@@ -38,17 +34,11 @@ def add_script_task(filename: str | Path, name: str, script: str, *, inputs: lis
     except FileNotFoundError as exc:
         raise WorkflowError(f"No se encuentra el flujo: {path}", code="read_error",
                             english=f"Workflow not found: {path}") from exc
-    workflow = parse_workflow(original, path)
-    if name in workflow.tasks:
-        raise WorkflowError(f"La tarea ya existe: {name}", code="duplicate_task_name",
-                            english=f"Task already exists: {name}")
-    task = script_task(path.parent, path, script, inputs=inputs, outputs=outputs, args=args,
-                       input_globs=input_globs, input_excludes=input_excludes, pass_env=pass_env,
-                       track_python_imports=track_python_imports, require_input_globs=require_input_globs)
-    if depends_on:
-        task["depends_on"] = depends_on
-    document = json.loads(original)
-    document["tasks"][name] = task
+    return path, identity, original, parse_workflow(original, path)
+
+
+def _replace_workflow(path: Path, identity: os.stat_result, original: bytes, document: dict) -> None:
+    """Validate and replace the same file that was read."""
     content = (json.dumps(document, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
     parse_workflow(content, path)
     descriptor, temporary = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
@@ -66,4 +56,53 @@ def add_script_task(filename: str | Path, name: str, script: str, *, inputs: lis
         os.replace(temporary_path, path)
     finally:
         temporary_path.unlink(missing_ok=True)
+
+
+def add_script_task(filename: str | Path, name: str, script: str, *, inputs: list[str] | None = None,
+                    outputs: list[str] | None = None, args: list[str] | None = None,
+                    depends_on: list[str] | None = None, input_globs: list[str] | None = None,
+                    input_excludes: list[str] | None = None, pass_env: list[str] | None = None,
+                    track_python_imports: bool = True, require_input_globs: bool = False) -> dict[str, Any]:
+    """Append a task and atomically replace the workflow after validation."""
+    path, identity, original, workflow = _read_workflow(filename)
+    if name in workflow.tasks:
+        raise WorkflowError(f"La tarea ya existe: {name}", code="duplicate_task_name",
+                            english=f"Task already exists: {name}")
+    task = script_task(path.parent, path, script, inputs=inputs, outputs=outputs, args=args,
+                       input_globs=input_globs, input_excludes=input_excludes, pass_env=pass_env,
+                       track_python_imports=track_python_imports, require_input_globs=require_input_globs)
+    if depends_on:
+        task["depends_on"] = depends_on
+    document = json.loads(original)
+    document["tasks"][name] = task
+    _replace_workflow(path, identity, original, document)
     return {"workflow": str(path), "task": name}
+
+
+def remove_task(filename: str | Path, name: str, *, cascade: bool = False, dry_run: bool = False) -> dict[str, Any]:
+    """Remove task definitions, optionally including their dependents. Never delete files."""
+    path, identity, original, workflow = _read_workflow(filename, require_writable=not dry_run)
+    if name not in workflow.tasks:
+        raise WorkflowError(f"Tarea desconocida: {name}", code="unknown_task", english=f"Unknown task: {name}")
+    direct = sorted(task.name for task in workflow.tasks.values() if name in task.depends_on)
+    if direct and not cascade:
+        raise WorkflowError("Otras tareas dependen de esta tarea: " + ", ".join(direct), code="task_has_dependents",
+                            english="Other tasks depend on this task: " + ", ".join(direct) + ". Use --cascade to remove them too.")
+    selected = {name}
+    order = workflow.plan()
+    if cascade:
+        for candidate in order:
+            if any(dep in selected for dep in workflow.tasks[candidate].depends_on):
+                selected.add(candidate)
+    if len(selected) == len(workflow.tasks):
+        raise WorkflowError("El flujo debe conservar al menos una tarea", code="empty_tasks",
+                            english="The workflow must retain at least one task.")
+    removed = [task for task in reversed(order) if task in selected]
+    document = json.loads(original)
+    for task in removed:
+        del document["tasks"][task]
+    if dry_run:
+        parse_workflow(json.dumps(document, ensure_ascii=False).encode("utf-8"), path)
+    else:
+        _replace_workflow(path, identity, original, document)
+    return {"workflow": str(path), "tasks": removed, "dry_run": dry_run}
