@@ -8,6 +8,7 @@ recursive-include tools *.py *.mjs
 recursive-include website *.html *.css *.txt *.xml *.mjs
 recursive-include runledger/templates *.py *.json *.csv
 recursive-include .github *.yml
+include .devcontainer/devcontainer.json
 prune examples/basic/build
 prune examples/inventory/build
 prune examples/monorepo/build

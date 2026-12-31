@@ -1,0 +1,12 @@
+{
+  "name": "Runledger interactive demo",
+  "image": "mcr.microsoft.com/devcontainers/python:3.13-bookworm",
+  "forwardPorts": [8765],
+  "portsAttributes": {
+    "8765": {
+      "label": "Runledger dashboard",
+      "onAutoForward": "openBrowser"
+    }
+  },
+  "postStartCommand": "python tools/start_codespace.py"
+}
