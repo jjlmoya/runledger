@@ -1,0 +1,21 @@
+name: Runledger
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  workflow:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      # Install your script's dependencies here if needed.
+      - uses: jjlmoya/runledger@52eedb4e0a948d6a15e1b450221a8c28f8f212c7
+        id: ledger
+        with:
+          workflow: "examples/basic/workflow.json"
+          targets: "report"
+          jobs: '2'
