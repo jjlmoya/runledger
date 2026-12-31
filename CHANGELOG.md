@@ -2,6 +2,14 @@
 
 Changes to Runledger are recorded here.
 
+## 0.8.6 — 2026-12-31
+
+### Interactive browser demo
+
+- Add a GitHub Codespaces environment with a seeded example dashboard and a direct launch link.
+- Permit a single explicitly configured HTTPS origin for trusted dashboard forwarding.
+- Test forwarded requests and cache reuse in the example environment.
+
 ## 0.8.5 — 2026-12-31
 
 ### Local dashboard startup
