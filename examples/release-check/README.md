@@ -2,7 +2,7 @@
 
 This workflow checks that release versions increase according to Python packaging
 rules and writes a Markdown release history. It uses the third-party
-`packaging` library, pinned in `requirements.txt`.
+`packaging` library, pinned in `requirements.txt`. The workflow also tracks the local `version_rules.py` import, so editing the validation rules invalidates the cached report.
 
 From the repository root, create a virtual environment and install the dependency
 with the Python interpreter you will use for Runledger. On macOS or Linux
@@ -24,5 +24,5 @@ installs the requirements before running the action. To generate the same
 configuration in your repository, run
 
 ```sh
-python -m runledger ci init examples/release-check/workflow.json --target report --requirements examples/release-check/requirements.txt
+python -m runledger ci init examples/release-check/workflow.json --target report --requirements examples/release-check/requirements.txt --python-version 3.13 --jobs 2
 ```

@@ -21,7 +21,7 @@ py -3 -m venv .venv
 Then install the [GitHub release](https://github.com/jjlmoya/runledger/releases/latest) and check the version
 
 ```sh
-python -m pip install https://github.com/jjlmoya/runledger/releases/download/v0.8.3/runledger-0.8.3-py3-none-any.whl
+python -m pip install https://github.com/jjlmoya/runledger/releases/download/v0.8.4/runledger-0.8.4-py3-none-any.whl
 runledger --version
 ```
 
@@ -30,7 +30,7 @@ runledger --version
 If pip cannot verify GitHub's certificate, your Python installation may lack a certificate trusted by your operating system. With pip 22.2 or newer and Python 3.10 or newer, try the system certificate store
 
 ```sh
-python -m pip install --use-feature=truststore https://github.com/jjlmoya/runledger/releases/download/v0.8.3/runledger-0.8.3-py3-none-any.whl
+python -m pip install --use-feature=truststore https://github.com/jjlmoya/runledger/releases/download/v0.8.4/runledger-0.8.4-py3-none-any.whl
 ```
 
 If that fails, check your organization's certificate configuration or download the wheel and `SHA256SUMS` from the [release page](https://github.com/jjlmoya/runledger/releases/latest). Compare the wheel's SHA-256 with its entry in `SHA256SUMS` before installing the downloaded file with `python -m pip install PATH_TO_WHEEL`.
@@ -77,7 +77,13 @@ runledger run workflow.json --explain --language en
 
 The initializer creates only `workflow.json` and refuses to replace an existing one. Paths are relative to the project directory. The script is always included as an input. Repeat `--input` and `--output` for other files, and use `--arg=VALUE` for script arguments, including values starting with a dash.
 
-Declare every file that affects the result. With at least one output, Runledger can reuse a verified result on the next run. Without outputs, caching is disabled. Your script must create its declared outputs. Arguments are saved in `workflow.json`, so avoid putting secrets in them. Review the generated workflow before running it.
+The generated task also tracks local Python files reached through static imports, including imports inside those modules. For example, changing a local `helper.py` imported by `scripts/report.py` invalidates the cached result. Runledger checks the script directory, project root, `src` and project-relative entries in the task's `PYTHONPATH`.
+
+For an existing workflow, add `"python_imports": "scripts/report.py"` to the task and keep the script in its `inputs` list.
+
+Declare other files that affect the result with `--input` or `--input-glob`. Dynamic imports, installed packages, data files and imports loaded through custom mechanisms need explicit inputs. Use `--no-python-imports` if you manage all inputs yourself. Tracked tasks run with an isolated bytecode cache to avoid loading stale compiled files after rapid edits.
+
+With at least one output, Runledger can reuse a verified result on the next run. Without outputs, caching is disabled. Your script must create its declared outputs. Arguments are saved in `workflow.json`, so avoid putting secrets in them. Review the generated workflow before running it.
 
 For files that arrive over time, quote a glob so the shell leaves it intact. For example, in a project with an inventory script
 
