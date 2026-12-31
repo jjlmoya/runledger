@@ -10,6 +10,7 @@ import json
 from pathlib import Path
 import re
 import secrets
+from socketserver import TCPServer
 import sys
 import tempfile
 from threading import Event, Lock, Timer
@@ -181,6 +182,12 @@ def public_task_logs(
 
 class DashboardServer(ThreadingHTTPServer):
     daemon_threads = False
+
+    def server_bind(self) -> None:
+        # HTTPServer normally resolves the address with getfqdn, which can
+        # block on DNS even for the local dashboard.
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 
     def __init__(self, address: tuple[str, int], workflow: Workflow | None = None, *, root: Path | None = None,
                  workflow_path: Path | None = None, allow_run: bool = False):

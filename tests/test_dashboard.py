@@ -25,6 +25,16 @@ from runledger.storage import storage_path, write_json
 SERVER_POLL_INTERVAL = 0.01
 
 
+class DashboardStartupTests(unittest.TestCase):
+    def test_local_server_does_not_require_reverse_dns(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            with patch("socket.getfqdn", side_effect=OSError("DNS unavailable")) as lookup:
+                with DashboardServer(("127.0.0.1", 0), root=Path(temporary)) as server:
+                    self.assertEqual(server.server_name, "127.0.0.1")
+                    self.assertGreater(server.server_port, 0)
+                lookup.assert_not_called()
+
+
 class DashboardRequestTests(unittest.TestCase):
     def test_denied_posts_consume_bounded_bodies_before_responding(self):
         for route, allowed, can_run in (("/api/run", False, True), ("/api/run", True, False),

@@ -2,6 +2,13 @@
 
 Changes to Runledger are recorded here.
 
+## 0.8.5 — 2026-12-31
+
+### Local dashboard startup
+
+- Avoid reverse DNS lookups when binding the local dashboard server.
+- Improve first-run CI diagnostics when the dashboard fails to start.
+
 ## 0.8.4 — 2026-12-31
 
 ### Local Python imports
