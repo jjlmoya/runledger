@@ -1,8 +1,8 @@
 # Changelog
 
-Changes to Runledger are recorded here. The project is currently preparing its first tagged release.
+Changes to Runledger are recorded here.
 
-## 0.1.0 — Unreleased
+## 0.1.0 — 2026-12-31
 
 ### Distribution
 

@@ -49,4 +49,4 @@ python3 tools/release_candidate.py verify candidate --commit "$(git rev-parse HE
 
 The commit field identifies the intended source revision. A local build can include uncommitted changes, so use a clean checkout for release candidates. The workflow builds from a fresh checkout. Build environments can produce different archive bytes, so compare the checksums of the downloaded candidate itself.
 
-This workflow creates a GitHub Actions artifact. Publishing a GitHub release or uploading to a package index remains a separate decision. The PyPI name `runledger` belongs to another project, so do not upload this distribution under that name.
+This workflow creates a GitHub Actions artifact. Stable downloads are available from the [GitHub releases page](https://github.com/jjlmoya/runledger/releases). The PyPI name `runledger` belongs to another project, so do not upload this distribution under that name.

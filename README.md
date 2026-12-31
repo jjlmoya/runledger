@@ -1,17 +1,28 @@
 <div align="center">
   <h1>Runledger</h1>
-  <h3>Run your workflow again. Reuse everything that still works.</h3>
-  <p>Turn local scripts into a reproducible workflow. Runledger checks what is still valid, reuses verified results, and shows you exactly what happened.</p>
+  <h3>Local Python workflows with caching and a visual run history.</h3>
+  <p>Connect scripts for CSV reports, builds and data processing. Reuse verified results, resume failed steps, and inspect every run in the dashboard.</p>
   <p>
     <a href="https://github.com/jjlmoya/runledger/actions/workflows/tests.yml"><img src="https://github.com/jjlmoya/runledger/actions/workflows/tests.yml/badge.svg?branch=main" alt="Test status"></a>
     &nbsp; <code>Python 3.11+</code> &nbsp; <code>CLI + local dashboard</code> &nbsp; <a href="LICENSE">MIT license</a>
   </p>
-  <p><a href="#try-it-in-a-minute">Try the demo</a> &nbsp;·&nbsp; <a href="#what-does-runledger-solve">Why Runledger?</a> &nbsp;·&nbsp; <a href="docs/usage.en.md">Command reference</a></p>
+  <p><a href="#install">Install</a> &nbsp;·&nbsp; <a href="#try-it-in-a-minute">Try the demo</a> &nbsp;·&nbsp; <a href="docs/use-cases.md">Use cases</a> &nbsp;·&nbsp; <a href="docs/usage.en.md">Command reference</a></p>
 </div>
 
 ![Runledger dashboard showing a four-task workflow, task states, a selected task's output, and execution history](docs/screenshots/overview.jpg)
 
 *See what ran, where each step landed, and which files it produced in one view.*
+
+## Install
+
+Download the wheel from the [latest GitHub release](https://github.com/jjlmoya/runledger/releases/latest), or install v0.1.0 directly into an active Python 3.11+ virtual environment.
+
+```sh
+python -m pip install https://github.com/jjlmoya/runledger/releases/download/v0.1.0/runledger-0.1.0-py3-none-any.whl
+runledger dashboard
+```
+
+The release includes SHA-256 checksums and a source archive. See the [verification guide](docs/release-candidates.md#verify-and-install) for checking downloaded files. The PyPI project named `runledger` is a different project.
 
 ## What does Runledger solve?
 
