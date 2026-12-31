@@ -45,6 +45,8 @@ On each run, it checks the declared inputs and outputs. For cache-enabled tasks,
 
 **Wonder whether it fits your project?** Explore the [visual use case gallery](docs/use-cases.md) for real dashboard screenshots, practical examples, and commands you can try.
 
+Start with the [Python CSV report guide](https://jjlmoya.github.io/runledger/use-cases/python-csv-report-automation.html) to see a fresh run, a cached run and the workflow definition side by side.
+
 ## See the workflow before running it
 
 Export dependencies as a Mermaid diagram that renders directly in GitHub Markdown. This example comes from the included [monorepo workflow](examples/monorepo/workflow.json).

@@ -86,6 +86,8 @@ The second run should show `cached` for both tasks. Change a measurement in `mea
 
 [Workflow definition](../examples/basic/workflow.json)
 
+[Explore the web guide and real cached report](https://jjlmoya.github.io/runledger/use-cases/python-csv-report-automation.html)
+
 ### Inventory batches
 
 **Use it when** new files arrive in a folder and drafts should be ignored. This example reconciles warehouse receipts into stock totals, then writes a report.

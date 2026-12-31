@@ -11,6 +11,7 @@ on:
       - 'examples/failure-recovery/**'
       - 'examples/inventory/**'
       - 'docs/screenshots/overview.jpg'
+      - 'docs/screenshots/catalog-basic.jpg'
       - 'docs/screenshots/catalog-inventory.jpg'
       - 'docs/screenshots/diagnosis.jpg'
       - 'docs/screenshots/cache.jpg'

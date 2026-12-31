@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Automate recurring Python CSV reports · Runledger</title>
+  <meta name="description" content="Turn a CSV and two Python scripts into a repeatable report workflow. See cached results, change the input and rebuild the report with a runnable example.">
+  <link rel="canonical" href="https://jjlmoya.github.io/runledger/use-cases/python-csv-report-automation.html">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Automate recurring Python CSV reports · Runledger">
+  <meta property="og:description" content="Run a real CSV report twice, inspect cached tasks and rebuild when the input changes.">
+  <meta property="og:image" content="https://jjlmoya.github.io/runledger/assets/catalog-basic.jpg">
+  <meta property="og:url" content="https://jjlmoya.github.io/runledger/use-cases/python-csv-report-automation.html">
+  <link rel="stylesheet" href="../styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../"><span class="mark" aria-hidden="true">R</span> Runledger</a>
+    <nav aria-label="Main navigation"><a href="../#examples">Examples</a><a href="https://github.com/jjlmoya/runledger">GitHub ↗</a></nav>
+  </header>
+  <main class="replay-page guide-page">
+    <p class="eyebrow">Python workflow guide · Recurring reports</p>
+    <h1>Automate recurring Python CSV reports</h1>
+    <p class="lead">Read service measurements from a CSV, summarize them and write a Markdown report. Reuse verified results when the files and commands still match.</p>
+    <figure class="hero-image guide-image">
+      <img src="../assets/catalog-basic.jpg" alt="Actual Runledger dashboard showing the summarize and report tasks both cached" width="1422" height="900">
+      <figcaption>Actual dashboard · both tasks reused their results on the second run</figcaption>
+    </figure>
+    <section class="guide-section">
+      <h2>What happens to the CSV?</h2>
+      <ol>
+        <li><strong>Summarize.</strong> Read <code>measurements.csv</code> and write service counts and mean latency to <code>build/summary.json</code>.</li>
+        <li><strong>Report.</strong> Read the summary and write <code>build/report.md</code>. This task depends on <code>summarize</code>.</li>
+        <li><strong>Run again.</strong> When the declared inputs, commands and outputs match, both tasks can reuse their results. Editing a measurement rebuilds the summary and the affected report.</li>
+      </ol>
+      <div class="actions"><a class="button primary" href="../reports/cached.html">Inspect the cached run →</a><a class="button secondary" href="../reports/fresh.html">View the fresh run →</a></div>
+    </section>
+    <section class="guide-section">
+      <h2>Run the example</h2>
+      <p>With Python 3.11+ and Git installed, clone the repository and run the report twice. On Windows, use <code>py -3</code> in place of <code>python3</code>.</p>
+      <pre><code>git clone https://github.com/jjlmoya/runledger.git
+cd runledger
+python3 -m runledger run examples/basic/workflow.json report --explain --language en
+python3 -m runledger run examples/basic/workflow.json report --explain --language en</code></pre>
+      <p>The second run should show <code>cached</code> for both tasks. Open <code>examples/basic/build/report.md</code> to inspect the result. Change a latency in your copy of <code>examples/basic/measurements.csv</code> and run again to see the rebuild.</p>
+      <div class="actions"><a class="button secondary" href="https://github.com/jjlmoya/runledger/tree/main/examples/basic">View the example files ↗</a></div>
+    </section>
+    <section class="guide-section">
+      <h2>Adapt it to your scripts</h2>
+      <p>The workflow declares each command, its input files and its output files. This is the report task from the example.</p>
+      <pre><code>{
+  "report": {
+    "argv": ["{python}", "process.py", "report"],
+    "depends_on": ["summarize"],
+    "inputs": ["process.py", "build/summary.json"],
+    "outputs": ["build/report.md"],
+    "cache": true
+  }
+}</code></pre>
+      <p>Paths are relative to the workflow file. Replace the script and file paths with your own, declare the upstream task in <code>depends_on</code>, and enable caching for tasks whose results can be safely reused.</p>
+    </section>
+    <p><a href="python-inventory-csv.html">Next guide · Reconcile incoming inventory CSVs →</a></p>
+  </main>
+  <footer>Runledger · MIT licensed · <a href="../">Project home</a></footer>
+</body>
+</html>

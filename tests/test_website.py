@@ -1,6 +1,8 @@
 from html.parser import HTMLParser
+from html import unescape
 import json
 from pathlib import Path
+import re
 import tempfile
 import unittest
 from urllib.parse import urlsplit
@@ -72,7 +74,13 @@ class WebsiteTests(unittest.TestCase):
                     if not parsed.scheme and parsed.path:
                         with self.subTest(guide=guide.name, link=link):
                             self.assertTrue((guide.parent / parsed.path).exists())
-            self.assertEqual(len(list((site / "use-cases").glob("*.html"))), 2)
+            self.assertEqual(len(list((site / "use-cases").glob("*.html"))), 3)
+            self.assertIn("use-cases/python-csv-report-automation.html", page)
+            self.assertTrue((site / "assets/catalog-basic.jpg").is_file())
+            csv_guide = (site / "use-cases/python-csv-report-automation.html").read_text(encoding="utf-8")
+            code_blocks = re.findall(r"<pre><code>(.*?)</code></pre>", csv_guide, re.DOTALL)
+            example = json.loads((Path(__file__).resolve().parents[1] / "examples/basic/workflow.json").read_text(encoding="utf-8"))
+            self.assertEqual(json.loads(unescape(code_blocks[1]))["report"], example["tasks"]["report"])
             recordings = json.loads((site / "recordings.json").read_text(encoding="utf-8"))
             self.assertEqual([item["name"] for item in recordings], ["fresh", "cached", "failed"])
             self.assertTrue(all((site / item["report"]).is_file() for item in recordings))

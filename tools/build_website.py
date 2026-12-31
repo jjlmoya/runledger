@@ -44,7 +44,7 @@ def build(output: Path) -> None:
     (output / "get-started.html").write_text(guide.replace("{{VERSION}}", __version__), encoding="utf-8")
     shutil.copytree(ROOT / "website" / "use-cases", output / "use-cases")
     (output / "assets").mkdir()
-    for name in ("overview.jpg", "catalog-inventory.jpg", "diagnosis.jpg", "cache.jpg"):
+    for name in ("overview.jpg", "catalog-basic.jpg", "catalog-inventory.jpg", "diagnosis.jpg", "cache.jpg"):
         shutil.copyfile(ROOT / "docs/screenshots" / name, output / "assets" / name)
     (output / "reports").mkdir()
     with tempfile.TemporaryDirectory(prefix="runledger-website-") as temporary:
