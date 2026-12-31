@@ -32,6 +32,15 @@
     </section>
     <section class="guide-section">
       <h2>Try it locally</h2>
+      <p>Download the runnable example without cloning the repository. <a href="../get-started.html">Install Runledger</a> first, then activate the environment where it is installed.</p>
+      <div class="actions"><a class="button primary" href="../starters/failure-recovery.zip" download>Download recovery starter ↓</a></div>
+      <p>Extract the ZIP, open a terminal in the extracted folder and run</p>
+      <pre><code>runledger run workflow.json --keep-going --json</code></pre>
+      <p>The failure is intentional. Copy the run ID, replace <code>FAILED_ID</code> below and inspect the diagnosis. Change <code>maximum_units</code> in <code>rules.json</code> from 10 to 20 before resuming.</p>
+      <pre><code>runledger diagnose FAILED_ID --markdown --language en
+runledger run workflow.json --resume FAILED_ID --explain --language en</code></pre>
+      <p>The report appears in <code>build/report.md</code>.</p>
+      <p>You can also run the example from the repository checkout.</p>
       <p>With Python 3.11+ and Git installed, clone the project and run the example. On Windows, use <code>py -3</code> for <code>python3</code>.</p>
       <pre><code>git clone https://github.com/jjlmoya/runledger.git
 cd runledger

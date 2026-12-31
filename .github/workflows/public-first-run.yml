@@ -29,3 +29,5 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: Follow the deployed guide with the public wheel
         run: python tools/check_first_run.py --published
+      - name: Verify published use case starters
+        run: python -m tools.check_starters

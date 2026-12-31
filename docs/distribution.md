@@ -25,6 +25,8 @@ Compare observations over time. Stars and forks indicate interest, while wheel a
 
 The [Public first run workflow](https://github.com/jjlmoya/runledger/actions/workflows/public-first-run.yml) checks the deployed installation guide on Windows and Linux each Wednesday. It installs the linked public wheel in a fresh environment without the pip cache, creates a report, checks cache reuse and starts the dashboard. Run it manually with `python3 tools/check_first_run.py --published` when `curl` is available. The check compares deployed commands with the checked-in guide before executing them. Automated downloads contribute to release asset counters.
 
+The same workflow checks that each published use case guide links to its downloadable starter and that the archive contents match the tested example sources. Run `python3 -m tools.check_starters` from the checkout with `curl` available to repeat that check. The verifier compares files without extracting or executing downloaded archives.
+
 ## Measure search visibility
 
 The weekly workflow also searches public GitHub repositories for a fixed set of Python workflow queries. It uploads a separate search report and snapshot. Run it locally with the GitHub CLI authenticated.
