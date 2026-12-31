@@ -122,6 +122,15 @@ python -m runledger task add workflow.json publish --script scripts/publish.py -
 
 Repeat `--depends-on` for additional prerequisites. The workflow is validated before it is saved and is formatted with two-space indentation. Review the diff and avoid concurrent edits to the same file.
 
+To rename a task and update its dependency references, preview the change first
+
+```sh
+runledger task rename workflow.json run collect --dry-run
+runledger task rename workflow.json run collect
+```
+
+The command validates the entire workflow before saving. Existing run history keeps the original task names. Use `--json` to see which direct dependents were updated.
+
 To remove a task definition, preview the change first
 
 ```sh

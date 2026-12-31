@@ -93,6 +93,15 @@ python -m runledger run mi-proyecto/workflow.json report --explain
 
 El comando crea `workflow.json`, `tasks.py` y `sales.csv`, además de un README con instrucciones y un `.gitignore` si no existen. Conserva los README y archivos de exclusión existentes. Si alguno de los tres archivos del ejemplo ya existe, el comando se detiene sin sobrescribirlo. El flujo usa `python` del entorno activo, por lo que conviene activar el entorno virtual antes de ejecutarlo. Cambia `sales.csv` y repite la ejecución para comprobar la invalidación de caché.
 
+Para renombrar una tarea y actualizar las referencias de sus dependientes, previsualiza el cambio
+
+```sh
+runledger task rename workflow.json run collect --dry-run
+runledger task rename workflow.json run collect
+```
+
+El comando valida el flujo completo antes de guardarlo. El historial conserva los nombres originales. Usa `--json` para consultar los dependientes directos actualizados.
+
 Para quitar una tarea llamada `publish` de un flujo existente, revisa primero el cambio
 
 ```sh
