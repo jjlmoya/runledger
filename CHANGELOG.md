@@ -2,6 +2,13 @@
 
 Changes to Runledger are recorded here.
 
+## 0.8.9 — 2026-12-31
+
+### Required input verification
+
+- Report missing required patterns as changed fingerprints and propagate the change to dependent tasks.
+- Show unmatched patterns and previously tracked paths in verification, final-run diagnostics and the dashboard.
+
 ## 0.8.8 — 2026-12-31
 
 ### Required input patterns
