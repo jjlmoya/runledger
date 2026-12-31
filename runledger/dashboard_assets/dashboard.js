@@ -78,12 +78,15 @@ const fieldLabels = {
   dependencies: "dependencias", environment: "entorno", argv: "comando",
   executable: "ejecutable", platform: "plataforma", timeout: "tiempo límite",
   retries: "reintentos", retry_delay: "pausa entre reintentos", retry_codes: "códigos de reintento",
+  require_input_globs: "patrones de entrada obligatorios",
   fingerprint_format: "formato de huella", targets: "tareas solicitadas", jobs: "paralelismo",
   total_timeout: "tiempo límite total", resources: "recursos",
   options: "opciones", selection: "selección por cambios", workflow_file: "archivo del flujo", task_dependencies: "dependencias de tareas"
 };
 
 const translations = {
+  "Patrones sin archivos": "Input patterns matched no files",
+  "patrones de entrada obligatorios": "required input patterns",
   "Grafo de dependencias": "Dependency graph",
   "Desplázate horizontalmente para ver más tareas.": "Scroll horizontally to see more tasks.",
   "Ejecución de referencia": "Baseline run", "Explicar cambios del plan": "Explain plan changes",
@@ -649,6 +652,7 @@ async function requestEstimate(scaling = false) {
 }
 
 const failureLabels = {
+  unmatched_input_globs: "Patrones sin archivos",
   task_deadline: "Tiempo total de tarea", timeout: "Tiempo límite de tarea", snapshot_changed: "Entradas modificadas",
   exit_code: "Comando fallido", os_error: "Error del sistema", task_error: "Error de tarea",
   missing_environment: "Entorno ausente", unavailable_file: "Archivo no disponible",
@@ -700,6 +704,7 @@ function renderDiagnosis(result) {
           + tr(file.code === "input_missing" ? "Archivo ausente" : "No es un archivo") + ")").join(", ")
         : details.fields ? tr("Campos") + " · " + details.fields.join(", ") : "";
       if (values) row.append(element("p", "log-note", tr("Detalles locales") + " · " + values));
+      if (details.patterns?.length) row.append(element("p", "log-note", tr("Patrones sin archivos") + " · " + details.patterns.join(", ")));
       if (details.directory_status) row.append(element("p", "log-note", tr(details.directory_status === "missing" ? "Directorio de trabajo ausente" : "Directorio de trabajo no válido") + (details.directory ? " · " + details.directory : "")));
       if (details.paths?.length) row.append(element("p", "log-note", tr("Archivos") + " · " + details.paths.join(", ")));
       for (const [name, paths] of Object.entries(details.dependencies || {})) {
@@ -1510,6 +1515,7 @@ function syncResume(run) {
 
 const planStatuses = {execute: "Se ejecutará", cached: "En caché", resumed: "Reanudada", deferred: "Pendiente de dependencias", blocked: "Bloqueada"};
 const planReasons = {
+  unmatched_input_globs: "Patrones sin archivos",
   hit: "Resultado reutilizado", resumed: "Reanudada", forced: "Caché ignorada", disabled: "Caché desactivada", missing_entry: "Sin resultado previo",
   dependency_blocked: "Dependencia bloqueada", dependency_pending: "Dependencia pendiente", dependency_will_run: "La dependencia se ejecutará",
   working_directory_missing: "Directorio de trabajo ausente", working_directory_not_directory: "El directorio de trabajo no es un directorio",
@@ -1542,6 +1548,7 @@ function renderPlan(result) {
     row.append(element("strong", "", task.name));
     row.append(element("span", "badge plan-status " + task.status, tr(planStatuses[task.status] || task.status)));
     if (task.reason) row.append(element("small", "log-note", tr(planReasons[task.reason] || task.reason)));
+    if (task.patterns?.length) row.append(element("small", "log-note", task.patterns.join(", ")));
     row.append(element("small", "log-note", task.dependencies.length
       ? tr("Depende de") + " · " + task.dependencies.join(", ") : tr("Sin dependencias")));
     const explanation = explanations.get(task.name);

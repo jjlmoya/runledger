@@ -17,7 +17,7 @@ def add_script_task(filename: str | Path, name: str, script: str, *, inputs: lis
                     outputs: list[str] | None = None, args: list[str] | None = None,
                     depends_on: list[str] | None = None, input_globs: list[str] | None = None,
                     input_excludes: list[str] | None = None, pass_env: list[str] | None = None,
-                    track_python_imports: bool = True) -> dict[str, Any]:
+                    track_python_imports: bool = True, require_input_globs: bool = False) -> dict[str, Any]:
     """Append a task and atomically replace the workflow after validation."""
     path = Path(filename).absolute()
     path = path.parent.resolve() / path.name
@@ -44,7 +44,7 @@ def add_script_task(filename: str | Path, name: str, script: str, *, inputs: lis
                             english=f"Task already exists: {name}")
     task = script_task(path.parent, path, script, inputs=inputs, outputs=outputs, args=args,
                        input_globs=input_globs, input_excludes=input_excludes, pass_env=pass_env,
-                       track_python_imports=track_python_imports)
+                       track_python_imports=track_python_imports, require_input_globs=require_input_globs)
     if depends_on:
         task["depends_on"] = depends_on
     document = json.loads(original)

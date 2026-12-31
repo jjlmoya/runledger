@@ -347,9 +347,11 @@ class DashboardHandler(BaseHTTPRequestHandler):
                     decisions = (explanation["tasks"] if explanation else
                                  preview_workflow(workflow, targets, resume=resume, use_cache=use_cache))
                     if explanation:
-                        decisions = [{"name": item["name"], "status": item["preview"], "reason": item["reason"]} for item in decisions]
+                        decisions = [{"name": item["name"], "status": item["preview"], "reason": item["reason"],
+                                      **({"patterns": item["patterns"]} if item.get("patterns") else {})} for item in decisions]
                     tasks = [{"name": item["name"], "status": item["status"], "reason": item.get("reason"),
-                              "dependencies": list(workflow.tasks[item["name"]].depends_on)} for item in decisions]
+                              "dependencies": list(workflow.tasks[item["name"]].depends_on),
+                              **({"patterns": item["patterns"]} if item.get("patterns") else {})} for item in decisions]
                     schedule = plan_schedule(workflow, targets, jobs=jobs)
             except (OSError, ValueError) as exc:
                 self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc) or "Solicitud inválida"})

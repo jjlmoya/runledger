@@ -91,6 +91,7 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--no-python-imports", action="store_true", help=help_text("Desactivar el seguimiento de importaciones locales"))
     sub.add_argument("--input", action="append", default=[], help=help_text("Archivo de entrada relativo; se puede repetir"))
     sub.add_argument("--input-glob", action="append", default=[], help=help_text("Patrón de entrada relativo; se puede repetir"))
+    sub.add_argument("--require-input-globs", action="store_true", help=help_text("Requerir archivos para cada patrón de entrada"))
     sub.add_argument("--exclude-glob", action="append", default=[], help=help_text("Patrón de exclusión relativo; se puede repetir"))
     sub.add_argument("--pass-env", action="append", default=[], help=help_text("Variable de entorno requerida; se puede repetir"))
     sub.add_argument("--output", action="append", default=[], help=help_text("Archivo de salida relativo; se puede repetir"))
@@ -104,6 +105,7 @@ def _parser() -> argparse.ArgumentParser:
     add.add_argument("--no-python-imports", action="store_true", help=help_text("Desactivar el seguimiento de importaciones locales"))
     add.add_argument("--input", action="append", default=[], help=help_text("Archivo de entrada relativo; se puede repetir"))
     add.add_argument("--input-glob", action="append", default=[], help=help_text("Patrón de entrada relativo; se puede repetir"))
+    add.add_argument("--require-input-globs", action="store_true", help=help_text("Requerir archivos para cada patrón de entrada"))
     add.add_argument("--exclude-glob", action="append", default=[], help=help_text("Patrón de exclusión relativo; se puede repetir"))
     add.add_argument("--pass-env", action="append", default=[], help=help_text("Variable de entorno requerida; se puede repetir"))
     add.add_argument("--output", action="append", default=[], help=help_text("Archivo de salida relativo; se puede repetir"))
@@ -615,21 +617,21 @@ def main(argv: list[str] | None = None) -> int:
             result = add_script_task(args.workflow, args.name, args.script, inputs=args.input,
                                      outputs=args.output, args=args.arg, depends_on=args.depends_on,
                                      input_globs=args.input_glob, input_excludes=args.exclude_glob, pass_env=args.pass_env,
-                                     track_python_imports=not args.no_python_imports)
+                                     track_python_imports=not args.no_python_imports, require_input_globs=args.require_input_globs)
             if args.json:
                 _json(result)
             else:
                 print(("Task added" if args.language == "en" else "Tarea añadida") + f": {result['task']}")
             return 0
         if args.command == "init":
-            if not args.script and (args.input or args.output or args.arg or args.input_glob or args.exclude_glob or args.pass_env or args.no_python_imports):
+            if not args.script and (args.input or args.output or args.arg or args.input_glob or args.exclude_glob or args.pass_env or args.no_python_imports or args.require_input_globs):
                 raise WorkflowError("Las opciones de script requieren --script", code="missing_script",
                                     english="Script options require --script.")
             if args.script is not None:
                 result = initialize_script_project(args.directory, args.script, inputs=args.input,
                                                    outputs=args.output, args=args.arg, input_globs=args.input_glob,
                                                    input_excludes=args.exclude_glob, pass_env=args.pass_env,
-                                                   track_python_imports=not args.no_python_imports)
+                                                   track_python_imports=not args.no_python_imports, require_input_globs=args.require_input_globs)
             else:
                 result = initialize_project(args.directory, template=args.template or "sales")
             if args.json:
@@ -722,6 +724,8 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"{task['name']}: {task['status']} ({task['reason']}){detail}")
                     for issue in task.get("issues", []):
                         print(f"  {issue['code']} · {issue['path']}")
+                    if task.get("patterns"):
+                        print("  Patrones sin archivos: " + ", ".join(task["patterns"]))
             return 1 if any(task["status"] == "blocked" for task in result) else 0
         if args.command == "impact":
             if not args.paths and not args.git and args.base is None:
@@ -1148,6 +1152,7 @@ def main(argv: list[str] | None = None) -> int:
                                   "unavailable_working_directory": "Comprueba que cwd exista y sea un directorio.",
                                   "unavailable_executable": "Comprueba el ejecutable y la ruta PATH.",
                                   "unavailable_file": "Comprueba los archivos de entrada y salida.",
+                                  "unmatched_input_globs": "Comprueba los patrones de entrada y sus exclusiones.",
                                   "snapshot_changed": "Comprueba qué entradas cambiaron durante la tarea.",
                                   "timeout": "Revisa el tiempo límite de la tarea.",
                                   "task_deadline": "Revisa el tiempo total de la tarea y sus reintentos."}

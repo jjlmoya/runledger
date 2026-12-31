@@ -27,6 +27,8 @@ def explain_workflow(workflow: Workflow, baseline: str, targets: list[str] | Non
         name = item["name"]
         result = {"name": name, "preview": item["status"], "reason": item.get("reason"),
                   "baseline_status": previous.get(name, {}).get("status"), "fields": [], "paths": {}}
+        if item.get("patterns"):
+            result["patterns"] = item["patterns"]
         results.append(result)
         if item["status"] in ("blocked", "deferred"):
             result["comparison"] = "unavailable"

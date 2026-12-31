@@ -17,6 +17,7 @@ _ENGLISH = {
     "Script de Python existente relativo al proyecto": "Existing Python script relative to the project",
     "Archivo de entrada relativo; se puede repetir": "Project-relative input file; repeat as needed",
     "Patrón de entrada relativo; se puede repetir": "Project-relative input glob; repeat as needed",
+    "Requerir archivos para cada patrón de entrada": "Require at least one file for each input glob",
     "Patrón de exclusión relativo; se puede repetir": "Project-relative exclusion glob; repeat as needed",
     "Variable de entorno requerida; se puede repetir": "Required environment variable name; repeat as needed",
     "Archivo de salida relativo; se puede repetir": "Project-relative output file; repeat as needed",

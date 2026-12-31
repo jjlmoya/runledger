@@ -123,7 +123,8 @@ The report appears in `build/report.md`. Press Ctrl+C to stop the read-only dash
 def script_task(root: Path, destination: Path, script: str, *, inputs: list[str] | None = None,
                 outputs: list[str] | None = None, args: list[str] | None = None,
                 input_globs: list[str] | None = None, input_excludes: list[str] | None = None,
-                pass_env: list[str] | None = None, track_python_imports: bool = True) -> dict[str, Any]:
+                pass_env: list[str] | None = None, track_python_imports: bool = True,
+                require_input_globs: bool = False) -> dict[str, Any]:
     """Describe a project-relative Python script as a workflow task."""
     project = Workflow(root, {})
     script_path = project.path(script)
@@ -139,6 +140,8 @@ def script_task(root: Path, destination: Path, script: str, *, inputs: list[str]
             "outputs": declared_outputs, "cache": bool(declared_outputs)}
     if track_python_imports:
         task["python_imports"] = script
+    if require_input_globs:
+        task["require_input_globs"] = True
     for key, values in (("input_globs", input_globs), ("input_excludes", input_excludes), ("pass_env", pass_env)):
         if values:
             task[key] = values
@@ -148,7 +151,8 @@ def script_task(root: Path, destination: Path, script: str, *, inputs: list[str]
 def initialize_script_project(directory: str | Path, script: str, *, inputs: list[str] | None = None,
                               outputs: list[str] | None = None, args: list[str] | None = None,
                               input_globs: list[str] | None = None, input_excludes: list[str] | None = None,
-                              pass_env: list[str] | None = None, track_python_imports: bool = True) -> dict[str, Any]:
+                              pass_env: list[str] | None = None, track_python_imports: bool = True,
+                              require_input_globs: bool = False) -> dict[str, Any]:
     """Create a workflow for an existing Python script without modifying project files."""
     root = Path(directory).resolve()
     if not root.is_dir():
@@ -159,7 +163,7 @@ def initialize_script_project(directory: str | Path, script: str, *, inputs: lis
         raise WorkflowError("Ya existe workflow.json", code="workflow_exists", english="workflow.json already exists.")
     task = script_task(root, destination, script, inputs=inputs, outputs=outputs, args=args,
                        input_globs=input_globs, input_excludes=input_excludes, pass_env=pass_env,
-                       track_python_imports=track_python_imports)
+                       track_python_imports=track_python_imports, require_input_globs=require_input_globs)
     document = {"$schema": _WORKFLOW["$schema"], "tasks": {"run": task}}
     content = (json.dumps(document, indent=2) + "\n").encode("utf-8")
     parse_workflow(content, destination)
