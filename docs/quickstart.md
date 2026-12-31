@@ -1,6 +1,29 @@
 # Your first Runledger project
 
-Install the [latest GitHub release](https://github.com/jjlmoya/runledger/releases/latest) in an activated Python 3.11+ virtual environment first. This walkthrough creates a small sales report in a new directory. No repository checkout is needed.
+This walkthrough creates a small sales report in a new directory. No repository checkout is needed.
+
+## Install Runledger
+
+Create and activate a Python 3.11+ virtual environment. On macOS or Linux, run
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+```
+
+On Windows PowerShell, run
+
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
+
+Then install the [GitHub release](https://github.com/jjlmoya/runledger/releases/latest) and check the version
+
+```sh
+python -m pip install https://github.com/jjlmoya/runledger/releases/download/v0.1.0/runledger-0.1.0-py3-none-any.whl
+runledger --version
+```
 
 ## Generate a report
 
