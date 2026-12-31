@@ -2,6 +2,13 @@
 
 Changes to Runledger are recorded here.
 
+## 0.8.0 — 2026-12-31
+
+### GitHub Actions dependencies
+
+- Add `ci init --requirements` to install a repository-relative Python requirements file before running the action.
+- Include a runnable release-version checking example with a pinned third-party dependency.
+
 ## 0.7.0 — 2026-12-31
 
 ### GitHub Actions setup

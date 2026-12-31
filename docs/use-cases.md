@@ -69,6 +69,8 @@
 
 ## Try the examples
 
+For a Python project with third-party dependencies, the [release version checker](../examples/release-check/README.md) demonstrates installing a pinned requirements file in a generated GitHub Actions workflow.
+
 Run the commands from the cloned repository with Python 3.11 or newer. On Windows, replace `python3` with `py -3`. Running examples creates local build files and a `.runledger` history in the example directory. Copy an example to a new directory before editing its files if you want to keep the checkout unchanged.
 
 ### Recurring reports
