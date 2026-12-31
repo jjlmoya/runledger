@@ -95,6 +95,19 @@ jobs:
           python -m runledger bundle unpack "$BUNDLE_PATH" "$RUNNER_TEMP/runledger-smoke-outputs" --sha256 "$BUNDLE_SHA256"
           test -f "$RUNNER_TEMP/runledger-smoke-outputs/build/report.md"
           python -c 'import os, xml.etree.ElementTree as ET; suite = ET.parse(os.environ["JUNIT_PATH"]).find("testsuite"); assert int(suite.attrib["tests"]) > 0 and suite.attrib["failures"] == "0"'
+      - name: Run the published action from GitHub
+        id: published
+        uses: jjlmoya/runledger@52eedb4e0a948d6a15e1b450221a8c28f8f212c7 # v0.6.0
+        with:
+          workflow: examples/basic/workflow.json
+          targets: report
+      - name: Check published action outputs
+        env:
+          RUN_ID: ${{ steps.published.outputs.run-id }}
+          RUN_STATUS: ${{ steps.published.outputs.status }}
+        run: |
+          test "$RUN_STATUS" = succeeded
+          [[ "$RUN_ID" =~ ^[0-9a-f]{32}$ ]]
       - uses: ./.github/actions/runledger
         id: forced
         with:
