@@ -84,6 +84,7 @@ def main():
                     "docs/distribution-baseline.json", "tools/distribution_report.py", ".github/workflows/distribution.yml",
                     "docs/search-visibility-baseline.json", "tools/search_visibility.py", "tests/test_search_visibility.py",
                     "tests/test_python_inputs.py",
+                    "tools/check_first_run.py", "tests/test_first_run.py",
                     "examples/release-check/workflow.json", "examples/release-check/requirements.txt",
                     "examples/release-check/check_versions.py", "examples/release-check/version_rules.py",
                     ".github/workflows/release-candidate.yml"}

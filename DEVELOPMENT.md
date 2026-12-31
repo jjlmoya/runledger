@@ -178,3 +178,20 @@ El 30 de diciembre de 2026, el commit `60296eb` super√≥ las 100 semillas 19000‚Ä
 ~~~sh
 python -m tools.soak --cases 25 --seed 19200 --jobs 6 --max-tasks 20
 ~~~
+
+## First-run guide
+
+The CI matrix builds a wheel and runs the platform's commands from
+`website/get-started.html` in a temporary directory. The check installs the
+wheel locally, runs the example twice, changes its CSV input and opens the
+dashboard on a free local port without launching a browser.
+
+To run the same check locally after building a wheel, use
+
+~~~sh
+python tools/check_first_run.py --wheel-dir dist
+~~~
+
+The check uses the Python interpreter running it in place of the guide's
+default launcher. The guide's version guard is also tested with an older
+interpreter on POSIX.

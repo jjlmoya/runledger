@@ -258,6 +258,10 @@ jobs:
       - run: python -m pip install '.[test]'
       - run: python -m tools.profile_tests --top 15
       - run: python tools/check_install.py
+      - name: Build a wheel for the first-run guide
+        run: python -m pip wheel --no-deps --wheel-dir "${{ runner.temp }}/first-run-wheel" .
+      - name: Exercise the first-run guide
+        run: python tools/check_first_run.py --wheel-dir "${{ runner.temp }}/first-run-wheel"
       - run: runledger --version
       - run: python -m runledger run examples/basic/workflow.json report
       - uses: actions/setup-python@v7
