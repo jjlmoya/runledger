@@ -6,12 +6,19 @@
     <a href="https://github.com/jjlmoya/runledger/actions/workflows/tests.yml"><img src="https://github.com/jjlmoya/runledger/actions/workflows/tests.yml/badge.svg?branch=main" alt="Test status"></a>
     &nbsp; <code>Python 3.11+</code> &nbsp; <code>CLI + local dashboard</code> &nbsp; <a href="LICENSE">MIT license</a>
   </p>
+  <p><strong><a href="https://codespaces.new/jjlmoya/runledger">Open interactive demo in GitHub Codespaces →</a></strong></p>
   <p><a href="https://jjlmoya.github.io/runledger/replay.html">Replay a workflow</a> &nbsp;·&nbsp; <a href="https://jjlmoya.github.io/runledger/">Explore web reports</a> &nbsp;·&nbsp; <a href="#install">Install</a> &nbsp;·&nbsp; <a href="#try-it-in-a-minute">Try the demo</a> &nbsp;·&nbsp; <a href="docs/use-cases.md">Use cases</a> &nbsp;·&nbsp; <a href="docs/usage.en.md">Command reference</a></p>
 </div>
 
 ![Runledger dashboard showing a four-task workflow, task states, a selected task's output, and execution history](docs/screenshots/overview.jpg)
 
 *See what ran, where each step landed, and which files it produced in one view.*
+
+## Try the dashboard in your browser
+
+[Open in GitHub Codespaces](https://codespaces.new/jjlmoya/runledger) to launch a ready-to-run example. The dashboard opens on port 8765 with a recorded report. Select **Run workflow** to see cached tasks, then select **Ignore cache** and run again to compare a fresh execution.
+
+Codespaces requires a GitHub account and may incur usage charges. Keep the forwarded port private because the dashboard can execute the configured workflow. For a no-account preview, [replay a recorded workflow](https://jjlmoya.github.io/runledger/replay.html).
 
 ## Install
 

@@ -26,6 +26,10 @@ The commands below use `python` from the active virtual environment.
 
 From the repository, run `python -m runledger dashboard` to open the interactive demo. The dashboard uses a temporary project with real tasks and removes it when you stop the server with Ctrl+C. It opens in English and the language selector switches to Spanish. The browser remembers the choice when local storage is available. Command logs retain their original language. Use `--no-browser` to print the address without opening a browser and `--port 8765` to choose a port.
 
+For a browser-hosted example, [open the repository in GitHub Codespaces](https://codespaces.new/jjlmoya/runledger). The dev container starts the example dashboard on port 8765 and seeds a run. Keep the port private and stop the Codespace when finished to avoid continued usage charges. To start the same dashboard manually in a development container, run `python tools/start_codespace.py --foreground`.
+
+When using a trusted HTTPS forwarding proxy, `--allowed-origin https://example.com` permits that exact origin and host in addition to the local addresses. The server still binds to the local interface. Only use a trusted proxy and restrict access to authorized users. Anyone with access to the dashboard can inspect its data and, with `--allow-run`, execute the configured workflow with the server's permissions.
+
 To view an existing project's history in read-only mode, run
 
 ```sh
