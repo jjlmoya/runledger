@@ -9,10 +9,10 @@ on:
       macos_runner:
         description: Ejecutor de macOS para la prueba manual
         type: choice
-        default: macos-latest
+        default: macos-15-intel
         options:
-          - macos-latest
           - macos-15-intel
+          - macos-latest
 
 permissions:
   contents: read
@@ -206,7 +206,8 @@ jobs:
           test "$STATUS" = within_budget
           python -c 'import os; ids = os.environ["SAMPLES"].split(","); assert len(ids) == 3 and os.environ["PINNED_RUN"] in ids'
   test:
-    runs-on: ${{ matrix.os == 'macos' && (inputs.macos_runner || 'macos-latest') || matrix.os }}
+    # Intel avoids observed hosted ARM capacity failures. ARM remains available via workflow_dispatch.
+    runs-on: ${{ matrix.os == 'macos' && (inputs.macos_runner || 'macos-15-intel') || matrix.os }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
