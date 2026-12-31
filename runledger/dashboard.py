@@ -43,6 +43,19 @@ from .verify import verify_run
 _MAX_DASHBOARD_LOG_BYTES = 64 * 1024
 
 
+def dashboard_origin(value: str) -> str:
+    """Accept a single explicit HTTPS origin for a trusted forwarding proxy."""
+    match = re.fullmatch(r"https://([a-z0-9.-]+)(?::([0-9]{1,5}))?", value)
+    if not match:
+        raise WorkflowError("El origen permitido debe ser una dirección HTTPS sin ruta")
+    labels = match[1].split(".")
+    if (len(labels) < 2 or any(not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label)
+                               for label in labels)
+            or (match[2] is not None and not 1 <= int(match[2]) <= 65535)):
+        raise WorkflowError("El origen permitido debe tener un dominio HTTPS válido")
+    return value
+
+
 @contextmanager
 def demo_workflow() -> Iterator[Workflow]:
     """Build a disposable project with a real, reproducible task graph."""
@@ -190,7 +203,8 @@ class DashboardServer(ThreadingHTTPServer):
         self.server_name, self.server_port = self.server_address[:2]
 
     def __init__(self, address: tuple[str, int], workflow: Workflow | None = None, *, root: Path | None = None,
-                 workflow_path: Path | None = None, allow_run: bool = False):
+                 workflow_path: Path | None = None, allow_run: bool = False, allowed_origin: str | None = None):
+        self.forwarded_origin = dashboard_origin(allowed_origin) if allowed_origin is not None else None
         if workflow is not None and root is not None:
             raise WorkflowError("Indica un flujo de demostración o un proyecto")
         if workflow is None and (root is None or not root.is_dir()):
@@ -240,7 +254,10 @@ class DashboardServer(ThreadingHTTPServer):
     @property
     def allowed_origins(self) -> set[str]:
         port = self.server_address[1]
-        return {f"http://127.0.0.1:{port}", f"http://localhost:{port}"}
+        origins = {f"http://127.0.0.1:{port}", f"http://localhost:{port}"}
+        if self.forwarded_origin is not None:
+            origins.add(self.forwarded_origin)
+        return origins
 
 
 class DashboardHandler(BaseHTTPRequestHandler):
@@ -266,7 +283,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
     def allowed(self) -> bool:
         host = self.headers.get("Host", "")
         origin = self.headers.get("Origin")
-        if f"http://{host}" not in self.server.allowed_origins or (
+        allowed_hosts = {urlsplit(value).netloc for value in self.server.allowed_origins}
+        if len(self.headers.get_all("Host", [])) != 1 or len(self.headers.get_all("Origin", [])) > 1 or host not in allowed_hosts or (
             origin is not None and origin not in self.server.allowed_origins
         ):
             self.send_json(HTTPStatus.FORBIDDEN, {"error": "Origen no permitido"})
@@ -693,7 +711,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
 
 def serve_dashboard(port: int = 0, *, browser: bool = True, root: Path | None = None,
-                    workflow_path: Path | None = None, allow_run: bool = False) -> None:
+                    workflow_path: Path | None = None, allow_run: bool = False,
+                    allowed_origin: str | None = None) -> None:
     if not 0 <= port <= 65535:
         raise ValueError("El puerto debe estar entre 0 y 65535")
     if allow_run and workflow_path is None:
@@ -701,7 +720,8 @@ def serve_dashboard(port: int = 0, *, browser: bool = True, root: Path | None = 
     if workflow_path is not None and root is None:
         root = workflow_path.resolve().parent
     with (demo_workflow() if root is None else nullcontext(None)) as workflow:
-        with DashboardServer(("127.0.0.1", port), workflow, root=root, workflow_path=workflow_path, allow_run=allow_run) as server:
+        with DashboardServer(("127.0.0.1", port), workflow, root=root, workflow_path=workflow_path,
+                             allow_run=allow_run, allowed_origin=allowed_origin) as server:
             url = f"http://127.0.0.1:{server.server_address[1]}"
             print(f"Panel local: {url}", flush=True)
             print("Pulsa Ctrl+C para cerrar.", flush=True)

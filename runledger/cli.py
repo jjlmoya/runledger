@@ -265,6 +265,7 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--allow-run", action="store_true", help=help_text("Permitir ejecutar el flujo configurado desde el panel"))
     sub.add_argument("--port", type=int, default=0, help=help_text("Puerto local, 0 elige uno libre"))
     sub.add_argument("--no-browser", action="store_true", help=help_text("Mostrar la dirección sin abrir el navegador"))
+    sub.add_argument("--allowed-origin", help=help_text("Origen HTTPS exacto de un proxy de confianza"))
     sub = commands.add_parser("validate", help=help_text("Validar un flujo sin ejecutarlo"))
     sub.add_argument("workflow", help=help_text("Archivo JSON del flujo"))
     sub.add_argument("--json", action="store_true")
@@ -658,7 +659,7 @@ def main(argv: list[str] | None = None) -> int:
             serve_dashboard(args.port, browser=not args.no_browser,
                             root=Path(args.root) if args.root is not None else None,
                             workflow_path=Path(args.workflow) if args.workflow is not None else None,
-                            allow_run=args.allow_run)
+                            allow_run=args.allow_run, allowed_origin=args.allowed_origin)
             return 0
         if args.command == "schema":
             name = "watch.schema.json" if args.watch else "events.schema.json" if args.events else "workflow.schema.json"

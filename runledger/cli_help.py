@@ -112,6 +112,7 @@ _ENGLISH = {
     "Permitir ejecutar el flujo configurado desde el panel": "Allow running the configured workflow from the dashboard",
     "Puerto local, 0 elige uno libre": "Local port, or 0 to choose a free port",
     "Mostrar la dirección sin abrir el navegador": "Print the address without opening a browser",
+    "Origen HTTPS exacto de un proxy de confianza": "Exact HTTPS origin of a trusted forwarding proxy",
     "Eliminar los artefactos sin referencias": "Delete unreferenced artifacts",
     "Comprobar la integridad del historial y los artefactos": "Check history and artifact integrity",
     "Inspeccionar o retirar un bloqueo abandonado": "Inspect or remove an abandoned lock",

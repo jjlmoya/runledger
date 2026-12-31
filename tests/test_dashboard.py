@@ -13,7 +13,7 @@ from urllib.parse import urlencode
 import unittest
 from unittest.mock import Mock, patch
 
-from runledger.dashboard import DashboardHandler, DashboardServer, demo_workflow, public_run
+from runledger.dashboard import DashboardHandler, DashboardServer, dashboard_origin, demo_workflow, public_run
 from runledger.engine import run_workflow
 from runledger.model import WorkflowError, load_workflow
 from runledger.compare import compare_runs
@@ -26,6 +26,40 @@ SERVER_POLL_INTERVAL = 0.01
 
 
 class DashboardStartupTests(unittest.TestCase):
+    def test_forwarded_origin_is_explicit_and_validated(self):
+        origin = "https://example-8765.app.github.dev"
+        self.assertEqual(dashboard_origin(origin), origin)
+        for invalid in ("http://example.com", "https://*.example.com", "https://example.com/",
+                        "https://user@example.com", "https://example.com?x=1", "https://example.com:65536",
+                        "https://example..com", "https://localhost"):
+            with self.subTest(origin=invalid), self.assertRaises(WorkflowError):
+                dashboard_origin(invalid)
+
+    def test_forwarded_requests_require_the_configured_origin(self):
+        origin = "https://example-8765.app.github.dev"
+        host = "example-8765.app.github.dev"
+        with tempfile.TemporaryDirectory() as temporary:
+            with DashboardServer(("127.0.0.1", 0), root=Path(temporary), allowed_origin=origin) as server:
+                thread = Thread(target=server.serve_forever, kwargs={"poll_interval": SERVER_POLL_INTERVAL})
+                thread.start()
+                try:
+                    for headers, expected in (({"Host": host, "Origin": origin}, 200),
+                                              ({"Host": host}, 200),
+                                              ({"Host": host, "Origin": "https://evil.example"}, 403),
+                                              ({"Host": "evil.example", "Origin": origin}, 403)):
+                        with self.subTest(headers=headers):
+                            connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=5)
+                            try:
+                                connection.request("GET", "/api/state", headers=headers)
+                                response = connection.getresponse()
+                                self.assertEqual(response.status, expected)
+                                response.read()
+                            finally:
+                                connection.close()
+                finally:
+                    server.shutdown()
+                    thread.join()
+
     def test_local_server_does_not_require_reverse_dns(self):
         with tempfile.TemporaryDirectory() as temporary:
             with patch("socket.getfqdn", side_effect=OSError("DNS unavailable")) as lookup:
