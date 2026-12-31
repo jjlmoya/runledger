@@ -1,5 +1,8 @@
-name: Runledger
+name: Runledger Local Workflows
 description: Run a local workflow and publish a Markdown summary in GitHub Actions
+branding:
+  icon: activity
+  color: green
 inputs:
   workflow:
     description: Path to the workflow JSON file

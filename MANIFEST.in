@@ -1,4 +1,4 @@
-include README.md LICENSE CONTRIBUTING.md DEVELOPMENT.md ROADMAP.md CHANGELOG.md runledger.dev.json
+include README.md LICENSE CONTRIBUTING.md DEVELOPMENT.md ROADMAP.md CHANGELOG.md runledger.dev.json action.yml
 recursive-include docs *.md *.jpg
 recursive-include examples *.py *.json *.csv *.md
 recursive-include tests *.py *.cjs *.mjs

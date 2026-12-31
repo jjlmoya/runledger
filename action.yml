@@ -1,0 +1,155 @@
+name: Runledger Local Workflows
+description: Run a local workflow and publish a Markdown summary in GitHub Actions
+branding:
+  icon: activity
+  color: green
+inputs:
+  workflow:
+    description: Path to the workflow JSON file
+    required: true
+  targets:
+    description: Space-separated target task names
+    default: ''
+  force:
+    description: Space-separated task names to run even when cached
+    default: ''
+  base:
+    description: Optional Git revision for running only tasks affected by changes
+    default: ''
+  jobs:
+    description: Maximum concurrent tasks
+    default: '1'
+  run-timeout:
+    description: Optional time limit for the entire run in seconds
+    default: ''
+  no-cache:
+    description: Run tasks without reusing cached results
+    default: 'false'
+  restore:
+    description: Restore missing or changed outputs from the local artifact store
+    default: 'false'
+  keep-going:
+    description: Continue independent tasks after a failure
+    default: 'false'
+  summary:
+    description: Add an English Markdown report to the job summary
+    default: 'true'
+  include-graph:
+    description: Include a Mermaid execution graph in the job summary
+    default: 'false'
+  show-logs:
+    description: Print bounded logs for failed tasks, which may contain secrets
+    default: 'false'
+  annotations:
+    description: Annotate failed tasks in the GitHub Actions interface
+    default: 'true'
+  bundle-path:
+    description: Optional new ZIP path for a portable evidence bundle without console logs
+    default: ''
+  junit-path:
+    description: Optional new XML file for JUnit task results
+    default: ''
+  bundle-include-artifacts:
+    description: Include output file contents in the bundle, which may contain sensitive data
+    default: 'false'
+  review-workflow:
+    description: Include a workflow definition comparison against base in the job summary
+    default: 'false'
+  timing-baseline:
+    description: Optional recorded run ID for a wall-time regression budget
+    default: ''
+  timing-baseline-pinned:
+    description: Use the latest earlier comparable pinned run from local history
+    default: 'false'
+  timing-baseline-history:
+    description: Maximum number of earlier comparable runs for a median baseline
+    default: ''
+  timing-min-samples:
+    description: Minimum number of samples for a historical timing baseline
+    default: ''
+  timing-baseline-bundle:
+    description: Optional verified bundle ZIP containing a portable timing baseline
+    default: ''
+  timing-baseline-sha256:
+    description: Expected SHA-256 digest of the timing baseline bundle
+    default: ''
+  max-regression:
+    description: Maximum allowed wall-time increase in seconds, with timing-baseline
+    default: ''
+  max-task-regression:
+    description: Maximum allowed increase per task in seconds, with a timing baseline
+    default: ''
+outputs:
+  run-id:
+    description: Recorded run ID
+    value: ${{ steps.run.outputs.run-id }}
+  status:
+    description: Recorded run status
+    value: ${{ steps.run.outputs.status }}
+  interruption:
+    description: Interruption reason when the run was stopped
+    value: ${{ steps.run.outputs.interruption }}
+  bundle-path:
+    description: Absolute path to the exported bundle when available
+    value: ${{ steps.run.outputs.bundle-path }}
+  junit-path:
+    description: Absolute path to the exported JUnit report when available
+    value: ${{ steps.run.outputs.junit-path }}
+  bundle-sha256:
+    description: SHA-256 digest of the exported bundle when available
+    value: ${{ steps.run.outputs.bundle-sha256 }}
+  timing-status:
+    description: Timing budget result when configured
+    value: ${{ steps.run.outputs.timing-status }}
+  timing-baseline-id:
+    description: Selected pinned timing baseline run ID when available
+    value: ${{ steps.run.outputs.timing-baseline-id }}
+  timing-baseline-samples:
+    description: Comma-separated run IDs used for the historical timing baseline
+    value: ${{ steps.run.outputs.timing-baseline-samples }}
+  wall-delta-seconds:
+    description: Wall-time change against the baseline when available
+    value: ${{ steps.run.outputs.wall-delta-seconds }}
+  task-timing-status:
+    description: Per-task timing budget result when configured
+    value: ${{ steps.run.outputs.task-timing-status }}
+  max-task-delta-seconds:
+    description: Largest task duration increase against the baseline when available
+    value: ${{ steps.run.outputs.max-task-delta-seconds }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v7
+      with:
+        python-version: '3.11'
+    - shell: bash
+      run: python -m pip install "$GITHUB_ACTION_PATH"
+    - id: run
+      shell: bash
+      env:
+        RUNLEDGER_ACTION_WORKFLOW: ${{ inputs.workflow }}
+        RUNLEDGER_ACTION_TARGETS: ${{ inputs.targets }}
+        RUNLEDGER_ACTION_FORCE: ${{ inputs.force }}
+        RUNLEDGER_ACTION_BASE: ${{ inputs.base }}
+        RUNLEDGER_ACTION_JOBS: ${{ inputs.jobs }}
+        RUNLEDGER_ACTION_RUN_TIMEOUT: ${{ inputs.run-timeout }}
+        RUNLEDGER_ACTION_NO_CACHE: ${{ inputs.no-cache }}
+        RUNLEDGER_ACTION_RESTORE: ${{ inputs.restore }}
+        RUNLEDGER_ACTION_KEEP_GOING: ${{ inputs.keep-going }}
+        RUNLEDGER_ACTION_SUMMARY: ${{ inputs.summary }}
+        RUNLEDGER_ACTION_INCLUDE_GRAPH: ${{ inputs.include-graph }}
+        RUNLEDGER_ACTION_SHOW_LOGS: ${{ inputs.show-logs }}
+        RUNLEDGER_ACTION_ANNOTATIONS: ${{ inputs.annotations }}
+        RUNLEDGER_ACTION_BUNDLE_PATH: ${{ inputs.bundle-path }}
+        RUNLEDGER_ACTION_JUNIT_PATH: ${{ inputs.junit-path }}
+        RUNLEDGER_ACTION_BUNDLE_INCLUDE_ARTIFACTS: ${{ inputs.bundle-include-artifacts }}
+        RUNLEDGER_ACTION_REVIEW_WORKFLOW: ${{ inputs.review-workflow }}
+        RUNLEDGER_ACTION_TIMING_BASELINE: ${{ inputs.timing-baseline }}
+        RUNLEDGER_ACTION_TIMING_BASELINE_PINNED: ${{ inputs.timing-baseline-pinned }}
+        RUNLEDGER_ACTION_TIMING_BASELINE_HISTORY: ${{ inputs.timing-baseline-history }}
+        RUNLEDGER_ACTION_TIMING_MIN_SAMPLES: ${{ inputs.timing-min-samples }}
+        RUNLEDGER_ACTION_TIMING_BASELINE_BUNDLE: ${{ inputs.timing-baseline-bundle }}
+        RUNLEDGER_ACTION_TIMING_BASELINE_SHA256: ${{ inputs.timing-baseline-sha256 }}
+        RUNLEDGER_ACTION_MAX_REGRESSION: ${{ inputs.max-regression }}
+        RUNLEDGER_ACTION_MAX_TASK_REGRESSION: ${{ inputs.max-task-regression }}
+      run: python -I -m runledger.github_action

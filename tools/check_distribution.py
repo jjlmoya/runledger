@@ -80,7 +80,7 @@ def main():
                     "examples/failure-recovery/workflow.json", "tests/test_basic_example.py",
                     "tools/check_install.py", "tools/check_distribution.py", "tests/dashboard_live.test.cjs",
                     "tools/release_candidate.py", "tests/test_release_candidate.py", "docs/release-candidates.md",
-                    ".github/actions/runledger/action.yml", ".github/workflows/tests.yml",
+                    "action.yml", "tools/sync_action.py", ".github/actions/runledger/action.yml", ".github/workflows/tests.yml",
                     ".github/workflows/release-candidate.yml"}
         names = {member.name.removeprefix(root + "/") for member in members}
         if not required <= names:
