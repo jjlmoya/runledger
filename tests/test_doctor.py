@@ -91,6 +91,29 @@ class DoctorTests(unittest.TestCase):
         self.assertIn({"task": "bootstrap", "code": "output_parent_not_directory", "path": "tools/compiler.exe"},
                       result["issues"])
 
+    def test_empty_globs_warn_without_blocking_and_respect_exclusions_and_generated_files(self):
+        (self.root / "receipts/drafts").mkdir(parents=True)
+        (self.root / "receipts/drafts/draft.csv").write_text("draft", encoding="utf-8")
+        workflow = self.workflow({
+            "build": {"argv": [sys.executable, "-c", "raise RuntimeError('must not run')"], "outputs": ["build/data.csv"]},
+            "report": {"argv": [sys.executable], "depends_on": ["build"],
+                       "input_globs": ["build/*.csv", "receipts/**/*.csv", "typo/*.csv"],
+                       "input_excludes": ["receipts/drafts/**"]},
+        })
+        result = inspect_prerequisites(workflow, ["report"], hints=True, language="en")
+        self.assertEqual(result["status"], "ready")
+        self.assertEqual(result["issues"], [])
+        self.assertEqual([item["path"] for item in result["warnings"]], ["receipts/**/*.csv", "typo/*.csv"])
+        self.assertTrue(all(item["code"] == "input_glob_empty" and "exclusions" in item["hint"] for item in result["warnings"]))
+        self.assertEqual(result["tasks"][1]["inputs"], [{"path": "build/data.csv", "status": "generated", "producer": "build"}])
+        cli = self.cli("report", "--hints", "--language", "en", "--json")
+        self.assertEqual(cli.returncode, 0, cli.stderr)
+        self.assertEqual(json.loads(cli.stdout), result)
+        self.assertIn("Warnings", self.cli("report", "--language", "en").stdout.decode())
+        self.assertFalse((self.root / ".runledger").exists())
+        (self.root / "receipts/live.csv").write_text("live", encoding="utf-8")
+        self.assertEqual([item["path"] for item in inspect_prerequisites(workflow)["warnings"]], ["typo/*.csv"])
+
     def test_invalid_workflow_and_unknown_target_are_invocation_errors(self):
         self.workflow({"a": {"argv": [sys.executable, "-c", "pass"]}})
         self.assertEqual(self.cli("unknown", "--json").returncode, 2)

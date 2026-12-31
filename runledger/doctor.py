@@ -8,7 +8,7 @@ from typing import Any
 from .executable import executable_path_keys, resolve_executable
 from .fingerprint import task_environment
 from .model import Workflow, WorkflowError, _path_key
-from .patterns import expand_patterns, matches_input
+from .patterns import expand_patterns, matches_input, matches_pattern
 from .python_inputs import local_python_inputs, python_search_roots
 
 
@@ -21,6 +21,8 @@ _HINTS = {
                                "Comprueba los permisos y la ruta del ejecutable."),
     "input_glob_unavailable": ("Check input glob paths and permissions inside the project.",
                                "Comprueba las rutas y permisos de los patrones de entrada."),
+    "input_glob_empty": ("Check the pattern and exclusions, or confirm that files will arrive before running.",
+                         "Comprueba el patrón y las exclusiones, o confirma que llegarán archivos antes de ejecutar."),
     "python_imports_unavailable": ("Check the Python source and its local imports for syntax or access errors.",
                                    "Comprueba la sintaxis y los permisos del código Python local."),
     "input_not_file": ("Point the input to a file, or correct the existing directory.",
@@ -48,7 +50,7 @@ def inspect_prerequisites(workflow: Workflow, targets: list[str] | None = None, 
         workflow.path(path): name
         for name in order for path in workflow.tasks[name].outputs
     }
-    tasks, issues = [], []
+    tasks, issues, warnings = [], [], []
     for name in order:
         task = workflow.tasks[name]
         entry: dict[str, Any] = {"name": name, "executable": None, "inputs": [], "outputs": []}
@@ -100,11 +102,18 @@ def inspect_prerequisites(workflow: Workflow, targets: list[str] | None = None, 
                 issue("python_imports_unavailable", task.python_imports)
         if task.input_globs:
             try:
-                declared_inputs.extend(expand_patterns(workflow, task.input_globs, task.input_excludes))
+                matched = set(expand_patterns(workflow, task.input_globs, task.input_excludes))
+                matched.update(path for owner in order for path in workflow.tasks[owner].outputs
+                               if matches_input(task.input_globs, task.input_excludes, path))
+                declared_inputs.extend(sorted(matched))
+                for pattern in task.input_globs:
+                    if not any(matches_pattern(pattern, path) for path in matched):
+                        warning = {"task": name, "code": "input_glob_empty", "path": pattern}
+                        if hints:
+                            warning["hint"] = _HINTS["input_glob_empty"][0 if language == "en" else 1]
+                        warnings.append(warning)
             except (OSError, WorkflowError):
                 issue("input_glob_unavailable")
-            declared_inputs.extend(path for owner in order for path in workflow.tasks[owner].outputs
-                                   if matches_input(task.input_globs, task.input_excludes, path))
         for declared in dict.fromkeys(declared_inputs):
             path = workflow.path(declared)
             producer = producers.get(path)
@@ -135,12 +144,14 @@ def inspect_prerequisites(workflow: Workflow, targets: list[str] | None = None, 
             else:
                 status = "present" if path.is_file() else "creatable"
             entry["outputs"].append({"path": declared, "status": status})
-    return {"status": "issues" if issues else "ready", "tasks": tasks, "issues": issues}
+    return {"status": "issues" if issues else "ready", "tasks": tasks, "issues": issues, "warnings": warnings}
 
 
 def readiness_summary(workflow: Workflow) -> dict[str, Any]:
     """Return dashboard-safe diagnostics with hints in both supported languages."""
     result = inspect_prerequisites(workflow)
+    def localized(items: list[dict]) -> list[dict]:
+        return [{**item, "hints": {"en": _HINTS[item["code"]][0], "es": _HINTS[item["code"]][1]}} for item in items]
+
     return {"status": result["status"], "task_count": len(result["tasks"]),
-            "issues": [{**issue, "hints": {"en": _HINTS[issue["code"]][0], "es": _HINTS[issue["code"]][1]}}
-                       for issue in result["issues"]]}
+            "issues": localized(result["issues"]), "warnings": localized(result["warnings"])}

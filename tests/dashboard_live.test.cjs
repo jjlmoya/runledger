@@ -226,6 +226,12 @@ test("workflow readiness shows localized hints and ignores stale responses", asy
   assert.equal(target.children[1].children[1].textContent, "Create directory");
   f.evaluate("locale = 'es'; renderDoctor(lastDoctor);");
   assert.equal(target.children[1].children[1].textContent, "Crea el directorio");
+  f.evaluate(`locale = 'en'; renderDoctor({status: 'ready', task_count: 1, issues: [], warnings: [{
+    task: 'report', code: 'input_glob_empty', path: 'receipts/*.csv', hints: {en: 'Check the pattern', es: 'Revisa el patrón'}
+  }]});`);
+  assert.match(target.children[0].textContent, /Workflow ready with warnings/);
+  assert.match(target.children[1].children[0].textContent, /Input pattern matched no files.*receipts\/\*\.csv/);
+  assert.equal(target.children[1].children[1].textContent, "Check the pattern");
   assert.equal(f.element("doctor-button").disabled, false);
 });
 

@@ -690,6 +690,12 @@ def main(argv: list[str] | None = None) -> int:
                     lines.append(f"  {issue['task']}: {issue['code']}" + (f" · {detail}" if detail else ""))
                     if args.hints:
                         lines.append(f"    {issue['hint']}")
+                if result["warnings"]:
+                    lines.append("Warnings" if args.language == "en" else "Advertencias")
+                    for warning in result["warnings"]:
+                        lines.append(f"  {warning['task']}: {warning['code']} · {warning['path']}")
+                        if args.hints:
+                            lines.append(f"    {warning['hint']}")
                 write_bytes(("\n".join(lines) + "\n").encode("utf-8"))
             return 0 if result["status"] == "ready" else 1
         if args.command == "preview":

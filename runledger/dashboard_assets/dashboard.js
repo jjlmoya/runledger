@@ -141,6 +141,7 @@ const translations = {
   "Requisitos pendientes": "Prerequisites need attention", "No se pudo comprobar el flujo.": "Could not check the workflow.",
   "Variable de entorno ausente": "Missing environment variable", "Ejecutable ausente": "Missing executable",
   "Ejecutable no disponible": "Executable unavailable", "Patrón de entrada no disponible": "Input glob unavailable",
+  "Patrón sin archivos": "Input pattern matched no files", "Flujo preparado con advertencias": "Workflow ready with warnings",
   "Entrada no es un archivo": "Input is not a file", "Entrada ausente": "Missing input",
   "Salida no es un archivo": "Output is not a file", "Directorio de salida no válido": "Invalid output parent",
   "Directorio de trabajo ausente": "Missing working directory", "Directorio de trabajo no válido": "Invalid working directory",
@@ -1361,6 +1362,7 @@ function renderComparison(result) {
 const doctorLabels = {
   environment_missing: "Variable de entorno ausente", executable_missing: "Ejecutable ausente",
   executable_unavailable: "Ejecutable no disponible", input_glob_unavailable: "Patrón de entrada no disponible",
+  input_glob_empty: "Patrón sin archivos",
   input_not_file: "Entrada no es un archivo", input_missing: "Entrada ausente",
   output_not_file: "Salida no es un archivo", output_parent_not_directory: "Directorio de salida no válido",
   working_directory_missing: "Directorio de trabajo ausente", working_directory_not_directory: "Directorio de trabajo no válido",
@@ -1368,15 +1370,19 @@ const doctorLabels = {
 
 function renderDoctor(result) {
   const target = byId("doctor-result");
-  target.replaceChildren(element("p", "log-note", tr(result.status === "ready" ? "Flujo preparado" : "Requisitos pendientes")
+  const heading = result.status !== "ready" ? "Requisitos pendientes" : result.warnings?.length
+    ? "Flujo preparado con advertencias" : "Flujo preparado";
+  target.replaceChildren(element("p", "log-note", tr(heading)
     + " · " + result.task_count + " " + tr("Tareas")));
-  for (const issue of result.issues) {
-    const row = element("div", "doctor-issue");
-    const detail = issue.path || issue.variable;
-    row.append(element("p", "timeline-task", issue.task + " · " + tr(doctorLabels[issue.code] || issue.code)
-      + (detail ? " · " + detail : "")));
-    row.append(element("p", "log-note", issue.hints[locale]));
-    target.append(row);
+  for (const [items, style] of [[result.issues, "doctor-issue"], [result.warnings || [], "doctor-warning"]]) {
+    for (const issue of items) {
+      const row = element("div", style);
+      const detail = issue.path || issue.variable;
+      row.append(element("p", "timeline-task", issue.task + " · " + tr(doctorLabels[issue.code] || issue.code)
+        + (detail ? " · " + detail : "")));
+      row.append(element("p", "log-note", issue.hints[locale]));
+      target.append(row);
+    }
   }
 }
 

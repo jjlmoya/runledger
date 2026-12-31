@@ -925,6 +925,13 @@ class ProjectDashboardTests(unittest.TestCase):
                 (self.root / "missing").mkdir()
                 (self.root / "source").write_text("ok")
                 self.assertEqual(request("/api/doctor")[1]["status"], "ready")
+                manifest.write_text(json.dumps({"tasks": {"build": {
+                    "argv": [sys.executable], "input_globs": ["missing/*.csv"],
+                }}}), encoding="utf-8")
+                warning = request("/api/doctor")[1]
+                self.assertEqual(warning["status"], "ready")
+                self.assertEqual(warning["warnings"][0]["code"], "input_glob_empty")
+                self.assertEqual(set(warning["warnings"][0]["hints"]), {"en", "es"})
                 manifest.write_text("{")
                 self.assertEqual(request("/api/doctor")[0], 400)
             finally:
