@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import shutil
 import tempfile
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 from runledger import __version__
 from runledger.engine import run_workflow
@@ -16,6 +17,35 @@ from runledger.model import Workflow, load_workflow
 
 
 ROOT = Path(__file__).resolve().parents[1]
+
+STARTERS = {
+    "basic": ("process.py", "measurements.csv", "workflow.json"),
+    "inventory": ("inventory.py", "workflow.json", "receipts/day-01.csv", "receipts/day-02.csv",
+                  "receipts/drafts/unapproved.csv"),
+}
+
+
+def build_starter(name: str, destination: Path) -> None:
+    """Package only the files needed to run the example in a fresh directory."""
+    instructions = (f"Runledger {name} starter\n\n"
+                    "Install Runledger first using https://jjlmoya.github.io/runledger/get-started.html\n"
+                    "Activate the environment where Runledger is installed. From this directory run\n\n"
+                    "  runledger run workflow.json report --explain --language en\n"
+                    "  runledger run workflow.json report --explain --language en\n\n"
+                    "The second run should reuse both task results. Edit a CSV and run again\n"
+                    "to see the affected tasks rebuild. Results are in build/report.md.\n")
+    with ZipFile(destination, "w", compression=ZIP_DEFLATED) as archive:
+        entries = {"README.txt": instructions.encode("utf-8")}
+        for relative in STARTERS[name]:
+            path = ROOT / "examples" / name / relative
+            if path.is_symlink() or not path.is_file():
+                raise ValueError(f"Starter file must be a regular file: {relative}")
+            entries[relative] = path.read_bytes()
+        for relative, content in sorted(entries.items()):
+            info = ZipInfo(relative, date_time=(1980, 1, 1, 0, 0, 0))
+            info.compress_type = ZIP_DEFLATED
+            info.external_attr = 0o100644 << 16
+            archive.writestr(info, content)
 
 
 def recording(name: str, workflow: Workflow, run: dict) -> dict:
@@ -47,6 +77,9 @@ def build(output: Path) -> None:
     for name in ("overview.jpg", "catalog-basic.jpg", "catalog-inventory.jpg", "diagnosis.jpg", "cache.jpg"):
         shutil.copyfile(ROOT / "docs/screenshots" / name, output / "assets" / name)
     (output / "reports").mkdir()
+    (output / "starters").mkdir()
+    for name in STARTERS:
+        build_starter(name, output / "starters" / f"{name}.zip")
     with tempfile.TemporaryDirectory(prefix="runledger-website-") as temporary:
         root = Path(temporary)
         for example in ("basic", "failure-recovery", "inventory"):

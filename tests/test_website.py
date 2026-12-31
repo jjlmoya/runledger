@@ -1,15 +1,21 @@
 from html.parser import HTMLParser
 from html import unescape
 import json
+import os
 from pathlib import Path
 import re
+import subprocess
+import sys
 import tempfile
 import unittest
 from urllib.parse import urlsplit
 from xml.etree import ElementTree
+from zipfile import ZipFile
 
 from runledger import __version__
-from tools.build_website import build
+from runledger.engine import run_workflow
+from runledger.model import load_workflow
+from tools.build_website import STARTERS, build, build_starter
 
 
 class Links(HTMLParser):
@@ -80,7 +86,8 @@ class WebsiteTests(unittest.TestCase):
             csv_guide = (site / "use-cases/python-csv-report-automation.html").read_text(encoding="utf-8")
             code_blocks = re.findall(r"<pre><code>(.*?)</code></pre>", csv_guide, re.DOTALL)
             example = json.loads((Path(__file__).resolve().parents[1] / "examples/basic/workflow.json").read_text(encoding="utf-8"))
-            self.assertEqual(json.loads(unescape(code_blocks[1]))["report"], example["tasks"]["report"])
+            workflow_block = next(block for block in code_blocks if block.lstrip().startswith("{"))
+            self.assertEqual(json.loads(unescape(workflow_block))["report"], example["tasks"]["report"])
             recordings = json.loads((site / "recordings.json").read_text(encoding="utf-8"))
             self.assertEqual([item["name"] for item in recordings], ["fresh", "cached", "failed"])
             self.assertTrue(all((site / item["report"]).is_file() for item in recordings))
@@ -94,6 +101,34 @@ class WebsiteTests(unittest.TestCase):
                 if not parsed.scheme and parsed.path:
                     with self.subTest(replay_link=link):
                         self.assertTrue((site / parsed.path).exists())
+
+    def test_downloadable_starters_run_and_reuse_results(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            for name, files in STARTERS.items():
+                with self.subTest(starter=name):
+                    archive = root / f"{name}.zip"
+                    repeat = root / f"{name}-repeat.zip"
+                    build_starter(name, archive)
+                    build_starter(name, repeat)
+                    self.assertEqual(archive.read_bytes(), repeat.read_bytes())
+                    extracted = root / name
+                    with ZipFile(archive) as source:
+                        self.assertEqual(set(source.namelist()), {*files, "README.txt"})
+                        source.extractall(extracted)
+                    workflow = load_workflow(extracted / "workflow.json")
+                    env = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1])}
+                    command = [sys.executable, "-m", "runledger", "run", "workflow.json", "report", "--explain", "--language", "en"]
+                    for expected in ("succeeded", "cached"):
+                        result = subprocess.run(command, cwd=extracted, env=env, capture_output=True, text=True, timeout=30)
+                        self.assertEqual(result.returncode, 0, result.stderr)
+                        self.assertIn(expected, result.stdout)
+                    self.assertTrue((extracted / "build/report.md").is_file())
+                    csv = extracted / ("measurements.csv" if name == "basic" else "receipts/day-01.csv")
+                    with csv.open("a", encoding="utf-8") as stream:
+                        stream.write("\n")
+                    third = run_workflow(workflow, ["report"])
+                    self.assertEqual([task["status"] for task in third["tasks"]], ["succeeded", "succeeded"])
 
     def test_refuses_to_overwrite_existing_files(self):
         with tempfile.TemporaryDirectory() as temporary:
