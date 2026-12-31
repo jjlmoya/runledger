@@ -1,5 +1,6 @@
 from html.parser import HTMLParser
 from html import unescape
+from io import BytesIO
 import json
 import os
 from pathlib import Path
@@ -8,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from urllib.parse import urlsplit
 from xml.etree import ElementTree
 from zipfile import ZipFile
@@ -16,6 +18,7 @@ from runledger import __version__
 from runledger.engine import run_workflow
 from runledger.model import load_workflow
 from tools.build_website import STARTERS, build, build_starter
+from tools.check_starters import DownloadLinks, GUIDES, verify_archive
 
 
 class Links(HTMLParser):
@@ -112,12 +115,32 @@ class WebsiteTests(unittest.TestCase):
                     build_starter(name, archive)
                     build_starter(name, repeat)
                     self.assertEqual(archive.read_bytes(), repeat.read_bytes())
+                    verify_archive(name, archive.read_bytes())
                     extracted = root / name
                     with ZipFile(archive) as source:
                         self.assertEqual(set(source.namelist()), {*files, "README.txt"})
                         source.extractall(extracted)
                     workflow = load_workflow(extracted / "workflow.json")
                     env = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1])}
+                    if name == "failure-recovery":
+                        def cli(*args):
+                            return subprocess.run([sys.executable, "-m", "runledger", *args], cwd=extracted,
+                                                  env=env, capture_output=True, text=True, timeout=30)
+
+                        failed = cli("run", "workflow.json", "--keep-going", "--json")
+                        self.assertEqual(failed.returncode, 1, failed.stderr)
+                        record = json.loads(failed.stdout)
+                        self.assertEqual([task["status"] for task in record["tasks"]], ["succeeded", "failed", "skipped"])
+                        diagnosis = cli("diagnose", record["id"], "--markdown", "--language", "en")
+                        self.assertEqual(diagnosis.returncode, 0, diagnosis.stderr)
+                        self.assertIn("validate", diagnosis.stdout)
+                        (extracted / "rules.json").write_text('{"maximum_units": 20}\n', encoding="utf-8")
+                        resumed = cli("run", "workflow.json", "--resume", record["id"], "--json")
+                        self.assertEqual(resumed.returncode, 0, resumed.stderr)
+                        self.assertEqual([task["status"] for task in json.loads(resumed.stdout)["tasks"]],
+                                         ["resumed", "succeeded", "succeeded"])
+                        self.assertTrue((extracted / "build/report.md").is_file())
+                        continue
                     command = [sys.executable, "-m", "runledger", "run", "workflow.json", "report", "--explain", "--language", "en"]
                     for expected in ("succeeded", "cached"):
                         result = subprocess.run(command, cwd=extracted, env=env, capture_output=True, text=True, timeout=30)
@@ -129,6 +152,50 @@ class WebsiteTests(unittest.TestCase):
                         stream.write("\n")
                     third = run_workflow(workflow, ["report"])
                     self.assertEqual([task["status"] for task in third["tasks"]], ["succeeded", "succeeded"])
+
+    def test_published_starter_verification_rejects_modified_archives(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "basic.zip"
+            build_starter("basic", path)
+            with ZipFile(path) as original:
+                entries = {name: original.read(name) for name in original.namelist()}
+            entries["process.py"] = b"x" + entries["process.py"][1:]
+            modified = BytesIO()
+            with ZipFile(modified, "w") as archive:
+                for name, content in entries.items():
+                    archive.writestr(name, content)
+            with self.assertRaisesRegex(ValueError, "content differs"):
+                verify_archive("basic", modified.getvalue())
+            entries["../extra"] = b"unexpected"
+            modified = BytesIO()
+            with ZipFile(modified, "w") as archive:
+                for name, content in entries.items():
+                    archive.writestr(name, content)
+            with self.assertRaisesRegex(ValueError, "file list differs"):
+                verify_archive("basic", modified.getvalue())
+
+    def test_starter_contents_are_independent_of_checkout_line_endings(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            original = root / "original.zip"
+            build_starter("basic", original)
+            with ZipFile(original) as archive:
+                for name in STARTERS["basic"]:
+                    path = root / "examples/basic" / name
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_bytes(archive.read(name).replace(b"\n", b"\r\n"))
+            with patch("tools.build_website.ROOT", root):
+                converted = root / "converted.zip"
+                build_starter("basic", converted)
+            self.assertEqual(original.read_bytes(), converted.read_bytes())
+
+    def test_every_starter_has_a_download_link_in_its_guide(self):
+        self.assertEqual(set(GUIDES), set(STARTERS))
+        root = Path(__file__).resolve().parents[1]
+        for name, guide in GUIDES.items():
+            parser = DownloadLinks()
+            parser.feed((root / "website/use-cases" / guide).read_text(encoding="utf-8"))
+            self.assertIn(f"../starters/{name}.zip", parser.links)
 
     def test_refuses_to_overwrite_existing_files(self):
         with tempfile.TemporaryDirectory() as temporary:

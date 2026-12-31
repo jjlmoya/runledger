@@ -22,6 +22,7 @@ STARTERS = {
     "basic": ("process.py", "measurements.csv", "workflow.json"),
     "inventory": ("inventory.py", "workflow.json", "receipts/day-01.csv", "receipts/day-02.csv",
                   "receipts/drafts/unapproved.csv"),
+    "failure-recovery": ("process.py", "workflow.json", "rules.json", "sales.csv"),
 }
 
 
@@ -29,18 +30,28 @@ def build_starter(name: str, destination: Path) -> None:
     """Package only the files needed to run the example in a fresh directory."""
     instructions = (f"Runledger {name} starter\n\n"
                     "Install Runledger first using https://jjlmoya.github.io/runledger/get-started.html\n"
-                    "Activate the environment where Runledger is installed. From this directory run\n\n"
-                    "  runledger run workflow.json report --explain --language en\n"
-                    "  runledger run workflow.json report --explain --language en\n\n"
-                    "The second run should reuse both task results. Edit a CSV and run again\n"
-                    "to see the affected tasks rebuild. Results are in build/report.md.\n")
+                    "Activate the environment where Runledger is installed. From this directory run\n\n")
+    if name == "failure-recovery":
+        instructions += ("  runledger run workflow.json --keep-going --json\n\n"
+                         "This intentionally exits with code 1. Copy the run ID from the JSON.\n"
+                         "Replace FAILED_ID below with that ID, then inspect the failure\n\n"
+                         "  runledger diagnose FAILED_ID --markdown --language en\n\n"
+                         "Change maximum_units in rules.json from 10 to 20, then resume\n\n"
+                         "  runledger run workflow.json --resume FAILED_ID --explain --language en\n\n"
+                         "The collect task is resumed and the report appears in build/report.md.\n")
+    else:
+        instructions += ("  runledger run workflow.json report --explain --language en\n"
+                         "  runledger run workflow.json report --explain --language en\n\n"
+                         "The second run should reuse both task results. Edit a CSV and run again\n"
+                         "to see the affected tasks rebuild. Results are in build/report.md.\n")
     with ZipFile(destination, "w", compression=ZIP_DEFLATED) as archive:
         entries = {"README.txt": instructions.encode("utf-8")}
         for relative in STARTERS[name]:
             path = ROOT / "examples" / name / relative
             if path.is_symlink() or not path.is_file():
                 raise ValueError(f"Starter file must be a regular file: {relative}")
-            entries[relative] = path.read_bytes()
+            # Keep published starters identical across Git line-ending settings.
+            entries[relative] = path.read_text(encoding="utf-8").encode("utf-8")
         for relative, content in sorted(entries.items()):
             info = ZipInfo(relative, date_time=(1980, 1, 1, 0, 0, 0))
             info.compress_type = ZIP_DEFLATED
