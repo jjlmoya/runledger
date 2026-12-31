@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Resume a failed Python workflow · Runledger</title>
+  <meta name="description" content="Diagnose a failed local Python workflow, fix a validation rule and resume verified completed tasks with a runnable Runledger example.">
+  <link rel="canonical" href="https://jjlmoya.github.io/runledger/use-cases/python-workflow-failure-recovery.html">
+  <link rel="stylesheet" href="../styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../"><span class="mark" aria-hidden="true">R</span> Runledger</a>
+    <nav aria-label="Main navigation"><a href="../#examples">Examples</a><a href="https://github.com/jjlmoya/runledger">GitHub ↗</a></nav>
+  </header>
+  <main class="replay-page guide-page">
+    <p class="eyebrow">Python workflow guide · Failure recovery</p>
+    <h1>Resume a failed Python workflow</h1>
+    <p class="lead">Find the step that blocked a report, fix the validation rule and resume from verified completed work.</p>
+    <figure class="hero-image guide-image">
+      <img src="../assets/diagnosis.jpg" alt="Runledger diagnosis showing failed validation and a skipped publishing task" width="1422" height="452">
+      <figcaption>Runledger dashboard · failure diagnosis</figcaption>
+    </figure>
+    <section class="guide-section">
+      <h2>How recovery works</h2>
+      <ol>
+        <li><strong>Collect.</strong> The example reads sales data successfully.</li>
+        <li><strong>Validate.</strong> The configured limit rejects the sales total, so publishing is skipped.</li>
+        <li><strong>Resume.</strong> After fixing the rule, Runledger checks the collected result and continues with validation and publishing.</li>
+      </ol>
+      <div class="actions"><a class="button primary" href="../reports/failed.html">Inspect the failed run →</a><a class="button secondary" href="https://github.com/jjlmoya/runledger/tree/main/examples/failure-recovery">View example files ↗</a></div>
+    </section>
+    <section class="guide-section">
+      <h2>Try it locally</h2>
+      <p>With Python 3.11+ and Git installed, clone the project and run the example. On Windows, use <code>py -3</code> for <code>python3</code>.</p>
+      <pre><code>git clone https://github.com/jjlmoya/runledger.git
+cd runledger
+python3 -m runledger run examples/failure-recovery/workflow.json --keep-going --json</code></pre>
+      <p>The command deliberately exits with status 1. Copy the run ID from the JSON, then change <code>maximum_units</code> in <code>examples/failure-recovery/rules.json</code> from 10 to 20. Replace <code>FAILED_ID</code> below with that ID.</p>
+      <pre><code>python3 -m runledger diagnose FAILED_ID --root examples/failure-recovery --markdown --language en
+python3 -m runledger run examples/failure-recovery/workflow.json --resume FAILED_ID --explain --language en</code></pre>
+      <p>The report appears in <code>examples/failure-recovery/build/report.md</code>.</p>
+    </section>
+    <p><a href="python-inventory-csv.html">Next guide · Reconcile inventory CSVs →</a></p>
+  </main>
+  <footer>Runledger · MIT licensed · <a href="../">Project home</a></footer>
+</body>
+</html>

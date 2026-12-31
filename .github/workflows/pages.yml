@@ -9,7 +9,10 @@ on:
       - 'runledger/**'
       - 'examples/basic/**'
       - 'examples/failure-recovery/**'
+      - 'examples/inventory/**'
       - 'docs/screenshots/overview.jpg'
+      - 'docs/screenshots/catalog-inventory.jpg'
+      - 'docs/screenshots/diagnosis.jpg'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 

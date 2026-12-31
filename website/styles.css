@@ -28,3 +28,6 @@ footer{color:var(--muted);font-size:14px;padding-top:16px;padding-bottom:32px}
 .status-pill.running{background:#dbeafe;color:#204b7d}.status-pill.succeeded,.status-pill.cached,.status-pill.resumed{background:#dcefd8;color:#245735}
 .status-pill.failed,.status-pill.interrupted{background:#f9ded8;color:#863c2c}.status-pill.skipped{background:#f4e8cf;color:#72531c}
 .replay-report{margin-top:20px;font-weight:750}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #b57819;outline-offset:3px}
+.guide-page h1{max-width:760px}.guide-image{margin:28px 0}.guide-section{margin:34px 0}.guide-section p,.guide-section li{color:var(--muted)}
+.guide-section ol{padding-left:24px}.guide-section li{padding:5px 0}.guide-section pre{overflow:auto;background:var(--ink);color:var(--white);border-radius:12px;padding:18px;margin:16px 0;font-size:14px}
+.guide-section :not(pre)>code{background:#e3ebdf;border-radius:4px;padding:2px 4px;overflow-wrap:anywhere}

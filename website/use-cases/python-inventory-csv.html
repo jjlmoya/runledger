@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reconcile inventory CSV files with Python · Runledger</title>
+  <meta name="description" content="A runnable local Python workflow that reconciles incoming inventory CSVs, excludes drafts and rebuilds stock reports when files change.">
+  <link rel="canonical" href="https://jjlmoya.github.io/runledger/use-cases/python-inventory-csv.html">
+  <link rel="stylesheet" href="../styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../"><span class="mark" aria-hidden="true">R</span> Runledger</a>
+    <nav aria-label="Main navigation"><a href="../#examples">Examples</a><a href="https://github.com/jjlmoya/runledger">GitHub ↗</a></nav>
+  </header>
+  <main class="replay-page guide-page">
+    <p class="eyebrow">Python workflow guide · Data processing</p>
+    <h1>Reconcile inventory CSV files</h1>
+    <p class="lead">Turn arriving warehouse receipts into stock totals and a Markdown report. Track new files automatically and keep drafts out of the calculation.</p>
+    <figure class="hero-image guide-image">
+      <img src="../assets/catalog-inventory.jpg" alt="Local dashboard showing the inventory reconcile and report tasks" width="1422" height="900">
+      <figcaption>Runledger dashboard · inventory reconciliation</figcaption>
+    </figure>
+    <section class="guide-section">
+      <h2>How the workflow works</h2>
+      <ol>
+        <li><strong>Reconcile.</strong> Read receipt CSVs under <code>receipts/</code> and write <code>build/stock.json</code>. Files in <code>receipts/drafts/</code> are excluded.</li>
+        <li><strong>Report.</strong> Read the stock totals and write <code>build/report.md</code>.</li>
+        <li><strong>Run again.</strong> Unchanged results can be reused. Adding or removing a tracked receipt invalidates the relevant result.</li>
+      </ol>
+      <div class="actions"><a class="button primary" href="../reports/inventory.html">Inspect the real run →</a><a class="button secondary" href="https://github.com/jjlmoya/runledger/tree/main/examples/inventory">View example files ↗</a></div>
+    </section>
+    <section class="guide-section">
+      <h2>Try it locally</h2>
+      <p>With Python 3.11+ and Git installed, run these commands from a terminal. On Windows, use <code>py -3</code> for <code>python3</code>.</p>
+      <pre><code>git clone https://github.com/jjlmoya/runledger.git
+cd runledger
+python3 -m runledger run examples/inventory/workflow.json report --explain --language en
+python3 -m runledger run examples/inventory/workflow.json report --explain --language en</code></pre>
+      <p>The second run should show <code>cached</code>. In your checkout, add a CSV with <code>warehouse,sku,units</code> columns under <code>examples/inventory/receipts/</code>, then run again. A draft under <code>receipts/drafts/</code> stays excluded.</p>
+    </section>
+    <p><a href="python-workflow-failure-recovery.html">Next guide · Resume a failed workflow →</a></p>
+  </main>
+  <footer>Runledger · MIT licensed · <a href="../">Project home</a></footer>
+</body>
+</html>

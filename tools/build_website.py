@@ -39,12 +39,14 @@ def build(output: Path) -> None:
     output.mkdir(parents=True, exist_ok=True)
     for name in ("index.html", "replay.html", "replay.mjs", "styles.css", "robots.txt", "sitemap.xml"):
         shutil.copyfile(ROOT / "website" / name, output / name)
+    shutil.copytree(ROOT / "website" / "use-cases", output / "use-cases")
     (output / "assets").mkdir()
-    shutil.copyfile(ROOT / "docs/screenshots/overview.jpg", output / "assets/overview.jpg")
+    for name in ("overview.jpg", "catalog-inventory.jpg", "diagnosis.jpg"):
+        shutil.copyfile(ROOT / "docs/screenshots" / name, output / "assets" / name)
     (output / "reports").mkdir()
     with tempfile.TemporaryDirectory(prefix="runledger-website-") as temporary:
         root = Path(temporary)
-        for example in ("basic", "failure-recovery"):
+        for example in ("basic", "failure-recovery", "inventory"):
             shutil.copytree(ROOT / "examples" / example, root / example,
                             ignore=shutil.ignore_patterns(".runledger", "build", "__pycache__"))
         basic = load_workflow(root / "basic/workflow.json")
@@ -52,16 +54,18 @@ def build(output: Path) -> None:
         cached = run_workflow(basic)
         failure_workflow = load_workflow(root / "failure-recovery/workflow.json")
         failed = run_workflow(failure_workflow, keep_going=True)
+        inventory_workflow = load_workflow(root / "inventory/workflow.json")
+        inventory = run_workflow(inventory_workflow)
         if (fresh["status"] != "succeeded" or cached["status"] != "succeeded"
                 or not all(task["status"] == "cached" for task in cached["tasks"])
-                or failed["status"] != "failed"
+                or inventory["status"] != "succeeded" or failed["status"] != "failed"
                 or not any(task["name"] == "publish" and task["status"] == "skipped" for task in failed["tasks"])):
             raise RuntimeError("Example runs did not produce the expected results")
         recordings = [recording("fresh", basic, fresh), recording("cached", basic, cached),
                       recording("failed", failure_workflow, failed)]
         (output / "recordings.json").write_text(json.dumps(recordings, indent=2) + "\n", encoding="utf-8")
         for name, run, project in (("fresh", fresh, "basic"), ("cached", cached, "basic"),
-                                   ("failed", failed, "failure-recovery")):
+                                   ("failed", failed, "failure-recovery"), ("inventory", inventory, "inventory")):
             report = render_html_report(run["id"], root / project, language="en")
             if str(root) in report:
                 raise RuntimeError("Report contains a temporary local path")

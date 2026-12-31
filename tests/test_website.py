@@ -44,6 +44,21 @@ class WebsiteTests(unittest.TestCase):
                 self.assertIn("Runledger execution report", report)
             self.assertIn("cached", (site / "reports/cached.html").read_text(encoding="utf-8"))
             self.assertIn("Failure diagnosis", (site / "reports/failed.html").read_text(encoding="utf-8"))
+            self.assertIn("reconcile", (site / "reports/inventory.html").read_text(encoding="utf-8"))
+            sitemap_urls = [node.text for node in sitemap.findall("{*}url/{*}loc")]
+            for guide in (site / "use-cases").glob("*.html"):
+                content = guide.read_text(encoding="utf-8")
+                self.assertIn(f'<link rel="canonical" href="{homepage}use-cases/{guide.name}">', content)
+                self.assertIn(f"{homepage}use-cases/{guide.name}", sitemap_urls)
+                self.assertIn('name="description"', content)
+                guide_links = Links()
+                guide_links.feed(content)
+                for link in guide_links.paths:
+                    parsed = urlsplit(link)
+                    if not parsed.scheme and parsed.path:
+                        with self.subTest(guide=guide.name, link=link):
+                            self.assertTrue((guide.parent / parsed.path).exists())
+            self.assertEqual(len(list((site / "use-cases").glob("*.html"))), 2)
             recordings = json.loads((site / "recordings.json").read_text(encoding="utf-8"))
             self.assertEqual([item["name"] for item in recordings], ["fresh", "cached", "failed"])
             self.assertTrue(all((site / item["report"]).is_file() for item in recordings))

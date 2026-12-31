@@ -2,4 +2,6 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://jjlmoya.github.io/runledger/</loc></url>
   <url><loc>https://jjlmoya.github.io/runledger/replay.html</loc></url>
+  <url><loc>https://jjlmoya.github.io/runledger/use-cases/python-inventory-csv.html</loc></url>
+  <url><loc>https://jjlmoya.github.io/runledger/use-cases/python-workflow-failure-recovery.html</loc></url>
 </urlset>
