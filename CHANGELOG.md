@@ -2,6 +2,14 @@
 
 Changes to Runledger are recorded here.
 
+## 0.8.8 — 2026-12-31
+
+### Required input patterns
+
+- Add `require_input_globs` to block tasks when any input pattern has no files after exclusions.
+- Surface missing patterns in `doctor`, previews, failure diagnosis and the dashboard.
+- Add `--require-input-globs` to script scaffolding and demonstrate it in the inventory example.
+
 ## 0.8.7 — 2026-12-31
 
 ### Input pattern warnings

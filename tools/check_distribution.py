@@ -83,7 +83,7 @@ def main():
                     "action.yml", "tools/sync_action.py", ".github/actions/runledger/action.yml", ".github/workflows/tests.yml",
                     "docs/distribution-baseline.json", "tools/distribution_report.py", ".github/workflows/distribution.yml",
                     "docs/search-visibility-baseline.json", "tools/search_visibility.py", "tests/test_search_visibility.py",
-                    "tests/test_python_inputs.py",
+                    "tests/test_python_inputs.py", "tests/test_required_globs.py",
                     "tools/check_first_run.py", "tests/test_first_run.py",
                     ".devcontainer/devcontainer.json", "tools/start_codespace.py", "tests/test_codespace.py",
                     "examples/release-check/workflow.json", "examples/release-check/requirements.txt",
