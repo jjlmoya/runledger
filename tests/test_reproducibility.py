@@ -106,6 +106,32 @@ class ReproducibilityTests(unittest.TestCase):
         self.assertEqual(result["reproducibility"]["tasks"][0]["paths"], ["source"])
         self.assertEqual(result["reproducibility"]["tasks"][0]["files"], [{"path": "source", "code": "input_missing"}])
 
+    def test_missing_required_pattern_changes_fingerprint_and_dependents(self):
+        (self.root / "receipt.csv").write_text("data", encoding="utf-8")
+        self.tasks["build"].update(input_globs=["*.csv"], require_input_globs=True)
+        self.write_manifest()
+        self.run = run_workflow(load_workflow(self.manifest))
+        (self.root / "receipt.csv").unlink()
+        result = self.verify()["reproducibility"]
+        self.assertEqual(result["status"], "changed")
+        first, downstream = result["tasks"]
+        self.assertEqual((first["status"], first["reason"], first["patterns"], first["paths"]),
+                         ("changed", "required_input_globs_missing", ["*.csv"], ["receipt.csv"]))
+        self.assertEqual((downstream["status"], downstream["reason"]), ("changed", "dependency_changed"))
+        cli = subprocess.run([sys.executable, "-m", "runledger", "verify", self.run["id"],
+                              "--root", str(self.root), "--workflow", str(self.manifest)], capture_output=True, timeout=10)
+        self.assertEqual(cli.returncode, 1)
+        self.assertIn(b"*.csv", cli.stdout)
+
+    def test_new_required_pattern_is_reported_as_a_definition_change(self):
+        self.tasks["build"].update(input_globs=["new/*.csv"], require_input_globs=True)
+        self.write_manifest()
+        check = self.verify()["reproducibility"]["tasks"][0]
+        self.assertEqual(check["status"], "changed")
+        self.assertEqual(check["fields"], ["input_globs", "require_input_globs"])
+        self.assertEqual(check["patterns"], ["new/*.csv"])
+        self.assertNotIn("paths", check)
+
     def test_input_directory_and_missing_working_directory_are_distinguished(self):
         (self.root / "source").unlink()
         (self.root / "source").mkdir()

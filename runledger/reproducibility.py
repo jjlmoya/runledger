@@ -6,9 +6,10 @@ from pathlib import Path
 from typing import Any
 
 from .executable import executable_label
-from .fingerprint import (MissingEnvironment, UnavailableInputs, UnavailableWorkingDirectory, digest_json,
+from .fingerprint import (MissingEnvironment, UnavailableInputs, UnmatchedInputGlobs, UnavailableWorkingDirectory, digest_json,
                           snapshot_provenance, task_environment, task_snapshot)
 from .model import Workflow, WorkflowError, is_local_path
+from .patterns import matches_pattern, valid_pattern
 
 
 def check_reproducibility(record: dict[str, Any], workflow: Workflow) -> dict[str, Any]:
@@ -90,6 +91,25 @@ def check_reproducibility(record: dict[str, Any], workflow: Workflow) -> dict[st
                                    or old_links.get(path) != new_links.get(path)))
                 if paths:
                     check["paths"] = paths
+            changed.add(name)
+        except UnmatchedInputGlobs as exc:
+            patterns = [p for p in exc.patterns if is_local_path(p) and valid_pattern(p)]
+            provenance = previous["provenance"]
+            fields = []
+            for key, value in (("input_globs", list(task.input_globs)),
+                               ("input_excludes", list(task.input_excludes)), ("require_input_globs", True)):
+                if provenance.get(key, False if key == "require_input_globs" else []) != value:
+                    fields.append(key)
+            check.update(status="changed", reason="required_input_globs_missing", fields=fields)
+            if patterns:
+                check["patterns"] = patterns
+            old = provenance.get("glob_inputs", [])
+            if isinstance(old, list):
+                paths = sorted({path for path in old if is_local_path(path)
+                                and any(matches_pattern(pattern, path) for pattern in patterns)})
+                if paths:
+                    check["paths"] = paths
+                    check["fields"].append("glob_inputs")
             changed.add(name)
         except MissingEnvironment as exc:
             check.update(status="unverifiable", reason="missing_environment", variables=exc.names)
