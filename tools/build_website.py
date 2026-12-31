@@ -8,6 +8,7 @@ from pathlib import Path
 import shutil
 import tempfile
 
+from runledger import __version__
 from runledger.engine import run_workflow
 from runledger.events import run_journal
 from runledger.html_report import render_html_report
@@ -39,9 +40,11 @@ def build(output: Path) -> None:
     output.mkdir(parents=True, exist_ok=True)
     for name in ("index.html", "replay.html", "replay.mjs", "styles.css", "robots.txt", "sitemap.xml"):
         shutil.copyfile(ROOT / "website" / name, output / name)
+    guide = (ROOT / "website/get-started.html").read_text(encoding="utf-8")
+    (output / "get-started.html").write_text(guide.replace("{{VERSION}}", __version__), encoding="utf-8")
     shutil.copytree(ROOT / "website" / "use-cases", output / "use-cases")
     (output / "assets").mkdir()
-    for name in ("overview.jpg", "catalog-inventory.jpg", "diagnosis.jpg"):
+    for name in ("overview.jpg", "catalog-inventory.jpg", "diagnosis.jpg", "cache.jpg"):
         shutil.copyfile(ROOT / "docs/screenshots" / name, output / "assets" / name)
     (output / "reports").mkdir()
     with tempfile.TemporaryDirectory(prefix="runledger-website-") as temporary:

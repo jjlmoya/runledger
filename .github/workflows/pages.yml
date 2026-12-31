@@ -13,6 +13,7 @@ on:
       - 'docs/screenshots/overview.jpg'
       - 'docs/screenshots/catalog-inventory.jpg'
       - 'docs/screenshots/diagnosis.jpg'
+      - 'docs/screenshots/cache.jpg'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 

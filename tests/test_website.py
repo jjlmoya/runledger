@@ -6,6 +6,7 @@ import unittest
 from urllib.parse import urlsplit
 from xml.etree import ElementTree
 
+from runledger import __version__
 from tools.build_website import build
 
 
@@ -31,6 +32,19 @@ class WebsiteTests(unittest.TestCase):
             sitemap = ElementTree.parse(site / "sitemap.xml")
             self.assertEqual(sitemap.find("{*}url/{*}loc").text, homepage)
             self.assertIn(homepage + "replay.html", [node.text for node in sitemap.findall("{*}url/{*}loc")])
+            self.assertIn(homepage + "get-started.html", [node.text for node in sitemap.findall("{*}url/{*}loc")])
+            guide = (site / "get-started.html").read_text(encoding="utf-8")
+            self.assertNotIn("{{VERSION}}", guide)
+            self.assertIn(f"/v{__version__}/runledger-{__version__}-py3-none-any.whl", guide)
+            self.assertIn(".venv/bin/python -m runledger", guide)
+            self.assertIn(r".\.venv\Scripts\python.exe -m runledger", guide)
+            guide_links = Links()
+            guide_links.feed(guide)
+            for link in guide_links.paths:
+                parsed = urlsplit(link)
+                if not parsed.scheme and parsed.path:
+                    with self.subTest(first_run_link=link):
+                        self.assertTrue((site / parsed.path).exists())
             self.assertIn(homepage + "sitemap.xml", (site / "robots.txt").read_text(encoding="utf-8"))
             links = Links()
             links.feed(page)

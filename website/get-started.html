@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Get started with local Python workflows · Runledger</title>
+  <meta name="description" content="Install Runledger in a Python virtual environment, run your first CSV report twice and inspect cached results in the local dashboard.">
+  <link rel="canonical" href="https://jjlmoya.github.io/runledger/get-started.html">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./"><span class="mark" aria-hidden="true">R</span> Runledger</a>
+    <nav aria-label="Main navigation"><a href="replay.html">Replay</a><a href="https://github.com/jjlmoya/runledger">GitHub ↗</a></nav>
+  </header>
+  <main class="replay-page guide-page">
+    <p class="eyebrow">First run · Python 3.11+</p>
+    <h1>Run your first local workflow</h1>
+    <p class="lead">Create a sales report, run it twice and see which tasks reuse their results. Run history and cached outputs stay in your project directory.</p>
+    <section class="guide-section">
+      <h2>1. Install in a virtual environment</h2>
+      <p>Use a new directory. You need Python 3.11 or newer and an internet connection to download the GitHub release. The commands use the virtual environment directly.</p>
+      <h3>macOS or Linux</h3>
+      <pre><code>python3 -m venv .venv
+.venv/bin/python -m pip install https://github.com/jjlmoya/runledger/releases/download/v{{VERSION}}/runledger-{{VERSION}}-py3-none-any.whl
+.venv/bin/python -m runledger --version</code></pre>
+      <h3>Windows PowerShell</h3>
+      <pre><code>py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install https://github.com/jjlmoya/runledger/releases/download/v{{VERSION}}/runledger-{{VERSION}}-py3-none-any.whl
+.\.venv\Scripts\python.exe -m runledger --version</code></pre>
+      <p>If pip reports a certificate error, see the <a href="https://github.com/jjlmoya/runledger/blob/main/docs/quickstart.md#certificate-errors">installation troubleshooting guide</a>.</p>
+    </section>
+    <section class="guide-section">
+      <h2>2. Create and run a report</h2>
+      <p>On macOS or Linux, run</p>
+      <pre><code>.venv/bin/python -m runledger init my-project --language en
+.venv/bin/python -m runledger run my-project/workflow.json report --explain --language en
+.venv/bin/python -m runledger run my-project/workflow.json report --explain --language en
+.venv/bin/python -m runledger dashboard --root my-project</code></pre>
+      <p>On Windows PowerShell, run</p>
+      <pre><code>.\.venv\Scripts\python.exe -m runledger init my-project --language en
+.\.venv\Scripts\python.exe -m runledger run my-project/workflow.json report --explain --language en
+.\.venv\Scripts\python.exe -m runledger run my-project/workflow.json report --explain --language en
+.\.venv\Scripts\python.exe -m runledger dashboard --root my-project</code></pre>
+      <p>The second run should show <code>cached</code> for both tasks. Change a value in <code>my-project/sales.csv</code> and run again to rebuild the report. Press Ctrl+C to stop the dashboard.</p>
+    </section>
+    <figure class="hero-image guide-image">
+      <img src="assets/cache.jpg" alt="Local Runledger dashboard showing four cached tasks and run history" width="1422" height="1275">
+      <figcaption>Example dashboard · cached tasks and run history</figcaption>
+    </figure>
+    <p><a href="https://github.com/jjlmoya/runledger/blob/main/docs/quickstart.md">Continue with your own Python scripts →</a></p>
+  </main>
+  <footer>Runledger · MIT licensed · <a href="./">Project home</a></footer>
+</body>
+</html>
