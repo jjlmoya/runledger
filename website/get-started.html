@@ -39,6 +39,10 @@ if ($LASTEXITCODE -eq 0) {
         <summary>pip reports a certificate error</summary>
         <p>The commands use the operating system certificate store. If installation still fails, check your organization's certificate configuration or follow the <a href="https://github.com/jjlmoya/runledger/blob/main/docs/quickstart.md#certificate-errors">verified offline installation guide</a>. See <a href="https://pip.pypa.io/en/stable/topics/https-certificates/">pip's certificate documentation</a> for certificate options.</p>
       </details>
+      <details>
+        <summary>Use the installed command in another folder</summary>
+        <p>Activate the virtual environment before opening a downloaded starter. From the directory containing <code>.venv</code>, run <code>. .venv/bin/activate</code> on macOS or Linux, or <code>.\.venv\Scripts\Activate.ps1</code> in PowerShell. Then change to the extracted folder and use <code>runledger</code>.</p>
+      </details>
     </section>
     <section class="guide-section">
       <h2>2. Create and run a report</h2>
