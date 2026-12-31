@@ -281,7 +281,7 @@ try {
   const diagnosis = (await client.send("Page.captureScreenshot", {
     format: "jpeg", quality: 90, captureBeyondViewport: true, clip: diagnosisBounds,
   })).data;
-  for (const [name, target] of [["inventory", "report"], ["monorepo", "deploy"]]) {
+  for (const [name, target] of [["basic", "report"], ["inventory", "report"], ["monorepo", "deploy"]]) {
     const project = join(catalogProjects, name);
     await cp(join(root, "examples", name), project, {
       recursive: true,
@@ -289,6 +289,9 @@ try {
     });
     const workflow = join(project, "workflow.json");
     await execute(python, ["-m", "runledger", "run", workflow, target, "--jobs", "2", "--json"], {cwd: root});
+    if (name === "basic") {
+      await execute(python, ["-m", "runledger", "run", workflow, target, "--jobs", "2", "--json"], {cwd: root});
+    }
     const dashboard = launch(python, ["-u", "-m", "runledger", "dashboard", "--root", project,
       "--workflow", workflow, "--no-browser"]);
     catalogServers.push(dashboard);
@@ -297,7 +300,10 @@ try {
     const url = await until(() => outputText.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0], name + " dashboard", dashboard);
     await client.send("Page.navigate", {url});
     await until(() => evaluate("document.querySelector('#metric-tasks')?.textContent === '" +
-      (name === "inventory" ? "2" : "3") + "'"), name + " tasks");
+      (name === "monorepo" ? "3" : "2") + "'"), name + " tasks");
+    if (name === "basic") {
+      await until(() => evaluate("document.querySelector('#metric-cache')?.textContent === '2'"), "cached basic report");
+    }
     await sleep(400);
     const screenshot = await capture();
     await mkdir(output, {recursive: true});
