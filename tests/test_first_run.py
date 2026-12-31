@@ -3,8 +3,9 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
-from tools.check_first_run import GuideBlocks, guide_blocks
+from tools.check_first_run import GuideBlocks, ROOT, guide_blocks, published_guide
 
 
 class FirstRunGuideTests(unittest.TestCase):
@@ -19,6 +20,24 @@ class FirstRunGuideTests(unittest.TestCase):
         parser = GuideBlocks()
         with self.assertRaisesRegex(ValueError, "Duplicate"):
             parser.feed('<pre data-guide="posix-install">one</pre><pre data-guide="posix-install">two</pre>')
+
+    def test_published_guide_must_match_trusted_commands(self):
+        source = (ROOT / "website/get-started.html").read_text(encoding="utf-8").replace("{{VERSION}}", "0.8.7")
+        with patch("tools.check_first_run.subprocess.run", return_value=subprocess.CompletedProcess([], 0, stdout=source.encode())):
+            blocks, url, version = published_guide()
+        self.assertEqual(version, "0.8.7")
+        self.assertIn(url, blocks["posix-install"])
+        tampered = source.replace(".venv/bin/python -m runledger init", "echo unexpected; .venv/bin/python -m runledger init")
+        with patch("tools.check_first_run.subprocess.run", return_value=subprocess.CompletedProcess([], 0, stdout=tampered.encode())):
+            with self.assertRaisesRegex(ValueError, "differ"):
+                published_guide()
+
+    def test_published_guide_rejects_mismatched_release_urls(self):
+        source = (ROOT / "website/get-started.html").read_text(encoding="utf-8").replace("{{VERSION}}", "0.8.7")
+        source = source.replace("runledger-0.8.7-py3", "runledger-0.8.6-py3", 1)
+        with patch("tools.check_first_run.subprocess.run", return_value=subprocess.CompletedProcess([], 0, stdout=source.encode())):
+            with self.assertRaises(ValueError):
+                published_guide()
 
     @unittest.skipIf(os.name == "nt", "POSIX shell guard")
     def test_old_python_does_not_create_a_virtual_environment(self):
