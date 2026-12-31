@@ -70,6 +70,9 @@ class WebsiteTests(unittest.TestCase):
             self.assertIn("cached", (site / "reports/cached.html").read_text(encoding="utf-8"))
             self.assertIn("Failure diagnosis", (site / "reports/failed.html").read_text(encoding="utf-8"))
             self.assertIn("reconcile", (site / "reports/inventory.html").read_text(encoding="utf-8"))
+            scripts_report = (site / "reports/existing-scripts.html").read_text(encoding="utf-8")
+            self.assertIn("publish", scripts_report)
+            self.assertIn("cached", scripts_report)
             sitemap_urls = [node.text for node in sitemap.findall("{*}url/{*}loc")]
             for guide in (site / "use-cases").glob("*.html"):
                 content = guide.read_text(encoding="utf-8")
@@ -83,9 +86,10 @@ class WebsiteTests(unittest.TestCase):
                     if not parsed.scheme and parsed.path:
                         with self.subTest(guide=guide.name, link=link):
                             self.assertTrue((guide.parent / parsed.path).exists())
-            self.assertEqual(len(list((site / "use-cases").glob("*.html"))), 3)
+            self.assertEqual(len(list((site / "use-cases").glob("*.html"))), len(GUIDES))
             self.assertIn("use-cases/python-csv-report-automation.html", page)
             self.assertTrue((site / "assets/catalog-basic.jpg").is_file())
+            self.assertTrue((site / "assets/catalog-existing-scripts.jpg").is_file())
             csv_guide = (site / "use-cases/python-csv-report-automation.html").read_text(encoding="utf-8")
             code_blocks = re.findall(r"<pre><code>(.*?)</code></pre>", csv_guide, re.DOTALL)
             example = json.loads((Path(__file__).resolve().parents[1] / "examples/basic/workflow.json").read_text(encoding="utf-8"))
@@ -120,8 +124,32 @@ class WebsiteTests(unittest.TestCase):
                     with ZipFile(archive) as source:
                         self.assertEqual(set(source.namelist()), {*files, "README.txt"})
                         source.extractall(extracted)
-                    workflow = load_workflow(extracted / "workflow.json")
                     env = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1])}
+                    if name == "existing-scripts":
+                        def cli(*args):
+                            return subprocess.run([sys.executable, "-m", "runledger", *args], cwd=extracted,
+                                                  env=env, capture_output=True, text=True, timeout=30)
+
+                        for args in (("init", ".", "--script", "scripts/report.py", "--input", "data/sales.csv",
+                                      "--output", "build/report.md", "--language", "en"),
+                                     ("task", "add", "workflow.json", "publish", "--script", "scripts/publish.py",
+                                      "--input", "build/report.md", "--output", "build/published.md", "--depends-on", "run", "--language", "en")):
+                            result = cli(*args)
+                            self.assertEqual(result.returncode, 0, result.stderr)
+                        workflow = load_workflow(extracted / "workflow.json")
+                        self.assertEqual(workflow.tasks["publish"].depends_on, ("run",))
+                        for status in ("succeeded", "cached"):
+                            result = cli("run", "workflow.json", "publish", "--json")
+                            self.assertEqual(result.returncode, 0, result.stderr)
+                            self.assertEqual([task["status"] for task in json.loads(result.stdout)["tasks"]], [status, status])
+                        with (extracted / "data/sales.csv").open("a", encoding="utf-8") as stream:
+                            stream.write("Pen,5\n")
+                        result = cli("run", "workflow.json", "publish", "--json")
+                        self.assertEqual(result.returncode, 0, result.stderr)
+                        self.assertEqual([task["status"] for task in json.loads(result.stdout)["tasks"]], ["succeeded", "succeeded"])
+                        self.assertIn("Pen", (extracted / "build/published.md").read_text(encoding="utf-8"))
+                        continue
+                    workflow = load_workflow(extracted / "workflow.json")
                     if name == "failure-recovery":
                         def cli(*args):
                             return subprocess.run([sys.executable, "-m", "runledger", *args], cwd=extracted,

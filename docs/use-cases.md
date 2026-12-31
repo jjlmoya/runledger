@@ -69,6 +69,10 @@
 
 ## Try the examples
 
+To connect scripts you already have, follow the [existing Python scripts guide](https://jjlmoya.github.io/runledger/use-cases/run-existing-python-scripts.html). Its downloadable starter creates a workflow with `init --script` and adds a dependent task with `task add`.
+
+[![Actual cached report showing the run and publish tasks](screenshots/catalog-existing-scripts.jpg)](https://jjlmoya.github.io/runledger/reports/existing-scripts.html)
+
 For a Python project with third-party dependencies, the [release version checker](../examples/release-check/README.md) demonstrates installing a pinned requirements file in a generated GitHub Actions workflow.
 
 Run the commands from the cloned repository with Python 3.11 or newer. On Windows, replace `python3` with `py -3`. Running examples creates local build files and a `.runledger` history in the example directory. Copy an example to a new directory before editing its files if you want to keep the checkout unchanged.

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Connect existing Python scripts · Runledger</title>
+  <meta name="description" content="Turn existing Python scripts into a local workflow, add a dependency and reuse verified results with a downloadable CSV reporting example.">
+  <link rel="canonical" href="https://jjlmoya.github.io/runledger/use-cases/run-existing-python-scripts.html">
+  <link rel="stylesheet" href="../styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../"><span class="mark" aria-hidden="true">R</span> Runledger</a>
+    <nav aria-label="Main navigation"><a href="../#examples">Examples</a><a href="https://github.com/jjlmoya/runledger">GitHub ↗</a></nav>
+  </header>
+  <main class="replay-page guide-page">
+    <p class="eyebrow">Python workflow guide · Existing scripts</p>
+    <h1>Connect existing Python scripts</h1>
+    <p class="lead">Start with two scripts and a CSV. Generate a workflow, connect the publishing step and reuse results when the inputs stay the same.</p>
+    <figure class="hero-image guide-image">
+      <img src="../assets/catalog-existing-scripts.jpg" alt="Actual Runledger report showing the run and publish tasks both cached" width="1422" height="900">
+      <figcaption>Actual cached run · task graph and timeline from the example</figcaption>
+    </figure>
+    <section class="guide-section">
+      <h2>See the result</h2>
+      <ol>
+        <li><strong>Run.</strong> The first script reads <code>data/sales.csv</code> and writes <code>build/report.md</code>.</li>
+        <li><strong>Publish.</strong> The second script waits for the report and writes a local copy to <code>build/published.md</code>.</li>
+        <li><strong>Repeat.</strong> Runledger checks the declared files and reuses both results when they match.</li>
+      </ol>
+      <div class="actions"><a class="button primary" href="../reports/existing-scripts.html">Inspect the cached run →</a></div>
+    </section>
+    <section class="guide-section">
+      <h2>Build the workflow locally</h2>
+      <p><a href="../get-started.html">Install Runledger</a> and activate its Python environment. Download and extract the starter, then open a terminal in the extracted folder.</p>
+      <div class="actions"><a class="button primary" href="../starters/existing-scripts.zip" download>Download Python scripts starter ↓</a></div>
+      <pre><code>runledger init . --script scripts/report.py --input data/sales.csv --output build/report.md --language en
+runledger task add workflow.json publish --script scripts/publish.py --input build/report.md --output build/published.md --depends-on run --language en
+runledger run workflow.json publish --explain --language en
+runledger run workflow.json publish --explain --language en</code></pre>
+      <p>The first two commands create <code>workflow.json</code>. The second run should show both tasks as <code>cached</code>. Edit a value in <code>data/sales.csv</code> and run again to rebuild both outputs.</p>
+    </section>
+    <section class="guide-section">
+      <h2>Use your own scripts</h2>
+      <p>Replace the script and file paths with paths relative to your project. Repeat <code>--input</code> and <code>--output</code> for other files. The generated tasks track static local Python imports. Declare data files and dynamic imports explicitly.</p>
+      <p>Run <code>runledger doctor workflow.json publish</code> to check prerequisites before running. The scripts must create their declared outputs.</p>
+    </section>
+  </main>
+  <footer>Runledger · MIT licensed · <a href="../">Project home</a></footer>
+</body>
+</html>

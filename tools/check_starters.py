@@ -17,6 +17,7 @@ GUIDES = {
     "basic": "python-csv-report-automation.html",
     "inventory": "python-inventory-csv.html",
     "failure-recovery": "python-workflow-failure-recovery.html",
+    "existing-scripts": "run-existing-python-scripts.html",
 }
 MAX_BYTES = 2_000_000
 
