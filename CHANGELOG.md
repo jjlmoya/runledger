@@ -2,6 +2,14 @@
 
 Changes to Runledger are recorded here.
 
+## 0.8.29 — 2027-01-01
+
+### Preview a CSV report
+
+- Add `csv preview` to print the complete Markdown report without creating files.
+- Support JSON summaries, optional sums and automatic separator detection.
+- Use the same aggregation and rendering as the generated workflow.
+
 ## 0.8.28 — 2027-01-01
 
 ### Detect CSV separators during setup
