@@ -5,6 +5,7 @@ import os
 _ENGLISH = {
     "CSV existente relativo al proyecto para crear un informe": "Existing project-relative CSV for a report",
     "Directorio de CSV relativo al proyecto para crear un informe": "Project-relative directory of CSV files for a report",
+    "Patrón CSV relativo para crear un informe; se puede repetir": "Project-relative CSV pattern for a report; repeat as needed",
     "Columna del CSV para agrupar filas": "CSV column to group rows by",
     "Columna numérica del CSV para sumar": "Numeric CSV column to sum",
     "Configurar integraciones de CI": "Configure CI integrations",

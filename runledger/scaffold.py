@@ -11,7 +11,7 @@ from typing import Any
 
 from .model import Workflow, WorkflowError, _path_key, parse_workflow
 from .csv_report import read_columns
-from .patterns import expand_patterns, valid_pattern
+from .patterns import expand_patterns, unmatched_patterns, valid_pattern
 
 
 _TASKS = '''\
@@ -288,7 +288,7 @@ def initialize_csv_project(directory: str | Path, csv_path: str, *, group_by: st
     if sum_column == group_by:
         raise WorkflowError("Las columnas deben ser distintas", code="invalid_csv_columns",
                             english="The group and sum columns must be different.")
-    return _write_csv_project(root, ["summarize", csv_path, group_by], group_by, sum_column,
+    return _write_csv_project(root, ["summarize", csv_path, group_by], sum_column,
                               inputs=["csv_report.py", csv_path])
 
 
@@ -323,18 +323,53 @@ def initialize_csv_directory(directory: str | Path, csv_directory: str, *, group
     if sum_column == group_by:
         raise WorkflowError("Las columnas deben ser distintas", code="invalid_csv_columns",
                             english="The group and sum columns must be different.")
-    return _write_csv_project(root, ["summarize-directory", csv_directory, group_by], group_by, sum_column,
-                              inputs=["csv_report.py"], pattern=pattern)
+    return _write_csv_project(root, ["summarize-directory", csv_directory, group_by], sum_column,
+                              inputs=["csv_report.py"], patterns=[pattern])
 
 
-def _write_csv_project(root: Path, arguments: list[str], group_by: str, sum_column: str | None, *,
-                       inputs: list[str], pattern: str | None = None) -> dict[str, Any]:
+def initialize_csv_globs(directory: str | Path, patterns: list[str], excludes: list[str], *,
+                         group_by: str | None, sum_column: str | None = None) -> dict[str, Any]:
+    """Create a CSV report for project-relative patterns, with optional exclusions."""
+    root = Path(directory).resolve()
+    project = Workflow(root, {})
+    if (not patterns or any(not valid_pattern(p) or not p.endswith(".csv") for p in patterns)
+            or any(not valid_pattern(p) for p in excludes)):
+        raise WorkflowError("Patrones CSV no válidos", code="unsafe_path",
+                            english="Use project-relative CSV patterns ending in .csv and valid exclusions.")
+    if not group_by or sum_column == group_by:
+        raise WorkflowError("Selecciona columnas distintas del CSV", code="invalid_csv_columns",
+                            english="Select a --group-by column and an optional different --sum-column.")
+    try:
+        paths = expand_patterns(project, patterns, excludes)
+        if unmatched_patterns(tuple(patterns), paths):
+            raise ValueError("Every CSV pattern must match at least one file after exclusions.")
+        outputs = {_path_key(project.path(name)) for name in ("build/summary.json", "build/report.md")}
+        for path in paths:
+            resolved = project.path(path)
+            if _path_key(resolved) in outputs:
+                raise ValueError(f"{path} points to a generated output.")
+            columns = read_columns(resolved)
+            if group_by not in columns or (sum_column is not None and sum_column not in columns):
+                raise ValueError(f"Select columns present in {path}.")
+    except (OSError, UnicodeError, csv.Error, ValueError) as exc:
+        raise WorkflowError(f"No se pudieron preparar los CSV: {exc}", code="invalid_csv",
+                            english=f"Could not prepare the CSV files: {exc}") from exc
+    arguments = ["summarize-globs", json.dumps(patterns), json.dumps(excludes), group_by]
+    return _write_csv_project(root, arguments, sum_column, inputs=["csv_report.py", "runledger_patterns.py"],
+                              patterns=patterns, excludes=excludes, include_patterns=True)
+
+
+def _write_csv_project(root: Path, arguments: list[str], sum_column: str | None, *,
+                       inputs: list[str], patterns: list[str] | None = None,
+                       excludes: list[str] | None = None, include_patterns: bool = False) -> dict[str, Any]:
     argv = ["{python}", "csv_report.py", *arguments]
     if sum_column is not None:
         argv.append(sum_column)
     summary = {"argv": argv, "inputs": inputs, "outputs": ["build/summary.json"], "cache": True}
-    if pattern is not None:
-        summary.update(input_globs=[pattern], require_input_globs=True)
+    if patterns is not None:
+        summary.update(input_globs=patterns, require_input_globs=True)
+    if excludes:
+        summary["input_excludes"] = excludes
     document = {"tasks": {
         "summarize": summary,
         "report": {"argv": ["{python}", "csv_report.py", "report"], "depends_on": ["summarize"],
@@ -360,7 +395,11 @@ runledger run workflow.json report --explain --language en
 Edit `csv_report.py` to customize the report and `workflow.json` to change
 the input, grouping or sum column. CSV files must use UTF-8 and a header row.
 """
-    return _write_project_files(root, {"workflow.json": content, "csv_report.py": script}, readme)
+    files = {"workflow.json": content, "csv_report.py": script}
+    if include_patterns:
+        files["runledger_patterns.py"] = package_files("runledger").joinpath("path_patterns.py").read_text(encoding="utf-8")
+        readme += "\nThe workflow tracks `runledger_patterns.py`, which matches CSV paths and exclusions.\n"
+    return _write_project_files(root, files, readme)
 
 
 def initialize_project(directory: str | Path = ".", *, template: str = "sales") -> dict[str, Any]:

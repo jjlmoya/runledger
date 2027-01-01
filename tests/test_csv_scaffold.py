@@ -7,7 +7,7 @@ import unittest
 
 from link_support import symlink
 from runledger.model import WorkflowError, load_workflow
-from runledger.scaffold import initialize_csv_directory, initialize_csv_project
+from runledger.scaffold import initialize_csv_directory, initialize_csv_globs, initialize_csv_project
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -165,6 +165,50 @@ class CsvScaffoldTests(unittest.TestCase):
             symlink(link, target)
             with self.assertRaises(WorkflowError):
                 initialize_csv_directory(self.root, "data", group_by="region")
+        self.assertFalse((self.root / "workflow.json").exists())
+
+    def test_globs_track_nested_exports_and_ignore_exclusions(self):
+        (self.root / "data/east").mkdir()
+        (self.root / "data/drafts").mkdir()
+        (self.root / "data/east/day.csv").write_text("region,amount\nNorth,2\n", encoding="utf-8")
+        (self.root / "data/drafts/skip.csv").write_text("invalid\n", encoding="utf-8")
+        (self.root / "extra.csv").write_text("region,amount\nWest,3\n", encoding="utf-8")
+        created = self.cli("init", self.root, "--csv-glob", "data/**/*.csv", "--csv-glob", "extra.csv",
+                           "--exclude-glob", "data/drafts/**", "--group-by", "region",
+                           "--sum-column", "amount", "--json")
+        self.assertEqual(created.returncode, 0, created.stderr)
+        self.assertTrue((self.root / "runledger_patterns.py").is_file())
+        task = load_workflow(self.root / "workflow.json").tasks["summarize"]
+        self.assertEqual(task.input_globs, ("data/**/*.csv", "extra.csv"))
+        self.assertEqual(task.input_excludes, ("data/drafts/**",))
+        _, first = self.run_report()
+        self.assertEqual([t["status"] for t in first["tasks"]], ["succeeded", "succeeded"])
+        _, cached = self.run_report()
+        self.assertEqual([t["status"] for t in cached["tasks"]], ["cached", "cached"])
+        (self.root / "data/drafts/skip.csv").write_text("changed\n", encoding="utf-8")
+        _, ignored = self.run_report()
+        self.assertEqual([t["status"] for t in ignored["tasks"]], ["cached", "cached"])
+        (self.root / "data/east/new.csv").write_text("region,amount\nNorth,4\n", encoding="utf-8")
+        _, changed = self.run_report()
+        self.assertEqual([t["status"] for t in changed["tasks"]], ["succeeded", "succeeded"])
+        self.assertIn("| North | 4 | 6.3 |", (self.root / "build/report.md").read_text(encoding="utf-8"))
+        (self.root / "extra.csv").unlink()
+        self.assertNotEqual(self.cli("run", self.root / "workflow.json", "report", "--json").returncode, 0)
+
+    def test_globs_reject_invalid_or_unmatched_patterns_without_writing(self):
+        for patterns, excludes in ((["../*.csv"], []), (["data/*.txt"], []), (["missing/*.csv"], []),
+                                   (["data/*.csv"], ["../**"]), (["data/*.csv"], ["data/**"])):
+            with self.subTest(patterns=patterns, excludes=excludes), self.assertRaises(WorkflowError):
+                initialize_csv_globs(self.root, patterns, excludes, group_by="region")
+        self.assertFalse((self.root / "workflow.json").exists())
+        self.assertFalse((self.root / "runledger_patterns.py").exists())
+
+    def test_globs_preserve_existing_pattern_helper(self):
+        helper = self.root / "runledger_patterns.py"
+        helper.write_text("keep", encoding="utf-8")
+        with self.assertRaises(WorkflowError):
+            initialize_csv_globs(self.root, ["data/*.csv"], [], group_by="region")
+        self.assertEqual(helper.read_text(encoding="utf-8"), "keep")
         self.assertFalse((self.root / "workflow.json").exists())
 
 

@@ -40,6 +40,34 @@ def csv_files(directory: Path, root: Path) -> list[Path]:
     return paths
 
 
+def glob_csv_files(patterns: list[str], excludes: list[str], root: Path) -> list[Path]:
+    """Find CSV files with the same pattern rules used by the workflow."""
+    if __package__:
+        from .path_patterns import matching_names, unmatched_patterns
+    else:
+        from runledger_patterns import matching_names, unmatched_patterns
+
+    if (not isinstance(patterns, list) or not patterns or not isinstance(excludes, list)
+            or not all(isinstance(p, str) for p in [*patterns, *excludes])
+            or not all(p.endswith(".csv") for p in patterns)):
+        raise ValueError("Provide CSV patterns and exclusion patterns as lists of strings.")
+    root = root.resolve()
+    paths = []
+    for name in matching_names(root, patterns, excludes):
+        path = root / name
+        resolved = path.resolve()
+        if not resolved.is_relative_to(root) or any(
+                part.casefold() in (".git", ".runledger") for part in resolved.relative_to(root).parts):
+            raise ValueError(f"CSV path leaves the project or points to a reserved directory: {name}")
+        if resolved in {(root / "build/summary.json").resolve(), (root / "build/report.md").resolve()}:
+            raise ValueError(f"CSV path points to a generated output: {name}")
+        if path.is_file():
+            paths.append(path)
+    if unmatched_patterns(tuple(patterns), tuple(path.relative_to(root).as_posix() for path in paths)):
+        raise ValueError("Every CSV pattern must match at least one file after exclusions.")
+    return sorted(paths, key=lambda path: path.relative_to(root).as_posix())
+
+
 def summarize(paths: list[Path], group: str, sum_column: str | None = None) -> None:
     totals: dict[str, dict] = {}
     for path in paths:
@@ -100,6 +128,9 @@ def main(args: list[str]) -> None:
             summarize([Path(args[1])], args[2], args[3] if len(args) == 4 else None)
         elif len(args) in (3, 4) and args[0] == "summarize-directory":
             summarize(csv_files(Path(args[1]), Path.cwd()), args[2], args[3] if len(args) == 4 else None)
+        elif len(args) in (4, 5) and args[0] == "summarize-globs":
+            summarize(glob_csv_files(json.loads(args[1]), json.loads(args[2]), Path.cwd()),
+                      args[3], args[4] if len(args) == 5 else None)
         elif args == ["report"]:
             report()
         else:
