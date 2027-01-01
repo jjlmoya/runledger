@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 import json
 import os
 from importlib.resources import files as package_files
@@ -9,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from .model import Workflow, WorkflowError, _path_key, parse_workflow
+from .csv_report import read_columns
 
 
 _TASKS = '''\
@@ -261,6 +263,62 @@ def _check_project_parents(root: Path, path: Path, created: list[Path] | None = 
                                 english=f"Invalid template directory: {parent}")
 
 
+def initialize_csv_project(directory: str | Path, csv_path: str, *, group_by: str | None,
+                           sum_column: str | None = None) -> dict[str, Any]:
+    """Create a report workflow alongside an existing CSV, without changing the CSV."""
+    root = Path(directory).resolve()
+    project = Workflow(root, {})
+    source = project.path(csv_path)
+    if not source.is_file():
+        raise WorkflowError(f"No se encuentra el CSV: {csv_path}", code="missing_csv",
+                            english=f"CSV file not found: {csv_path}")
+    if any(_path_key(source) == _path_key(project.path(name))
+           for name in ("build/summary.json", "build/report.md")):
+        raise WorkflowError("El CSV coincide con una salida del informe", code="invalid_output",
+                            english="The CSV cannot be a generated report output.")
+    try:
+        columns = read_columns(source)
+    except (OSError, UnicodeError, csv.Error, ValueError) as exc:
+        raise WorkflowError(f"No se pudo leer la cabecera del CSV: {exc}", code="invalid_csv",
+                            english=f"Could not read the CSV header: {exc}") from exc
+    if not group_by or group_by not in columns or (sum_column is not None and sum_column not in columns):
+        raise WorkflowError("Selecciona columnas existentes del CSV", code="invalid_csv_columns",
+                            english="Select an existing --group-by column and, optionally, --sum-column.")
+    if sum_column == group_by:
+        raise WorkflowError("Las columnas deben ser distintas", code="invalid_csv_columns",
+                            english="The group and sum columns must be different.")
+    argv = ["{python}", "csv_report.py", "summarize", csv_path, group_by]
+    if sum_column is not None:
+        argv.append(sum_column)
+    document = {"tasks": {
+        "summarize": {"argv": argv, "inputs": ["csv_report.py", csv_path],
+                      "outputs": ["build/summary.json"], "cache": True},
+        "report": {"argv": ["{python}", "csv_report.py", "report"], "depends_on": ["summarize"],
+                   "inputs": ["csv_report.py", "build/summary.json"],
+                   "outputs": ["build/report.md"], "cache": True},
+    }}
+    content = json.dumps(document, indent=2, ensure_ascii=False) + "\n"
+    parse_workflow(content.encode("utf-8"), root / "workflow.json")
+    script = package_files("runledger").joinpath("csv_report.py").read_text(encoding="utf-8")
+    readme = """# CSV report workflow
+
+This workflow groups your CSV rows and writes a Markdown report to
+`build/report.md`. The first run creates `build/summary.json` and the report.
+The next run can reuse both results. Edit the CSV and run again to rebuild.
+The workflow writes `build/summary.json` and `build/report.md` on each rebuild.
+
+```sh
+runledger doctor workflow.json --language en
+runledger run workflow.json report --explain --language en
+runledger run workflow.json report --explain --language en
+```
+
+Edit `csv_report.py` to customize the report and `workflow.json` to change
+the input, grouping or sum column. CSV files must use UTF-8 and a header row.
+"""
+    return _write_project_files(root, {"workflow.json": content, "csv_report.py": script}, readme)
+
+
 def initialize_project(directory: str | Path = ".", *, template: str = "sales") -> dict[str, Any]:
     if template not in ("sales", "failure-recovery", "inventory"):
         raise WorkflowError(f"Plantilla desconocida: {template}")
@@ -284,6 +342,10 @@ def initialize_project(directory: str | Path = ".", *, template: str = "sales") 
                  "receipts/drafts/unapproved.csv")
         files = {name: source.joinpath(*name.split("/")).read_text(encoding="utf-8") for name in names}
         readme = _INVENTORY_README
+    return _write_project_files(root, files, readme)
+
+
+def _write_project_files(root: Path, files: dict[str, str], readme: str) -> dict[str, Any]:
     for name in files:
         _check_project_parents(root, root / name)
     conflicts = [name for name in files if (root / name).exists() or (root / name).is_symlink()]

@@ -1,0 +1,89 @@
+"""Summarize a CSV by a column and render the result as Markdown.
+
+This module also runs as a standalone script in generated projects.
+"""
+
+from __future__ import annotations
+
+import csv
+from decimal import Decimal, InvalidOperation, localcontext
+import json
+from pathlib import Path
+import sys
+
+
+def read_columns(path: Path) -> list[str]:
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        columns = next(csv.reader(stream, strict=True), [])
+    if not columns or any(not column for column in columns) or len(set(columns)) != len(columns):
+        raise ValueError("CSV must have nonempty, unique column names.")
+    return columns
+
+
+def summarize(path: Path, group: str, sum_column: str | None = None) -> None:
+    columns = read_columns(path)
+    if group not in columns or (sum_column is not None and sum_column not in columns):
+        raise ValueError("The selected columns must exist in the CSV.")
+    totals: dict[str, dict] = {}
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        for line, row in enumerate(csv.DictReader(stream, strict=True), 2):
+            if None in row or any(value is None for value in row.values()):
+                raise ValueError(f"CSV record {line} has the wrong number of fields.")
+            key = row[group]
+            entry = totals.setdefault(key, {"count": 0, "sum": Decimal(0)})
+            entry["count"] += 1
+            if sum_column is not None:
+                try:
+                    value = Decimal(row[sum_column])
+                except InvalidOperation as exc:
+                    raise ValueError(f"CSV record {line} has an invalid number.") from exc
+                if (not value.is_finite() or abs(value.adjusted()) > 100
+                        or abs(value.as_tuple().exponent) > 100 or len(value.as_tuple().digits) > 100):
+                    raise ValueError(f"CSV record {line} has an unsupported number.")
+                with localcontext() as context:
+                    context.prec = 512
+                    entry["sum"] += value
+    result = {"group": group, "sum_column": sum_column, "rows": [
+        {"group": key, "count": entry["count"],
+         **({"sum": format(entry["sum"], "f")} if sum_column is not None else {})}
+        for key, entry in sorted(totals.items())
+    ]}
+    Path("build").mkdir(exist_ok=True)
+    Path("build/summary.json").write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n",
+                                          encoding="utf-8", newline="\n")
+
+
+def markdown_cell(value: str) -> str:
+    return value.replace("\\", "\\\\").replace("|", "\\|").replace("\r", " ").replace("\n", " ")
+
+
+def report() -> None:
+    summary = json.loads(Path("build/summary.json").read_text(encoding="utf-8"))
+    summed = summary["sum_column"]
+    headings = [markdown_cell(summary["group"]), "Rows"]
+    if summed is not None:
+        headings.append("Sum of " + markdown_cell(summed))
+    lines = ["# CSV report", "", "| " + " | ".join(headings) + " |",
+             "| " + " | ".join(["---", "---:"] + (["---:"] if summed is not None else [])) + " |"]
+    for row in summary["rows"]:
+        cells = [markdown_cell(row["group"]), str(row["count"])]
+        if summed is not None:
+            cells.append(row["sum"])
+        lines.append("| " + " | ".join(cells) + " |")
+    Path("build/report.md").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+
+
+def main(args: list[str]) -> None:
+    try:
+        if len(args) in (3, 4) and args[0] == "summarize":
+            summarize(Path(args[1]), args[2], args[3] if len(args) == 4 else None)
+        elif args == ["report"]:
+            report()
+        else:
+            raise ValueError("Use summarize CSV GROUP [SUM] or report.")
+    except (OSError, ValueError, csv.Error, UnicodeError) as exc:
+        raise SystemExit(str(exc)) from exc
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

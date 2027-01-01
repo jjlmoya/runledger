@@ -3,6 +3,9 @@
 import os
 
 _ENGLISH = {
+    "CSV existente relativo al proyecto para crear un informe": "Existing project-relative CSV for a report",
+    "Columna del CSV para agrupar filas": "CSV column to group rows by",
+    "Columna numérica del CSV para sumar": "Numeric CSV column to sum",
     "Configurar integraciones de CI": "Configure CI integrations",
     "Crear una integración de GitHub Actions": "Create a GitHub Actions workflow",
     "Tarea objetivo; se puede repetir": "Target task; repeat as needed",
