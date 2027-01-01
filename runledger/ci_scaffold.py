@@ -11,7 +11,9 @@ from typing import Any
 from .model import WorkflowError, load_workflow
 
 
-ACTION_REF = "jjlmoya/runledger@99a52a6561117c110c46569a2e50fc7289782cb7"
+# Pin the most recently verified release commit. A release cannot embed its own SHA.
+ACTION_VERSION = "0.8.15"
+ACTION_REF = "jjlmoya/runledger@e42436a328b942477f1fbc6a8171e3855fcceafe"
 DESTINATION = Path(".github/workflows/runledger.yml")
 
 
@@ -34,9 +36,15 @@ def project_file(root: Path, filename: str | Path) -> str:
 def initialize_github_actions(filename: str | Path, *, root: str | Path = ".",
                               targets: list[str] | None = None, jobs: int = 1,
                               requirements: str | Path | None = None,
-                              python_version: str = "3.11", evidence: bool = False) -> dict[str, Any]:
+                              python_version: str = "3.11", evidence: bool = False,
+                              action_ref: str = ACTION_REF) -> dict[str, Any]:
     """Write a new Actions file in the repository root without replacing existing files."""
     root = Path(root).resolve()
+    if (not isinstance(action_ref, str) or not re.fullmatch(
+            r"[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]+@[0-9a-fA-F]{40}", action_ref)
+            or action_ref.split("/", 1)[1].split("@", 1)[0] in (".", "..")):
+        raise WorkflowError("Referencia de acción no válida", code="invalid_action_ref",
+                            english="Use owner/repository@ followed by a full 40-character commit SHA.")
     relative = project_file(root, filename)
     requirements_file = project_file(root, requirements) if requirements is not None else None
     if type(jobs) is not int or jobs < 1:
@@ -66,7 +74,7 @@ def initialize_github_actions(filename: str | Path, *, root: str | Path = ".",
                       '          python -m pip install --requirement="$RUNLEDGER_REQUIREMENTS"'])
     else:
         lines.append("      # Install your script's dependencies here if needed.")
-    lines.extend([f"      - uses: {ACTION_REF}", "        id: ledger", "        with:",
+    lines.extend([f"      - uses: {action_ref}", "        id: ledger", "        with:",
                   f"          workflow: {json.dumps(relative)}"])
     if targets:
         lines.append(f"          targets: {json.dumps(' '.join(targets))}")
@@ -101,5 +109,5 @@ def initialize_github_actions(filename: str | Path, *, root: str | Path = ".",
                 pass
         raise
     return {"file": DESTINATION.as_posix(), "workflow": relative, "targets": targets or [],
-            "required_env": required_env, "requirements": requirements_file, "action": ACTION_REF,
+            "required_env": required_env, "requirements": requirements_file, "action": action_ref,
             "python_version": python_version, "evidence": evidence}

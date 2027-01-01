@@ -11,6 +11,7 @@ _ENGLISH = {
     "Desactivar el seguimiento de importaciones locales": "Disable tracking of local Python imports",
     "Versión de Python para ejecutar la acción": "Python version for the action",
     "Subir el paquete de ejecución y el informe JUnit como artefactos": "Upload the run bundle and JUnit report as artifacts",
+    "Repositorio de la acción y SHA completo": "Action repository and full commit SHA",
     "Modificar tareas de un flujo": "Edit workflow tasks",
     "Quitar tareas de un flujo": "Remove workflow tasks",
     "Renombrar una tarea y sus referencias": "Rename a task and its references",

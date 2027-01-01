@@ -68,6 +68,21 @@ class CiScaffoldTests(unittest.TestCase):
         self.assertNotIn("bundle-include-artifacts", content)
         self.assertNotIn("show-logs", content)
 
+    def test_action_ref_override_requires_a_full_commit_sha(self):
+        ref = "example-org/workflow-action@" + "a" * 40
+        result = self.cli("project/workflow.json", "--action-ref", ref, "--json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["action"], ref)
+        self.assertIn(f"uses: {ref}", (self.root / DESTINATION).read_text(encoding="utf-8"))
+
+    def test_rejects_unsafe_action_refs_before_writing(self):
+        for ref in ("example/action@main", "example/action@v1", "example/action@abc", "example/..@" + "a" * 40,
+                    "example/action@" + "a" * 40 + "\n  run: injected", "${{ secrets.TOKEN }}", "../action@" + "a" * 40):
+            with self.subTest(ref=ref):
+                result = self.cli("project/workflow.json", "--action-ref", ref)
+                self.assertEqual(result.returncode, 2)
+                self.assertFalse((self.root / ".github").exists())
+
     def test_requirements_are_installed_before_the_action_with_a_quoted_path(self):
         requirements = self.root / "project/requirements with spaces.txt"
         requirements.write_text("packaging==25.0\n", encoding="utf-8")

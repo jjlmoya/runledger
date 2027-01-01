@@ -299,6 +299,8 @@ Artifacts are retained for seven days. The bundle excludes console logs and
 output file contents by default. Review its task names, paths and metadata before
 sharing it. See the [GitHub Actions evidence guide](https://jjlmoya.github.io/runledger/use-cases/github-actions-workflow-evidence.html).
 
+The generated workflow pins the Runledger action to the verified v0.8.15 release commit. To use a different release or fork, pass `--action-ref owner/repository@FULL_COMMIT_SHA` with a 40-character commit SHA. Check that the selected action supports the inputs used by the generated workflow.
+
 Use the bundled composite action after checking out your project. It installs Runledger, runs the workflow and adds an English report to the job summary.
 
 ```yaml
@@ -311,7 +313,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: jjlmoya/runledger@v0.8.1
+      - uses: jjlmoya/runledger@e42436a328b942477f1fbc6a8171e3855fcceafe
         id: ledger
         with:
           workflow: workflow.json

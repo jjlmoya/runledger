@@ -142,6 +142,7 @@ def _parser() -> argparse.ArgumentParser:
     ci_init.add_argument("--requirements", help=help_text("Archivo de dependencias de Python relativo al repositorio"))
     ci_init.add_argument("--python-version", default="3.11", help=help_text("Versión de Python para ejecutar la acción"))
     ci_init.add_argument("--evidence", action="store_true", help=help_text("Subir el paquete de ejecución y el informe JUnit como artefactos"))
+    ci_init.add_argument("--action-ref", help=help_text("Repositorio de la acción y SHA completo"))
     ci_init.add_argument("--json", action="store_true")
     ci_init.add_argument("--language", choices=("es", "en"), default="en")
     sub = commands.add_parser("bundle", help=help_text("Exportar y verificar paquetes de ejecución"))
@@ -624,7 +625,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "ci":
             from pathlib import Path
             result = initialize_github_actions(args.workflow, root=Path.cwd(), targets=args.target, jobs=args.jobs,
-                                               requirements=args.requirements, python_version=args.python_version, evidence=args.evidence)
+                                               requirements=args.requirements, python_version=args.python_version, evidence=args.evidence,
+                                               **({"action_ref": args.action_ref} if args.action_ref is not None else {}))
             if args.json:
                 _json(result)
             else:
