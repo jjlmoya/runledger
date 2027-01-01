@@ -9,11 +9,25 @@ from unittest.mock import patch
 from zipfile import BadZipFile
 
 from tools.build_website import build_starter
-from tools.check_first_run import (GuideBlocks, ROOT, check_ci_evidence, check_existing_scripts, check_inventory_template, check_partitioned_starter, check_script_starter,
+from tools.check_first_run import (GuideBlocks, ROOT, check_ci_evidence, check_csv_scaffold, check_existing_scripts, check_inventory_template, check_partitioned_starter, check_script_starter,
                                    guide_blocks, published_guide, validate_home_metadata, verify_published_wheel)
 
 
 class FirstRunGuideTests(unittest.TestCase):
+    def test_csv_scaffold_guide_runs_and_rejects_changed_public_commands(self):
+        source = (ROOT / "website/use-cases/python-csv-report-automation.html").read_text(encoding="utf-8")
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            check_csv_scaffold(Path(sys.executable), root, {**os.environ, "PYTHONPATH": str(ROOT)}, published=False)
+            self.assertIn("| new-service | 1 | 10 |", (root / "own-csv/build/report.md").read_text(encoding="utf-8"))
+        altered = source.replace("--group-by service", "--group-by other")
+        with tempfile.TemporaryDirectory() as temporary, \
+                patch("tools.check_starters.fetch", return_value=altered.encode()), \
+                patch("tools.check_first_run.subprocess.run") as execute:
+            with self.assertRaisesRegex(ValueError, "differs"):
+                check_csv_scaffold(Path(sys.executable), Path(temporary), {}, published=True)
+            execute.assert_not_called()
+
     def test_inventory_template_guide_runs_and_rejects_changed_public_commands(self):
         source = (ROOT / "website/use-cases/python-inventory-csv.html").read_text(encoding="utf-8")
         with tempfile.TemporaryDirectory() as temporary:

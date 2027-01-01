@@ -52,6 +52,14 @@ python3 -m runledger run examples/basic/workflow.json report --explain --languag
       <div class="actions"><a class="button secondary" href="https://github.com/jjlmoya/runledger/tree/main/examples/basic">View the example files ↗</a></div>
     </section>
     <section class="guide-section">
+      <h2>Start with your own CSV</h2>
+      <p>In a folder containing your CSV and no existing <code>workflow.json</code>, choose the column to group by and optionally a numeric column to sum. For a file named <code>measurements.csv</code> with <code>service</code> and <code>latency_ms</code> columns, run</p>
+      <pre data-guide="csv-scaffold"><code>runledger init . --csv measurements.csv --group-by service --sum-column latency_ms --language en
+runledger run workflow.json report --explain --language en
+runledger run workflow.json report --explain --language en</code></pre>
+      <p>Open <code>build/report.md</code> for row counts and sums. Omit <code>--sum-column</code> to count rows only. Your CSV stays in place. The generated <code>csv_report.py</code> can be edited to customize the report.</p>
+    </section>
+    <section class="guide-section">
       <h2>Adapt it to your scripts</h2>
       <p>The workflow declares each command, its input files and its output files. This is the report task from the example.</p>
       <pre><code>{

@@ -109,6 +109,15 @@ def main() -> None:
                 any(task["status"] != "cached" for task in inventory_cached["tasks"]) or
                 not (root / "inventory/build/report.md").is_file()):
             raise AssertionError("La plantilla de inventario instalada falló")
+        csv_project = root / "own-csv"
+        csv_project.mkdir()
+        (csv_project / "sales.csv").write_text("region,amount\nNorth,0.1\nNorth,0.2\n", encoding="utf-8")
+        invoke("init", "own-csv", "--csv", "sales.csv", "--group-by", "region", "--sum-column", "amount", "--json")
+        csv_run = invoke("run", "own-csv/workflow.json", "report", "--json")
+        csv_cached = invoke("run", "own-csv/workflow.json", "report", "--json")
+        if (csv_run["status"] != "succeeded" or any(task["status"] != "cached" for task in csv_cached["tasks"])
+                or "| North | 2 | 0.3 |" not in (csv_project / "build/report.md").read_text(encoding="utf-8")):
+            raise AssertionError("El informe CSV instalado falló")
         existing = root / "existing"
         existing.mkdir()
         (existing / "copy.py").write_text(

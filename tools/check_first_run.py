@@ -165,6 +165,54 @@ def check_dashboard(python: Path, project: Path, cwd: Path, env: dict[str, str])
                     process.wait()
 
 
+def check_csv_scaffold(python: Path, root: Path, env: dict[str, str], *, published: bool) -> None:
+    """Create and run a workflow for an existing CSV using the published guide."""
+    guide = "use-cases/python-csv-report-automation.html"
+    local = GuideBlocks()
+    local.feed((ROOT / "website" / guide).read_text(encoding="utf-8"))
+    expected = [
+        "runledger init . --csv measurements.csv --group-by service --sum-column latency_ms --language en",
+        "runledger run workflow.json report --explain --language en",
+        "runledger run workflow.json report --explain --language en",
+    ]
+    if local.blocks.get("csv-scaffold", "").splitlines() != expected:
+        raise ValueError("CSV scaffold guide commands changed")
+    if published:
+        from tools.check_starters import fetch
+        live = GuideBlocks()
+        live.feed(fetch(guide).decode("utf-8"))
+        if live.blocks != local.blocks:
+            raise ValueError("Published CSV scaffold guide differs from the checkout")
+    project = root / "own-csv"
+    project.mkdir()
+    (project / "measurements.csv").write_bytes((ROOT / "examples/basic/measurements.csv").read_bytes())
+
+    def run(command: str) -> None:
+        subprocess.run([str(python), "-m", "runledger", *shlex.split(command)[1:]], cwd=project, env=env,
+                       capture_output=True, check=True, timeout=60)
+
+    run(expected[0])
+
+    def check_run(status: str) -> None:
+        records = project / ".runledger/runs"
+        before = set(records.glob("*/record.json"))
+        run(expected[1] if status == "succeeded" else expected[2])
+        added = set(records.glob("*/record.json")) - before
+        if len(added) != 1:
+            raise RuntimeError("Expected one new CSV scaffold run")
+        tasks = json.loads(added.pop().read_text(encoding="utf-8"))["tasks"]
+        if [task["status"] for task in tasks] != [status, status]:
+            raise RuntimeError("Unexpected CSV scaffold task states")
+
+    check_run("succeeded")
+    check_run("cached")
+    with (project / "measurements.csv").open("a", encoding="utf-8", newline="") as stream:
+        stream.write("new-service,10\n")
+    check_run("succeeded")
+    if "| new-service | 1 | 10 |" not in (project / "build/report.md").read_text(encoding="utf-8"):
+        raise RuntimeError("CSV scaffold report did not include the new row")
+
+
 def check_inventory_template(python: Path, root: Path, env: dict[str, str], *, published: bool) -> None:
     """Follow the inventory guide using the installed template."""
     guide = "use-cases/python-inventory-csv.html"
@@ -471,6 +519,7 @@ def check(wheel: Path | None = None) -> None:
         if report.read_text(encoding="utf-8") == before:
             raise RuntimeError("Changing the sales data did not rebuild the report")
         check_dashboard(python, project, root, env)
+        check_csv_scaffold(python, root, env, published=wheel is None)
         check_inventory_template(python, root, env, published=wheel is None)
         check_existing_scripts(python, root, env, published=wheel is None)
         check_script_starter(python, root, env, name="module-report", published=wheel is None)
