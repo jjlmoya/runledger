@@ -129,6 +129,16 @@ class WebsiteTests(unittest.TestCase):
             self.assertIn(homepage + "impact-demo.html", sitemap_urls)
             self.assertTrue((site / "impact-demo.mjs").is_file())
             self.assertIn('href="impact-demo.html"', page)
+            self.assertIn(homepage + "workflow-builder.html", sitemap_urls)
+            self.assertIn('href="workflow-builder.html"', page)
+            for name in ("workflow-builder.html", "workflow-builder.mjs", "workflow-builder-ui.mjs"):
+                self.assertTrue((site / name).is_file())
+            builder = Links()
+            builder.feed((site / "workflow-builder.html").read_text(encoding="utf-8"))
+            for link in builder.paths:
+                parsed = urlsplit(link)
+                if not parsed.scheme and parsed.path:
+                    self.assertTrue((site / parsed.path).exists(), link)
             benchmark = json.loads((site / "partitioned-benchmark.json").read_text(encoding="utf-8"))
             self.assertTrue(benchmark["reports_match"])
             self.assertEqual(benchmark["changed_tasks"], {"east": "succeeded", "west": "cached", "report": "succeeded"})

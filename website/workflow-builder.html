@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Python workflow builder · Runledger</title>
+  <meta name="description" content="Connect existing Python scripts, declare their files and download a validated Runledger workflow entirely in your browser.">
+  <link rel="canonical" href="https://jjlmoya.github.io/runledger/workflow-builder.html">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="workflow-builder-ui.mjs"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./"><span class="mark" aria-hidden="true">R</span> Runledger</a>
+    <nav aria-label="Main navigation"><a href="./">Home</a><a href="get-started.html">Install</a><a href="https://github.com/jjlmoya/runledger">GitHub ↗</a></nav>
+  </header>
+  <main class="replay-page builder-page">
+    <p class="eyebrow">Interactive tool · Runs in your browser</p>
+    <h1>Build a Python workflow</h1>
+    <p class="lead">Connect your scripts, describe the files they read and write, and download a ready-to-edit workflow.json. Your entries stay in this browser.</p>
+    <section class="guide-section" aria-labelledby="tasks-title">
+      <div class="replay-heading"><h2 id="tasks-title">1. Configure tasks</h2><button id="reset" class="button secondary" type="button">Load example</button></div>
+      <p>Start with the included report and publish example, or edit the fields for your project. Use paths relative to the project folder.</p>
+      <div id="task-forms"></div>
+      <button id="add-task" class="button secondary" type="button">+ Add task</button>
+    </section>
+    <section class="guide-section" aria-labelledby="output-title">
+      <h2 id="output-title">2. Download the workflow</h2>
+      <p id="validation" role="status" aria-live="polite"></p>
+      <ul id="errors"></ul>
+      <pre class="builder-preview"><code id="preview"></code></pre>
+      <div class="actions"><button id="download" class="button primary" type="button" disabled>Download workflow.json ↓</button></div>
+    </section>
+    <section class="guide-section">
+      <h2>3. Run it locally</h2>
+      <p><a href="get-started.html">Install Runledger</a>, then place the downloaded file in your project folder. Replace <code>FINAL_TASK</code> with the last task name.</p>
+      <pre><code>runledger doctor workflow.json FINAL_TASK
+runledger run workflow.json FINAL_TASK --explain --language en
+runledger run workflow.json FINAL_TASK --explain --language en</code></pre>
+      <p>The second run reuses results for tasks with declared outputs when their inputs and outputs still match. Static local Python imports are tracked. Declare dynamic imports and data files as inputs. Scripts must create their declared outputs.</p>
+      <p><a href="use-cases/run-existing-python-scripts.html">Try the downloadable scripts example →</a></p>
+    </section>
+    <noscript><p>JavaScript is required for the builder. Follow the <a href="use-cases/run-existing-python-scripts.html">Python scripts guide</a> for terminal commands.</p></noscript>
+  </main>
+  <footer>Runledger · <a href="./">Project home</a></footer>
+</body>
+</html>

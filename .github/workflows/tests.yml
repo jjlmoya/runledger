@@ -39,6 +39,8 @@ jobs:
         run: python -m tools.build_website --output "$RUNNER_TEMP/impact-site"
       - name: Check interactive scenarios in Chrome
         run: node tools/check_impact_demo.mjs "$RUNNER_TEMP/impact-site"
+      - name: Check workflow builder and download in Chrome
+        run: node tools/check_workflow_builder.mjs "$RUNNER_TEMP/impact-site"
   dashboard-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -48,7 +50,7 @@ jobs:
           persist-credentials: false
       - run: node --version
       - run: node tests/dashboard_live.test.cjs
-      - run: node --test tests/replay.test.mjs tests/impact-demo.test.mjs
+      - run: node --test tests/replay.test.mjs tests/impact-demo.test.mjs tests/workflow-builder.test.mjs
   distribution:
     runs-on: ubuntu-latest
     timeout-minutes: 45

@@ -29,6 +29,8 @@ The check also verifies that the homepage's structured software metadata points 
 
 The same workflow checks that each published use case guide links to its downloadable starter and that the archive contents match the tested example sources. Run `python3 -m tools.check_starters` from the checkout with `curl` available to repeat that check. The verifier compares files without extracting or executing downloaded archives.
 
+The [browser workflow builder](https://jjlmoya.github.io/runledger/workflow-builder.html) generates Python script task definitions locally without sending entered paths to a server. It validates task names, dependencies and declared files before allowing a download. The test suite checks the generated example against the Runledger parser and executes it.
+
 The first-run check also follows the existing Python scripts and package module guides with the installed wheel. It compares the published commands and starters against the checked-in sources before running them in temporary directories, then checks fresh execution, cache reuse and rebuilding after a CSV change. The module example also checks invalidation after a relative import changes.
 
 It also follows the GitHub Actions evidence guide, generating a workflow from the published CSV starter and checking that it requests a bundle, JUnit output and an artifact upload. The test matrix separately exercises a failed run with the pinned public action and verifies the downloaded evidence.

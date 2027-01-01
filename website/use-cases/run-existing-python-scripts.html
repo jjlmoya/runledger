@@ -42,6 +42,7 @@ runledger run workflow.json publish --explain --language en</code></pre>
     </section>
     <section class="guide-section">
       <h2>Use your own scripts</h2>
+      <p><a href="../workflow-builder.html">Build a workflow in your browser →</a> Enter your script paths, files and dependencies, then download the JSON.</p>
       <p>Replace the script and file paths with paths relative to your project. Repeat <code>--input</code> and <code>--output</code> for other files. The generated tasks track static local Python imports. Declare data files and dynamic imports explicitly.</p>
       <p>Run <code>runledger doctor workflow.json publish</code> to check prerequisites before running. The scripts must create their declared outputs.</p>
     </section>
