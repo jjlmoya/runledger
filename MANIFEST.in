@@ -1,13 +1,14 @@
 include README.md LICENSE CONTRIBUTING.md DEVELOPMENT.md ROADMAP.md CHANGELOG.md runledger.dev.json action.yml
 include docs/distribution-baseline.json
 include docs/search-visibility-baseline.json
+include docs/search-focus-baseline.json
 recursive-include docs *.md *.jpg
 recursive-include examples *.py *.json *.csv *.md *.txt
 recursive-include tests *.py *.cjs *.mjs
 recursive-include tools *.py *.mjs
 recursive-include website *.html *.css *.txt *.xml *.mjs
 recursive-include runledger/templates *.py *.json *.csv
-recursive-include .github *.yml
+recursive-include .github *.yml *.md
 include .devcontainer/devcontainer.json
 prune examples/basic/build
 prune examples/inventory/build

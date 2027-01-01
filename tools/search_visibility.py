@@ -19,6 +19,14 @@ QUERIES = (
     "python pipeline runner",
     "python workflow runner in:description",
 )
+FOCUSED_QUERIES = (
+    "python workflow runner csv",
+    "python workflow cache",
+    "python incremental workflow",
+    "python script caching",
+    "python pipeline caching",
+    "python workflow dashboard",
+)
 SAMPLE_SIZE = 100
 
 
@@ -44,15 +52,15 @@ def search(query: str) -> dict:
             "incomplete": data["incomplete_results"], "rank": rank}
 
 
-def collect() -> dict:
+def collect(queries: tuple[str, ...] = QUERIES) -> dict:
     return {"repository": REPOSITORY, "observed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-            "sample_size": SAMPLE_SIZE, "queries": {query: search(query) for query in QUERIES}}
+            "sample_size": SAMPLE_SIZE, "queries": {query: search(query) for query in queries}}
 
 
-def validate(snapshot: object) -> datetime:
+def validate(snapshot: object, queries: tuple[str, ...] = QUERIES) -> datetime:
     if (not isinstance(snapshot, dict) or snapshot.get("repository") != REPOSITORY
             or snapshot.get("sample_size") != SAMPLE_SIZE or not isinstance(snapshot.get("queries"), dict)
-            or set(snapshot["queries"]) != set(QUERIES)):
+            or set(snapshot["queries"]) != set(queries)):
         raise ValueError("Snapshot must match the repository, sample size and query set")
     try:
         observed = datetime.fromisoformat(snapshot["observed_at"])
@@ -79,15 +87,15 @@ def position(result: dict) -> str:
     return f"not in first {result['sampled']}"
 
 
-def markdown(current: dict, baseline: dict | None = None) -> str:
-    current_time = validate(current)
-    if baseline is not None and validate(baseline) > current_time:
+def markdown(current: dict, baseline: dict | None = None, queries: tuple[str, ...] = QUERIES) -> str:
+    current_time = validate(current, queries)
+    if baseline is not None and validate(baseline, queries) > current_time:
         raise ValueError("Baseline must not be newer than the current observation")
     lines = [f"# GitHub search visibility · {current['observed_at']}", "",
              "Public repository search, ordered by GitHub's default best match.", "",
              "| Query | Position | Results |" if baseline is None else "| Query | Baseline | Current | Results |",
              "| --- | --- | ---: |" if baseline is None else "| --- | --- | --- | ---: |"]
-    for query in QUERIES:
+    for query in queries:
         result = current["queries"][query]
         cells = [f"`{query}`"]
         if baseline is not None:
@@ -104,13 +112,15 @@ def main() -> None:
     parser.add_argument("--compare", type=Path, help="Compare with a saved JSON observation")
     parser.add_argument("--snapshot", type=Path, help="Save a new JSON observation without overwriting")
     parser.add_argument("--json", action="store_true", help="Print the current observation as JSON")
+    parser.add_argument("--focus", action="store_true", help="Measure specific workflow use cases instead of general queries")
     args = parser.parse_args()
+    queries = FOCUSED_QUERIES if args.focus else QUERIES
     try:
         baseline = json.loads(args.compare.read_text(encoding="utf-8")) if args.compare else None
         if args.compare:
-            validate(baseline)
-        current = collect()
-        report = markdown(current, baseline)
+            validate(baseline, queries)
+        current = collect(queries)
+        report = markdown(current, baseline, queries)
         if args.snapshot:
             with args.snapshot.open("x", encoding="utf-8", newline="\n") as stream:
                 stream.write(json.dumps(current, indent=2) + "\n")

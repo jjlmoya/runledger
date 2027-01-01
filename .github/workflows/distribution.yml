@@ -59,3 +59,20 @@ jobs:
           path: ${{ runner.temp }}/search-visibility/
           if-no-files-found: error
           retention-days: 90
+      - name: Measure use case search visibility
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/search-focus"
+          python3 -m tools.search_visibility --focus \
+            --compare docs/search-focus-baseline.json \
+            --snapshot "$RUNNER_TEMP/search-focus/current.json" \
+            > "$RUNNER_TEMP/search-focus/report.md"
+          cat "$RUNNER_TEMP/search-focus/report.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload use case search report
+        uses: actions/upload-artifact@v4
+        with:
+          name: search-focus
+          path: ${{ runner.temp }}/search-focus/
+          if-no-files-found: error
+          retention-days: 90

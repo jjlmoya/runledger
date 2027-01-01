@@ -1,0 +1,43 @@
+{
+  "repository": "jjlmoya/runledger",
+  "observed_at": "2027-01-01T12:06:10+00:00",
+  "sample_size": 100,
+  "queries": {
+    "python workflow runner csv": {
+      "total_count": 8,
+      "sampled": 8,
+      "incomplete": false,
+      "rank": 6
+    },
+    "python workflow cache": {
+      "total_count": 162,
+      "sampled": 100,
+      "incomplete": false,
+      "rank": 85
+    },
+    "python incremental workflow": {
+      "total_count": 50,
+      "sampled": 50,
+      "incomplete": false,
+      "rank": null
+    },
+    "python script caching": {
+      "total_count": 384,
+      "sampled": 100,
+      "incomplete": false,
+      "rank": null
+    },
+    "python pipeline caching": {
+      "total_count": 413,
+      "sampled": 100,
+      "incomplete": false,
+      "rank": null
+    },
+    "python workflow dashboard": {
+      "total_count": 1905,
+      "sampled": 100,
+      "incomplete": false,
+      "rank": null
+    }
+  }
+}

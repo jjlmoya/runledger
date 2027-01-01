@@ -21,6 +21,27 @@ class SearchVisibilityTests(unittest.TestCase):
         path = Path(__file__).resolve().parents[1] / "docs/search-visibility-baseline.json"
         visibility.validate(json.loads(path.read_text(encoding="utf-8")))
 
+    def test_focused_baseline_is_separate_from_general_queries(self):
+        path = Path(__file__).resolve().parents[1] / "docs/search-focus-baseline.json"
+        focused = json.loads(path.read_text(encoding="utf-8"))
+        visibility.validate(focused, visibility.FOCUSED_QUERIES)
+        with self.assertRaises(ValueError):
+            visibility.validate(focused)
+        report = visibility.markdown(focused, queries=visibility.FOCUSED_QUERIES)
+        for query in visibility.FOCUSED_QUERIES:
+            self.assertIn(query, report)
+
+    def test_focus_flag_uses_focused_queries(self):
+        focused = self.snapshot()
+        focused["queries"] = {q: {"total_count": 1, "sampled": 1, "incomplete": False, "rank": None}
+                              for q in visibility.FOCUSED_QUERIES}
+        output = io.StringIO()
+        with (patch.object(visibility, "collect", return_value=focused) as collect,
+              patch("sys.argv", ["search", "--focus", "--json"]), redirect_stdout(output)):
+            visibility.main()
+        collect.assert_called_once_with(visibility.FOCUSED_QUERIES)
+        self.assertEqual(json.loads(output.getvalue()), focused)
+
     def test_search_finds_case_insensitive_repository(self):
         response = {"total_count": 3, "incomplete_results": False,
                     "items": [{"full_name": "other/project", "private": False}, {"full_name": "jjlmoya/Runledger", "private": False}]}

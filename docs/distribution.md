@@ -55,6 +55,18 @@ python3 -m tools.search_visibility --snapshot search-current.json
 
 The [initial search snapshot](search-visibility-baseline.json) records the first page of up to 100 results per query, using GitHub's default ranking. A missing position means the repository was outside the sampled results. Incomplete searches are labeled separately. Rankings can change as GitHub indexes repositories. They do not measure visits, installations or users. Search requests are subject to GitHub API rate limits.
 
+The focused report tracks queries about CSV workflows, incremental execution, caching and dashboards. It uses a separate [baseline](search-focus-baseline.json) so the original general-query history stays comparable. Run it locally with
+
+```sh
+python3 -m tools.search_visibility --focus --compare docs/search-focus-baseline.json
+```
+
+The weekly workflow uploads this report as `search-focus`. Search results can include similarly named projects. The published installation guide points directly to this repository's release because the PyPI package named `runledger` belongs to another project.
+
+## Collect feedback
+
+The first-run guide links to a public [setup problem template](https://github.com/jjlmoya/runledger/issues/new?template=first-run.md). The homepage and README also link to a [workflow request template](https://github.com/jjlmoya/runledger/issues/new?template=use-case.md). These links open GitHub only when selected. Ask reporters to remove private data and credentials. Review the resulting issues alongside the public signals before prioritizing changes.
+
 ## Initial observation
 
 On 2026-12-31, the repository had 0 stars, 0 forks and 0 open issues or pull requests. The v0.1.0 wheel and source archive each showed 2 downloads. Release verification included downloads by the maintainer, so these counts provide no evidence of external adoption. [Release details](https://github.com/jjlmoya/runledger/releases/tag/v0.1.0) remain available for independent checking.
