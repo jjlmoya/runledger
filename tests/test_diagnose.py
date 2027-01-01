@@ -67,7 +67,7 @@ class DiagnoseTests(unittest.TestCase):
         self.assertFalse(issues[3]["prerequisites_unresolved"])
         self.assertIn("Failed or interrupted prerequisites first", render_diagnosis(result, language="en"))
         cli = subprocess.run([sys.executable, "-m", "runledger", "diagnose", record["id"],
-                              "--root", str(self.root)], capture_output=True, check=True)
+                              "--root", str(self.root), "--language", "es"], capture_output=True, check=True)
         self.assertIn(b"requisitos previos fallidos o interrumpidos: first", cli.stdout)
 
     def test_english_terminal_diagnosis_includes_local_details_and_causes(self):

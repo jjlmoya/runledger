@@ -83,7 +83,7 @@ class ReportTests(unittest.TestCase):
         for secret in ("argument-secret", "env-secret", "stdout-secret", "TOKEN", str(self.root)):
             self.assertNotIn(secret, report)
         result = subprocess.run([sys.executable, "-m", "runledger", "report", self.record["id"],
-                                 "--root", str(self.root)], capture_output=True, text=True, encoding="utf-8")
+                                 "--root", str(self.root), "--language", "es"], capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout, report)
 
@@ -199,7 +199,7 @@ class ReportTests(unittest.TestCase):
         env = os.environ.copy()
         env["PYTHONIOENCODING"] = "cp1252"
         result = subprocess.run([sys.executable, "-m", "runledger", "report", self.record["id"],
-                                 "--root", str(self.root)], capture_output=True, env=env)
+                                 "--root", str(self.root), "--language", "es"], capture_output=True, env=env)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.decode("utf-8"), render_report(self.record["id"], self.root))
 

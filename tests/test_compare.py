@@ -63,7 +63,7 @@ class CompareTests(unittest.TestCase):
         self.assertEqual(json.loads(result.stdout)["tasks"][0]["change"], "unchanged")
         markdown = subprocess.run(
             [sys.executable, "-m", "runledger", "diff", first["id"], second["id"],
-             "--root", str(self.root), "--markdown"], capture_output=True, check=True,
+             "--root", str(self.root), "--markdown", "--language", "es"], capture_output=True, check=True,
         ).stdout.decode("utf-8")
         self.assertEqual(markdown, render_comparison(compare_runs(first["id"], second["id"], self.root)))
         invalid = subprocess.run(
@@ -242,7 +242,7 @@ class CompareTests(unittest.TestCase):
         self.assertEqual(same["timing"]["tasks"][0]["delta_seconds"], 0)
         self.assertNotIn("secret-one", json.dumps(result))
         for format_flag in ("--json", "--markdown"):
-            cli = subprocess.run([sys.executable, "-m", "runledger", "bundle", "diff", str(before), str(after), format_flag],
+            cli = subprocess.run([sys.executable, "-m", "runledger", "bundle", "diff", str(before), str(after), format_flag, "--language", "es"],
                                  capture_output=True, check=True, timeout=10)
             if format_flag == "--json":
                 self.assertEqual(json.loads(cli.stdout), result)

@@ -1,10 +1,25 @@
 import os
 import subprocess
 import sys
+import tempfile
 import unittest
+from pathlib import Path
 
 
 class CliHelpTests(unittest.TestCase):
+    def test_cli_summaries_default_to_english_and_allow_spanish(self):
+        with tempfile.TemporaryDirectory() as directory:
+            project = Path(directory) / "project"
+
+            def invoke(*args):
+                return subprocess.run([sys.executable, "-m", "runledger", *map(str, args)],
+                                      capture_output=True, text=True, encoding="utf-8", check=True).stdout
+
+            self.assertIn("Project created", invoke("init", project))
+            self.assertIn("Cache:", invoke("run", project / "workflow.json", "report", "--explain"))
+            self.assertIn("caché:", invoke("run", project / "workflow.json", "report", "--explain", "--language", "es"))
+            self.assertIn("Proyecto", invoke("init", Path(directory) / "proyecto", "--language", "es"))
+
     def help(self, *args, language=None):
         env = os.environ.copy()
         env["PYTHONIOENCODING"] = "utf-8"

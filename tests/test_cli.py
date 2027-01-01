@@ -226,7 +226,7 @@ class CliTests(unittest.TestCase):
         self.assertEqual([task["name"] for task in record["selection"]["impact"]["tasks"]], ["build", "report"])
         self.assertFalse((self.root / "other.out").exists())
         report = subprocess.run([sys.executable, "-m", "runledger", "report", record["id"],
-                                 "--root", str(self.root)], capture_output=True, text=True,
+                                 "--root", str(self.root), "--language", "es"], capture_output=True, text=True,
                                 encoding="utf-8", check=True)
         self.assertIn("## Selección por cambios", report.stdout)
         self.assertIn("- source", report.stdout)
@@ -354,7 +354,7 @@ class CliTests(unittest.TestCase):
     def test_explain_shows_cache_reason(self):
         result = self.cli("run", self.manifest, "--explain")
         self.assertEqual(result.returncode, 0)
-        self.assertIn("caché: disabled", result.stdout)
+        self.assertIn("Cache: Disabled for this task", result.stdout)
 
     def test_verify_reports_no_outputs(self):
         record = json.loads(self.cli("run", self.manifest, "--json").stdout)
