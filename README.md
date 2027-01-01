@@ -136,7 +136,7 @@ Run these commands from the cloned repository to use `runledger` anywhere in the
 - **See the impact of a change.** Use `impact --git` to see which tasks depend on local changes, or `run --git` to execute the affected tasks.
 - **Keep a workflow running during development.** Use `watch` to rerun affected tasks when declared source files change.
 - **Keep independent work moving.** With `--keep-going`, branches that do not depend on a failed task can finish.
-- **Run workflows in GitHub Actions.** Generate a CI file with `runledger ci init workflow.json --target report`. The [action example](docs/usage.en.md#github-actions) shows how the workflow adds a Markdown report to the job summary.
+- **Run workflows in GitHub Actions.** Generate a CI file with `runledger ci init workflow.json --target report --evidence`. The [visual guide](https://jjlmoya.github.io/runledger/use-cases/github-actions-workflow-evidence.html) shows how to download a run bundle and JUnit results. The [action reference](docs/usage.en.md#github-actions) covers the job summary and other options.
 - **Catch slower workflows in CI.** Set a wall-time budget against a recorded baseline to flag regressions in the GitHub Actions step.
 
 <details>

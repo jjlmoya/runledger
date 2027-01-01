@@ -293,6 +293,12 @@ From the repository root, use `runledger ci init workflow.json --target report` 
 
 Pass `--requirements requirements.txt` to add a Python dependency installation step before the action. The file must exist inside the repository. Include `.` in the requirements file if your project also needs to be installed. See the [release version checker](../examples/release-check/README.md) for a working example.
 
+Add `--evidence` to generate an upload step for the run bundle and JUnit XML
+report. The step also runs after a failed workflow when evidence is available.
+Artifacts are retained for seven days. The bundle excludes console logs and
+output file contents by default. Review its task names, paths and metadata before
+sharing it. See the [GitHub Actions evidence guide](https://jjlmoya.github.io/runledger/use-cases/github-actions-workflow-evidence.html).
+
 Use the bundled composite action after checking out your project. It installs Runledger, runs the workflow and adds an English report to the job summary.
 
 ```yaml

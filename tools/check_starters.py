@@ -20,6 +20,7 @@ GUIDES = {
     "existing-scripts": "run-existing-python-scripts.html",
     "module-report": "run-python-package-modules.html",
 }
+EXTRA_GUIDES = {"github-actions-workflow-evidence.html": "basic"}
 MAX_BYTES = 2_000_000
 
 
@@ -63,7 +64,7 @@ def fetch(path: str) -> bytes:
 def main() -> None:
     if set(GUIDES) != set(STARTERS):
         raise ValueError("Every starter must have a guide")
-    for name, guide in GUIDES.items():
+    for name, guide in [*GUIDES.items(), *((name, guide) for guide, name in EXTRA_GUIDES.items())]:
         links = DownloadLinks()
         links.feed(fetch("use-cases/" + guide).decode("utf-8"))
         if "../starters/" + name + ".zip" not in links.links:

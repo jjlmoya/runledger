@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -18,7 +19,7 @@ from runledger import __version__
 from runledger.engine import run_workflow
 from runledger.model import load_workflow
 from tools.build_website import STARTERS, build, build_starter
-from tools.check_starters import DownloadLinks, GUIDES, verify_archive
+from tools.check_starters import DownloadLinks, EXTRA_GUIDES, GUIDES, verify_archive
 
 
 class Links(HTMLParser):
@@ -100,7 +101,8 @@ class WebsiteTests(unittest.TestCase):
                     if not parsed.scheme and parsed.path:
                         with self.subTest(guide=guide.name, link=link):
                             self.assertTrue((guide.parent / parsed.path).exists())
-            self.assertEqual(len(list((site / "use-cases").glob("*.html"))), len(GUIDES))
+            self.assertEqual({guide.name for guide in (site / "use-cases").glob("*.html")},
+                             set(GUIDES.values()) | set(EXTRA_GUIDES))
             self.assertIn("use-cases/python-csv-report-automation.html", page)
             self.assertTrue((site / "assets/catalog-basic.jpg").is_file())
             self.assertTrue((site / "assets/catalog-existing-scripts.jpg").is_file())
@@ -122,6 +124,31 @@ class WebsiteTests(unittest.TestCase):
                 if not parsed.scheme and parsed.path:
                     with self.subTest(replay_link=link):
                         self.assertTrue((site / parsed.path).exists())
+
+    def test_ci_evidence_guide_generates_a_working_workflow(self):
+        repository = Path(__file__).resolve().parents[1]
+        guide = (repository / "website/use-cases/github-actions-workflow-evidence.html").read_text(encoding="utf-8")
+        blocks = re.findall(r"<pre><code>(.*?)</code></pre>", guide, re.DOTALL)
+        self.assertEqual(len(blocks), 2)
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            archive = root / "basic.zip"
+            build_starter("basic", archive)
+            project = root / "project"
+            with ZipFile(archive) as source:
+                source.extractall(project)
+            env = {**os.environ, "PYTHONPATH": str(repository)}
+            for line in unescape(blocks[0]).splitlines():
+                command = shlex.split(line)
+                self.assertEqual(command[0], "runledger")
+                result = subprocess.run([sys.executable, "-m", "runledger", *command[1:]], cwd=project,
+                                        env=env, capture_output=True, text=True, timeout=30)
+                self.assertEqual(result.returncode, 0, result.stderr)
+            workflow = (project / ".github/workflows/runledger.yml").read_text(encoding="utf-8")
+            self.assertIn("bundle-path:", workflow)
+            self.assertIn("junit-path:", workflow)
+            self.assertIn("actions/upload-artifact@v4", workflow)
+            self.assertTrue((project / "build/report.md").is_file())
 
     def test_downloadable_starters_run_and_reuse_results(self):
         with tempfile.TemporaryDirectory() as temporary:

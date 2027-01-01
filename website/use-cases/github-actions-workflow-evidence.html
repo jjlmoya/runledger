@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Python workflow evidence in GitHub Actions · Runledger</title>
+  <meta name="description" content="Generate a GitHub Actions workflow for Python scripts, upload a verifiable run bundle and JUnit results, and inspect failed steps.">
+  <link rel="canonical" href="https://jjlmoya.github.io/runledger/use-cases/github-actions-workflow-evidence.html">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Python workflow evidence in GitHub Actions · Runledger">
+  <meta property="og:description" content="Run a Python CSV workflow in CI and download its evidence bundle and JUnit results.">
+  <meta property="og:image" content="https://jjlmoya.github.io/runledger/assets/catalog-basic.jpg">
+  <meta property="og:url" content="https://jjlmoya.github.io/runledger/use-cases/github-actions-workflow-evidence.html">
+  <link rel="stylesheet" href="../styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../"><span class="mark" aria-hidden="true">R</span> Runledger</a>
+    <nav aria-label="Main navigation"><a href="../#examples">Examples</a><a href="https://github.com/jjlmoya/runledger">GitHub ↗</a></nav>
+  </header>
+  <main class="replay-page guide-page">
+    <p class="eyebrow">Python workflow guide · GitHub Actions</p>
+    <h1>Keep Python workflow evidence in GitHub Actions</h1>
+    <p class="lead">Run your Python tasks on push or pull request. Read the job summary, then download a verifiable run bundle and JUnit results for later review.</p>
+    <figure class="hero-image guide-image">
+      <img src="../assets/catalog-basic.jpg" alt="Actual local dashboard showing the summarize and report tasks cached" width="1422" height="900">
+      <figcaption>The example workflow in the local dashboard · the GitHub job summary and uploaded files are generated separately</figcaption>
+    </figure>
+    <section class="guide-section">
+      <h2>Try the example</h2>
+      <p><a href="../get-started.html">Install Runledger</a> and activate its environment. Download and extract the CSV starter into a Git repository you control.</p>
+      <div class="actions"><a class="button primary" href="../starters/basic.zip" download>Download CSV report starter ↓</a></div>
+      <p>From the extracted folder, run the report locally, then generate the CI file</p>
+      <pre><code>runledger run workflow.json report --explain --language en
+runledger ci init workflow.json --target report --evidence</code></pre>
+      <p>Review <code>.github/workflows/runledger.yml</code>, commit it with the starter files, and push to your repository. GitHub runs it on pushes and pull requests. The job summary contains the task report. Open the run's <strong>Artifacts</strong> section and download <code>runledger-evidence</code>.</p>
+    </section>
+    <section class="guide-section">
+      <h2>Verify the downloaded bundle</h2>
+      <p>Extract the GitHub artifact, then verify the inner bundle from the extracted directory</p>
+      <pre><code>runledger bundle verify runledger-evidence.zip</code></pre>
+      <p>The artifact also contains <code>runledger-junit.xml</code>. The generated upload step runs after a failed task when evidence is available. Files are retained for seven days. The bundle excludes console logs and output contents by default. Review task names, paths and metadata before sharing it.</p>
+    </section>
+    <section class="guide-section">
+      <h2>Use your own workflow</h2>
+      <p>Run <code>ci init</code> from your repository root with your workflow path. Add <code>--requirements requirements.txt</code> for Python dependencies and <code>--python-version 3.13</code> to select an interpreter. Configure any required environment variables explicitly and avoid passing secrets to untrusted pull requests.</p>
+      <p>See the <a href="https://github.com/jjlmoya/runledger/blob/main/docs/usage.en.md#github-actions">GitHub Actions command reference</a> for more options.</p>
+    </section>
+  </main>
+  <footer>Runledger · MIT licensed · <a href="../">Project home</a></footer>
+</body>
+</html>

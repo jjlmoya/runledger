@@ -69,6 +69,10 @@
 
 ## Try the examples
 
+To keep run evidence in CI, follow the [GitHub Actions evidence guide](https://jjlmoya.github.io/runledger/use-cases/github-actions-workflow-evidence.html). It generates a workflow that uploads a verifiable bundle and JUnit results.
+
+[![Actual local dashboard showing the cached CSV report tasks](screenshots/catalog-basic.jpg)](https://jjlmoya.github.io/runledger/reports/cached.html)
+
 To connect scripts you already have, follow the [existing Python scripts guide](https://jjlmoya.github.io/runledger/use-cases/run-existing-python-scripts.html). Its downloadable starter creates a workflow with `init --script` and adds a dependent task with `task add`.
 
 [![Actual cached report showing the run and publish tasks](screenshots/catalog-existing-scripts.jpg)](https://jjlmoya.github.io/runledger/reports/existing-scripts.html)
