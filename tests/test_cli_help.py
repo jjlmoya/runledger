@@ -13,7 +13,8 @@ class CliHelpTests(unittest.TestCase):
 
             def invoke(*args):
                 return subprocess.run([sys.executable, "-m", "runledger", *map(str, args)],
-                                      capture_output=True, text=True, encoding="utf-8", check=True).stdout
+                                      capture_output=True, text=True, encoding="utf-8", check=True,
+                                      env={**os.environ, "PYTHONIOENCODING": "utf-8"}).stdout
 
             self.assertIn("Project created", invoke("init", project))
             self.assertIn("Cache:", invoke("run", project / "workflow.json", "report", "--explain"))
