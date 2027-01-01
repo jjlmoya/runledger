@@ -130,6 +130,20 @@ def main() -> None:
         if (any(task["status"] != "succeeded" for task in rebuilt["tasks"]) or
                 "| North | 2 | 3 |" not in (directory_project / "build/report.md").read_text(encoding="utf-8")):
             raise AssertionError("El informe de directorio CSV instalado falló")
+        glob_project = root / "glob-csv"
+        nested = glob_project / "exports/region"
+        nested.mkdir(parents=True)
+        (nested / "day.csv").write_text("region,amount\nNorth,1\n", encoding="utf-8")
+        (nested / "drafts").mkdir()
+        (nested / "drafts/skip.csv").write_text("invalid\n", encoding="utf-8")
+        invoke("init", "glob-csv", "--csv-glob", "exports/**/*.csv", "--exclude-glob", "exports/**/drafts/**",
+               "--group-by", "region", "--sum-column", "amount", "--json")
+        invoke("run", "glob-csv/workflow.json", "report", "--json")
+        (nested / "new.csv").write_text("region,amount\nNorth,2\n", encoding="utf-8")
+        glob_run = invoke("run", "glob-csv/workflow.json", "report", "--json")
+        if (any(task["status"] != "succeeded" for task in glob_run["tasks"]) or
+                "| North | 2 | 3 |" not in (glob_project / "build/report.md").read_text(encoding="utf-8")):
+            raise AssertionError("El informe CSV con patrones instalado falló")
         existing = root / "existing"
         existing.mkdir()
         (existing / "copy.py").write_text(

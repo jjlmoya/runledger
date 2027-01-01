@@ -49,6 +49,12 @@ runledger run workflow.json report --explain --language en</code></pre>
       <h2>Use your own exports</h2>
       <p>Choose an existing folder of UTF-8 CSV files and a grouping column present in each file. The optional sum column must contain numbers. Only direct children ending in <code>.csv</code> are included.</p>
       <p>Run the same initialization command in your project folder. Replace the folder and column names with yours. Omit <code>--sum-column</code> to count rows only.</p>
+      <h3>Include subfolders and skip drafts</h3>
+      <p>For exports grouped by region, use a quoted pattern to include nested files and exclude draft folders. Each pattern must match at least one CSV after exclusions.</p>
+      <pre data-guide="csv-globs"><code>runledger init . --csv-glob "exports/**/*.csv" --exclude-glob "exports/**/drafts/**" --group-by service --sum-column requests --language en
+runledger run workflow.json report --explain --language en
+runledger run workflow.json report --explain --language en</code></pre>
+      <p>Repeat <code>--csv-glob</code> or <code>--exclude-glob</code> for additional patterns. The generated <code>runledger_patterns.py</code> keeps file matching consistent with the workflow.</p>
       <p><a href="python-csv-report-automation.html">Explore single-file CSV reports →</a></p>
     </section>
   </main>
