@@ -87,7 +87,7 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--json", action="store_true")
     sub.add_argument("--language", choices=("es", "en"), default="es", help=help_text("Idioma del resumen de creación"))
     source = sub.add_mutually_exclusive_group()
-    source.add_argument("--template", choices=("sales", "failure-recovery"),
+    source.add_argument("--template", choices=("sales", "failure-recovery", "inventory"),
                         help=help_text("Plantilla del proyecto inicial"))
     source.add_argument("--script", help=help_text("Script de Python existente relativo al proyecto"))
     source.add_argument("--module", help=help_text("Módulo de Python local, como paquete.modulo"))
@@ -722,7 +722,7 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"  {name}")
                 for name in result["preserved"]:
                     print(f"  {name} (preserved)")
-                target = " report" if args.script is None and args.module is None and (args.template or "sales") == "sales" else ""
+                target = " report" if args.script is None and args.module is None and (args.template or "sales") != "failure-recovery" else ""
                 print(f"From the project directory, run: runledger run workflow.json{target} --language en")
             else:
                 print(f"Proyecto creado en {result['directory']}")
@@ -730,7 +730,7 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"  {name}")
                 for name in result["preserved"]:
                     print(f"  {name} (conservado)")
-                target = " report" if args.script is None and args.module is None and (args.template or "sales") == "sales" else ""
+                target = " report" if args.script is None and args.module is None and (args.template or "sales") != "failure-recovery" else ""
                 print(f"Con Runledger instalado, ejecuta desde el proyecto: runledger run workflow.json{target}")
             return 0
         if args.command == "dashboard":

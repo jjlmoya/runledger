@@ -47,7 +47,10 @@ def main():
                     "runledger/dashboard_assets/index.html", "runledger/dashboard_assets/dashboard.js",
                     "runledger/dashboard_assets/dashboard.css", "runledger/demo_tasks.py",
                     "runledger/templates/failure-recovery/workflow.json", "runledger/templates/failure-recovery/process.py",
-                    "runledger/templates/failure-recovery/rules.json", "runledger/templates/failure-recovery/sales.csv"}
+                    "runledger/templates/failure-recovery/rules.json", "runledger/templates/failure-recovery/sales.csv",
+                    "runledger/templates/inventory/workflow.json", "runledger/templates/inventory/inventory.py",
+                    "runledger/templates/inventory/receipts/day-01.csv", "runledger/templates/inventory/receipts/day-02.csv",
+                    "runledger/templates/inventory/receipts/drafts/unapproved.csv"}
         if not required <= set(wheel.namelist()):
             raise SystemExit("Wheel is missing runtime files")
         metadata_paths = [name for name in wheel.namelist() if name.endswith(".dist-info/METADATA")]
@@ -75,6 +78,9 @@ def main():
                     "docs/usage.md", "docs/screenshots/timeline.jpg", "examples/basic/workflow.json",
                     "examples/timing-budget/workflow.json", "tests/test_junit.py",
                     "examples/inventory/workflow.json", "examples/inventory/receipts/day-01.csv",
+                    "runledger/templates/inventory/workflow.json", "runledger/templates/inventory/inventory.py",
+                    "runledger/templates/inventory/receipts/day-01.csv", "runledger/templates/inventory/receipts/day-02.csv",
+                    "runledger/templates/inventory/receipts/drafts/unapproved.csv",
                     "examples/monorepo/workflow.json", "examples/monorepo/build.py",
                     "examples/monorepo/services/api/component.json", "examples/monorepo/services/worker/component.json",
                     "examples/failure-recovery/workflow.json", "tests/test_basic_example.py",

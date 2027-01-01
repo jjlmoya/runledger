@@ -20,6 +20,62 @@ class ScaffoldTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name).resolve()
 
+    def test_inventory_template_matches_example_and_tracks_receipts(self):
+        project = self.root / "inventory"
+        cli = subprocess.run([sys.executable, "-m", "runledger", "init", str(project),
+                              "--template", "inventory", "--language", "en", "--json"],
+                             capture_output=True, encoding="utf-8", check=True, timeout=30)
+        result = json.loads(cli.stdout)
+        example = Path(__file__).resolve().parents[1] / "examples/inventory"
+        for name in ("workflow.json", "inventory.py", "receipts/day-01.csv", "receipts/day-02.csv",
+                     "receipts/drafts/unapproved.csv"):
+            self.assertIn(name, result["files"])
+            self.assertEqual((project / name).read_bytes(), (example / name).read_bytes())
+        self.assertIn("runledger run workflow.json report", (project / "README.md").read_text(encoding="utf-8"))
+        workflow = load_workflow(project / "workflow.json")
+
+        def statuses():
+            return [task["status"] for task in run_workflow(workflow, ["report"])["tasks"]]
+
+        self.assertEqual(statuses(), ["succeeded", "succeeded"])
+        self.assertEqual(statuses(), ["cached", "cached"])
+        (project / "receipts/drafts/unapproved.csv").write_text("warehouse,sku,units\nNorth,NOTEBOOK,9999\n")
+        self.assertEqual(statuses(), ["cached", "cached"])
+        (project / "receipts/new.csv").write_text("warehouse,sku,units\nNorth,NOTEBOOK,5\n")
+        self.assertEqual(statuses(), ["succeeded", "succeeded"])
+        report = (project / "build/report.md").read_text(encoding="utf-8")
+        self.assertIn("| North | NOTEBOOK | 14 |", report)
+        self.assertNotIn("9999", report)
+
+    def test_inventory_preserves_conflicts_and_rejects_linked_parents(self):
+        receipts = self.root / "receipts"
+        receipts.mkdir()
+        existing = receipts / "day-01.csv"
+        existing.write_text("existing", encoding="utf-8")
+        with self.assertRaises(WorkflowError):
+            initialize_project(self.root, template="inventory")
+        self.assertEqual(existing.read_text(encoding="utf-8"), "existing")
+        self.assertFalse((self.root / "workflow.json").exists())
+        other = self.root / "other"
+        other.mkdir()
+        symlink(other / "receipts", receipts, target_is_directory=True)
+        with self.assertRaises(WorkflowError):
+            initialize_project(other, template="inventory")
+        self.assertFalse((other / "workflow.json").exists())
+        self.assertFalse((receipts / "day-02.csv").exists())
+
+    def test_inventory_rolls_back_created_directories_on_write_failure(self):
+        original_open = Path.open
+
+        def failing_open(path, *args, **kwargs):
+            if path.name == "unapproved.csv" and (args[0] if args else kwargs.get("mode")) == "x":
+                raise OSError("write failed")
+            return original_open(path, *args, **kwargs)
+
+        with patch.object(Path, "open", failing_open), self.assertRaises(OSError):
+            initialize_project(self.root, template="inventory")
+        self.assertEqual(list(self.root.iterdir()), [])
+
     def test_failure_recovery_template_matches_example_and_can_resume(self):
         project = self.root / "recovery"
         cli = subprocess.run([sys.executable, "-m", "runledger", "init", str(project),

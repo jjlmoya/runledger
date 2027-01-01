@@ -25,7 +25,7 @@ include-package-data = false
 version = {attr = "runledger.__version__"}
 
 [tool.setuptools.package-data]
-runledger = ["workflow.schema.json", "events.schema.json", "watch.schema.json", "dashboard_assets/*.html", "dashboard_assets/*.css", "dashboard_assets/*.js", "templates/failure-recovery/*.py", "templates/failure-recovery/*.json", "templates/failure-recovery/*.csv"]
+runledger = ["workflow.schema.json", "events.schema.json", "watch.schema.json", "dashboard_assets/*.html", "dashboard_assets/*.css", "dashboard_assets/*.js", "templates/failure-recovery/*.py", "templates/failure-recovery/*.json", "templates/failure-recovery/*.csv", "templates/inventory/*.py", "templates/inventory/*.json", "templates/inventory/receipts/*.csv", "templates/inventory/receipts/drafts/*.csv"]
 
 [project.optional-dependencies]
 test = ["jsonschema>=4.18"]

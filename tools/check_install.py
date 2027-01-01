@@ -100,6 +100,15 @@ def main() -> None:
         resumed = invoke("run", "recovery/workflow.json", "--resume", failed["id"], "--json")
         if resumed["status"] != "succeeded" or not (root / "recovery/build/report.md").is_file():
             raise AssertionError("La recuperación de la plantilla instalada falló")
+        inventory = invoke("init", "inventory", "--template", "inventory", "--json")
+        if "receipts/drafts/unapproved.csv" not in inventory["files"]:
+            raise AssertionError("La plantilla de inventario instalada está incompleta")
+        inventory_run = invoke("run", "inventory/workflow.json", "report", "--json")
+        inventory_cached = invoke("run", "inventory/workflow.json", "report", "--json")
+        if (inventory_run["status"] != "succeeded" or
+                any(task["status"] != "cached" for task in inventory_cached["tasks"]) or
+                not (root / "inventory/build/report.md").is_file()):
+            raise AssertionError("La plantilla de inventario instalada falló")
         existing = root / "existing"
         existing.mkdir()
         (existing / "copy.py").write_text(

@@ -119,6 +119,33 @@ Runledger verifies and resumes the collected data, then validates and publishes.
 The report appears in `build/report.md`. Press Ctrl+C to stop the read-only dashboard.
 '''
 
+_INVENTORY_README = '''# Reconcile inventory receipts
+
+This example reads CSV receipts under `receipts/`, excludes `receipts/drafts/`
+and writes stock totals and a Markdown report under `build/`.
+
+## Run it
+
+With Runledger installed and your Python environment active, run
+
+```sh
+runledger doctor workflow.json report --language en
+runledger run workflow.json report --explain --language en
+runledger run workflow.json report --explain --language en
+```
+
+The second run should reuse both results. Add a CSV under `receipts/` with
+`warehouse,sku,units` columns, then run again. A file under
+`receipts/drafts/` stays excluded. Negative units represent stock leaving a
+warehouse.
+
+Inspect `build/report.md` or open the read-only dashboard
+
+```sh
+runledger dashboard --root .
+```
+'''
+
 
 def script_task(root: Path, destination: Path, script: str, *, inputs: list[str] | None = None,
                 outputs: list[str] | None = None, args: list[str] | None = None,
@@ -218,8 +245,24 @@ def initialize_script_project(directory: str | Path, script: str | None = None, 
     return {"directory": str(root), "files": ["workflow.json"], "preserved": []}
 
 
+def _check_project_parents(root: Path, path: Path, created: list[Path] | None = None) -> None:
+    """Reject linked parents and optionally create missing template directories."""
+    parent = root
+    for part in path.relative_to(root).parts[:-1]:
+        parent = parent / part
+        if created is not None and not parent.exists() and not parent.is_symlink():
+            try:
+                parent.mkdir()
+                created.append(parent)
+            except FileExistsError:
+                pass
+        if parent.is_symlink() or parent.resolve() != parent or (parent.exists() and not parent.is_dir()):
+            raise WorkflowError(f"Directorio del ejemplo no válido: {parent}", code="invalid_directory",
+                                english=f"Invalid template directory: {parent}")
+
+
 def initialize_project(directory: str | Path = ".", *, template: str = "sales") -> dict[str, Any]:
-    if template not in ("sales", "failure-recovery"):
+    if template not in ("sales", "failure-recovery", "inventory"):
         raise WorkflowError(f"Plantilla desconocida: {template}")
     root = Path(directory).resolve()
     root.mkdir(parents=True, exist_ok=True)
@@ -230,11 +273,19 @@ def initialize_project(directory: str | Path = ".", *, template: str = "sales") 
             "sales.csv": "product,units\nNotebook,12\nPencil,20\nNotebook,3\n",
         }
         readme = _README
-    else:
+    elif template == "failure-recovery":
         source = package_files("runledger").joinpath("templates", "failure-recovery")
         files = {name: source.joinpath(name).read_text(encoding="utf-8")
                  for name in ("workflow.json", "process.py", "rules.json", "sales.csv")}
         readme = _RECOVERY_README
+    else:
+        source = package_files("runledger").joinpath("templates", "inventory")
+        names = ("workflow.json", "inventory.py", "receipts/day-01.csv", "receipts/day-02.csv",
+                 "receipts/drafts/unapproved.csv")
+        files = {name: source.joinpath(*name.split("/")).read_text(encoding="utf-8") for name in names}
+        readme = _INVENTORY_README
+    for name in files:
+        _check_project_parents(root, root / name)
     conflicts = [name for name in files if (root / name).exists() or (root / name).is_symlink()]
     if conflicts:
         raise WorkflowError("Ya existen archivos del ejemplo: " + ", ".join(conflicts))
@@ -246,18 +297,25 @@ def initialize_project(directory: str | Path = ".", *, template: str = "sales") 
         else:
             files[name] = content
     created: list[tuple[Path, os.stat_result]] = []
+    created_dirs: list[Path] = []
     try:
         for name, content in files.items():
             path = root / name
+            _check_project_parents(root, path, created_dirs)
             with path.open("x", encoding="utf-8", newline="\n") as stream:
                 created.append((path, os.fstat(stream.fileno())))
                 stream.write(content)
-    except OSError:
+    except (OSError, WorkflowError):
         for path, identity in reversed(created):
             try:
                 current = path.lstat()
                 if os.path.samestat(identity, current):
                     path.unlink()
+            except OSError:
+                pass
+        for path in reversed(created_dirs):
+            try:
+                path.rmdir()
             except OSError:
                 pass
         raise
