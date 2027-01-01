@@ -128,7 +128,7 @@ class WebsiteTests(unittest.TestCase):
     def test_ci_evidence_guide_generates_a_working_workflow(self):
         repository = Path(__file__).resolve().parents[1]
         guide = (repository / "website/use-cases/github-actions-workflow-evidence.html").read_text(encoding="utf-8")
-        blocks = re.findall(r"<pre><code>(.*?)</code></pre>", guide, re.DOTALL)
+        blocks = re.findall(r"<pre(?:\s[^>]*)?><code>(.*?)</code></pre>", guide, re.DOTALL)
         self.assertEqual(len(blocks), 2)
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

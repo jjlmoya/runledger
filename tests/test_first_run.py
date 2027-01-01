@@ -8,7 +8,7 @@ from unittest.mock import patch
 from zipfile import BadZipFile
 
 from tools.build_website import build_starter
-from tools.check_first_run import (GuideBlocks, ROOT, check_existing_scripts, check_script_starter,
+from tools.check_first_run import (GuideBlocks, ROOT, check_ci_evidence, check_existing_scripts, check_script_starter,
                                    guide_blocks, published_guide, validate_home_metadata)
 
 
@@ -101,6 +101,27 @@ class FirstRunGuideTests(unittest.TestCase):
             with patch("tools.check_starters.fetch", side_effect=[source.encode(), archive.read_bytes()]):
                 check_script_starter(Path(sys.executable), root, env, name="module-report", published=True)
             self.assertIn("NewProduct", (root / "module-report/build/published.md").read_text(encoding="utf-8"))
+
+    def test_ci_evidence_guide_rejects_changed_public_commands(self):
+        source = (ROOT / "website/use-cases/github-actions-workflow-evidence.html").read_text(encoding="utf-8")
+        altered = source.replace("--target report --evidence", "--target report --evidence --unexpected")
+        with tempfile.TemporaryDirectory() as temporary, \
+                patch("tools.check_starters.fetch", return_value=altered.encode()), \
+                patch("tools.check_first_run.subprocess.run") as execute:
+            with self.assertRaisesRegex(ValueError, "differ"):
+                check_ci_evidence(Path(sys.executable), Path(temporary), {}, published=True)
+            execute.assert_not_called()
+
+    def test_ci_evidence_guide_runs_verified_public_starter(self):
+        source = (ROOT / "website/use-cases/github-actions-workflow-evidence.html").read_bytes()
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            archive = root / "starter.zip"
+            build_starter("basic", archive)
+            with patch("tools.check_starters.fetch", side_effect=[source, archive.read_bytes()]):
+                check_ci_evidence(Path(sys.executable), root, {**os.environ, "PYTHONPATH": str(ROOT)}, published=True)
+            workflow = (root / "ci-evidence/.github/workflows/runledger.yml").read_text(encoding="utf-8")
+            self.assertIn("actions/upload-artifact@v4", workflow)
 
     @unittest.skipIf(os.name == "nt", "POSIX shell guard")
     def test_old_python_does_not_create_a_virtual_environment(self):

@@ -31,6 +31,8 @@ The same workflow checks that each published use case guide links to its downloa
 
 The first-run check also follows the existing Python scripts and package module guides with the installed wheel. It compares the published commands and starters against the checked-in sources before running them in temporary directories, then checks fresh execution, cache reuse and rebuilding after a CSV change. The module example also checks invalidation after a relative import changes.
 
+It also follows the GitHub Actions evidence guide, generating a workflow from the published CSV starter and checking that it requests a bundle, JUnit output and an artifact upload. The test matrix separately exercises a failed run with the pinned public action and verifies the downloaded evidence.
+
 ## Measure search visibility
 
 The weekly workflow also searches public GitHub repositories for a fixed set of Python workflow queries. It uploads a separate search report and snapshot. Run it locally with the GitHub CLI authenticated.

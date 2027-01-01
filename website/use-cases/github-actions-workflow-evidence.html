@@ -31,7 +31,7 @@
       <p><a href="../get-started.html">Install Runledger</a> and activate its environment. Download and extract the CSV starter into a Git repository you control.</p>
       <div class="actions"><a class="button primary" href="../starters/basic.zip" download>Download CSV report starter ↓</a></div>
       <p>From the extracted folder, run the report locally, then generate the CI file</p>
-      <pre><code>runledger run workflow.json report --explain --language en
+      <pre data-guide="ci-evidence-run"><code>runledger run workflow.json report --explain --language en
 runledger ci init workflow.json --target report --evidence</code></pre>
       <p>Review <code>.github/workflows/runledger.yml</code>, commit it with the starter files, and push to your repository. GitHub runs it on pushes and pull requests. The job summary contains the task report. Open the run's <strong>Artifacts</strong> section and download <code>runledger-evidence</code>.</p>
     </section>

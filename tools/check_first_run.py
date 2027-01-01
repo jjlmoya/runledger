@@ -222,6 +222,56 @@ def check_existing_scripts(python: Path, root: Path, env: dict[str, str], *, pub
     check_script_starter(python, root, env, name="existing-scripts", published=published)
 
 
+def check_ci_evidence(python: Path, root: Path, env: dict[str, str], *, published: bool) -> None:
+    """Follow the CI guide with the installed wheel and inspect the generated workflow."""
+    from tools.build_website import STARTERS, build_starter
+    from tools.check_starters import DownloadLinks, EXTRA_GUIDES, fetch, verify_archive
+
+    guide = "github-actions-workflow-evidence.html"
+    source = (ROOT / "website/use-cases" / guide).read_text(encoding="utf-8")
+    local = GuideBlocks()
+    local.feed(source)
+    if set(local.blocks) != {"ci-evidence-run"}:
+        raise ValueError("CI evidence guide commands are missing")
+    commands = local.blocks["ci-evidence-run"].splitlines()
+    if len(commands) != 2 or any(not line.startswith("runledger ") for line in commands):
+        raise ValueError("Invalid CI evidence guide commands")
+    if published:
+        live_source = fetch("use-cases/" + guide).decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
+        live = GuideBlocks()
+        live.feed(live_source)
+        if live.blocks != local.blocks:
+            raise ValueError("Published CI evidence commands differ from the checked-in guide")
+        links = DownloadLinks()
+        links.feed(live_source)
+        if "../starters/basic.zip" not in links.links or EXTRA_GUIDES.get(guide) != "basic":
+            raise ValueError("Published CI evidence guide does not link to its starter")
+        archive = fetch("starters/basic.zip")
+    else:
+        path = root / "ci-starter.zip"
+        build_starter("basic", path)
+        archive = path.read_bytes()
+    verify_archive("basic", archive)
+    project = root / "ci-evidence"
+    project.mkdir()
+    with ZipFile(BytesIO(archive)) as starter:
+        for relative in STARTERS["basic"]:
+            destination = project / relative
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_bytes(starter.read(relative))
+    for command in commands:
+        args = shlex.split(command)
+        result = subprocess.run([str(python), "-m", "runledger", *args[1:]], cwd=project, env=env,
+                                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
+        if result.returncode:
+            raise RuntimeError(f"CI evidence guide command failed: {command}\n{result.stdout}\n{result.stderr}")
+    workflow = (project / ".github/workflows/runledger.yml").read_text(encoding="utf-8")
+    if not all(value in workflow for value in ("bundle-path:", "junit-path:", "actions/upload-artifact@v4")):
+        raise RuntimeError("Generated CI workflow does not upload evidence")
+    if not (project / "build/report.md").is_file():
+        raise RuntimeError("CI evidence guide did not create its report")
+
+
 def check(wheel: Path | None = None) -> None:
     if wheel is not None:
         wheel = wheel.resolve(strict=True)
@@ -282,6 +332,7 @@ def check(wheel: Path | None = None) -> None:
         check_dashboard(python, project, root, env)
         check_existing_scripts(python, root, env, published=wheel is None)
         check_script_starter(python, root, env, name="module-report", published=wheel is None)
+        check_ci_evidence(python, root, env, published=wheel is None)
 
 
 def main() -> None:
