@@ -4,6 +4,10 @@ Runledger runs task workflows on your machine and keeps a searchable execution h
 
 Runledger requires Python 3.11 or newer. The core uses the standard library. CLI help, summaries and Markdown exports default to English. Use `--language es` for Spanish summaries and exports where the option is available. The run command also reports workflow validation errors in English. Some CLI messages currently use Spanish.
 
+For a missing or invalid workflow, `doctor`, `preview`, `plan`, `run` and
+`validate` report available diagnostic messages in English by default. An
+unknown run ID is reported with the ID so you can check it against `history`.
+
 ## Set up your environment
 
 On macOS or Linux, create and activate a Python 3.11 virtual environment.
