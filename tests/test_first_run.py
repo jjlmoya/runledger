@@ -1,3 +1,4 @@
+import hashlib
 import os
 from pathlib import Path
 import subprocess
@@ -9,10 +10,32 @@ from zipfile import BadZipFile
 
 from tools.build_website import build_starter
 from tools.check_first_run import (GuideBlocks, ROOT, check_ci_evidence, check_existing_scripts, check_partitioned_starter, check_script_starter,
-                                   guide_blocks, published_guide, validate_home_metadata)
+                                   guide_blocks, published_guide, validate_home_metadata, verify_published_wheel)
 
 
 class FirstRunGuideTests(unittest.TestCase):
+    def test_published_wheel_checksum_is_required_before_install(self):
+        url = "https://github.com/jjlmoya/runledger/releases/download/v0.8.19/runledger-0.8.19-py3-none-any.whl"
+        name = url.rsplit("/", 1)[1]
+        wheel = b"wheel bytes"
+        digest = hashlib.sha256(wheel).hexdigest()
+        sums = f"{digest}  {name}\n".encode()
+        with patch("tools.check_first_run.release_asset", side_effect=[sums, wheel]) as fetch:
+            self.assertEqual(verify_published_wheel(url), digest)
+            self.assertEqual(fetch.call_args_list[0].args[0], url.rsplit("/", 1)[0] + "/SHA256SUMS")
+        for invalid in (b"", sums + sums, b"not a checksum\n", f"{digest}  other.whl\n".encode()):
+            with self.subTest(invalid=invalid), patch("tools.check_first_run.release_asset", return_value=invalid) as fetch:
+                with self.assertRaises(ValueError):
+                    verify_published_wheel(url)
+                self.assertEqual(fetch.call_count, 1)
+        with patch("tools.check_first_run.release_asset", side_effect=[sums, b"modified"]):
+            with self.assertRaisesRegex(ValueError, "checksum"):
+                verify_published_wheel(url)
+        with patch("tools.check_first_run.release_asset") as fetch:
+            with self.assertRaisesRegex(ValueError, "URL"):
+                verify_published_wheel("https://example.com/runledger.whl")
+            fetch.assert_not_called()
+
     def test_guide_has_install_and_run_commands_for_both_platforms(self):
         blocks = guide_blocks()
         for platform in ("posix", "windows"):

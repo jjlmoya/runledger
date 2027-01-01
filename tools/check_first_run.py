@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 from html.parser import HTMLParser
 from io import BytesIO
 import json
@@ -81,6 +82,36 @@ def published_guide() -> tuple[dict[str, str], str, str]:
         raise ValueError("Published guide commands differ from the checked-in guide")
     # Execute only commands from the checked-in guide after comparing the deployed copy.
     return expected, wheel_url, version
+
+
+def release_asset(url: str, limit: int) -> bytes:
+    """Fetch a bounded release asset over HTTPS using the system certificate store."""
+    result = subprocess.run(["curl", "--fail", "--silent", "--show-error", "--location", "--proto", "=https",
+                             "--proto-redir", "=https", "--max-time", "60", "--max-filesize", str(limit), url],
+                            capture_output=True, check=True, timeout=70)
+    if len(result.stdout) > limit:
+        raise ValueError("Release asset exceeds the size limit")
+    return result.stdout
+
+
+def verify_published_wheel(wheel_url: str) -> str:
+    """Compare the public wheel with its release checksum before running the guide."""
+    if not PUBLIC_WHEEL.fullmatch(wheel_url):
+        raise ValueError("Expected a Runledger release wheel URL")
+    base, name = wheel_url.rsplit("/", 1)
+    sums = release_asset(base + "/SHA256SUMS", 65536).decode("ascii")
+    entries = {}
+    for line in sums.splitlines():
+        match = re.fullmatch(r"([0-9a-f]{64})  ([A-Za-z0-9][A-Za-z0-9.+!_-]*)", line)
+        if not match or match[2] in entries:
+            raise ValueError("Invalid or duplicate release checksum")
+        entries[match[2]] = match[1]
+    if name not in entries:
+        raise ValueError("Wheel checksum is missing")
+    actual = hashlib.sha256(release_asset(wheel_url, 20 * 1024 * 1024)).hexdigest()
+    if actual != entries[name]:
+        raise ValueError("Published wheel checksum does not match")
+    return actual
 
 
 def validate_home_metadata(source: str, version: str) -> dict:
@@ -331,6 +362,7 @@ def check_partitioned_starter(python: Path, root: Path, env: dict[str, str], *, 
 
 
 def check(wheel: Path | None = None) -> None:
+    verified_digest = None
     if wheel is not None:
         wheel = wheel.resolve(strict=True)
         if wheel.suffix != ".whl" or not wheel.name.startswith("runledger-"):
@@ -338,6 +370,7 @@ def check(wheel: Path | None = None) -> None:
         blocks, wheel_url, version = guide_blocks(), WHEEL_URL, None
     else:
         blocks, wheel_url, version = published_guide()
+        verified_digest = verify_published_wheel(wheel_url)
         from tools.check_starters import fetch
         validate_home_metadata(fetch("").decode("utf-8"), version)
     platform = "windows" if os.name == "nt" else "posix"
@@ -356,6 +389,9 @@ def check(wheel: Path | None = None) -> None:
             command = blocks[f"{platform}-{step}"]
             if wheel is not None:
                 command = command.replace(wheel_url, wheel.as_uri())
+            elif step == "install":
+                # Pin the download that pip actually installs to the verified digest.
+                command = command.replace(wheel_url, f"'{wheel_url}#sha256={verified_digest}'")
             # Select the interpreter running this check, as instructed for systems
             # whose default python3 or py launcher is older than 3.11.
             if platform == "windows":
