@@ -19,6 +19,22 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class DocumentationTests(unittest.TestCase):
+    def test_readme_csv_example_runs(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        block = re.search(r"```sh\n(runledger csv inspect measurements\.csv\n.*?)\n```", readme, re.S)
+        self.assertIsNotNone(block)
+        with tempfile.TemporaryDirectory() as directory:
+            (Path(directory) / "measurements.csv").write_text(
+                "service,latency_ms\napi,12\nworker,8\n", encoding="utf-8")
+            env = {**os.environ, "PYTHONPATH": str(ROOT)}
+            for line in block.group(1).splitlines():
+                args = shlex.split(line)
+                self.assertEqual(args[0], "runledger")
+                result = subprocess.run([sys.executable, "-m", "runledger", *args[1:]], cwd=directory,
+                                        env=env, check=True, capture_output=True, text=True, encoding="utf-8")
+                self.assertTrue(result.stdout.strip())
+            self.assertTrue((Path(directory) / "build" / "report.md").is_file())
+
     def test_installed_style_quickstart_commands(self):
         guide = (ROOT / "docs" / "quickstart.md").read_text(encoding="utf-8")
         block = re.search(r"```sh\n(runledger init .*?)\n```", guide, re.S)

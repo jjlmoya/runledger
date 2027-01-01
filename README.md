@@ -69,7 +69,6 @@ Start with the [Python CSV report guide](https://jjlmoya.github.io/runledger/use
 runledger csv inspect measurements.csv
 runledger init . --csv measurements.csv --group-by service --sum-column latency_ms --language en
 runledger run workflow.json report --explain --language en
-runledger run workflow.json report --explain --language en
 ```
 
 The inspection samples up to 100 rows and shows column names and observed types without printing row values. Use `--rows 1000` for a larger sample or `--json` for machine-readable output. Numeric observations can include identifiers, so choose the column to sum deliberately.
