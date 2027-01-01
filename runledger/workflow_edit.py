@@ -63,9 +63,10 @@ def add_script_task(filename: str | Path, name: str, script: str | None = None, 
                     outputs: list[str] | None = None, args: list[str] | None = None,
                     depends_on: list[str] | None = None, input_globs: list[str] | None = None,
                     input_excludes: list[str] | None = None, pass_env: list[str] | None = None,
-                    track_python_imports: bool = True, require_input_globs: bool = False) -> dict[str, Any]:
+                    track_python_imports: bool = True, require_input_globs: bool = False,
+                    dry_run: bool = False) -> dict[str, Any]:
     """Append a task and atomically replace the workflow after validation."""
-    path, identity, original, workflow = _read_workflow(filename)
+    path, identity, original, workflow = _read_workflow(filename, require_writable=not dry_run)
     if name in workflow.tasks:
         raise WorkflowError(f"La tarea ya existe: {name}", code="duplicate_task_name",
                             english=f"Task already exists: {name}")
@@ -81,6 +82,9 @@ def add_script_task(filename: str | Path, name: str, script: str | None = None, 
         task["depends_on"] = depends_on
     document = json.loads(original)
     document["tasks"][name] = task
+    if dry_run:
+        parse_workflow(json.dumps(document, ensure_ascii=False).encode("utf-8"), path)
+        return {"workflow": str(path), "task": name, "definition": task, "dry_run": True}
     _replace_workflow(path, identity, original, document)
     return {"workflow": str(path), "task": name}
 

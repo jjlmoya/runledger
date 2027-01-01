@@ -83,6 +83,44 @@ class TaskAddTests(unittest.TestCase):
         self.assertIn("must depend on run", result.stderr)
         self.assertNotIn("report", load_workflow(self.workflow).tasks)
 
+    def test_preview_matches_saved_script_and_does_not_write_read_only_workflow(self):
+        original = self.workflow.read_bytes()
+        options = ("report", "--script", "report.py", "--input", "raw.txt", "--output", "report.txt",
+                   "--depends-on", "run")
+        self.workflow.chmod(0o444)
+        try:
+            result = self.cli(self.workflow, *options, "--dry-run", "--json")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            preview = json.loads(result.stdout)
+            self.assertTrue(preview["dry_run"])
+            self.assertEqual(preview["task"], "report")
+            self.assertEqual(self.workflow.read_bytes(), original)
+            self.assertFalse((self.root / "report.txt").exists())
+        finally:
+            self.workflow.chmod(0o600)
+        result = self.cli(self.workflow, *options)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(self.workflow.read_text(encoding="utf-8"))["tasks"]["report"], preview["definition"])
+
+    def test_preview_validates_dependencies_and_supports_modules(self):
+        original = self.workflow.read_bytes()
+        invalid = self.cli(self.workflow, "report", "--script", "report.py", "--depends-on", "missing", "--dry-run", "--json")
+        self.assertEqual(invalid.returncode, 2)
+        self.assertIn("missing", invalid.stderr)
+        result = self.cli(self.workflow, "report", "--module", "report", "--dry-run", "--json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["definition"]["argv"], ["{python}", "-m", "report"])
+        self.assertEqual(self.workflow.read_bytes(), original)
+
+    def test_preview_still_rejects_linked_workflow(self):
+        link = self.root / "linked.json"
+        try:
+            os.link(self.workflow, link)
+        except OSError as exc:
+            self.skipTest(f"Hard links unavailable: {exc}")
+        with self.assertRaisesRegex(WorkflowError, "sin enlaces"):
+            workflow_edit.add_script_task(link, "report", "report.py", dry_run=True)
+
     def test_refuses_linked_workflow_files(self):
         link = self.root / "linked.json"
         try:

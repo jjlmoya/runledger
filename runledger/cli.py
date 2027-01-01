@@ -116,6 +116,7 @@ def _parser() -> argparse.ArgumentParser:
     add.add_argument("--output", action="append", default=[], help=help_text("Archivo de salida relativo; se puede repetir"))
     add.add_argument("--arg", action="append", default=[], help=help_text("Argumento para el script; se puede repetir"))
     add.add_argument("--depends-on", action="append", default=[], help=help_text("Tarea previa; se puede repetir"))
+    add.add_argument("--dry-run", action="store_true", help=help_text("Previsualizar sin modificar el flujo"))
     add.add_argument("--json", action="store_true")
     add.add_argument("--language", choices=("es", "en"), default="en")
     remove = task_commands.add_parser("remove", help=help_text("Quitar tareas de un flujo"))
@@ -655,9 +656,13 @@ def main(argv: list[str] | None = None) -> int:
             result = add_script_task(args.workflow, args.name, args.script, module=args.module, inputs=args.input,
                                      outputs=args.output, args=args.arg, depends_on=args.depends_on,
                                      input_globs=args.input_glob, input_excludes=args.exclude_glob, pass_env=args.pass_env,
-                                     track_python_imports=not args.no_python_imports, require_input_globs=args.require_input_globs)
+                                     track_python_imports=not args.no_python_imports, require_input_globs=args.require_input_globs,
+                                     dry_run=args.dry_run)
             if args.json:
                 _json(result)
+            elif args.dry_run:
+                print(("Would add task" if args.language == "en" else "Se añadiría la tarea") + f": {result['task']}")
+                print(json.dumps(result["definition"], indent=2, ensure_ascii=False))
             else:
                 print(("Task added" if args.language == "en" else "Tarea añadida") + f": {result['task']}")
             return 0
