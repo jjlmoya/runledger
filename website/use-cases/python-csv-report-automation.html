@@ -54,13 +54,13 @@ python3 -m runledger run examples/basic/workflow.json report --explain --languag
     <section class="guide-section">
       <h2>Start with your own CSV</h2>
       <p>In a folder containing your CSV, inspect its columns first</p>
-      <pre data-guide="csv-inspect"><code>runledger csv inspect measurements.csv</code></pre>
+      <pre data-guide="csv-inspect"><code>runledger csv inspect measurements.csv --delimiter auto</code></pre>
       <p>The inspection shows column names and types observed in up to 100 rows. It does not print row values or change the file. Use <code>--rows 1000</code> for a larger sample. Choose a grouping column and optionally a numeric column to sum. For <code>service</code> and <code>latency_ms</code> in a folder without an existing <code>workflow.json</code>, run</p>
-      <pre data-guide="csv-scaffold"><code>runledger init . --csv measurements.csv --group-by service --sum-column latency_ms --language en
+      <pre data-guide="csv-scaffold"><code>runledger init . --csv measurements.csv --delimiter auto --group-by service --sum-column latency_ms --language en
 runledger run workflow.json report --explain --language en
 runledger run workflow.json report --explain --language en</code></pre>
       <p>Open <code>build/report.md</code> for row counts and sums. Omit <code>--sum-column</code> to count rows only. Your CSV stays in place. The generated <code>csv_report.py</code> can be edited to customize the report.</p>
-      <p>For semicolon, tab or pipe exports, pass the same <code>--delimiter semicolon</code>, <code>--delimiter tab</code> or <code>--delimiter pipe</code> to both <code>csv inspect</code> and <code>init</code>. Commas are the default.</p>
+      <p>Automatic detection checks up to 100 rows and requires a unique separator. The workflow saves the detected separator for future runs. If detection is ambiguous, pass <code>--delimiter comma</code>, <code>semicolon</code>, <code>tab</code> or <code>pipe</code> explicitly to both commands. Without the option, commas are the default.</p>
     </section>
     <section class="guide-section">
       <h2>Combine incoming CSV files</h2>
