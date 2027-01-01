@@ -2,6 +2,14 @@
 
 Changes to Runledger are recorded here.
 
+## 0.8.28 — 2027-01-01
+
+### Detect CSV separators during setup
+
+- Add `--delimiter auto` to CSV inspection and report initialization.
+- Check bounded samples of each file and reject ambiguous or mixed separators.
+- Save the detected separator in the generated workflow for repeatable runs.
+
 ## 0.8.27 — 2027-01-01
 
 ### Package discovery and CSV walkthrough
