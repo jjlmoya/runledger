@@ -13,13 +13,14 @@ export function lines(value) {
   return value.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
 }
 
-export function buildWorkflow(tasks) {
-  const errors = [], names = new Map(), outputs = new Map();
+export function buildWorkflow(tasks, metadata = {}) {
+  const errors = [], names = new Map(), nameKeys = new Set(), outputs = new Map();
   if (!tasks.length) errors.push("Add at least one task.");
   for (const task of tasks) {
     const name = task.name.trim();
     if (!validName.test(name)) errors.push("Task names must start with a letter or number and use letters, numbers, _ or -.");
-    if (names.has(name)) errors.push(`Duplicate task name: ${name}.`);
+    if (nameKeys.has(name.toLowerCase())) errors.push("Duplicate task name: " + name + ".");
+    nameKeys.add(name.toLowerCase());
     names.set(name, task);
     const script = task.script.trim(), inputs = lines(task.inputs), declared = lines(task.outputs);
     if (!validPath(script) || !script.toLowerCase().endsWith(".py"))
@@ -67,16 +68,43 @@ export function buildWorkflow(tasks) {
   const entries = tasks.map(task => {
     const name = task.name.trim(), script = task.script.trim();
     const declared = lines(task.outputs);
-    const definition = {
-      argv: ["{python}", "--", script, ...lines(task.args)],
-      inputs: [...new Set([script, ...lines(task.inputs)])],
-      outputs: declared, cache: declared.length > 0, python_imports: script
-    };
+    const inputs = lines(task.inputs);
+    const args = lines(task.args);
     const dependencies = (task.depends || []).map(id => tasks.find(candidate => candidate.id === id).name.trim());
-    if (dependencies.length) definition.depends_on = dependencies;
+    const cache = declared.length > 0 && task.cache !== false;
+    const trackImports = task.trackImports !== false;
+    const original = task.original, baseline = task.baseline;
+    let definition;
+    if (original && baseline) {
+      // Preserve omitted fields and the original ordering when a field is unchanged.
+      definition = {...original};
+      if (script !== baseline.script || task.args !== baseline.args) {
+        definition.argv = ["{python}", ...(task.separator === false ? [] : ["--"]), script, ...args];
+      }
+      if (script !== baseline.script || task.inputs !== baseline.inputs)
+        definition.inputs = [...new Set([script, ...inputs])];
+      if (task.outputs !== baseline.outputs) definition.outputs = declared;
+      if (cache !== baseline.cache) definition.cache = cache;
+      if (trackImports !== baseline.trackImports || script !== baseline.script) {
+        if (trackImports) definition.python_imports = script;
+        else delete definition.python_imports;
+      }
+      if (JSON.stringify(dependencies) !== JSON.stringify(original.depends_on || [])) {
+        if (dependencies.length) definition.depends_on = dependencies;
+        else delete definition.depends_on;
+      }
+    } else {
+      definition = {
+        argv: ["{python}", ...(task.separator === false ? [] : ["--"]), script, ...args],
+        inputs: [...new Set([script, ...inputs])],
+        outputs: declared, cache
+      };
+      if (trackImports) definition.python_imports = script;
+      if (dependencies.length) definition.depends_on = dependencies;
+    }
     return [name, definition];
   });
-  return {errors: [], workflow: {tasks: Object.fromEntries(entries)}};
+  return {errors: [], workflow: {...metadata, tasks: Object.fromEntries(entries)}};
 }
 
 export const exampleTasks = () => [
@@ -103,8 +131,8 @@ export function projectFiles(relativePaths) {
 export function taskFromScript(id, script, tasks) {
   const stem = script.split("/").at(-1).replace(/\.py$/i, "").replace(/[^A-Za-z0-9_-]+/g, "_")
     .replace(/^[^A-Za-z0-9]+/, "") || "task";
-  const used = new Set(tasks.map(task => task.name.trim()));
+  const used = new Set(tasks.map(task => task.name.trim().toLowerCase()));
   let name = stem, suffix = 2;
-  while (used.has(name)) name = `${stem}_${suffix++}`;
+  while (used.has(name.toLowerCase())) name = `${stem}_${suffix++}`;
   return {id, name, script, inputs: "", outputs: "", args: "", depends: []};
 }

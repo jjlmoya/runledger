@@ -76,3 +76,40 @@ test("script tasks get portable unique names without guessing outputs", () => {
   assert.equal(second.name, "12_sales-report_2");
   assert.equal(buildWorkflow([first, second]).workflow.tasks[second.name].cache, false);
 });
+
+test("import round-trips real workflows and preserves optional fields", async () => {
+  const {readFile} = await import("node:fs/promises");
+  const {importWorkflow} = await import("../website/workflow-import.mjs");
+  for (const name of ["basic", "partitioned-sales"]) {
+    const source = await readFile(new URL("../examples/" + name + "/workflow.json", import.meta.url), "utf8");
+    const {tasks, metadata} = importWorkflow(source);
+    assert.deepEqual(buildWorkflow(tasks, metadata).workflow, JSON.parse(source));
+  }
+  const original = {$schema: "https://example.com/schema.json", tasks: {
+    report: {argv: ["{python}", "--", "report.py", "--verbose"], inputs: ["data.csv", "report.py"],
+      outputs: ["report.md"], cache: false, python_imports: "report.py"},
+    publish: {argv: ["{python}", "publish.py"], inputs: ["publish.py", "report.md"], depends_on: ["report"]}
+  }};
+  const {tasks, metadata} = importWorkflow(JSON.stringify(original));
+  assert.deepEqual(buildWorkflow(tasks, metadata).workflow, original);
+  tasks[0].name = "summary";
+  tasks[0].script = "summary.py";
+  tasks[0].cache = true;
+  const edited = buildWorkflow(tasks, metadata).workflow;
+  assert.equal(edited.tasks.summary.python_imports, "summary.py");
+  assert.equal(edited.tasks.summary.cache, true);
+  assert.deepEqual(edited.tasks.publish.depends_on, ["summary"]);
+  assert.deepEqual(edited.tasks.summary.argv, ["{python}", "--", "summary.py", "--verbose"]);
+});
+
+test("import rejects unsupported or invalid workflows without rewriting them", async () => {
+  const {importWorkflow} = await import("../website/workflow-import.mjs");
+  const task = {argv: ["{python}", "run.py"], inputs: ["run.py"]};
+  for (const source of ["{", "null", JSON.stringify({tasks: {run: {...task, env: {TOKEN: "secret"}}}}),
+    JSON.stringify({tasks: {run: {...task, outputs: null}}}),
+    JSON.stringify({tasks: {run: {...task, argv: ["python", "run.py"]}}}),
+    JSON.stringify({tasks: {run: {...task, depends_on: ["missing"]}}}),
+    JSON.stringify({tasks: {run: {...task, argv: ["{python}", "run.py", " space "]}}})]) {
+    assert.throws(() => importWorkflow(source));
+  }
+});

@@ -1,0 +1,53 @@
+import {buildWorkflow} from "./workflow-builder.mjs";
+
+const supported = new Set(["argv", "inputs", "outputs", "depends_on", "cache", "python_imports"]);
+const list = value => Array.isArray(value) && value.every(item =>
+  typeof item === "string" && item.length > 0 && !/[\r\n\0]/.test(item) && item.trim() === item);
+const object = value => value !== null && typeof value === "object" && !Array.isArray(value);
+
+// Import only definitions the form can represent without losing information.
+export function importWorkflow(source) {
+  let document;
+  try { document = JSON.parse(source); }
+  catch { throw new Error("The selected file is not valid JSON."); }
+  if (!object(document) || Object.keys(document).some(key => !["$schema", "tasks"].includes(key)) ||
+      ("$schema" in document && (typeof document.$schema !== "string" ||
+        !document.$schema || /[\r\n\0]/.test(document.$schema))) ||
+      !object(document.tasks) || !Object.keys(document.tasks).length)
+    throw new Error("Expected a workflow with a tasks object and an optional $schema.");
+
+  const entries = Object.entries(document.tasks);
+  const ids = new Map(entries.map(([name], index) => [name, index + 1]));
+  const tasks = entries.map(([name, raw], index) => {
+    if (!object(raw)) throw new Error(`${name} must be a task object.`);
+    const extra = Object.keys(raw).filter(key => !supported.has(key));
+    if (extra.length) throw new Error(`${name} uses advanced fields (${extra.join(", ")}). Edit this workflow in your text editor to preserve them.`);
+    const argv = raw.argv;
+    if (!list(argv) || argv[0] !== "{python}") throw new Error(`${name} must run a Python script using {python}.`);
+    const separator = argv[1] === "--", script = argv[separator ? 2 : 1];
+    if (!script || !script.toLowerCase().endsWith(".py"))
+      throw new Error(`${name} must run a Python script using {python}.`);
+    if (["inputs", "outputs", "depends_on"].some(key => key in raw && !Array.isArray(raw[key])))
+      throw new Error(`${name} has invalid file or dependency lists.`);
+    const inputs = raw.inputs ?? [], outputs = raw.outputs ?? [], depends = raw.depends_on ?? [];
+    if (!list(inputs) || !inputs.includes(script) || !list(outputs) || !list(depends) ||
+        new Set(inputs).size !== inputs.length || new Set(outputs).size !== outputs.length ||
+        new Set(depends).size !== depends.length || depends.some(dep => !ids.has(dep)) ||
+        ("cache" in raw && typeof raw.cache !== "boolean") || (raw.cache && !outputs.length) ||
+        (raw.python_imports != null && raw.python_imports !== script))
+      throw new Error(`${name} has fields the builder cannot represent safely. Check its inputs, outputs and dependencies.`);
+    const task = {
+      id: index + 1, name, script, separator, inputs: inputs.filter(path => path !== script).join("\n"),
+      outputs: outputs.join("\n"), args: argv.slice(separator ? 3 : 2).join("\n"),
+      depends: depends.map(dep => ids.get(dep)), cache: raw.cache === true, trackImports: raw.python_imports === script,
+      original: raw
+    };
+    task.baseline = {script, inputs: task.inputs, outputs: task.outputs, args: task.args,
+      cache: task.cache, trackImports: task.trackImports};
+    return task;
+  });
+  const metadata = "$schema" in document ? {$schema: document.$schema} : {};
+  const result = buildWorkflow(tasks, metadata);
+  if (result.errors.length) throw new Error(result.errors.join(" "));
+  return {tasks, metadata};
+}
