@@ -1,11 +1,14 @@
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
+from zipfile import BadZipFile
 
-from tools.check_first_run import GuideBlocks, ROOT, guide_blocks, published_guide
+from tools.build_website import build_starter
+from tools.check_first_run import GuideBlocks, ROOT, check_existing_scripts, guide_blocks, published_guide
 
 
 class FirstRunGuideTests(unittest.TestCase):
@@ -38,6 +41,36 @@ class FirstRunGuideTests(unittest.TestCase):
         with patch("tools.check_first_run.subprocess.run", return_value=subprocess.CompletedProcess([], 0, stdout=source.encode())):
             with self.assertRaises(ValueError):
                 published_guide()
+
+    def test_existing_scripts_rejects_changed_public_commands_before_execution(self):
+        source = (ROOT / "website/use-cases/run-existing-python-scripts.html").read_text(encoding="utf-8")
+        altered = source.replace("runledger init . --script", "runledger init other --script")
+        with tempfile.TemporaryDirectory() as temporary, \
+                patch("tools.check_starters.fetch", return_value=altered.encode()), \
+                patch("tools.check_first_run.subprocess.run") as execute:
+            with self.assertRaisesRegex(ValueError, "differ"):
+                check_existing_scripts(Path(sys.executable), Path(temporary), {}, published=True)
+            execute.assert_not_called()
+
+    def test_existing_scripts_rejects_changed_public_archive_before_execution(self):
+        source = (ROOT / "website/use-cases/run-existing-python-scripts.html").read_bytes()
+        with tempfile.TemporaryDirectory() as temporary, \
+                patch("tools.check_starters.fetch", side_effect=[source, b"invalid archive"]), \
+                patch("tools.check_first_run.subprocess.run") as execute:
+            with self.assertRaises(BadZipFile):
+                check_existing_scripts(Path(sys.executable), Path(temporary), {}, published=True)
+            execute.assert_not_called()
+
+    def test_existing_scripts_follows_verified_public_guide_and_archive(self):
+        source = (ROOT / "website/use-cases/run-existing-python-scripts.html").read_bytes()
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            archive = root / "starter.zip"
+            build_starter("existing-scripts", archive)
+            env = {**os.environ, "PYTHONPATH": str(ROOT)}
+            with patch("tools.check_starters.fetch", side_effect=[source, archive.read_bytes()]):
+                check_existing_scripts(Path(sys.executable), root, env, published=True)
+            self.assertIn("NewProduct", (root / "existing-scripts/build/published.md").read_text(encoding="utf-8"))
 
     @unittest.skipIf(os.name == "nt", "POSIX shell guard")
     def test_old_python_does_not_create_a_virtual_environment(self):

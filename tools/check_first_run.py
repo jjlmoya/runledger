@@ -4,18 +4,24 @@ from __future__ import annotations
 
 import argparse
 from html.parser import HTMLParser
+from io import BytesIO
 import json
 import os
 from pathlib import Path
 import re
+import shlex
 import subprocess
 import sys
 import tempfile
 import time
 from urllib.request import urlopen
+from zipfile import ZipFile
 
 
 ROOT = Path(__file__).resolve().parents[1]
+if __package__ in (None, ""):
+    sys.path.insert(0, str(ROOT))
+
 WHEEL_URL = "https://github.com/jjlmoya/runledger/releases/download/v{{VERSION}}/runledger-{{VERSION}}-py3-none-any.whl"
 GUIDE_URL = "https://jjlmoya.github.io/runledger/get-started.html"
 PUBLIC_WHEEL = re.compile(r"https://github\.com/jjlmoya/runledger/releases/download/v(\d+\.\d+\.\d+)/runledger-\1-py3-none-any\.whl")
@@ -107,6 +113,78 @@ def check_dashboard(python: Path, project: Path, cwd: Path, env: dict[str, str])
                     process.wait()
 
 
+def check_existing_scripts(python: Path, root: Path, env: dict[str, str], *, published: bool) -> None:
+    """Follow the checked guide with the installed wheel and verified starter."""
+    from tools.build_website import STARTERS, build_starter
+    from tools.check_starters import DownloadLinks, fetch, verify_archive
+
+    source = (ROOT / "website/use-cases/run-existing-python-scripts.html").read_text(encoding="utf-8")
+    local = GuideBlocks()
+    local.feed(source)
+    if set(local.blocks) != {"existing-scripts-run"}:
+        raise ValueError("Existing scripts guide commands are missing")
+    commands = local.blocks["existing-scripts-run"].splitlines()
+    if len(commands) != 4 or any(not line.startswith("runledger ") for line in commands):
+        raise ValueError("Invalid existing scripts guide commands")
+    if published:
+        live_source = fetch("use-cases/run-existing-python-scripts.html").decode("utf-8")
+        live = GuideBlocks()
+        live.feed(live_source)
+        if live.blocks != local.blocks:
+            raise ValueError("Published existing scripts commands differ from the checked-in guide")
+        links = DownloadLinks()
+        links.feed(live_source)
+        if "../starters/existing-scripts.zip" not in links.links:
+            raise ValueError("Published existing scripts guide does not link to its starter")
+        archive = fetch("starters/existing-scripts.zip")
+    else:
+        archive_path = root / "existing-scripts.zip"
+        build_starter("existing-scripts", archive_path)
+        archive = archive_path.read_bytes()
+    verify_archive("existing-scripts", archive)
+    project = root / "existing-scripts"
+    project.mkdir()
+    with ZipFile(BytesIO(archive)) as starter:
+        for name in STARTERS["existing-scripts"]:
+            destination = project / name
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_bytes(starter.read(name))
+
+    def run(command: str) -> None:
+        args = shlex.split(command)
+        result = subprocess.run([str(python), "-m", "runledger", *args[1:]], cwd=project, env=env,
+                                capture_output=True, text=True, timeout=60)
+        if result.returncode:
+            raise RuntimeError(f"Existing scripts command failed: {command}\n{result.stdout}\n{result.stderr}")
+
+    def run_and_check(command: str, expected: str) -> None:
+        records = project / ".runledger/runs"
+        before = set(records.glob("*/record.json"))
+        run(command)
+        added = set(records.glob("*/record.json")) - before
+        if len(added) != 1:
+            raise RuntimeError("Expected one new existing scripts run")
+        record = json.loads(added.pop().read_text(encoding="utf-8"))
+        if [task["status"] for task in record["tasks"]] != [expected, expected]:
+            raise RuntimeError("Unexpected existing scripts task statuses")
+
+    for command in commands[:2]:
+        run(command)
+    run_and_check(commands[2], "succeeded")
+    run_and_check(commands[3], "cached")
+    report = project / "build/report.md"
+    published_report = project / "build/published.md"
+    original = report.read_text(encoding="utf-8")
+    if published_report.read_text(encoding="utf-8") != original:
+        raise RuntimeError("Published report differs from the original")
+    with (project / "data/sales.csv").open("a", encoding="utf-8") as sales:
+        sales.write("NewProduct,5\n")
+    run_and_check(commands[3], "succeeded")
+    changed = report.read_text(encoding="utf-8")
+    if changed == original or "NewProduct" not in changed or published_report.read_text(encoding="utf-8") != changed:
+        raise RuntimeError("Changing sales did not rebuild both reports")
+
+
 def check(wheel: Path | None = None) -> None:
     if wheel is not None:
         wheel = wheel.resolve(strict=True)
@@ -163,6 +241,7 @@ def check(wheel: Path | None = None) -> None:
         if report.read_text(encoding="utf-8") == before:
             raise RuntimeError("Changing the sales data did not rebuild the report")
         check_dashboard(python, project, root, env)
+        check_existing_scripts(python, root, env, published=wheel is None)
 
 
 def main() -> None:
