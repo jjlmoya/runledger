@@ -2,6 +2,10 @@ include README.md LICENSE CONTRIBUTING.md DEVELOPMENT.md ROADMAP.md CHANGELOG.md
 include docs/distribution-baseline.json
 include docs/search-visibility-baseline.json
 include docs/search-focus-baseline.json
+include docs/search-visibility-2027-01-01.json
+include docs/search-focus-2027-01-01.json
+include docs/csv-search-before.json
+include docs/csv-search-after.json
 recursive-include docs *.md *.jpg
 recursive-include examples *.py *.json *.csv *.md *.txt
 recursive-include tests *.py *.cjs *.mjs

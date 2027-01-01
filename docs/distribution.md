@@ -85,6 +85,27 @@ verification and maintainer downloads are included, so external adoption remains
 unknown. These observations motivated making the CSV guide work with an
 existing file and user-selected columns.
 
+### CSV search sample
+
+The [before](csv-search-before.json) and [after](csv-search-after.json)
+observations sample the first 100 GitHub repository results for
+`python csv directory`, `python csv batch processing` and
+`python csv workflow`. The repository appeared at position 88 for the
+second query in the later sample. It was absent from the other two samples.
+The samples were collected minutes apart around a repository description
+and topic update. Search rankings fluctuate, so the change cannot be attributed
+to that update. These results do not establish visits or adoption.
+
+To repeat the sample, use the same search function as the weekly report
+
+```sh
+python3 - <<'PY'
+from tools.search_visibility import search
+for query in ("python csv directory", "python csv batch processing", "python csv workflow"):
+    print(query, search(query))
+PY
+```
+
 ## How to use the findings
 
 Review changes in counts alongside issues and feedback. Prioritize improvements to installation and the first workflow when users report friction. Use the [quickstart](quickstart.md) and [visual use cases](use-cases.md) to make the value concrete. Avoid interpreting a download increase as a count of active users.

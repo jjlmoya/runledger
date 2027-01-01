@@ -1,0 +1,25 @@
+{
+  "repository": "jjlmoya/runledger",
+  "observed_at": "2027-01-01T15:05:51+00:00",
+  "sample_size": 100,
+  "queries": {
+    "python csv directory": {
+      "total_count": 522,
+      "sampled": 100,
+      "incomplete": false,
+      "rank": null
+    },
+    "python csv batch processing": {
+      "total_count": 225,
+      "sampled": 100,
+      "incomplete": false,
+      "rank": 88
+    },
+    "python csv workflow": {
+      "total_count": 958,
+      "sampled": 100,
+      "incomplete": false,
+      "rank": null
+    }
+  }
+}
