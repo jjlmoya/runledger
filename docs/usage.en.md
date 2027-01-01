@@ -2,7 +2,7 @@
 
 Runledger runs task workflows on your machine and keeps a searchable execution history. It is designed for small data pipelines, builds and experiments where you need to know what ran and which files changed.
 
-Runledger requires Python 3.11 or newer. The core uses the standard library. The dashboard and Markdown exports support English and Spanish. CLI help defaults to English. Use `init --language en` or `run --language en` for English summaries. The run command also reports workflow validation errors in English. Other CLI messages currently use Spanish.
+Runledger requires Python 3.11 or newer. The core uses the standard library. CLI help, summaries and Markdown exports default to English. Use `--language es` for Spanish summaries and exports where the option is available. The run command also reports workflow validation errors in English. Some CLI messages currently use Spanish.
 
 ## Set up your environment
 
@@ -682,7 +682,7 @@ Workflow files must be UTF-8. JSON strings must contain valid Unicode characters
 
 Validation checks the document, paths and dependencies without running commands or creating records. It returns `valid`, `diagnostics` and, for a valid workflow, `order`. A diagnostic includes `code`, `message` and `location` as a JSON pointer when known. Syntax errors also include `line` and `column`. Validation reports the first error and exits with code 2 for an invalid document.
 
-Use `--language en` for English diagnostics and text output. Spanish remains the default. Diagnostic codes and JSON pointers are identical in both languages, so integrations can safely match on codes.
+Diagnostics and text output default to English. Use `--language es` for Spanish. Diagnostic codes and JSON pointers are identical in both languages, so integrations can safely match on codes.
 
 ## Receive run events
 
@@ -970,7 +970,7 @@ python -m runledger bundle export ID run.zip --root PROJECT_DIR --language en
 python -m runledger bundle diff before.zip after.zip --markdown --language en
 ```
 
-Markdown defaults to Spanish in the CLI. Dashboard downloads use the selected language. The language option changes headings and labels while preserving recorded values and identifiers.
+Markdown defaults to English in the CLI. Use `--language es` for Spanish. Dashboard downloads use the selected language. The language option changes headings and labels while preserving recorded values and identifiers.
 
 Add `--graph` to the Markdown report command to embed a Mermaid diagram of the recorded task outcomes and dependencies. For example, `python -m runledger report ID --root PROJECT_DIR --graph --language en` produces a diagram suitable for GitHub Markdown. The option cannot be combined with `--html` or `--junit`.
 
