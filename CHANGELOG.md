@@ -2,6 +2,14 @@
 
 Changes to Runledger are recorded here.
 
+## 0.8.23 — 2027-01-01
+
+### Nested CSV report inputs
+
+- Create reports with repeated `init --csv-glob` patterns and optional `--exclude-glob` rules.
+- Track nested files with the same matching rules used by workflow caching.
+- Verify the nested export guide with the installed package.
+
 ## 0.8.22 — 2027-01-01
 
 ### Reports from incoming CSV files
