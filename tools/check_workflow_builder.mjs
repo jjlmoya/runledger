@@ -1,6 +1,6 @@
 // Verify the built workflow builder in Chrome. Requires Node.js 22+ and Chrome.
 import {createServer} from "node:http";
-import {mkdir, mkdtemp, readFile, rm} from "node:fs/promises";
+import {mkdir, mkdtemp, readFile, rm, writeFile} from "node:fs/promises";
 import {spawn} from "node:child_process";
 import {tmpdir} from "node:os";
 import {join, resolve} from "node:path";
@@ -94,6 +94,24 @@ try {
     if (!downloaded) await sleep(100);
   }
   assert.deepEqual(downloaded, await preview());
+  const project = join(profile, "sample-project");
+  await mkdir(join(project, "scripts"), {recursive: true});
+  await mkdir(join(project, "data"));
+  await mkdir(join(project, ".venv"));
+  await writeFile(join(project, "scripts", "report.py"), "print('report')");
+  await writeFile(join(project, "data", "sales.csv"), "name,quantity\nPen,2\n");
+  await writeFile(join(project, ".venv", "hidden.py"), "");
+  const document = await send("DOM.getDocument");
+  const field = await send("DOM.querySelector", {nodeId: document.root.nodeId, selector: "#project-folder"});
+  await send("DOM.setFileInputFiles", {nodeId: field.nodeId, files: [project]});
+  await until("document.querySelector('#folder-status').textContent.includes('1 Python scripts')");
+  assert.equal(await evaluate("document.querySelector('#folder-scripts').value"), "scripts/report.py");
+  await evaluate("document.querySelector('#blank').click(); document.querySelector('#add-script').click()");
+  await until("document.querySelectorAll('.builder-card').length === 1");
+  await evaluate("document.querySelector('.builder-file-picker input').value = 'data/sales.csv'; document.querySelector('.builder-file-picker button').click()");
+  assert.deepEqual((await preview()).tasks.report.inputs, ["scripts/report.py", "data/sales.csv"]);
+  assert.equal((await preview()).tasks.report.cache, false);
+
   await send("Emulation.setDeviceMetricsOverride", {width: 375, height: 812, deviceScaleFactor: 1, mobile: false});
   assert.ok(await evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "Mobile layout overflows");
   console.log("Workflow builder and download verified in Chrome");

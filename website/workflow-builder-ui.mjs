@@ -1,6 +1,6 @@
-import {buildWorkflow, exampleTasks} from "./workflow-builder.mjs";
+import {buildWorkflow, exampleTasks, projectFiles, taskFromScript} from "./workflow-builder.mjs";
 
-let tasks = exampleTasks(), nextId = 3;
+let tasks = exampleTasks(), nextId = 3, availableFiles = [];
 const forms = document.querySelector("#task-forms");
 const download = document.querySelector("#download");
 const preview = document.querySelector("#preview");
@@ -69,6 +69,34 @@ function render() {
       label.append(input);
       grid.append(label);
     }
+    if (availableFiles.length) {
+      const picker = element("div", undefined, "builder-file-picker");
+      const label = element("label", "Find an input in the selected folder");
+      const input = element("input");
+      input.type = "text";
+      input.setAttribute("list", "project-files");
+      input.placeholder = "Search file paths";
+      label.append(input);
+      const add = element("button", "Add input", "button secondary");
+      add.type = "button";
+      add.addEventListener("click", () => {
+        const path = input.value.trim();
+        if (!availableFiles.includes(path)) {
+          input.setCustomValidity("Choose a file from the selected folder.");
+          input.reportValidity();
+          return;
+        }
+        const values = task.inputs.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
+        if (!values.includes(path)) values.push(path);
+        task.inputs = values.join("\n");
+        card.querySelectorAll("textarea")[0].value = task.inputs;
+        input.value = "";
+        update();
+      });
+      input.addEventListener("input", () => input.setCustomValidity(""));
+      picker.append(label, add);
+      grid.append(picker);
+    }
     const deps = element("fieldset", undefined, "builder-dependencies");
     deps.append(element("legend", "Wait for these tasks"));
     const options = element("div");
@@ -90,6 +118,42 @@ function render() {
   dependencies();
   update();
 }
+
+const folder = document.querySelector("#project-folder");
+const scriptSelect = document.querySelector("#folder-scripts");
+const addScript = document.querySelector("#add-script");
+folder.addEventListener("change", () => {
+  const selection = projectFiles(Array.from(folder.files, file => file.webkitRelativePath));
+  availableFiles = selection.files;
+  const list = document.querySelector("#project-files");
+  list.replaceChildren(...availableFiles.map(path => {
+    const option = element("option");
+    option.value = path;
+    return option;
+  }));
+  scriptSelect.replaceChildren(...selection.scripts.map(path => {
+    const option = element("option", path);
+    option.value = path;
+    return option;
+  }));
+  document.querySelector(".builder-folder-actions").hidden = !selection.scripts.length;
+  addScript.disabled = !selection.scripts.length;
+  document.querySelector("#folder-status").textContent = folder.files.length
+    ? `${availableFiles.length} suggested files · ${selection.scripts.length} Python scripts.` +
+      (selection.omitted ? ` ${selection.omitted} additional files omitted from suggestions.` : "")
+    : "No folder selected.";
+  render();
+});
+addScript.addEventListener("click", () => {
+  if (!scriptSelect.value) return;
+  tasks.push(taskFromScript(nextId++, scriptSelect.value, tasks));
+  render();
+  forms.lastElementChild.querySelector("input").focus();
+});
+document.querySelector("#blank").addEventListener("click", () => {
+  tasks = [];
+  render();
+});
 
 document.querySelector("#add-task").addEventListener("click", () => {
   const id = nextId++;

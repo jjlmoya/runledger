@@ -67,3 +67,8 @@ footer{color:var(--muted);font-size:14px;padding-top:16px;padding-bottom:32px}
 .builder-page button:disabled{opacity:.55;cursor:default}
 .builder-preview{max-height:440px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--ink);color:white;border-radius:12px;padding:18px;font-size:14px}
 @media(max-width:600px){.builder-fields{grid-template-columns:1fr}.builder-card{padding:14px}.builder-page .replay-heading{align-items:flex-start;flex-direction:column}}
+.builder-folder-label,.builder-folder-actions label,.builder-file-picker label{display:grid;gap:6px;font-weight:650;min-width:0}
+.builder-folder-actions:not([hidden]),.builder-file-picker{display:flex;align-items:end;gap:10px;flex-wrap:wrap}
+.builder-folder-actions select,.builder-file-picker input{font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:9px;max-width:100%}
+.builder-file-picker{grid-column:1/-1}
+.builder-heading-actions{margin-top:0}

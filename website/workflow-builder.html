@@ -18,9 +18,20 @@
     <p class="eyebrow">Interactive tool · Runs in your browser</p>
     <h1>Build a Python workflow</h1>
     <p class="lead">Connect your scripts, describe the files they read and write, and download a ready-to-edit workflow.json. Your entries stay in this browser.</p>
+    <section class="replay-panel" aria-labelledby="folder-title">
+      <h2 id="folder-title">Choose a local project folder</h2>
+      <p>Optional. Select a folder to suggest scripts and input files. Only file names are used in this browser. File contents stay on your device.</p>
+      <label class="builder-folder-label">Project folder <input id="project-folder" type="file" webkitdirectory multiple></label>
+      <p id="folder-status" class="event-description" role="status">No folder selected.</p>
+      <div class="builder-folder-actions" hidden>
+        <label>Python script <select id="folder-scripts"></select></label>
+        <button id="add-script" class="button secondary" type="button" disabled>Add selected script</button>
+      </div>
+      <datalist id="project-files"></datalist>
+    </section>
     <section class="guide-section" aria-labelledby="tasks-title">
-      <div class="replay-heading"><h2 id="tasks-title">1. Configure tasks</h2><button id="reset" class="button secondary" type="button">Load example</button></div>
-      <p>Start with the included report and publish example, or edit the fields for your project. Use paths relative to the project folder.</p>
+      <div class="replay-heading"><h2 id="tasks-title">1. Configure tasks</h2><div class="actions builder-heading-actions"><button id="blank" class="button secondary" type="button">Start blank</button><button id="reset" class="button secondary" type="button">Load example</button></div></div>
+      <p>Start blank to add scripts from your folder, or edit the included report and publish example. Use paths relative to the project folder.</p>
       <div id="task-forms"></div>
       <button id="add-task" class="button secondary" type="button">+ Add task</button>
     </section>

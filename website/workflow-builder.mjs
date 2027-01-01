@@ -83,3 +83,28 @@ export const exampleTasks = () => [
   {id: 1, name: "run", script: "scripts/report.py", inputs: "data/sales.csv", outputs: "build/report.md", args: "", depends: []},
   {id: 2, name: "publish", script: "scripts/publish.py", inputs: "build/report.md", outputs: "build/published.md", args: "", depends: [1]}
 ];
+
+// Directory selection supplies names only. Ignore common dependency and metadata folders.
+export function projectFiles(relativePaths) {
+  const paths = new Set();
+  for (const relative of relativePaths) {
+    const parts = relative.split("/");
+    if (parts.length < 2) continue;
+    const path = parts.slice(1).join("/");
+    if (parts.slice(1).some(part => part.startsWith(".") ||
+        ["node_modules", "__pycache__", "venv", "site-packages"].includes(part.toLowerCase()))) continue;
+    if (validPath(path) && path === path.trim()) paths.add(path);
+  }
+  const sorted = [...paths].sort();
+  const files = sorted.slice(0, 5000);
+  return {files, scripts: files.filter(path => path.toLowerCase().endsWith(".py")), omitted: sorted.length - files.length};
+}
+
+export function taskFromScript(id, script, tasks) {
+  const stem = script.split("/").at(-1).replace(/\.py$/i, "").replace(/[^A-Za-z0-9_-]+/g, "_")
+    .replace(/^[^A-Za-z0-9]+/, "") || "task";
+  const used = new Set(tasks.map(task => task.name.trim()));
+  let name = stem, suffix = 2;
+  while (used.has(name)) name = `${stem}_${suffix++}`;
+  return {id, name, script, inputs: "", outputs: "", args: "", depends: []};
+}
