@@ -2,6 +2,13 @@
 
 Changes to Runledger are recorded here.
 
+## 0.8.12 — 2027-01-01
+
+### Python module entry points
+
+- Track package initializers and relative imports for matching `python -m` tasks.
+- Include the task working directory in module lookup for caching, verification and watch.
+
 ## 0.8.11 — 2026-12-31
 
 ### Workflow task renaming
