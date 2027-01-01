@@ -118,6 +118,18 @@ def main() -> None:
         if (csv_run["status"] != "succeeded" or any(task["status"] != "cached" for task in csv_cached["tasks"])
                 or "| North | 2 | 0.3 |" not in (csv_project / "build/report.md").read_text(encoding="utf-8")):
             raise AssertionError("El informe CSV instalado falló")
+        directory_project = root / "directory-csv"
+        exports = directory_project / "exports"
+        exports.mkdir(parents=True)
+        (exports / "first.csv").write_text("region,amount\nNorth,1\n", encoding="utf-8")
+        invoke("init", "directory-csv", "--csv-directory", "exports", "--group-by", "region",
+               "--sum-column", "amount", "--json")
+        invoke("run", "directory-csv/workflow.json", "report", "--json")
+        (exports / "second.csv").write_text("region,amount\nNorth,2\n", encoding="utf-8")
+        rebuilt = invoke("run", "directory-csv/workflow.json", "report", "--json")
+        if (any(task["status"] != "succeeded" for task in rebuilt["tasks"]) or
+                "| North | 2 | 3 |" not in (directory_project / "build/report.md").read_text(encoding="utf-8")):
+            raise AssertionError("El informe de directorio CSV instalado falló")
         existing = root / "existing"
         existing.mkdir()
         (existing / "copy.py").write_text(

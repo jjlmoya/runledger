@@ -9,11 +9,17 @@ from unittest.mock import patch
 from zipfile import BadZipFile
 
 from tools.build_website import build_starter
-from tools.check_first_run import (GuideBlocks, ROOT, check_ci_evidence, check_csv_scaffold, check_existing_scripts, check_inventory_template, check_partitioned_starter, check_script_starter,
+from tools.check_first_run import (GuideBlocks, ROOT, check_ci_evidence, check_csv_directory, check_csv_scaffold, check_existing_scripts, check_inventory_template, check_partitioned_starter, check_script_starter,
                                    guide_blocks, published_guide, validate_home_metadata, verify_published_wheel)
 
 
 class FirstRunGuideTests(unittest.TestCase):
+    def test_csv_directory_guide_rebuilds_after_new_export(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            check_csv_directory(Path(sys.executable), root, {**os.environ, "PYTHONPATH": str(ROOT)})
+            self.assertIn("| api | 4 | 365 |", (root / "directory-csv/build/report.md").read_text(encoding="utf-8"))
+
     def test_csv_scaffold_guide_runs_and_rejects_changed_public_commands(self):
         source = (ROOT / "website/use-cases/python-csv-report-automation.html").read_text(encoding="utf-8")
         with tempfile.TemporaryDirectory() as temporary:

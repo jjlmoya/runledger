@@ -60,6 +60,14 @@ runledger run workflow.json report --explain --language en</code></pre>
       <p>Open <code>build/report.md</code> for row counts and sums. Omit <code>--sum-column</code> to count rows only. Your CSV stays in place. The generated <code>csv_report.py</code> can be edited to customize the report.</p>
     </section>
     <section class="guide-section">
+      <h2>Combine incoming CSV files</h2>
+      <p>For a folder of recurring exports, put the CSV files directly inside <code>exports/</code>. Each file needs the selected columns. In a project folder without an existing workflow, run</p>
+      <pre data-guide="csv-directory"><code>runledger init . --csv-directory exports --group-by service --sum-column latency_ms --language en
+runledger run workflow.json report --explain --language en
+runledger run workflow.json report --explain --language en</code></pre>
+      <p>The report combines all direct <code>*.csv</code> children. Add or remove a file and run again to rebuild. Nested folders are ignored. Omit <code>--sum-column</code> for counts only.</p>
+    </section>
+    <section class="guide-section">
       <h2>Adapt it to your scripts</h2>
       <p>The workflow declares each command, its input files and its output files. This is the report task from the example.</p>
       <pre><code>{

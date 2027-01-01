@@ -213,6 +213,46 @@ def check_csv_scaffold(python: Path, root: Path, env: dict[str, str], *, publish
         raise RuntimeError("CSV scaffold report did not include the new row")
 
 
+def check_csv_directory(python: Path, root: Path, env: dict[str, str]) -> None:
+    """Run the directory example after the CSV guide has been checked against the live site."""
+    guide = GuideBlocks()
+    guide.feed((ROOT / "website/use-cases/python-csv-report-automation.html").read_text(encoding="utf-8"))
+    expected = [
+        "runledger init . --csv-directory exports --group-by service --sum-column latency_ms --language en",
+        "runledger run workflow.json report --explain --language en",
+        "runledger run workflow.json report --explain --language en",
+    ]
+    if guide.blocks.get("csv-directory", "").splitlines() != expected:
+        raise ValueError("CSV directory guide commands changed")
+    project = root / "directory-csv"
+    exports = project / "exports"
+    exports.mkdir(parents=True)
+    (exports / "first.csv").write_bytes((ROOT / "examples/basic/measurements.csv").read_bytes())
+
+    def run(command: str) -> None:
+        subprocess.run([str(python), "-m", "runledger", *shlex.split(command)[1:]], cwd=project, env=env,
+                       capture_output=True, check=True, timeout=60)
+
+    def check_run(status: str, command: str) -> None:
+        records = project / ".runledger/runs"
+        before = set(records.glob("*/record.json"))
+        run(command)
+        added = set(records.glob("*/record.json")) - before
+        if len(added) != 1:
+            raise RuntimeError("Expected one new CSV directory run")
+        tasks = json.loads(added.pop().read_text(encoding="utf-8"))["tasks"]
+        if [task["status"] for task in tasks] != [status, status]:
+            raise RuntimeError("Unexpected CSV directory task states")
+
+    run(expected[0])
+    check_run("succeeded", expected[1])
+    check_run("cached", expected[2])
+    (exports / "second.csv").write_text("service,latency_ms\napi,5\n", encoding="utf-8")
+    check_run("succeeded", expected[2])
+    if "| api | 4 | 365 |" not in (project / "build/report.md").read_text(encoding="utf-8"):
+        raise RuntimeError("CSV directory report did not include the new export")
+
+
 def check_inventory_template(python: Path, root: Path, env: dict[str, str], *, published: bool) -> None:
     """Follow the inventory guide using the installed template."""
     guide = "use-cases/python-inventory-csv.html"
@@ -520,6 +560,7 @@ def check(wheel: Path | None = None) -> None:
             raise RuntimeError("Changing the sales data did not rebuild the report")
         check_dashboard(python, project, root, env)
         check_csv_scaffold(python, root, env, published=wheel is None)
+        check_csv_directory(python, root, env)
         check_inventory_template(python, root, env, published=wheel is None)
         check_existing_scripts(python, root, env, published=wheel is None)
         check_script_starter(python, root, env, name="module-report", published=wheel is None)

@@ -60,6 +60,10 @@ runledger run workflow.json report --explain --language en
 
 The report contains row counts and sums in `build/report.md`. Omit `--sum-column` for counts alone. Editing the CSV rebuilds the affected tasks. The initializer preserves existing files and requires a folder without `workflow.json` or `csv_report.py`.
 
+For recurring exports, use `--csv-directory exports` in place of
+`--csv measurements.csv`. The report includes each direct `*.csv` file in
+that folder and rebuilds when files are added or removed.
+
 Try [inventory reconciliation](https://jjlmoya.github.io/runledger/use-cases/python-inventory-csv.html) with `runledger init inventory-demo --template inventory --language en`. Add a receipt and see the report rebuild while drafts stay excluded.
 
 For a larger workload, see the [measured regional sales example](https://jjlmoya.github.io/runledger/use-cases/partitioned-python-sales.html). It compares a full rerun with rebuilding one changed region and checks that both produce the same report.
