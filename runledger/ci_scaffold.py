@@ -34,7 +34,7 @@ def project_file(root: Path, filename: str | Path) -> str:
 def initialize_github_actions(filename: str | Path, *, root: str | Path = ".",
                               targets: list[str] | None = None, jobs: int = 1,
                               requirements: str | Path | None = None,
-                              python_version: str = "3.11") -> dict[str, Any]:
+                              python_version: str = "3.11", evidence: bool = False) -> dict[str, Any]:
     """Write a new Actions file in the repository root without replacing existing files."""
     root = Path(root).resolve()
     relative = project_file(root, filename)
@@ -72,6 +72,16 @@ def initialize_github_actions(filename: str | Path, *, root: str | Path = ".",
         lines.append(f"          targets: {json.dumps(' '.join(targets))}")
     lines.append(f"          jobs: '{jobs}'")
     lines.append(f"          python-version: '{python_version}'")
+    if evidence:
+        lines.extend(["          bundle-path: ${{ runner.temp }}/runledger-evidence.zip",
+                      "          junit-path: ${{ runner.temp }}/runledger-junit.xml",
+                      "      - name: Upload Runledger evidence",
+                      "        if: ${{ always() && (steps.ledger.outputs.bundle-path != '' || steps.ledger.outputs.junit-path != '') }}",
+                      "        uses: actions/upload-artifact@v4", "        with:",
+                      "          name: runledger-evidence", "          path: |",
+                      "            ${{ runner.temp }}/runledger-evidence.zip",
+                      "            ${{ runner.temp }}/runledger-junit.xml", "          if-no-files-found: error",
+                      "          retention-days: 7"])
     content = "\n".join(lines) + "\n"
     destination.parent.mkdir(parents=True, exist_ok=True)
     identity = None
@@ -92,4 +102,4 @@ def initialize_github_actions(filename: str | Path, *, root: str | Path = ".",
         raise
     return {"file": DESTINATION.as_posix(), "workflow": relative, "targets": targets or [],
             "required_env": required_env, "requirements": requirements_file, "action": ACTION_REF,
-            "python_version": python_version}
+            "python_version": python_version, "evidence": evidence}

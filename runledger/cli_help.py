@@ -10,6 +10,7 @@ _ENGLISH = {
     "Archivo de dependencias de Python relativo al repositorio": "Repository-relative Python requirements file",
     "Desactivar el seguimiento de importaciones locales": "Disable tracking of local Python imports",
     "Versión de Python para ejecutar la acción": "Python version for the action",
+    "Subir el paquete de ejecución y el informe JUnit como artefactos": "Upload the run bundle and JUnit report as artifacts",
     "Modificar tareas de un flujo": "Edit workflow tasks",
     "Quitar tareas de un flujo": "Remove workflow tasks",
     "Renombrar una tarea y sus referencias": "Rename a task and its references",

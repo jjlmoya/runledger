@@ -50,9 +50,23 @@ class CiScaffoldTests(unittest.TestCase):
         destination = self.root / DESTINATION
         original = destination.read_bytes()
         self.assertNotIn("targets:", original.decode())
+        self.assertNotIn("upload-artifact", original.decode())
         with self.assertRaisesRegex(WorkflowError, "Ya existe"):
             initialize_github_actions(self.workflow, root=self.root)
         self.assertEqual(destination.read_bytes(), original)
+
+    def test_evidence_generates_upload_for_success_and_failure(self):
+        result = self.cli("project/workflow.json", "--target", "report", "--evidence", "--json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(json.loads(result.stdout)["evidence"])
+        content = (self.root / DESTINATION).read_text(encoding="utf-8")
+        self.assertIn("bundle-path: ${{ runner.temp }}/runledger-evidence.zip", content)
+        self.assertIn("junit-path: ${{ runner.temp }}/runledger-junit.xml", content)
+        self.assertIn("always() && (steps.ledger.outputs.bundle-path != '' || steps.ledger.outputs.junit-path != '')", content)
+        self.assertIn("uses: actions/upload-artifact@v4", content)
+        self.assertIn("retention-days: 7", content)
+        self.assertNotIn("bundle-include-artifacts", content)
+        self.assertNotIn("show-logs", content)
 
     def test_requirements_are_installed_before_the_action_with_a_quoted_path(self):
         requirements = self.root / "project/requirements with spaces.txt"
