@@ -12,7 +12,7 @@ from runledger.engine import run_workflow
 from runledger.impact import analyze_impact
 from runledger.model import WorkflowError, load_workflow
 from runledger.preview import preview_workflow
-from runledger.python_inputs import local_python_inputs
+from runledger.python_inputs import entry_module, local_python_inputs
 from runledger.scaffold import initialize_script_project
 from runledger.verify import verify_run
 from runledger.watch import watch_snapshot
@@ -103,6 +103,74 @@ class PythonInputTests(unittest.TestCase):
         self.write("src/other/data.py", "value = 1\n")
         self.write("report.py", "from other.data import value\n")
         self.assertIn("src/other/data.py", local_python_inputs(workflow, "report.py"))
+
+    def test_module_entry_tracks_package_initializers_and_relative_imports(self):
+        self.write("pkg/__init__.py", "from .settings import prefix\n")
+        self.write("pkg/settings.py", "prefix = 'one'\n")
+        self.write("pkg/report.py", "from .nested import value\nfrom . import prefix\n"
+                   "from pathlib import Path\nPath('result.txt').write_text(prefix + value)\n")
+        self.write("pkg/nested/__init__.py", "from .data import value\n")
+        self.write("pkg/nested/data.py", "value = 'a'\n")
+        path = self.write("workflow.json", json.dumps({"tasks": {
+            "report": {"argv": ["{python}", "-m", "pkg.report"], "inputs": ["pkg/report.py"],
+                       "python_imports": "pkg/report.py", "outputs": ["result.txt"], "cache": True}
+        }}))
+        workflow = load_workflow(path)
+        first = run_workflow(workflow)
+        self.assertEqual(first["status"], "succeeded")
+        self.assertEqual((self.root / "result.txt").read_text(), "onea")
+        self.assertEqual(run_workflow(workflow)["tasks"][0]["status"], "cached")
+        inputs = first["tasks"][0]["provenance"]["python_inputs"]
+        self.assertEqual(inputs, ["pkg/__init__.py", "pkg/nested/__init__.py", "pkg/nested/data.py", "pkg/settings.py"])
+        snapshot = watch_snapshot(workflow)
+        self.write("pkg/nested/data.py", "value = 'b'\n")
+        self.assertNotEqual(snapshot, watch_snapshot(workflow))
+        self.assertEqual(verify_run(first["id"], self.root, inputs=True)["status"], "changed")
+        self.assertEqual(analyze_impact(workflow, ["pkg/nested/data.py"])["tasks"][0]["name"], "report")
+        self.assertEqual(preview_workflow(workflow)[0]["status"], "execute")
+        self.assertEqual(run_workflow(workflow)["tasks"][0]["status"], "succeeded")
+        self.assertEqual((self.root / "result.txt").read_text(), "oneb")
+        self.write("pkg/settings.py", "prefix = 'two'\n")
+        self.assertEqual(run_workflow(workflow)["tasks"][0]["status"], "succeeded")
+        self.assertEqual((self.root / "result.txt").read_text(), "twob")
+
+    def test_package_main_entry_tracks_package_and_rejects_mismatched_paths(self):
+        self.assertEqual(entry_module(["python", "-m", "pkg"], "src/pkg/__main__.py"), "pkg.__main__")
+        self.assertEqual(entry_module(["python", "-m", "pkg.report"], "src/pkg/report.py"), "pkg.report")
+        self.assertIsNone(entry_module(["python", "-m", "pkg.report"], "other/report.py"))
+        self.assertIsNone(entry_module(["python", "script.py"], "script.py"))
+        self.assertIsNone(entry_module(None, "script.py"))
+        self.write("pkg/__init__.py", "from .settings import value\n")
+        self.write("pkg/settings.py", "value = 'ready'\n")
+        self.write("pkg/__main__.py", "from . import value\nfrom pathlib import Path\n"
+                   "Path('result.txt').write_text(value)\n")
+        path = self.write("workflow.json", json.dumps({"tasks": {
+            "run": {"argv": ["{python}", "-m", "pkg"], "inputs": ["pkg/__main__.py"],
+                    "python_imports": "pkg/__main__.py", "outputs": ["result.txt"], "cache": True}
+        }}))
+        result = run_workflow(load_workflow(path))
+        self.assertEqual(result["status"], "succeeded")
+        self.assertEqual(result["tasks"][0]["provenance"]["python_inputs"], ["pkg/__init__.py", "pkg/settings.py"])
+        self.assertEqual((self.root / "result.txt").read_text(), "ready")
+
+    def test_module_entry_uses_task_working_directory(self):
+        self.write("app/pkg/__init__.py", "")
+        self.write("app/pkg/report.py", "from .data import value\nfrom pathlib import Path\n"
+                   "Path('result.txt').write_text(value)\n")
+        self.write("app/pkg/data.py", "value = 'one'\n")
+        path = self.write("workflow.json", json.dumps({"tasks": {
+            "report": {"argv": ["{python}", "-m", "pkg.report"], "cwd": "app",
+                       "inputs": ["app/pkg/report.py"], "python_imports": "app/pkg/report.py",
+                       "outputs": ["app/result.txt"], "cache": True}
+        }}))
+        workflow = load_workflow(path)
+        first = run_workflow(workflow)
+        self.assertEqual(first["status"], "succeeded")
+        self.assertIn("app/pkg/data.py", first["tasks"][0]["provenance"]["python_inputs"])
+        self.assertEqual(run_workflow(workflow)["tasks"][0]["status"], "cached")
+        self.write("app/pkg/data.py", "value = 'two'\n")
+        self.assertEqual(run_workflow(workflow)["tasks"][0]["status"], "succeeded")
+        self.assertEqual((self.root / "app/result.txt").read_text(), "two")
 
     def test_scaffold_can_disable_import_tracking(self):
         self.write("report.py", "pass\n")

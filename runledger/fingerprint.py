@@ -12,7 +12,7 @@ from typing import Any
 from .model import Task, Workflow, WorkflowError, _path_key
 from .executable import resolve_executable
 from .patterns import expand_patterns, matches_input, unmatched_patterns
-from .python_inputs import local_python_inputs, python_search_roots
+from .python_inputs import python_search_roots, task_python_inputs
 
 
 def digest_file(path: Path) -> str:
@@ -147,7 +147,7 @@ def task_snapshot(
         if missing:
             raise UnmatchedInputGlobs(missing)
     python_roots = python_search_roots(workflow, task, env) if task.python_imports else ()
-    python_inputs = local_python_inputs(workflow, task.python_imports, roots=python_roots) if task.python_imports else ()
+    python_inputs = task_python_inputs(workflow, task, roots=python_roots) if task.python_imports else ()
     if glob_inputs or python_inputs:
         ancestors = set(workflow.plan(list(task.depends_on))) if task.depends_on else set()
         for path in (*glob_inputs, *python_inputs):

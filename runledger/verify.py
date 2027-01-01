@@ -9,7 +9,7 @@ from typing import Any
 from .fingerprint import digest_file, input_link_fingerprints
 from .model import Workflow, WorkflowError, is_local_path, load_workflow
 from .patterns import expand_patterns, valid_pattern
-from .python_inputs import local_python_inputs
+from .python_inputs import entry_module, local_python_inputs
 from .reproducibility import check_reproducibility
 from .storage import declared_outputs_match, show_run
 
@@ -113,7 +113,8 @@ def verify_run(identifier: str, root: str | Path = ".", *, inputs: bool = False,
                     for path in roots:
                         if path != ".":
                             workflow.path(path)
-                    current = set(local_python_inputs(workflow, script, roots=roots))
+                    current = set(local_python_inputs(workflow, script, roots=roots,
+                                                      module=entry_module(provenance.get("argv"), script)))
                 except (OSError, WorkflowError):
                     unavailable.append(task["name"])
                     continue

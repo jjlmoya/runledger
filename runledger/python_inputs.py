@@ -22,6 +22,9 @@ def python_search_roots(workflow: Workflow, task: Task, env: dict[str, str] | No
         env.update({key: os.environ[key] for key in task.pass_env if key in os.environ})
     pythonpath = next((value for key, value in env.items() if key.upper() == "PYTHONPATH"), "")
     candidates = [Path(script).parent, workflow.path(script).parent, workflow.root, workflow.root / "src"]
+    if entry_module(task.argv, script):
+        # Python -m resolves modules from the working directory.
+        candidates.insert(0, workflow.working_directory(task))
     if pythonpath:
         cwd = workflow.working_directory(task)
         candidates.extend(cwd / entry for entry in pythonpath.split(os.pathsep))
@@ -40,8 +43,38 @@ def python_search_roots(workflow: Workflow, task: Task, env: dict[str, str] | No
     return tuple(roots)
 
 
+def entry_module(argv: object, script: str) -> str | None:
+    """Identify a tracked file executed with Python's -m option."""
+    if not isinstance(argv, (list, tuple)):
+        return None
+    args = argv
+    if len(args) < 3 or args[1] != "-m" or not isinstance(args[2], str):
+        return None
+    module = args[2]
+    parts = module.split(".")
+    if not all(part.isidentifier() for part in parts):
+        return None
+    path = "/".join(parts)
+    if script == path + ".py" or script.endswith("/" + path + ".py"):
+        return module
+    if script == path + "/__main__.py" or script.endswith("/" + path + "/__main__.py"):
+        return module + ".__main__"
+    return None
+
+
+def task_python_inputs(workflow: Workflow, task: Task, *, roots: Iterable[str] | None = None,
+                       extra_paths: Iterable[str] = ()) -> tuple[str, ...]:
+    """Resolve the tracked imports using the task's entry point."""
+    if not task.python_imports:
+        return ()
+    if roots is None:
+        roots = python_search_roots(workflow, task)
+    return local_python_inputs(workflow, task.python_imports, roots=roots, extra_paths=extra_paths,
+                               module=entry_module(task.argv, task.python_imports))
+
+
 def local_python_inputs(workflow: Workflow, script: str, *, roots: Iterable[str] | None = None,
-                        extra_paths: Iterable[str] = ()) -> tuple[str, ...]:
+                        extra_paths: Iterable[str] = (), module: str | None = None) -> tuple[str, ...]:
     """Inspect source without importing it. Include declared generated modules when possible."""
     from .model import WorkflowError, is_local_path
 
@@ -55,7 +88,7 @@ def local_python_inputs(workflow: Workflow, script: str, *, roots: Iterable[str]
     virtual.update(path for task in workflow.tasks.values() for path in task.outputs)
     found: set[str] = set()
     visited: set[tuple[str, str, bool]] = set()
-    pending = [(script, "", False)]
+    pending = [(script, module or "", False)]
 
     def locate(module: str) -> None:
         parts = module.split(".")
@@ -75,6 +108,10 @@ def local_python_inputs(workflow: Workflow, script: str, *, roots: Iterable[str]
                     if name != script:
                         found.add(name)
                     pending.append((name, qualified, is_package))
+
+    if module:
+        # Running with -m also executes the containing packages' __init__.py files.
+        locate(module)
 
     while pending:
         name, module, is_package = pending.pop()

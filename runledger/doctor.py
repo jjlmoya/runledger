@@ -9,7 +9,7 @@ from .executable import executable_path_keys, resolve_executable
 from .fingerprint import task_environment
 from .model import Workflow, WorkflowError, _path_key
 from .patterns import expand_patterns, matches_input, unmatched_patterns
-from .python_inputs import local_python_inputs, python_search_roots
+from .python_inputs import task_python_inputs
 
 
 _HINTS = {
@@ -97,7 +97,7 @@ def inspect_prerequisites(workflow: Workflow, targets: list[str] | None = None, 
         declared_inputs = list(task.inputs)
         if task.python_imports:
             try:
-                declared_inputs.extend(local_python_inputs(workflow, task.python_imports, roots=python_search_roots(workflow, task)))
+                declared_inputs.extend(task_python_inputs(workflow, task))
             except (OSError, WorkflowError):
                 issue("python_imports_unavailable", task.python_imports)
         if task.input_globs:

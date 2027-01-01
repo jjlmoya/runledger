@@ -10,7 +10,7 @@ from typing import Any
 
 from .model import Workflow, WorkflowError, _path_key
 from .patterns import linked_input_targets, matches_input
-from .python_inputs import local_python_inputs, python_search_roots
+from .python_inputs import task_python_inputs
 
 
 def analyze_impact(workflow: Workflow, paths: list[str],
@@ -49,8 +49,7 @@ def analyze_impact(workflow: Workflow, paths: list[str],
     results = []
     for name in workflow.plan(targets):
         task = workflow.tasks[name]
-        python_inputs = (local_python_inputs(workflow, task.python_imports, roots=python_search_roots(workflow, task),
-                                            extra_paths=changed.values()) if task.python_imports else ())
+        python_inputs = (task_python_inputs(workflow, task, extra_paths=changed.values()))
         task_inputs = (*task.inputs, *python_inputs)
         inputs = list(dict.fromkeys(path for path in task_inputs if _path_key(workflow.path(path)) in changed))
         glob_matches = {key: path for key, path in changed.items()
