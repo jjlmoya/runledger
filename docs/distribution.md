@@ -129,6 +129,25 @@ for query in ("python csv directory", "python csv batch processing", "python csv
 PY
 ```
 
+### Report-oriented search sample
+
+On 2027-01-01, a sample found no position for
+`python csv report automation` in the first 100 results, or for
+`python csv directory reports` and `python workflow failure recovery` in
+their complete result sets of 58 and 40 repositories. The repository description
+was then updated to name CSV report automation, and the `csv-processing` and
+`report-generation` topics were added. An immediate repeat still found no
+position for any of the three queries. Indexing and ranking can take time.
+This observation does not establish an effect on visits or adoption.
+
+```sh
+python3 - <<'PY'
+from tools.search_visibility import search
+for query in ("python csv report automation", "python csv directory reports", "python workflow failure recovery"):
+    print(query, search(query))
+PY
+```
+
 ## How to use the findings
 
 Review changes in counts alongside issues and feedback. Prioritize improvements to installation and the first workflow when users report friction. Use the [quickstart](quickstart.md) and [visual use cases](use-cases.md) to make the value concrete. Avoid interpreting a download increase as a count of active users.
