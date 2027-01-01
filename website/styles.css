@@ -48,3 +48,9 @@ footer{color:var(--muted);font-size:14px;padding-top:16px;padding-bottom:32px}
 .impact-report .report-total{font-weight:800}.impact-report p{margin-top:12px;color:var(--muted)}
 .impact-page button[aria-pressed=true]{background:var(--green);color:white}
 @media(max-width:600px){.impact-choices,.impact-tasks{grid-template-columns:1fr}.impact-tasks{gap:26px}.impact-tasks .task-card + .task-card::before{content:'↓';left:20px;top:-28px}}
+.benchmark-row{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;font-size:15px}
+.benchmark-track{grid-column:1/-1;background:#e4eedf;border-radius:20px;height:12px;overflow:hidden}
+.benchmark-track i{display:block;height:100%;background:var(--green);border-radius:20px}
+.benchmark-tasks{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.benchmark-tasks .task-card + .task-card::before{content:none}
+@media(max-width:600px){.benchmark-tasks{grid-template-columns:1fr}}

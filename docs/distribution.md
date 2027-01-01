@@ -33,6 +33,8 @@ The first-run check also follows the existing Python scripts and package module 
 
 It also follows the GitHub Actions evidence guide, generating a workflow from the published CSV starter and checking that it requests a bundle, JUnit output and an artifact upload. The test matrix separately exercises a failed run with the pinned public action and verifies the downloaded evidence.
 
+The partitioned sales guide is also exercised with the installed wheel. The check verifies that changing east data rebuilds east and the report while west is reused. The site's timing chart is generated from a separate measured run during the site build. It includes local execution overhead and is specific to the build machine.
+
 ## Verify the generated action pin
 
 The action smoke test verifies that the default `ci init` pin matches the commit of a published stable release and that the package at that commit reports the same version. Run `python3 -m tools.check_action_pin` with an authenticated GitHub CLI to repeat the check. When updating the pin, update `ACTION_VERSION`, `ACTION_REF`, the generated example workflow and the smoke-test references together. A release commit can only be pinned after it exists and has been verified.

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rebuild one region of a Python sales report · Runledger</title>
+  <meta name="description" content="Measure a partitioned Python CSV workflow. Reuse an unchanged region, rebuild the changed report and compare the result with a full run.">
+  <link rel="canonical" href="https://jjlmoya.github.io/runledger/use-cases/partitioned-python-sales.html">
+  <link rel="stylesheet" href="../styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../"><span class="mark" aria-hidden="true">R</span> Runledger</a>
+    <nav aria-label="Main navigation"><a href="../#examples">Examples</a><a href="https://github.com/jjlmoya/runledger">GitHub ↗</a></nav>
+  </header>
+  <main class="replay-page guide-page">
+    <p class="eyebrow">Python workflow guide · Measured example</p>
+    <h1>Rebuild only the changed sales region</h1>
+    <p class="lead">Two regional CSVs feed independent aggregation tasks and one shared report. Add a sale to the east region and see the west result get reused.</p>
+    <section class="replay-panel" aria-labelledby="timings-title">
+      <h2 id="timings-title">Measured wall time</h2>
+      <p>{{ROWS}} generated rows per region · Python {{PYTHON}} · {{SYSTEM}}</p>
+      <div class="benchmark-row"><span>First run</span><strong>{{FRESH}} s</strong><div class="benchmark-track" aria-hidden="true"><i style="width:{{FRESH_WIDTH}}%"></i></div></div>
+      <div class="benchmark-row"><span>All tasks reused</span><strong>{{CACHED}} s</strong><div class="benchmark-track" aria-hidden="true"><i style="width:{{CACHED_WIDTH}}%"></i></div></div>
+      <div class="benchmark-row"><span>One region changed</span><strong>{{CHANGED}} s</strong><div class="benchmark-track" aria-hidden="true"><i style="width:{{CHANGED_WIDTH}}%"></i></div></div>
+      <div class="benchmark-row"><span>Full rerun after change</span><strong>{{FORCED}} s</strong><div class="benchmark-track" aria-hidden="true"><i style="width:{{FORCED_WIDTH}}%"></i></div></div>
+      <p class="event-description">Measured during this site build on one machine with one worker. Reused and full rerun times are medians of {{SAMPLES}} runs. First and changed runs are single observations. Times include file checks and recording, exclude data generation, and vary by machine.</p>
+      <p><a href="../partitioned-benchmark.json">Inspect the measurements →</a></p>
+    </section>
+    <section class="guide-section">
+      <h2>What changed?</h2>
+      <div class="impact-tasks benchmark-tasks">
+        <article class="task-card"><h3>East</h3><span class="status-pill succeeded">Executed</span><p>The new sale changes the east CSV.</p></article>
+        <article class="task-card"><h3>West</h3><span class="status-pill cached">Reused</span><p>The west CSV and result still match.</p></article>
+        <article class="task-card"><h3>Report</h3><span class="status-pill succeeded">Executed</span><p>The combined report uses the updated east totals.</p></article>
+      </div>
+      <p>The benchmark checks that the partial run produces the same report as a full rerun on the changed data.</p>
+    </section>
+    <section class="guide-section">
+      <h2>Run it locally</h2>
+      <p><a href="../get-started.html">Install Runledger</a>, then download and extract the starter. Open a terminal in the extracted folder.</p>
+      <div class="actions"><a class="button primary" href="../starters/partitioned-sales.zip" download>Download partitioned sales starter ↓</a></div>
+      <pre data-guide="partitioned-run"><code>python generate.py --rows 1000
+runledger run workflow.json report --explain --language en
+runledger run workflow.json report --explain --language en
+python add_sale.py east
+runledger run workflow.json report --explain --language en</code></pre>
+      <p>Use <code>py -3</code> instead of <code>python</code> on Windows if needed. The report is written to <code>build/report.md</code>. Generate a larger dataset in a fresh directory to measure more work.</p>
+      <p>From a repository checkout, run <code>python -m tools.benchmark_partitioned --rows 100000 --samples 3</code> for a JSON timing report. The benchmark uses a temporary directory.</p>
+    </section>
+    <p><a href="../impact-demo.html">Explore more recorded file changes →</a></p>
+  </main>
+  <footer>Runledger · MIT licensed · <a href="../">Project home</a></footer>
+</body>
+</html>

@@ -69,6 +69,8 @@
 
 ## Try the examples
 
+For a measured comparison of full and partial rebuilds, follow the [partitioned sales guide](https://jjlmoya.github.io/runledger/use-cases/partitioned-python-sales.html). It includes a downloadable starter and the timings recorded during the site build.
+
 To keep run evidence in CI, follow the [GitHub Actions evidence guide](https://jjlmoya.github.io/runledger/use-cases/github-actions-workflow-evidence.html). It generates a workflow that uploads a verifiable bundle and JUnit results.
 
 [![Actual local dashboard showing the cached CSV report tasks](screenshots/catalog-basic.jpg)](https://jjlmoya.github.io/runledger/reports/cached.html)

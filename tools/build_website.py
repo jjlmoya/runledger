@@ -28,6 +28,7 @@ STARTERS = {
     "existing-scripts": ("scripts/report.py", "scripts/publish.py", "data/sales.csv"),
     "module-report": ("src/sales_pipeline/__init__.py", "src/sales_pipeline/formatting.py",
                       "src/sales_pipeline/report.py", "src/sales_pipeline/publish.py", "data/sales.csv"),
+    "partitioned-sales": ("generate.py", "add_sale.py", "aggregate.py", "report.py", "workflow.json"),
 }
 
 
@@ -36,7 +37,15 @@ def build_starter(name: str, destination: Path) -> None:
     instructions = (f"Runledger {name} starter\n\n"
                     "Install Runledger first using https://jjlmoya.github.io/runledger/get-started.html\n"
                     "Activate the environment where Runledger is installed. From this directory run\n\n")
-    if name == "module-report":
+    if name == "partitioned-sales":
+        instructions += ("  python generate.py --rows 1000\n"
+                         "  runledger run workflow.json report --explain --language en\n"
+                         "  runledger run workflow.json report --explain --language en\n"
+                         "  python add_sale.py east\n"
+                         "  runledger run workflow.json report --explain --language en\n\n"
+                         "The final run rebuilds east and report while west is reused.\n"
+                         "Use a larger --rows value on a fresh directory to measure more work.\n")
+    elif name == "module-report":
         instructions += ("  runledger init . --module sales_pipeline.report --input data/sales.csv --output build/report.md --language en\n"
                          "  runledger task add workflow.json publish --module sales_pipeline.publish --input build/report.md --output build/published.md --depends-on run --language en\n"
                          "  runledger run workflow.json publish --explain --language en\n"
@@ -146,6 +155,21 @@ def build(output: Path) -> None:
     guide = (ROOT / "website/get-started.html").read_text(encoding="utf-8")
     (output / "get-started.html").write_text(guide.replace("{{VERSION}}", __version__), encoding="utf-8")
     shutil.copytree(ROOT / "website" / "use-cases", output / "use-cases")
+    from tools.benchmark_partitioned import measure
+    benchmark = measure(rows=50_000, samples=3)
+    (output / "partitioned-benchmark.json").write_text(json.dumps(benchmark, indent=2) + "\n", encoding="utf-8")
+    guide = output / "use-cases/partitioned-python-sales.html"
+    page = guide.read_text(encoding="utf-8")
+    values = {"ROWS": f"{benchmark['rows_per_region']:,}", "SAMPLES": str(benchmark["samples"]),
+              "PYTHON": benchmark["python"], "SYSTEM": benchmark["system"]}
+    timings = {name: benchmark[name + "_seconds"] for name in ("fresh", "cached", "changed", "forced")}
+    maximum = max(timings.values())
+    for name, seconds in timings.items():
+        values[name.upper()] = f"{seconds:.3f}"
+        values[name.upper() + "_WIDTH"] = f"{100 * seconds / maximum:.1f}"
+    for key, value in values.items():
+        page = page.replace("{{" + key + "}}", value)
+    guide.write_text(page, encoding="utf-8")
     (output / "assets").mkdir()
     for name in ("overview.jpg", "catalog-basic.jpg", "catalog-inventory.jpg", "catalog-existing-scripts.jpg",
                  "catalog-module-report.jpg", "diagnosis.jpg", "cache.jpg"):

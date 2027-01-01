@@ -129,6 +129,10 @@ class WebsiteTests(unittest.TestCase):
             self.assertIn(homepage + "impact-demo.html", sitemap_urls)
             self.assertTrue((site / "impact-demo.mjs").is_file())
             self.assertIn('href="impact-demo.html"', page)
+            benchmark = json.loads((site / "partitioned-benchmark.json").read_text(encoding="utf-8"))
+            self.assertTrue(benchmark["reports_match"])
+            self.assertEqual(benchmark["changed_tasks"], {"east": "succeeded", "west": "cached", "report": "succeeded"})
+            self.assertNotIn("{{", (site / "use-cases/partitioned-python-sales.html").read_text(encoding="utf-8"))
             replay = Links()
             replay.feed((site / "replay.html").read_text(encoding="utf-8"))
             for link in replay.paths:
@@ -178,6 +182,18 @@ class WebsiteTests(unittest.TestCase):
                         self.assertEqual(set(source.namelist()), {*files, "README.txt"})
                         source.extractall(extracted)
                     env = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1])}
+                    if name == "partitioned-sales":
+                        for args in (("generate.py", "--rows", "10"), ("-m", "runledger", "run", "workflow.json", "report"),
+                                     ("add_sale.py", "east")):
+                            result = subprocess.run([sys.executable, *args], cwd=extracted, env=env,
+                                                    capture_output=True, text=True, timeout=30)
+                            self.assertEqual(result.returncode, 0, result.stderr)
+                        result = subprocess.run([sys.executable, "-m", "runledger", "run", "workflow.json", "report", "--json"],
+                                                cwd=extracted, env=env, capture_output=True, text=True, timeout=30)
+                        self.assertEqual(result.returncode, 0, result.stderr)
+                        self.assertEqual({task["name"]: task["status"] for task in json.loads(result.stdout)["tasks"]},
+                                         {"east": "succeeded", "west": "cached", "report": "succeeded"})
+                        continue
                     if name in ("existing-scripts", "module-report"):
                         def cli(*args):
                             return subprocess.run([sys.executable, "-m", "runledger", *args], cwd=extracted,

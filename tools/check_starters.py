@@ -19,6 +19,7 @@ GUIDES = {
     "failure-recovery": "python-workflow-failure-recovery.html",
     "existing-scripts": "run-existing-python-scripts.html",
     "module-report": "run-python-package-modules.html",
+    "partitioned-sales": "partitioned-python-sales.html",
 }
 EXTRA_GUIDES = {"github-actions-workflow-evidence.html": "basic"}
 MAX_BYTES = 2_000_000

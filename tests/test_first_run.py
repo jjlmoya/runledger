@@ -8,7 +8,7 @@ from unittest.mock import patch
 from zipfile import BadZipFile
 
 from tools.build_website import build_starter
-from tools.check_first_run import (GuideBlocks, ROOT, check_ci_evidence, check_existing_scripts, check_script_starter,
+from tools.check_first_run import (GuideBlocks, ROOT, check_ci_evidence, check_existing_scripts, check_partitioned_starter, check_script_starter,
                                    guide_blocks, published_guide, validate_home_metadata)
 
 
@@ -122,6 +122,26 @@ class FirstRunGuideTests(unittest.TestCase):
                 check_ci_evidence(Path(sys.executable), root, {**os.environ, "PYTHONPATH": str(ROOT)}, published=True)
             workflow = (root / "ci-evidence/.github/workflows/runledger.yml").read_text(encoding="utf-8")
             self.assertIn("actions/upload-artifact@v4", workflow)
+
+    def test_partitioned_guide_rejects_changed_public_commands(self):
+        source = (ROOT / "website/use-cases/partitioned-python-sales.html").read_text(encoding="utf-8")
+        altered = source.replace("python add_sale.py east", "python add_sale.py west")
+        with tempfile.TemporaryDirectory() as temporary, \
+                patch("tools.check_starters.fetch", return_value=altered.encode()), \
+                patch("tools.check_first_run.subprocess.run") as execute:
+            with self.assertRaisesRegex(ValueError, "differs"):
+                check_partitioned_starter(Path(sys.executable), Path(temporary), {}, published=True)
+            execute.assert_not_called()
+
+    def test_partitioned_guide_runs_verified_public_starter(self):
+        source = (ROOT / "website/use-cases/partitioned-python-sales.html").read_bytes()
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            archive = root / "starter.zip"
+            build_starter("partitioned-sales", archive)
+            with patch("tools.check_starters.fetch", side_effect=[source, archive.read_bytes()]):
+                check_partitioned_starter(Path(sys.executable), root, {**os.environ, "PYTHONPATH": str(ROOT)}, published=True)
+            self.assertIn("Pen", (root / "partitioned-sales/build/report.md").read_text(encoding="utf-8"))
 
     @unittest.skipIf(os.name == "nt", "POSIX shell guard")
     def test_old_python_does_not_create_a_virtual_environment(self):

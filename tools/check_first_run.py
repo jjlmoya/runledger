@@ -272,6 +272,64 @@ def check_ci_evidence(python: Path, root: Path, env: dict[str, str], *, publishe
         raise RuntimeError("CI evidence guide did not create its report")
 
 
+def check_partitioned_starter(python: Path, root: Path, env: dict[str, str], *, published: bool) -> None:
+    """Follow the measured example guide with the installed wheel."""
+    from tools.build_website import STARTERS, build_starter
+    from tools.check_starters import DownloadLinks, fetch, verify_archive
+
+    guide = "partitioned-python-sales.html"
+    source = (ROOT / "website/use-cases" / guide).read_text(encoding="utf-8")
+    local = GuideBlocks()
+    local.feed(source)
+    if set(local.blocks) != {"partitioned-run"}:
+        raise ValueError("Partitioned guide commands are missing")
+    commands = local.blocks["partitioned-run"].splitlines()
+    run = "runledger run workflow.json report --explain --language en"
+    if commands != ["python generate.py --rows 1000", run, run, "python add_sale.py east", run]:
+        raise ValueError("Unexpected partitioned guide commands")
+    if published:
+        live_source = fetch("use-cases/" + guide).decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
+        live = GuideBlocks()
+        live.feed(live_source)
+        links = DownloadLinks()
+        links.feed(live_source)
+        if live.blocks != local.blocks or "../starters/partitioned-sales.zip" not in links.links:
+            raise ValueError("Published partitioned guide differs from the checked-in guide")
+        archive = fetch("starters/partitioned-sales.zip")
+    else:
+        path = root / "partitioned.zip"
+        build_starter("partitioned-sales", path)
+        archive = path.read_bytes()
+    verify_archive("partitioned-sales", archive)
+    project = root / "partitioned-sales"
+    project.mkdir()
+    with ZipFile(BytesIO(archive)) as starter:
+        for relative in STARTERS["partitioned-sales"]:
+            (project / relative).write_bytes(starter.read(relative))
+    for index, command in enumerate(commands):
+        args = shlex.split(command)
+        invocation = [str(python), "-m", "runledger", *args[1:]] if args[0] == "runledger" else [str(python), *args[1:]]
+        records = project / ".runledger/runs"
+        before = set(records.glob("*/record.json"))
+        result = subprocess.run(invocation, cwd=project, env={**env, "PYTHONIOENCODING": "utf-8"},
+                                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
+        if result.returncode:
+            raise RuntimeError(f"Partitioned guide command failed: {command}\n{result.stdout}\n{result.stderr}")
+        if args[0] == "runledger":
+            added = set(records.glob("*/record.json")) - before
+            if len(added) != 1:
+                raise RuntimeError("Expected one partitioned workflow record")
+            record = json.loads(added.pop().read_text(encoding="utf-8"))
+            statuses = {task["name"]: task["status"] for task in record["tasks"]}
+            expected = ({"east": "succeeded", "west": "succeeded", "report": "succeeded"} if index == 1 else
+                        {"east": "cached", "west": "cached", "report": "cached"} if index == 2 else
+                        {"east": "succeeded", "west": "cached", "report": "succeeded"})
+            if statuses != expected:
+                raise RuntimeError(f"Unexpected partitioned workflow states: {statuses}")
+    if "Pen" not in (project / "build/report.md").read_text(encoding="utf-8"):
+        raise RuntimeError("Partitioned report was not updated")
+
+
 def check(wheel: Path | None = None) -> None:
     if wheel is not None:
         wheel = wheel.resolve(strict=True)
@@ -333,6 +391,7 @@ def check(wheel: Path | None = None) -> None:
         check_existing_scripts(python, root, env, published=wheel is None)
         check_script_starter(python, root, env, name="module-report", published=wheel is None)
         check_ci_evidence(python, root, env, published=wheel is None)
+        check_partitioned_starter(python, root, env, published=wheel is None)
 
 
 def main() -> None:
