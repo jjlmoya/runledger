@@ -10,6 +10,8 @@
   <p><a href="https://jjlmoya.github.io/runledger/impact-demo.html">Explore what reruns</a> &nbsp;·&nbsp; <a href="https://jjlmoya.github.io/runledger/replay.html">Replay a workflow</a> &nbsp;·&nbsp; <a href="https://jjlmoya.github.io/runledger/">Explore web reports</a> &nbsp;·&nbsp; <a href="#install">Install</a> &nbsp;·&nbsp; <a href="#try-it-in-a-minute">Try the demo</a> &nbsp;·&nbsp; <a href="docs/use-cases.md">Use cases</a> &nbsp;·&nbsp; <a href="docs/usage.en.md">Command reference</a></p>
 </div>
 
+[![Runledger connects local Python scripts, reuses verified results and shows a real workflow dashboard](docs/visuals/social-preview.png)](https://jjlmoya.github.io/runledger/)
+
 [![Three real runs showing both tasks executed first, reused on the second run, and executed again after a CSV edit](docs/visuals/cache-journey.svg)](https://jjlmoya.github.io/runledger/impact-demo.html)
 
 *Run the report once, reuse its verified results, then edit the CSV to rebuild. [Explore the interactive demo →](https://jjlmoya.github.io/runledger/impact-demo.html)*

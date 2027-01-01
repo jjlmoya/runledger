@@ -41,6 +41,9 @@ class WebsiteTests(unittest.TestCase):
             page = (site / "index.html").read_text(encoding="utf-8")
             illustration = Path(__file__).resolve().parents[1] / "docs/visuals/cache-journey.svg"
             self.assertEqual((site / "assets/cache-journey.svg").read_bytes(), illustration.read_bytes())
+            social = Path(__file__).resolve().parents[1] / "docs/visuals/social-preview.png"
+            self.assertEqual((site / "assets/social-preview.png").read_bytes(), social.read_bytes())
+            self.assertIn('property="og:image" content="https://jjlmoya.github.io/runledger/assets/social-preview.png"', page)
             self.assertIn('src="assets/cache-journey.svg"', page)
             homepage = "https://jjlmoya.github.io/runledger/"
             self.assertIn(f'<link rel="canonical" href="{homepage}">', page)

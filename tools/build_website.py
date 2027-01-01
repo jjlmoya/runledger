@@ -183,6 +183,7 @@ def build(output: Path) -> None:
                  "catalog-module-report.jpg", "diagnosis.jpg", "cache.jpg"):
         shutil.copyfile(ROOT / "docs/screenshots" / name, output / "assets" / name)
     shutil.copyfile(ROOT / "docs/visuals/cache-journey.svg", output / "assets/cache-journey.svg")
+    shutil.copyfile(ROOT / "docs/visuals/social-preview.png", output / "assets/social-preview.png")
     (output / "reports").mkdir()
     (output / "starters").mkdir()
     for name in STARTERS:
