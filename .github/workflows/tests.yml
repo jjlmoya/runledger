@@ -95,6 +95,26 @@ jobs:
           python -m runledger bundle unpack "$BUNDLE_PATH" "$RUNNER_TEMP/runledger-smoke-outputs" --sha256 "$BUNDLE_SHA256"
           test -f "$RUNNER_TEMP/runledger-smoke-outputs/build/report.md"
           python -c 'import os, xml.etree.ElementTree as ET; suite = ET.parse(os.environ["JUNIT_PATH"]).find("testsuite"); assert int(suite.attrib["tests"]) > 0 and suite.attrib["failures"] == "0"'
+      - name: Upload smoke evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-evidence
+          path: |
+            ${{ steps.runledger.outputs.bundle-path }}
+            ${{ steps.runledger.outputs.junit-path }}
+          if-no-files-found: error
+          retention-days: 7
+      - name: Download smoke evidence
+        uses: actions/download-artifact@v4
+        with:
+          name: smoke-evidence
+          path: ${{ runner.temp }}/downloaded-evidence
+      - name: Verify downloaded evidence
+        env:
+          BUNDLE_SHA256: ${{ steps.runledger.outputs.bundle-sha256 }}
+        run: |
+          python -m runledger bundle verify "$RUNNER_TEMP/downloaded-evidence/runledger-smoke.zip" --sha256 "$BUNDLE_SHA256"
+          test -s "$RUNNER_TEMP/downloaded-evidence/runledger-smoke.xml"
       - name: Run the published action from GitHub
         id: published
         uses: jjlmoya/runledger@99a52a6561117c110c46569a2e50fc7289782cb7
