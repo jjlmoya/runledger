@@ -113,50 +113,52 @@ def check_dashboard(python: Path, project: Path, cwd: Path, env: dict[str, str])
                     process.wait()
 
 
-def check_existing_scripts(python: Path, root: Path, env: dict[str, str], *, published: bool) -> None:
-    """Follow the checked guide with the installed wheel and verified starter."""
+def check_script_starter(python: Path, root: Path, env: dict[str, str], *, name: str, published: bool) -> None:
+    """Follow a checked script or module guide with the installed wheel."""
     from tools.build_website import STARTERS, build_starter
-    from tools.check_starters import DownloadLinks, fetch, verify_archive
+    from tools.check_starters import DownloadLinks, GUIDES, fetch, verify_archive
 
-    source = (ROOT / "website/use-cases/run-existing-python-scripts.html").read_text(encoding="utf-8")
+    block = {"existing-scripts": "existing-scripts-run", "module-report": "module-report-run"}[name]
+    guide = "use-cases/" + GUIDES[name]
+    source = (ROOT / "website" / guide).read_text(encoding="utf-8")
     local = GuideBlocks()
     local.feed(source)
-    if set(local.blocks) != {"existing-scripts-run"}:
-        raise ValueError("Existing scripts guide commands are missing")
-    commands = local.blocks["existing-scripts-run"].splitlines()
+    if set(local.blocks) != {block}:
+        raise ValueError(f"{name} guide commands are missing")
+    commands = local.blocks[block].splitlines()
     if len(commands) != 4 or any(not line.startswith("runledger ") for line in commands):
-        raise ValueError("Invalid existing scripts guide commands")
+        raise ValueError(f"Invalid {name} guide commands")
     if published:
-        live_source = fetch("use-cases/run-existing-python-scripts.html").decode("utf-8")
+        live_source = fetch(guide).decode("utf-8")
         live_source = live_source.replace("\r\n", "\n").replace("\r", "\n")
         live = GuideBlocks()
         live.feed(live_source)
         if live.blocks != local.blocks:
-            raise ValueError("Published existing scripts commands differ from the checked-in guide")
+            raise ValueError(f"Published {name} commands differ from the checked-in guide")
         links = DownloadLinks()
         links.feed(live_source)
-        if "../starters/existing-scripts.zip" not in links.links:
-            raise ValueError("Published existing scripts guide does not link to its starter")
-        archive = fetch("starters/existing-scripts.zip")
+        if f"../starters/{name}.zip" not in links.links:
+            raise ValueError(f"Published {name} guide does not link to its starter")
+        archive = fetch(f"starters/{name}.zip")
     else:
-        archive_path = root / "existing-scripts.zip"
-        build_starter("existing-scripts", archive_path)
+        archive_path = root / f"{name}.zip"
+        build_starter(name, archive_path)
         archive = archive_path.read_bytes()
-    verify_archive("existing-scripts", archive)
-    project = root / "existing-scripts"
+    verify_archive(name, archive)
+    project = root / name
     project.mkdir()
     with ZipFile(BytesIO(archive)) as starter:
-        for name in STARTERS["existing-scripts"]:
-            destination = project / name
+        for relative in STARTERS[name]:
+            destination = project / relative
             destination.parent.mkdir(parents=True, exist_ok=True)
-            destination.write_bytes(starter.read(name))
+            destination.write_bytes(starter.read(relative))
 
     def run(command: str) -> None:
         args = shlex.split(command)
         result = subprocess.run([str(python), "-m", "runledger", *args[1:]], cwd=project, env=env,
                                 capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
         if result.returncode:
-            raise RuntimeError(f"Existing scripts command failed: {command}\n{result.stdout}\n{result.stderr}")
+            raise RuntimeError(f"{name} command failed: {command}\n{result.stdout}\n{result.stderr}")
 
     def run_and_check(command: str, expected: str) -> None:
         records = project / ".runledger/runs"
@@ -164,10 +166,10 @@ def check_existing_scripts(python: Path, root: Path, env: dict[str, str], *, pub
         run(command)
         added = set(records.glob("*/record.json")) - before
         if len(added) != 1:
-            raise RuntimeError("Expected one new existing scripts run")
+            raise RuntimeError(f"Expected one new {name} run")
         record = json.loads(added.pop().read_text(encoding="utf-8"))
         if [task["status"] for task in record["tasks"]] != [expected, expected]:
-            raise RuntimeError("Unexpected existing scripts task statuses")
+            raise RuntimeError(f"Unexpected {name} task statuses")
 
     for command in commands[:2]:
         run(command)
@@ -184,6 +186,19 @@ def check_existing_scripts(python: Path, root: Path, env: dict[str, str], *, pub
     changed = report.read_text(encoding="utf-8")
     if changed == original or "NewProduct" not in changed or published_report.read_text(encoding="utf-8") != changed:
         raise RuntimeError("Changing sales did not rebuild both reports")
+    if name == "module-report":
+        formatting = project / "src/sales_pipeline/formatting.py"
+        source = formatting.read_text(encoding="utf-8")
+        if "return value" not in source:
+            raise RuntimeError("Module formatting example changed unexpectedly")
+        formatting.write_text(source.replace("return value", 'return "Item " + value', 1), encoding="utf-8")
+        run_and_check(commands[3], "succeeded")
+        if "Item NewProduct" not in published_report.read_text(encoding="utf-8"):
+            raise RuntimeError("Changing the imported module did not update the report")
+
+
+def check_existing_scripts(python: Path, root: Path, env: dict[str, str], *, published: bool) -> None:
+    check_script_starter(python, root, env, name="existing-scripts", published=published)
 
 
 def check(wheel: Path | None = None) -> None:
@@ -243,6 +258,7 @@ def check(wheel: Path | None = None) -> None:
             raise RuntimeError("Changing the sales data did not rebuild the report")
         check_dashboard(python, project, root, env)
         check_existing_scripts(python, root, env, published=wheel is None)
+        check_script_starter(python, root, env, name="module-report", published=wheel is None)
 
 
 def main() -> None:

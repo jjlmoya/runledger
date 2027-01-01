@@ -8,7 +8,7 @@ from unittest.mock import patch
 from zipfile import BadZipFile
 
 from tools.build_website import build_starter
-from tools.check_first_run import GuideBlocks, ROOT, check_existing_scripts, guide_blocks, published_guide
+from tools.check_first_run import GuideBlocks, ROOT, check_existing_scripts, check_script_starter, guide_blocks, published_guide
 
 
 class FirstRunGuideTests(unittest.TestCase):
@@ -72,6 +72,17 @@ class FirstRunGuideTests(unittest.TestCase):
             with patch("tools.check_starters.fetch", side_effect=[source, archive.read_bytes()]):
                 check_existing_scripts(Path(sys.executable), root, env, published=True)
             self.assertIn("NewProduct", (root / "existing-scripts/build/published.md").read_text(encoding="utf-8"))
+
+    def test_module_guide_runs_verified_public_starter(self):
+        source = (ROOT / "website/use-cases/run-python-package-modules.html").read_text(encoding="utf-8")
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            archive = root / "starter.zip"
+            build_starter("module-report", archive)
+            env = {**os.environ, "PYTHONPATH": str(ROOT)}
+            with patch("tools.check_starters.fetch", side_effect=[source.encode(), archive.read_bytes()]):
+                check_script_starter(Path(sys.executable), root, env, name="module-report", published=True)
+            self.assertIn("NewProduct", (root / "module-report/build/published.md").read_text(encoding="utf-8"))
 
     @unittest.skipIf(os.name == "nt", "POSIX shell guard")
     def test_old_python_does_not_create_a_virtual_environment(self):

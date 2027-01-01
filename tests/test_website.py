@@ -73,6 +73,9 @@ class WebsiteTests(unittest.TestCase):
             scripts_report = (site / "reports/existing-scripts.html").read_text(encoding="utf-8")
             self.assertIn("publish", scripts_report)
             self.assertIn("cached", scripts_report)
+            module_report = (site / "reports/module-report.html").read_text(encoding="utf-8")
+            self.assertIn("publish", module_report)
+            self.assertIn("cached", module_report)
             sitemap_urls = [node.text for node in sitemap.findall("{*}url/{*}loc")]
             for guide in (site / "use-cases").glob("*.html"):
                 content = guide.read_text(encoding="utf-8")
@@ -125,14 +128,17 @@ class WebsiteTests(unittest.TestCase):
                         self.assertEqual(set(source.namelist()), {*files, "README.txt"})
                         source.extractall(extracted)
                     env = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1])}
-                    if name == "existing-scripts":
+                    if name in ("existing-scripts", "module-report"):
                         def cli(*args):
                             return subprocess.run([sys.executable, "-m", "runledger", *args], cwd=extracted,
-                                                  env=env, capture_output=True, text=True, timeout=30)
+                                                  env=env, capture_output=True, text=True, encoding="utf-8",
+                                                  errors="replace", timeout=30)
 
-                        for args in (("init", ".", "--script", "scripts/report.py", "--input", "data/sales.csv",
+                        report = ("--script", "scripts/report.py") if name == "existing-scripts" else ("--module", "sales_pipeline.report")
+                        publish = ("--script", "scripts/publish.py") if name == "existing-scripts" else ("--module", "sales_pipeline.publish")
+                        for args in (("init", ".", *report, "--input", "data/sales.csv",
                                       "--output", "build/report.md", "--language", "en"),
-                                     ("task", "add", "workflow.json", "publish", "--script", "scripts/publish.py",
+                                     ("task", "add", "workflow.json", "publish", *publish,
                                       "--input", "build/report.md", "--output", "build/published.md", "--depends-on", "run", "--language", "en")):
                             result = cli(*args)
                             self.assertEqual(result.returncode, 0, result.stderr)
@@ -148,6 +154,14 @@ class WebsiteTests(unittest.TestCase):
                         self.assertEqual(result.returncode, 0, result.stderr)
                         self.assertEqual([task["status"] for task in json.loads(result.stdout)["tasks"]], ["succeeded", "succeeded"])
                         self.assertIn("Pen", (extracted / "build/published.md").read_text(encoding="utf-8"))
+                        if name == "module-report":
+                            formatting = extracted / "src/sales_pipeline/formatting.py"
+                            source = formatting.read_text(encoding="utf-8")
+                            formatting.write_text(source.replace("return value", 'return "Item " + value', 1), encoding="utf-8")
+                            result = cli("run", "workflow.json", "publish", "--json")
+                            self.assertEqual(result.returncode, 0, result.stderr)
+                            self.assertEqual([task["status"] for task in json.loads(result.stdout)["tasks"]], ["succeeded", "succeeded"])
+                            self.assertIn("Item Pen", (extracted / "build/published.md").read_text(encoding="utf-8"))
                         continue
                     workflow = load_workflow(extracted / "workflow.json")
                     if name == "failure-recovery":
