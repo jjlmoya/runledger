@@ -67,11 +67,17 @@ Start with the [Python CSV report guide](https://jjlmoya.github.io/runledger/use
 
 ```sh
 runledger csv inspect measurements.csv
+runledger csv preview measurements.csv --group-by service --sum-column latency_ms
 runledger init . --csv measurements.csv --group-by service --sum-column latency_ms --language en
 runledger run workflow.json report --explain --language en
 ```
 
 The inspection samples up to 100 rows and shows column names and observed types without printing row values. Use `--rows 1000` for a larger sample or `--json` for machine-readable output. Numeric observations can include identifiers, so choose the column to sum deliberately.
+
+The preview reads the full CSV and prints the same Markdown report the workflow
+will generate, without creating files. Use `--json` for the summary, omit
+`--sum-column` for counts alone, or add `--delimiter auto` for detection.
+The report includes the selected group values.
 
 For exports with an unknown separator, try automatic detection in both steps
 

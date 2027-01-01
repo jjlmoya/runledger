@@ -129,6 +129,16 @@ Detection requires a unique match and rejects batches with different separators.
 For single-column or ambiguous files, select a separator explicitly. The
 initializer records the detected separator in the generated workflow.
 
+Preview the complete report before creating a project
+
+```sh
+runledger csv preview measurements.csv --group-by service --sum-column latency_ms --delimiter auto
+```
+
+The command reads the full file and prints Markdown without writing files.
+Add `--json` for the summary or omit `--sum-column` to count rows only.
+Group values appear in the output.
+
 ```sh
 runledger csv inspect measurements.csv --delimiter semicolon
 runledger init . --csv measurements.csv --delimiter semicolon --group-by service --sum-column latency_ms --language en
