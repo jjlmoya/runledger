@@ -393,6 +393,15 @@ For a package entry point, use `-m` and set `python_imports` to its matching sou
 ```
 
 For a package invoked as `-m sales`, point to `sales/__main__.py`. For a `src` layout, install the package in the active environment or set a project-relative `PYTHONPATH` so Python can import it.
+
+To generate a matching task, use `--module` with `init` or `task add`
+
+```sh
+runledger init . --module sales.report --output build/report.md --language en
+runledger task add workflow.json publish --module sales.publish --input build/report.md --output build/published.md --depends-on run
+```
+
+The source must be unique in the project root or `src/`. For a `src/` module, the task sets `PYTHONPATH=src` explicitly. This conflicts with `--pass-env PYTHONPATH`, so omit that option for generated `src/` tasks. Use `--arg=VALUE` for module arguments. `--no-python-imports` disables import tracking when needed.
 - `input_globs` adds sets of files, for example `["data/**/*.csv"]`. Patterns are root-relative and case-sensitive. `*` matches within one path segment and `**` matches zero or more directories. Matches are rediscovered on each run, so additions and removals invalidate the cache. Empty matches are allowed. Symlink directories, `.git` and `.runledger` directories are skipped. Matched files must resolve inside the project. Outputs matched by a pattern require a dependency on their producer, including outputs that do not exist yet or are reached through a file symlink. Use `verify ID --inputs` to check for changed matches.
 - `input_excludes` removes matches from `input_globs`, for example `["data/tmp/**", "**/*.bak.csv"]`. It requires `input_globs` and uses the same pattern rules. Files listed explicitly in `inputs` remain tracked even if an exclusion matches them.
 - Set `require_input_globs` to `true` to require at least one file for **each** input pattern after exclusions. Missing matches block the task before its command or cache reuse. Files produced by dependencies count once available. The default is `false`, so empty sets remain valid. Use `--require-input-globs` with `init --script` or `task add` to enable it.

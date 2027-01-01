@@ -102,6 +102,15 @@ runledger task rename workflow.json run collect
 
 El comando valida el flujo completo antes de guardarlo. El historial conserva los nombres originales. Usa `--json` para consultar los dependientes directos actualizados.
 
+Para crear una tarea a partir de un módulo local, usa `--module` con `init` o `task add`
+
+```sh
+runledger init . --module sales.report --output build/report.md --language en
+runledger task add workflow.json publish --module sales.publish --input build/report.md --output build/published.md --depends-on run
+```
+
+El módulo debe existir en la raíz o en `src/` de forma inequívoca. Para `src/`, la tarea generada configura `PYTHONPATH=src`. Usa `--module sales` para un paquete con `sales/__main__.py`.
+
 Para quitar una tarea llamada `publish` de un flujo existente, revisa primero el cambio
 
 ```sh
