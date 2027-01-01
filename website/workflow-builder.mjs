@@ -1,0 +1,85 @@
+// Build the same Python-script task definitions produced by runledger init.
+const validName = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
+
+function validPath(path) {
+  if (!path || path.length > 4096 || /\p{C}/u.test(path) || /[\\\\:\u0000-\u001f\u007f-\u009f<>"|?*]/u.test(path)) return false;
+  const parts = path.split("/");
+  return !parts.some(part => !part || part === "." || part === ".." ||
+    [".git", ".runledger"].includes(part.toLowerCase()) || /[ .]$/.test(part) ||
+    /^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/i.test(part));
+}
+
+export function lines(value) {
+  return value.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+}
+
+export function buildWorkflow(tasks) {
+  const errors = [], names = new Map(), outputs = new Map();
+  if (!tasks.length) errors.push("Add at least one task.");
+  for (const task of tasks) {
+    const name = task.name.trim();
+    if (!validName.test(name)) errors.push("Task names must start with a letter or number and use letters, numbers, _ or -.");
+    if (names.has(name)) errors.push(`Duplicate task name: ${name}.`);
+    names.set(name, task);
+    const script = task.script.trim(), inputs = lines(task.inputs), declared = lines(task.outputs);
+    if (!validPath(script) || !script.toLowerCase().endsWith(".py"))
+      errors.push(`${name || "Task"} needs a project-relative .py script path.`);
+    for (const path of [...inputs, ...declared])
+      if (!validPath(path)) errors.push(`${name || "Task"} has an invalid project-relative path: ${path}.`);
+    if (new Set(inputs).size !== inputs.length || new Set(declared).size !== declared.length)
+      errors.push(`${name || "Task"} has duplicate file paths.`);
+    for (const path of declared) {
+      const key = path.normalize("NFC").toLowerCase();
+      if (outputs.has(key)) errors.push(`Multiple tasks write ${path}.`);
+      outputs.set(key, name);
+    }
+    if ([script, ...inputs].some(path => declared.includes(path)))
+      errors.push(`${name || "Task"} cannot read and write the same file.`);
+  }
+  const visiting = new Set(), ancestors = new Map();
+  function visit(name) {
+    if (ancestors.has(name)) return ancestors.get(name);
+    if (visiting.has(name)) { errors.push(`Dependency cycle involving ${name}.`); return new Set(); }
+    const task = names.get(name);
+    if (!task) { errors.push(`Unknown dependency: ${name}.`); return new Set(); }
+    visiting.add(name);
+    const result = new Set();
+    for (const dep of task.depends || []) {
+      const other = tasks.find(candidate => candidate.id === dep);
+      if (!other) { errors.push("A dependency was removed. Select it again."); continue; }
+      const parent = other.name.trim();
+      result.add(parent);
+      for (const ancestor of visit(parent)) result.add(ancestor);
+    }
+    visiting.delete(name);
+    ancestors.set(name, result);
+    return result;
+  }
+  for (const name of names.keys()) visit(name);
+  for (const [name, task] of names) {
+    for (const path of [task.script.trim(), ...lines(task.inputs)]) {
+      const owner = outputs.get(path.normalize("NFC").toLowerCase());
+      if (owner && owner !== name && !ancestors.get(name)?.has(owner))
+        errors.push(`${name} reads ${path} from ${owner}. Add a dependency on ${owner}.`);
+    }
+  }
+  if (errors.length) return {errors: [...new Set(errors)], workflow: null};
+  const entries = tasks.map(task => {
+    const name = task.name.trim(), script = task.script.trim();
+    const declared = lines(task.outputs);
+    const definition = {
+      argv: ["{python}", "--", script, ...lines(task.args)],
+      inputs: [...new Set([script, ...lines(task.inputs)])],
+      outputs: declared, cache: declared.length > 0, python_imports: script
+    };
+    const dependencies = (task.depends || []).map(id => tasks.find(candidate => candidate.id === id).name.trim());
+    if (dependencies.length) definition.depends_on = dependencies;
+    return [name, definition];
+  });
+  return {errors: [], workflow: {tasks: Object.fromEntries(entries)}};
+}
+
+export const exampleTasks = () => [
+  {id: 1, name: "run", script: "scripts/report.py", inputs: "data/sales.csv", outputs: "build/report.md", args: "", depends: []},
+  {id: 2, name: "publish", script: "scripts/publish.py", inputs: "build/report.md", outputs: "build/published.md", args: "", depends: [1]}
+];

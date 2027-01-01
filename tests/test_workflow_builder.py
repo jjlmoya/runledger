@@ -1,0 +1,51 @@
+"""Check the browser builder against real Runledger workflows."""
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+from runledger.engine import run_workflow
+from runledger.model import load_workflow
+from runledger.scaffold import script_task
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+@unittest.skipUnless(shutil.which("node"), "Node.js is required for the browser builder")
+class WorkflowBuilderTests(unittest.TestCase):
+    def test_generated_workflow_matches_scaffold_and_runs(self):
+        source = """
+          import {buildWorkflow, exampleTasks} from './website/workflow-builder.mjs';
+          console.log(JSON.stringify(buildWorkflow(exampleTasks()).workflow));
+        """
+        result = subprocess.run(["node", "--input-type=module", "-e", source], cwd=ROOT,
+                                text=True, capture_output=True, check=True, timeout=30)
+        document = json.loads(result.stdout)
+        with tempfile.TemporaryDirectory() as temporary:
+            project = (Path(temporary) / "project").resolve()
+            shutil.copytree(ROOT / "examples/existing-scripts", project,
+                            ignore=shutil.ignore_patterns(".runledger", "build", "__pycache__", "workflow.json"))
+            for name, script, inputs, outputs in (
+                ("run", "scripts/report.py", ["data/sales.csv"], ["build/report.md"]),
+                ("publish", "scripts/publish.py", ["build/report.md"], ["build/published.md"]),
+            ):
+                expected = script_task(project, project / "workflow.json", script, inputs=inputs, outputs=outputs)
+                actual = dict(document["tasks"][name])
+                actual.pop("depends_on", None)
+                self.assertEqual(actual, expected)
+            (project / "workflow.json").write_text(json.dumps(document), encoding="utf-8")
+            workflow = load_workflow(project / "workflow.json")
+            first = run_workflow(workflow)
+            self.assertEqual(first["status"], "succeeded", first)
+            report = (project / "build/published.md").read_bytes()
+            cached = run_workflow(workflow)
+            self.assertEqual({task["name"]: task["status"] for task in cached["tasks"]},
+                             {"run": "cached", "publish": "cached"})
+            data = project / "data/sales.csv"
+            data.write_text(data.read_text(encoding="utf-8") + "Notebook,2\n", encoding="utf-8")
+            changed = run_workflow(workflow)
+            self.assertEqual({task["name"]: task["status"] for task in changed["tasks"]},
+                             {"run": "succeeded", "publish": "succeeded"})
+            self.assertNotEqual((project / "build/published.md").read_bytes(), report)
