@@ -73,15 +73,23 @@ runledger run workflow.json report --explain --language en
 
 The inspection samples up to 100 rows and shows column names and observed types without printing row values. Use `--rows 1000` for a larger sample or `--json` for machine-readable output. Numeric observations can include identifiers, so choose the column to sum deliberately.
 
-For semicolon-, tab- or pipe-separated exports, pass the same separator to
-inspection and initialization. For example
+For exports with an unknown separator, try automatic detection in both steps
+
+```sh
+runledger csv inspect measurements.csv --delimiter auto
+runledger init . --csv measurements.csv --delimiter auto --group-by service --sum-column latency_ms --language en
+```
+
+Detection checks up to 100 rows per file and requires a unique separator.
+For ambiguous files, specify `comma`, `semicolon`, `tab` or `pipe` explicitly.
+Initialization records the detected separator in the workflow. For example
 
 ```sh
 runledger csv inspect measurements.csv --delimiter semicolon
 runledger init . --csv measurements.csv --delimiter semicolon --group-by service --sum-column latency_ms --language en
 ```
 
-The default is `comma`. Other supported names are `semicolon`, `tab` and `pipe`.
+The default is `comma`.
 
 The report contains row counts and sums in `build/report.md`. Omit `--sum-column` for counts alone. Editing the CSV rebuilds the affected tasks. The initializer preserves existing files and requires a folder without `workflow.json` or `csv_report.py`.
 

@@ -124,6 +124,11 @@ separators, pass the same `--delimiter` to both commands. Supported names are
 `--csv-directory` and `--csv-glob`. Every file in a report uses the selected
 separator.
 
+Use `--delimiter auto` to detect the separator from up to 100 rows per file.
+Detection requires a unique match and rejects batches with different separators.
+For single-column or ambiguous files, select a separator explicitly. The
+initializer records the detected separator in the generated workflow.
+
 ```sh
 runledger csv inspect measurements.csv --delimiter semicolon
 runledger init . --csv measurements.csv --delimiter semicolon --group-by service --sum-column latency_ms --language en
