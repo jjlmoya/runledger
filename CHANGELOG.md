@@ -2,6 +2,13 @@
 
 Changes to Runledger are recorded here.
 
+## 0.8.17 — 2027-01-01
+
+### Watch symbolic links
+
+- Rerun affected tasks when an input link changes destination, including when both targets have identical content.
+- Track links in parent directories and globbed inputs using the same fingerprints as the cache.
+
 ## 0.8.16
 
 ### GitHub Actions release pin
