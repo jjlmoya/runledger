@@ -23,7 +23,9 @@ Compare observations over time. Stars and forks indicate interest, while wheel a
 
 ## Verify the public first run
 
-The [Public first run workflow](https://github.com/jjlmoya/runledger/actions/workflows/public-first-run.yml) checks the deployed installation guide on Windows and Linux each Wednesday. It installs the linked public wheel in a fresh environment without the pip cache, creates a report, checks cache reuse and starts the dashboard. Run it manually with `python3 tools/check_first_run.py --published` when `curl` is available. The check compares deployed commands with the checked-in guide before executing them. Automated downloads contribute to release asset counters.
+The [Public first run workflow](https://github.com/jjlmoya/runledger/actions/workflows/public-first-run.yml) checks the deployed installation guide on macOS, Windows and Linux each Wednesday. It compares the public wheel with its release SHA-256 checksum and pins the pip download to that digest. It installs the linked wheel in a fresh environment without the pip cache, creates a report, checks cache reuse and starts the dashboard. Run it manually with `python3 tools/check_first_run.py --published` when `curl` is available. The check compares deployed commands with the checked-in guide before executing them. Automated downloads contribute to release asset counters.
+
+The checksum and wheel come from the same GitHub release. This check detects a mismatch between the published files. It does not independently authenticate the publisher.
 
 The check also verifies that the homepage's structured software metadata points to this repository and the same release as the install guide. The install guide identifies the GitHub release to distinguish this project from the unrelated PyPI package with the same name. Search engines may choose whether and when to use the metadata.
 

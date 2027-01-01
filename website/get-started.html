@@ -38,7 +38,22 @@ if ($LASTEXITCODE -eq 0) {
 }</code></pre>
       <details>
         <summary>pip reports a certificate error</summary>
-        <p>The commands use the operating system certificate store. If installation still fails, check your organization's certificate configuration or follow the <a href="https://github.com/jjlmoya/runledger/blob/main/docs/quickstart.md#certificate-errors">verified offline installation guide</a>. See <a href="https://pip.pypa.io/en/stable/topics/https-certificates/">pip's certificate documentation</a> for certificate options.</p>
+        <p>The commands use the operating system certificate store. If installation still fails, check your organization's certificate configuration or follow the <a href="#verify-wheel">downloaded wheel instructions</a>. See <a href="https://pip.pypa.io/en/stable/topics/https-certificates/">pip's certificate documentation</a> for certificate options.</p>
+      </details>
+      <details id="verify-wheel">
+        <summary>Verify and install a downloaded wheel</summary>
+        <p>Download <code>runledger-{{VERSION}}-py3-none-any.whl</code> and <code>SHA256SUMS</code> from the <a href="https://github.com/jjlmoya/runledger/releases/tag/v{{VERSION}}">matching release</a>. Place both files beside your <code>.venv</code> directory.</p>
+        <p>Calculate the wheel's SHA-256 on macOS</p>
+        <pre><code>shasum -a 256 runledger-{{VERSION}}-py3-none-any.whl</code></pre>
+        <p>On Linux</p>
+        <pre><code>sha256sum runledger-{{VERSION}}-py3-none-any.whl</code></pre>
+        <p>On Windows PowerShell</p>
+        <pre><code>Get-FileHash .\runledger-{{VERSION}}-py3-none-any.whl -Algorithm SHA256</code></pre>
+        <p>Compare the result with the wheel's entry in <code>SHA256SUMS</code>. Stop if they differ. Matching checksums confirm the files agree. Verify the release belongs to <code>jjlmoya/runledger</code> before installing.</p>
+        <p>After creating the virtual environment above, install the local file on macOS or Linux</p>
+        <pre><code>.venv/bin/python -m pip install --no-index runledger-{{VERSION}}-py3-none-any.whl</code></pre>
+        <p>On Windows PowerShell</p>
+        <pre><code>.\.venv\Scripts\python.exe -m pip install --no-index runledger-{{VERSION}}-py3-none-any.whl</code></pre>
       </details>
       <details>
         <summary>Use the installed command in another folder</summary>
