@@ -79,6 +79,15 @@ try {
   await until("document.querySelector('#validation')?.textContent.includes('ready')");
   const preview = async () => JSON.parse(await evaluate("document.querySelector('#preview').textContent"));
   assert.deepEqual((await preview()).tasks.publish.depends_on, ["run"]);
+  assert.equal(await evaluate("document.querySelector('#run-target').value"), "publish");
+  assert.match(await evaluate("document.querySelector('#run-commands').textContent"), /runledger run workflow\.json publish --explain/);
+  await evaluate("document.querySelector('#run-target').value = ''; document.querySelector('#run-target').dispatchEvent(new Event('change'))");
+  assert.match(await evaluate("document.querySelector('#run-commands').textContent"), /^runledger doctor workflow\.json\n/);
+  await evaluate("document.querySelector('#run-target').value = 'publish'; document.querySelector('#run-target').dispatchEvent(new Event('change'))");
+  await evaluate("Object.defineProperty(navigator, 'clipboard', {value: undefined, configurable: true}); document.querySelector('#copy-commands').click()");
+  await until("document.querySelector('#copy-status').textContent.includes('selected')");
+  assert.match(await evaluate("window.getSelection().toString()"), /runledger run workflow\.json publish/);
+  await evaluate("window.getSelection().removeAllRanges()");
   await evaluate("document.querySelector('#dependencies-2 input').click()");
   await until("document.querySelector('#errors').textContent.includes('Add a dependency')");
   assert.equal(await evaluate("document.querySelector('#download').disabled"), true);

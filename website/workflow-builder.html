@@ -53,10 +53,11 @@
     </section>
     <section class="guide-section">
       <h2>3. Run it locally</h2>
-      <p><a href="get-started.html">Install Runledger</a>, then place the downloaded file in your project folder. Replace <code>FINAL_TASK</code> with the last task name.</p>
-      <pre><code>runledger doctor workflow.json FINAL_TASK
-runledger run workflow.json FINAL_TASK --explain --language en
-runledger run workflow.json FINAL_TASK --explain --language en</code></pre>
+      <p><a href="get-started.html">Install Runledger</a>, then place the downloaded file in your project folder. These commands update with your workflow.</p>
+      <label>Run target <select id="run-target" disabled><option value="">All tasks</option></select></label>
+      <pre><code id="run-commands">Complete the workflow above to see commands.</code></pre>
+      <div class="actions"><button id="copy-commands" class="button secondary" type="button" disabled>Copy commands</button></div>
+      <p id="copy-status" role="status" aria-live="polite"></p>
       <p>The second run reuses results for tasks with declared outputs when their inputs and outputs still match. Static local Python imports are tracked when enabled. Module sources under src/ use PYTHONPATH=src. Make sure the module has only one source in the project root and src/. Declare dynamic imports and data files as inputs. Scripts must create their declared outputs.</p>
       <p><a href="use-cases/run-existing-python-scripts.html">Try the downloadable scripts example →</a></p>
     </section>

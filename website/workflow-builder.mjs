@@ -1,6 +1,22 @@
 // Build the same Python-script task definitions produced by runledger init.
 const validName = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 
+// Produce commands only for validated task names, which are safe shell arguments.
+export function workflowRunCommands(workflow, selected = null) {
+  if (!workflow?.tasks || typeof workflow.tasks !== "object") return null;
+  const names = Object.keys(workflow.tasks);
+  if (!names.length || names.some(name => !validName.test(name))) return null;
+  const dependencies = new Set(names.flatMap(name => workflow.tasks[name].depends_on || []));
+  const terminals = names.filter(name => !dependencies.has(name));
+  const target = selected === "" ? "" : terminals.includes(selected) ? selected : terminals.length === 1 ? terminals[0] : "";
+  const suffix = target ? " " + target : "";
+  return {terminals, target, text: [
+    "runledger doctor workflow.json" + suffix,
+    "runledger run workflow.json" + suffix + " --explain",
+    "runledger run workflow.json" + suffix + " --explain"
+  ].join("\n")};
+}
+
 function validPath(path) {
   if (!path || path.length > 4096 || /\p{C}/u.test(path) || /[\\\\:\u0000-\u001f\u007f-\u009f<>"|?*]/u.test(path)) return false;
   const parts = path.split("/");

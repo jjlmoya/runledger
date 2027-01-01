@@ -1,4 +1,4 @@
-import {buildWorkflow, exampleTasks, projectFiles, taskFromScript} from "./workflow-builder.mjs";
+import {buildWorkflow, exampleTasks, projectFiles, taskFromScript, workflowRunCommands} from "./workflow-builder.mjs";
 
 import {importWorkflow} from "./workflow-import.mjs";
 
@@ -8,6 +8,11 @@ const download = document.querySelector("#download");
 const preview = document.querySelector("#preview");
 const validation = document.querySelector("#validation");
 const errorsList = document.querySelector("#errors");
+const runTarget = document.querySelector("#run-target");
+const runCommands = document.querySelector("#run-commands");
+const copyCommands = document.querySelector("#copy-commands");
+const copyStatus = document.querySelector("#copy-status");
+let selectedTarget = null;
 const element = (tag, text, className) => {
   const node = document.createElement(tag);
   if (text) node.textContent = text;
@@ -21,7 +26,36 @@ function update() {
   errorsList.replaceChildren(...result.errors.map(error => element("li", error)));
   preview.textContent = result.workflow ? JSON.stringify(result.workflow, null, 2) : "Complete the fields above to preview your workflow.";
   download.disabled = !result.workflow;
+  const commands = workflowRunCommands(result.workflow, selectedTarget);
+  const text = commands?.text || "Complete the workflow above to see commands.";
+  if (runCommands.textContent !== text) copyStatus.textContent = "";
+  runCommands.textContent = text;
+  runTarget.replaceChildren();
+  for (const [value, label] of [["", "All tasks"], ...(commands?.terminals || []).map(name => [name, name])]) {
+    const option = element("option", label);
+    option.value = value;
+    runTarget.append(option);
+  }
+  runTarget.value = commands?.target || "";
+  runTarget.disabled = !commands;
+  copyCommands.disabled = !commands;
 }
+
+runTarget.addEventListener("change", () => { selectedTarget = runTarget.value; update(); });
+copyCommands.addEventListener("click", async () => {
+  try {
+    if (!navigator.clipboard) throw new Error("Clipboard unavailable");
+    await navigator.clipboard.writeText(runCommands.textContent);
+    copyStatus.textContent = "Commands copied.";
+  } catch {
+    const range = document.createRange();
+    range.selectNodeContents(runCommands);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    copyStatus.textContent = "Commands selected. Use your keyboard to copy them.";
+  }
+});
 
 function dependencies() {
   for (const task of tasks) {

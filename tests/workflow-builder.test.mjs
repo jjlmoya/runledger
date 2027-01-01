@@ -1,6 +1,21 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {buildWorkflow, exampleTasks, lines, projectFiles, taskFromScript} from "../website/workflow-builder.mjs";
+import {buildWorkflow, exampleTasks, lines, projectFiles, taskFromScript, workflowRunCommands} from "../website/workflow-builder.mjs";
+
+test("run commands select terminal tasks and safely support all tasks", () => {
+  const {workflow} = buildWorkflow(exampleTasks());
+  const commands = workflowRunCommands(workflow);
+  assert.deepEqual(commands.terminals, ["publish"]);
+  assert.equal(commands.target, "publish");
+  assert.equal(commands.text, "runledger doctor workflow.json publish\nrunledger run workflow.json publish --explain\nrunledger run workflow.json publish --explain");
+  assert.match(workflowRunCommands(workflow, "").text, /^runledger doctor workflow\.json\n/);
+  const multiple = {tasks: {report: {}, publish: {depends_on: ["report"]}, audit: {}}};
+  assert.deepEqual(workflowRunCommands(multiple).terminals, ["publish", "audit"]);
+  assert.equal(workflowRunCommands(multiple).target, "");
+  assert.equal(workflowRunCommands(multiple, "audit").target, "audit");
+  assert.equal(workflowRunCommands({tasks: {"bad;command": {}}}), null);
+  assert.equal(workflowRunCommands(null), null);
+});
 
 test("example matches Python script task conventions", () => {
   const {workflow, errors} = buildWorkflow(exampleTasks());

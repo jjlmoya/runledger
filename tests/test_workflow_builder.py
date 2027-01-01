@@ -1,8 +1,11 @@
 """Check the browser builder against real Runledger workflows."""
 import json
+import os
 from pathlib import Path
+import shlex
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -15,6 +18,31 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @unittest.skipUnless(shutil.which("node"), "Node.js is required for the browser builder")
 class WorkflowBuilderTests(unittest.TestCase):
+    def test_generated_run_commands_execute_the_example(self):
+        source = """
+          import {buildWorkflow, exampleTasks, workflowRunCommands} from './website/workflow-builder.mjs';
+          const {workflow} = buildWorkflow(exampleTasks());
+          console.log(JSON.stringify({workflow, commands: workflowRunCommands(workflow).text}));
+        """
+        result = subprocess.run(["node", "--input-type=module", "-e", source], cwd=ROOT, text=True,
+                                capture_output=True, check=True, timeout=30)
+        built = json.loads(result.stdout)
+        with tempfile.TemporaryDirectory() as temporary:
+            project = Path(temporary) / "project"
+            shutil.copytree(ROOT / "examples/existing-scripts", project,
+                            ignore=shutil.ignore_patterns(".runledger", "build", "__pycache__"))
+            (project / "workflow.json").write_text(json.dumps(built["workflow"]), encoding="utf-8")
+            outputs = []
+            for command in built["commands"].splitlines():
+                args = shlex.split(command)
+                self.assertEqual(args[0], "runledger")
+                run = subprocess.run([sys.executable, "-m", "runledger", *args[1:]], cwd=project,
+                                     env={**os.environ, "PYTHONPATH": str(ROOT)}, capture_output=True,
+                                     text=True, encoding="utf-8", check=True, timeout=60)
+                outputs.append(run.stdout)
+            self.assertIn("cached", outputs[-1])
+            self.assertTrue((project / "build/published.md").is_file())
+
     def test_inventory_import_preserves_patterns_and_runs(self):
         source = """
           import {buildWorkflow} from './website/workflow-builder.mjs';
