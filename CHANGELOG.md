@@ -2,6 +2,13 @@
 
 Changes to Runledger are recorded here.
 
+## 0.8.15 — 2027-01-01
+
+### GitHub Actions evidence
+
+- Add `ci init --evidence` to upload the run bundle and JUnit results, including after failed tasks when evidence is available.
+- Add a visual CI walkthrough and verify artifact transfer in GitHub Actions.
+
 ## 0.8.14 — 2027-01-01
 
 ### Preview task additions
