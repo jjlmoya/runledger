@@ -17,6 +17,22 @@ export function workflowRunCommands(workflow, selected = null) {
   ].join("\n")};
 }
 
+// Add an input and connect its producer when another task declares that output.
+export function withTaskInput(task, path, tasks) {
+  path = path.trim();
+  const key = value => value.normalize("NFC").toLowerCase();
+  if (!validPath(path)) throw new Error("Choose a valid project-relative file.");
+  if (key(path) === key(task.script.trim()) || lines(task.outputs).some(output => key(output) === key(path)))
+    throw new Error("This file is already the task's script or output.");
+  const inputs = lines(task.inputs);
+  if (inputs.some(input => key(input) === key(path))) throw new Error("This input is already listed.");
+  const producer = tasks.find(other => other.id !== task.id && lines(other.outputs).some(output => key(output) === key(path)));
+  const depends = [...(task.depends || [])];
+  const addedDependency = !!producer && !depends.includes(producer.id);
+  if (addedDependency) depends.push(producer.id);
+  return {inputs: [...inputs, path].join("\n"), depends, producer: addedDependency ? producer.name.trim() : null};
+}
+
 function validPath(path) {
   if (!path || path.length > 4096 || /\p{C}/u.test(path) || /[\\\\:\u0000-\u001f\u007f-\u009f<>"|?*]/u.test(path)) return false;
   const parts = path.split("/");

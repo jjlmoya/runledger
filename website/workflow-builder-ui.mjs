@@ -1,4 +1,4 @@
-import {buildWorkflow, exampleTasks, projectFiles, taskFromScript, workflowRunCommands} from "./workflow-builder.mjs";
+import {buildWorkflow, exampleTasks, projectFiles, taskFromScript, workflowRunCommands, withTaskInput} from "./workflow-builder.mjs";
 
 import {importWorkflow} from "./workflow-import.mjs";
 
@@ -13,6 +13,7 @@ const runCommands = document.querySelector("#run-commands");
 const copyCommands = document.querySelector("#copy-commands");
 const copyStatus = document.querySelector("#copy-status");
 let selectedTarget = null;
+let suggestionKey = "";
 const element = (tag, text, className) => {
   const node = document.createElement(tag);
   if (text) node.textContent = text;
@@ -22,6 +23,16 @@ const element = (tag, text, className) => {
 
 function update() {
   const result = buildWorkflow(tasks, metadata, availableFiles);
+  const suggestions = new Set([...availableFiles, ...tasks.flatMap(task => task.outputs.split(/\r?\n/).map(path => path.trim()).filter(Boolean))]);
+  const key = JSON.stringify([...suggestions]);
+  if (key !== suggestionKey) {
+    suggestionKey = key;
+    document.querySelector("#project-files").replaceChildren(...[...suggestions].map(path => {
+      const option = element("option");
+      option.value = path;
+      return option;
+    }));
+  }
   validation.textContent = result.errors.length ? "Fix the following fields before downloading." : "Workflow is ready to download.";
   errorsList.replaceChildren(...result.errors.map(error => element("li", error)));
   preview.textContent = result.workflow ? JSON.stringify(result.workflow, null, 2) : "Complete the fields above to preview your workflow.";
@@ -202,9 +213,9 @@ function render() {
       "Imported settings preserved in the download · " + preserved.join(", ") + ". Edit these with the CLI.",
       "event-description"));
     grid.append(execution);
-    if (availableFiles.length) {
+    {
       const picker = element("div", undefined, "builder-file-picker");
-      const label = element("label", "Find an input in the selected folder");
+      const label = element("label", "Add a project file or task output");
       const input = element("input");
       input.type = "text";
       input.setAttribute("list", "project-files");
@@ -212,22 +223,22 @@ function render() {
       label.append(input);
       const add = element("button", "Add input", "button secondary");
       add.type = "button";
+      const status = element("p", "", "event-description");
+      status.setAttribute("role", "status");
       add.addEventListener("click", () => {
-        const path = input.value.trim();
-        if (!availableFiles.includes(path)) {
-          input.setCustomValidity("Choose a file from the selected folder.");
-          input.reportValidity();
-          return;
+        try {
+          const result = withTaskInput(task, input.value, tasks);
+          task.inputs = card.querySelectorAll("textarea")[0].value = result.inputs;
+          task.depends = result.depends;
+          input.value = "";
+          status.textContent = result.producer ? "Dependency added on " + result.producer + "." : "Input added.";
+          dependencies();
+          update();
+        } catch (error) {
+          status.textContent = error.message;
         }
-        const values = task.inputs.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
-        if (!values.includes(path)) values.push(path);
-        task.inputs = values.join("\n");
-        card.querySelectorAll("textarea")[0].value = task.inputs;
-        input.value = "";
-        update();
       });
-      input.addEventListener("input", () => input.setCustomValidity(""));
-      picker.append(label, add);
+      picker.append(label, add, status);
       grid.append(picker);
     }
     const deps = element("fieldset", undefined, "builder-dependencies");
@@ -258,12 +269,6 @@ const addScript = document.querySelector("#add-script");
 folder.addEventListener("change", () => {
   const selection = projectFiles(Array.from(folder.files, file => file.webkitRelativePath));
   availableFiles = selection.files;
-  const list = document.querySelector("#project-files");
-  list.replaceChildren(...availableFiles.map(path => {
-    const option = element("option");
-    option.value = path;
-    return option;
-  }));
   scriptSelect.replaceChildren(...selection.scripts.map(path => {
     const option = element("option", path);
     option.value = path;

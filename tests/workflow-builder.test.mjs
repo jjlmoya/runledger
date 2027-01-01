@@ -1,6 +1,21 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {buildWorkflow, exampleTasks, lines, projectFiles, taskFromScript, workflowRunCommands} from "../website/workflow-builder.mjs";
+import {buildWorkflow, exampleTasks, lines, projectFiles, taskFromScript, workflowRunCommands, withTaskInput} from "../website/workflow-builder.mjs";
+
+test("adding a task output connects its producer and rejects conflicting inputs", () => {
+  const tasks = exampleTasks();
+  tasks[1].inputs = "";
+  tasks[1].depends = [];
+  const added = withTaskInput(tasks[1], "build/report.md", tasks);
+  assert.deepEqual(added, {inputs: "build/report.md", depends: [1], producer: "run"});
+  tasks[1].inputs = added.inputs;
+  tasks[1].depends = added.depends;
+  assert.ok(buildWorkflow(tasks).workflow);
+  assert.throws(() => withTaskInput(tasks[1], "BUILD/report.md", tasks), /already listed/);
+  assert.throws(() => withTaskInput(tasks[1], "../private.csv", tasks), /valid project-relative/);
+  assert.throws(() => withTaskInput(tasks[1], "build/published.md", tasks), /script or output/);
+  assert.equal(withTaskInput(tasks[1], "data/other.csv", tasks).producer, null);
+});
 
 test("run commands select terminal tasks and safely support all tasks", () => {
   const {workflow} = buildWorkflow(exampleTasks());

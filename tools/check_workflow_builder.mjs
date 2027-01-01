@@ -79,6 +79,17 @@ try {
   await until("document.querySelector('#validation')?.textContent.includes('ready')");
   const preview = async () => JSON.parse(await evaluate("document.querySelector('#preview').textContent"));
   assert.deepEqual((await preview()).tasks.publish.depends_on, ["run"]);
+  await evaluate(`(() => {
+    const card = document.querySelectorAll('.builder-card')[1];
+    const input = card.querySelector('textarea');
+    input.value = ''; input.dispatchEvent(new Event('input'));
+    document.querySelector('#dependencies-2 input').click();
+    const picker = card.querySelector('.builder-file-picker');
+    picker.querySelector('input').value = 'build/report.md';
+    picker.querySelector('button').click();
+  })()`);
+  assert.deepEqual((await preview()).tasks.publish.depends_on, ["run"]);
+  assert.deepEqual((await preview()).tasks.publish.inputs, ["scripts/publish.py", "build/report.md"]);
   assert.equal(await evaluate("document.querySelector('#run-target').value"), "publish");
   assert.match(await evaluate("document.querySelector('#run-commands').textContent"), /runledger run workflow\.json publish --explain/);
   await evaluate("document.querySelector('#run-target').value = ''; document.querySelector('#run-target').dispatchEvent(new Event('change'))");
