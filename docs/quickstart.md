@@ -64,6 +64,8 @@ For more examples, visit the [visual use case catalog](use-cases.md). For comman
 
 To practice recovering a failed run, create a second project with `runledger init recovery-demo --template failure-recovery --language en`. Follow the generated README to diagnose the failure, change the rule and resume.
 
+To try incoming CSV files, run `runledger init inventory-demo --template inventory --language en`, then `runledger run inventory-demo/workflow.json report --explain --language en`. Add a receipt under `inventory-demo/receipts/` and repeat the run. Files under `receipts/drafts/` are excluded.
+
 ## Use an existing Python script
 
 From your project directory, create a workflow for a script you already have
