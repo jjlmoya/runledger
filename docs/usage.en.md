@@ -133,6 +133,19 @@ runledger task rename workflow.json run collect
 
 The command validates the entire workflow before saving. Existing run history keeps the original task names. Use `--json` to see which direct dependents were updated.
 
+### Update an existing task
+
+Preview the update first
+
+```sh
+runledger task update workflow.json publish --add-input data/labels.csv --set 'timeout=60' --dry-run
+runledger task update workflow.json publish --add-input data/labels.csv --set 'timeout=60'
+```
+
+Use `--add-input`, `--remove-input`, `--add-output`, `--remove-output`, `--add-dependency` and `--remove-dependency` to edit lists. Repeat an option to edit multiple values. For any task field, use `--set FIELD=JSON` or `--unset FIELD` to remove an optional field. For example, `--set 'cache=true'` enables caching when outputs are declared. Quote JSON strings and arrays for your shell, such as `--set 'cwd="scripts"'`.
+
+The full workflow is validated before saving. Conflicting edits, missing dependencies and invalid output paths are rejected. `--dry-run` works with read-only files, and `--json` returns the changed fields. Environment values in the change summary are redacted. Prefer `pass_env` for secrets.
+
 To remove a task definition, preview the change first
 
 ```sh

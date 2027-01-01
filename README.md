@@ -316,6 +316,8 @@ For a package entry point, use `runledger init . --module sales.report --output 
 
 Add another script with `runledger task add workflow.json publish --script scripts/publish.py --input build/report.md --output build/published.md --depends-on run`. Append `--dry-run` to preview the validated task definition without changing the workflow. To rename a task and update its dependency references, use `runledger task rename workflow.json run collect --dry-run`, then repeat without `--dry-run`.
 
+Change an existing task with `runledger task update workflow.json publish --set 'timeout=60' --dry-run`. Remove `--dry-run` to save the validated update. See [task updates](docs/usage.en.md#update-an-existing-task) for list edits and other fields.
+
 Define what each task runs, which files it needs, and what it produces. Dependencies determine the execution order. Run `doctor workflow.json` to check local prerequisites before launching tasks. Use `plan --schedule --jobs 2` with a workflow path to preview compatible parallel groups.
 
 The `{python}` executable uses the interpreter running Runledger.

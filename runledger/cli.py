@@ -56,7 +56,7 @@ from .verify import verify_run
 from .watch import watch_workflow
 from .validation import validate_workflow, workflow_diagnostic
 from .workflow_diff import compare_workflows, workflow_from_git
-from .workflow_edit import add_script_task, remove_task, rename_task
+from .workflow_edit import add_script_task, remove_task, rename_task, update_task
 
 
 def _print_fingerprint_details(task: dict) -> None:
@@ -119,6 +119,21 @@ def _parser() -> argparse.ArgumentParser:
     add.add_argument("--dry-run", action="store_true", help=help_text("Previsualizar sin modificar el flujo"))
     add.add_argument("--json", action="store_true")
     add.add_argument("--language", choices=("es", "en"), default="en")
+    update = task_commands.add_parser("update", help=help_text("Actualizar los campos de una tarea"))
+    update.add_argument("workflow", help=help_text("Archivo JSON del flujo"))
+    update.add_argument("name", help=help_text("Nombre de la tarea a actualizar"))
+    update.add_argument("--set", dest="set_fields", action="append", default=[], metavar="FIELD=JSON",
+                        help=help_text("Asignar un campo mediante FIELD=JSON. Se puede repetir"))
+    update.add_argument("--unset", dest="unset_fields", action="append", default=[], metavar="FIELD",
+                        help=help_text("Quitar un campo opcional. Se puede repetir"))
+    for singular in ("input", "output", "dependency"):
+        update.add_argument(f"--add-{singular}", action="append", default=[], metavar="VALUE",
+                            help=help_text("Añadir un valor a la lista. Se puede repetir"))
+        update.add_argument(f"--remove-{singular}", action="append", default=[], metavar="VALUE",
+                            help=help_text("Quitar un valor de la lista. Se puede repetir"))
+    update.add_argument("--dry-run", action="store_true", help=help_text("Previsualizar sin modificar el flujo"))
+    update.add_argument("--json", action="store_true")
+    update.add_argument("--language", choices=("es", "en"), default="en")
     remove = task_commands.add_parser("remove", help=help_text("Quitar tareas de un flujo"))
     remove.add_argument("workflow", help=help_text("Archivo JSON del flujo"))
     remove.add_argument("name", help=help_text("Nombre de la tarea a quitar"))
@@ -637,6 +652,25 @@ def main(argv: list[str] | None = None) -> int:
                 print("Review the workflow before committing." if args.language == "en" else "Revisa el flujo antes de confirmarlo.")
             return 0
         if args.command == "task":
+            if args.task_command == "update":
+                result = update_task(args.workflow, args.name, set_fields=args.set_fields, unset_fields=args.unset_fields,
+                                     lists={"inputs": (args.add_input, args.remove_input),
+                                            "outputs": (args.add_output, args.remove_output),
+                                            "depends_on": (args.add_dependency, args.remove_dependency)},
+                                     dry_run=args.dry_run)
+                if args.json:
+                    _json(result)
+                else:
+                    if not result["changes"]:
+                        print("No changes." if args.language == "en" else "Sin cambios.")
+                    else:
+                        label = ("Would update" if args.dry_run else "Updated") if args.language == "en" else ("Se actualizaría" if args.dry_run else "Actualizada")
+                        print(f"{label} {result['task']}")
+                        if args.dry_run:
+                            print(json.dumps(result["changes"], indent=2, ensure_ascii=False))
+                        else:
+                            print(", ".join(result["changes"]))
+                return 0
             if args.task_command == "rename":
                 result = rename_task(args.workflow, args.name, args.new_name, dry_run=args.dry_run)
                 if args.json:

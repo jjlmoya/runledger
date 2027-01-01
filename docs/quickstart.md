@@ -117,6 +117,8 @@ Repeat `--depends-on` for additional prerequisites. Runledger validates the whol
 
 To rename the initial task and update its dependency references, preview `runledger task rename workflow.json run collect --dry-run`, then repeat without `--dry-run`. Existing run history keeps the original names.
 
+To adjust an existing task, preview `runledger task update workflow.json publish --set 'timeout=60' --dry-run`, then repeat without `--dry-run`. Use `--add-input`, `--add-output` or `--add-dependency` to extend its lists. See [task updates](usage.en.md#update-an-existing-task) for removal and field options.
+
 To remove the publishing task, run `runledger task remove workflow.json publish --dry-run` to preview, then repeat without `--dry-run`. Add `--cascade` to preview or remove dependent tasks as well. Files and run history are preserved.
 
 ## Run the workflow in GitHub Actions

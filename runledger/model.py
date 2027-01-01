@@ -13,6 +13,8 @@ from typing import Any
 
 from .patterns import matches_input, valid_pattern
 
+TASK_FIELDS = frozenset({"argv", "depends_on", "inputs", "input_globs", "input_excludes", "require_input_globs", "outputs", "env", "pass_env", "cache", "timeout", "retries", "retry_delay", "retry_codes", "total_timeout", "resources", "cwd", "python_imports"})
+
 
 class WorkflowError(ValueError):
     """An invalid workflow or an unsafe workflow path."""
@@ -238,7 +240,6 @@ def parse_workflow(raw_bytes: bytes, filename: str | Path) -> Workflow:
         raise WorkflowError("'tasks' debe ser un objeto no vacío", code="invalid_structure", location="/tasks")
 
     tasks: dict[str, Task] = {}
-    allowed = {"argv", "depends_on", "inputs", "input_globs", "input_excludes", "require_input_globs", "outputs", "env", "pass_env", "cache", "timeout", "retries", "retry_delay", "retry_codes", "total_timeout", "resources", "cwd", "python_imports"}
     task_names: set[str] = set()
     for name, raw in raw_tasks.items():
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", name):
@@ -251,7 +252,7 @@ def parse_workflow(raw_bytes: bytes, filename: str | Path) -> Workflow:
             raise WorkflowError(f"Nombre de tarea duplicado en el sistema de archivos: {name}",
                                 code="duplicate_task_name", location=_pointer("tasks", name))
         task_names.add(name_key)
-        if not isinstance(raw, dict) or set(raw) - allowed:
+        if not isinstance(raw, dict) or set(raw) - TASK_FIELDS:
             raise WorkflowError(f"Campos no válidos en la tarea {name}", code="invalid_fields", location=_pointer("tasks", name))
         argv = _strings(raw.get("argv"), f"{name}.argv", location=_pointer("tasks", name, "argv"), nonempty=True)
         if argv[0] == "{python}":
