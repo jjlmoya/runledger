@@ -2,6 +2,13 @@
 
 Changes to Runledger are recorded here.
 
+## 0.8.13 — 2027-01-01
+
+### Python module scaffolding
+
+- Add `--module` to `init` and `task add` for local module and package entry points.
+- Configure `PYTHONPATH=src` for unambiguous src layouts and reject conflicting environment options.
+
 ## 0.8.12 — 2027-01-01
 
 ### Python module entry points
