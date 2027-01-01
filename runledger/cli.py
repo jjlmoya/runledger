@@ -101,7 +101,7 @@ def _parser() -> argparse.ArgumentParser:
     source.add_argument("--csv-glob", action="append", help=help_text("Patrón CSV relativo para crear un informe; se puede repetir"))
     sub.add_argument("--group-by", help=help_text("Columna del CSV para agrupar filas"))
     sub.add_argument("--sum-column", help=help_text("Columna numérica del CSV para sumar"))
-    sub.add_argument("--delimiter", choices=tuple(DELIMITERS), help="CSV field separator, default comma")
+    sub.add_argument("--delimiter", choices=(*DELIMITERS, "auto"), help="CSV field separator, default comma")
     sub.add_argument("--no-python-imports", action="store_true", help=help_text("Desactivar el seguimiento de importaciones locales"))
     sub.add_argument("--input", action="append", default=[], help=help_text("Archivo de entrada relativo; se puede repetir"))
     sub.add_argument("--input-glob", action="append", default=[], help=help_text("Patrón de entrada relativo; se puede repetir"))
@@ -115,7 +115,7 @@ def _parser() -> argparse.ArgumentParser:
     inspect = csv_commands.add_parser("inspect", help="Inspect column names and observed types without showing row values")
     inspect.add_argument("path", help="UTF-8 CSV file")
     inspect.add_argument("--rows", type=int, default=100, help="Maximum data rows to sample, from 1 to 10000")
-    inspect.add_argument("--delimiter", choices=tuple(DELIMITERS), default="comma", help="CSV field separator")
+    inspect.add_argument("--delimiter", choices=(*DELIMITERS, "auto"), default="comma", help="CSV field separator")
     inspect.add_argument("--json", action="store_true", help="Print the inspection as JSON")
     task = commands.add_parser("task", help=help_text("Modificar tareas de un flujo"))
     task_commands = task.add_subparsers(dest="task_command", required=True)
@@ -731,6 +731,8 @@ def main(argv: list[str] | None = None) -> int:
                 _json(result)
             else:
                 suffix = " (sample limited)" if result["truncated"] else ""
+                if args.delimiter == "auto":
+                    print(f"Detected separator: {result['delimiter']}")
                 print(f"Sampled {result['sampled_rows']} rows{suffix}")
                 for column in result["columns"]:
                     name = json.dumps(column["name"], ensure_ascii=False)

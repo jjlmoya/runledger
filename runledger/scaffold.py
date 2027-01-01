@@ -11,6 +11,7 @@ from typing import Any
 
 from .model import Workflow, WorkflowError, _path_key, parse_workflow
 from .csv_report import read_columns
+from .csv_inspect import resolve_delimiters
 from .patterns import expand_patterns, unmatched_patterns, valid_pattern
 
 
@@ -282,6 +283,7 @@ def initialize_csv_project(directory: str | Path, csv_path: str, *, group_by: st
         raise WorkflowError("El CSV coincide con una salida del informe", code="invalid_output",
                             english="The CSV cannot be a generated report output.")
     try:
+        delimiter = resolve_delimiters([source], delimiter)
         columns = read_columns(source, delimiter)
     except (OSError, UnicodeError, csv.Error, ValueError) as exc:
         raise WorkflowError(f"No se pudo leer la cabecera del CSV: {exc}", code="invalid_csv",
@@ -315,10 +317,14 @@ def initialize_csv_directory(directory: str | Path, csv_directory: str, *, group
         if not paths:
             raise ValueError("The CSV directory has no matching files.")
         outputs = {_path_key(project.path(name)) for name in ("build/summary.json", "build/report.md")}
+        sources = []
         for path in paths:
             resolved = project.path(path)
             if _path_key(resolved) in outputs:
                 raise ValueError(f"{path} points to a generated output.")
+            sources.append(resolved)
+        delimiter = resolve_delimiters(sources, delimiter)
+        for path, resolved in zip(paths, sources):
             columns = read_columns(resolved, delimiter)
             if not group_by or group_by not in columns or (sum_column is not None and sum_column not in columns):
                 raise ValueError(f"Select columns present in {path}.")
@@ -350,10 +356,14 @@ def initialize_csv_globs(directory: str | Path, patterns: list[str], excludes: l
         if unmatched_patterns(tuple(patterns), paths):
             raise ValueError("Every CSV pattern must match at least one file after exclusions.")
         outputs = {_path_key(project.path(name)) for name in ("build/summary.json", "build/report.md")}
+        sources = []
         for path in paths:
             resolved = project.path(path)
             if _path_key(resolved) in outputs:
                 raise ValueError(f"{path} points to a generated output.")
+            sources.append(resolved)
+        delimiter = resolve_delimiters(sources, delimiter)
+        for path, resolved in zip(paths, sources):
             columns = read_columns(resolved, delimiter)
             if group_by not in columns or (sum_column is not None and sum_column not in columns):
                 raise ValueError(f"Select columns present in {path}.")
