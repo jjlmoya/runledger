@@ -27,6 +27,9 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - name: Follow the deployed guides with the public wheel
         run: python tools/check_first_run.py --published
       - name: Verify published use case starters

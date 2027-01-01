@@ -49,3 +49,21 @@ class WorkflowBuilderTests(unittest.TestCase):
             self.assertEqual({task["name"]: task["status"] for task in changed["tasks"]},
                              {"run": "succeeded", "publish": "succeeded"})
             self.assertNotEqual((project / "build/published.md").read_bytes(), report)
+
+    def test_public_builder_rejects_modified_assets_before_execution(self):
+        from unittest.mock import patch
+        from tools.check_published_builder import check_builder
+        with tempfile.TemporaryDirectory() as temporary, \
+                patch("tools.check_published_builder.fetch", return_value=b"modified"), \
+                patch("tools.check_published_builder.subprocess.run") as execute:
+            with self.assertRaisesRegex(ValueError, "differs"):
+                check_builder(Path("python"), Path(temporary), {}, published=True)
+            execute.assert_not_called()
+
+    def test_builder_check_runs_generated_example(self):
+        import os
+        import sys
+        from tools.check_published_builder import check_builder
+        with tempfile.TemporaryDirectory() as temporary:
+            check_builder(Path(sys.executable), Path(temporary), {**os.environ, "PYTHONPATH": str(ROOT)}, published=False)
+            self.assertTrue((Path(temporary) / "builder-example/build/published.md").is_file())

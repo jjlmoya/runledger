@@ -392,6 +392,9 @@ def check(wheel: Path | None = None) -> None:
         check_script_starter(python, root, env, name="module-report", published=wheel is None)
         check_ci_evidence(python, root, env, published=wheel is None)
         check_partitioned_starter(python, root, env, published=wheel is None)
+        if wheel is None:
+            from tools.check_published_builder import check_builder
+            check_builder(python, root, env, published=True)
 
 
 def main() -> None:

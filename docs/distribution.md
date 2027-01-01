@@ -29,11 +29,13 @@ The check also verifies that the homepage's structured software metadata points 
 
 The same workflow checks that each published use case guide links to its downloadable starter and that the archive contents match the tested example sources. Run `python3 -m tools.check_starters` from the checkout with `curl` available to repeat that check. The verifier compares files without extracting or executing downloaded archives.
 
-The [browser workflow builder](https://jjlmoya.github.io/runledger/workflow-builder.html) generates Python script task definitions locally without sending entered paths to a server. It validates task names, dependencies and declared files before allowing a download. The test suite checks the generated example against the Runledger parser and executes it.
+The [browser workflow builder](https://jjlmoya.github.io/runledger/workflow-builder.html) generates Python script task definitions locally without sending entered paths to a server. An optional folder picker suggests Python scripts and input paths using file names only. Common dependency and hidden folders are excluded from suggestions. It validates task names, dependencies and declared files before allowing a download. The test suite checks the generated example against the Runledger parser and executes it.
 
 The first-run check also follows the existing Python scripts and package module guides with the installed wheel. It compares the published commands and starters against the checked-in sources before running them in temporary directories, then checks fresh execution, cache reuse and rebuilding after a CSV change. The module example also checks invalidation after a relative import changes.
 
 It also follows the GitHub Actions evidence guide, generating a workflow from the published CSV starter and checking that it requests a bundle, JUnit output and an artifact upload. The test matrix separately exercises a failed run with the pinned public action and verifies the downloaded evidence.
+
+The public first-run check also compares the deployed browser builder assets with the checkout and runs its generated example using the installed public wheel. This check requires Node.js 22+ for the builder module. The browser test separately verifies folder selection and downloading in Chrome.
 
 The partitioned sales guide is also exercised with the installed wheel. The check verifies that changing east data rebuilds east and the report while west is reused. The site's timing chart is generated from a separate measured run during the site build. It includes local execution overhead and is specific to the build machine.
 
