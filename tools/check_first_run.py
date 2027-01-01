@@ -176,10 +176,13 @@ def check_csv_scaffold(python: Path, root: Path, env: dict[str, str], *, publish
         "runledger run workflow.json report --explain --language en",
     ]
     inspection_command = "runledger csv inspect measurements.csv --delimiter auto"
+    preview_command = "runledger csv preview measurements.csv --delimiter auto --group-by service --sum-column latency_ms"
     if local.blocks.get("csv-inspect", "").splitlines() != [inspection_command]:
         raise ValueError("CSV inspection guide commands changed")
     if local.blocks.get("csv-scaffold", "").splitlines() != expected:
         raise ValueError("CSV scaffold guide commands changed")
+    if local.blocks.get("csv-preview", "").splitlines() != [preview_command]:
+        raise ValueError("CSV preview guide commands changed")
     if published:
         from tools.check_starters import fetch
         live = GuideBlocks()
@@ -203,6 +206,12 @@ def check_csv_scaffold(python: Path, root: Path, env: dict[str, str], *, publish
         subprocess.run([str(python), "-m", "runledger", *shlex.split(command)[1:]], cwd=project, env=env,
                        capture_output=True, check=True, timeout=60)
 
+    preview = subprocess.run([str(python), "-m", "runledger", *shlex.split(preview_command)[1:]],
+                             cwd=project, env=env, capture_output=True, check=True, timeout=60).stdout
+    if preview.decode("utf-8").replace("\r\n", "\n").rstrip("\n") != local.blocks.get("csv-preview-output", ""):
+        raise RuntimeError("CSV preview differs from the example shown in the guide")
+    if {path.name for path in project.iterdir()} != {"measurements.csv"}:
+        raise RuntimeError("CSV preview created project files")
     run(expected[0])
 
     def check_run(status: str) -> None:
@@ -217,6 +226,8 @@ def check_csv_scaffold(python: Path, root: Path, env: dict[str, str], *, publish
             raise RuntimeError("Unexpected CSV scaffold task states")
 
     check_run("succeeded")
+    if preview.decode("utf-8").replace("\r\n", "\n") != (project / "build/report.md").read_text(encoding="utf-8"):
+        raise RuntimeError("CSV preview differs from the generated report")
     check_run("cached")
     with (project / "measurements.csv").open("a", encoding="utf-8", newline="") as stream:
         stream.write("new-service;10\n")
