@@ -31,3 +31,4 @@ footer{color:var(--muted);font-size:14px;padding-top:16px;padding-bottom:32px}
 .guide-page h1{max-width:760px}.guide-image{margin:28px 0}.guide-section{margin:34px 0}.guide-section p,.guide-section li{color:var(--muted)}
 .guide-section ol{padding-left:24px}.guide-section li{padding:5px 0}.guide-section h3{margin:16px 0 6px}.guide-section pre{overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--ink);color:var(--white);border-radius:12px;padding:18px;margin:16px 0;font-size:14px}
 .guide-section :not(pre)>code{background:#e3ebdf;border-radius:4px;padding:2px 4px;overflow-wrap:anywhere}
+.guide-section .install-notice{border-left:4px solid var(--green);background:#e3ebdf;border-radius:8px;padding:14px 18px;margin:14px 0;color:var(--ink)}

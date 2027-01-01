@@ -98,8 +98,10 @@ def build(output: Path) -> None:
     if output.exists() and (not output.is_dir() or any(output.iterdir())):
         raise ValueError("Website output must be a new or empty directory")
     output.mkdir(parents=True, exist_ok=True)
-    for name in ("index.html", "replay.html", "replay.mjs", "styles.css", "robots.txt", "sitemap.xml"):
+    for name in ("replay.html", "replay.mjs", "styles.css", "robots.txt", "sitemap.xml"):
         shutil.copyfile(ROOT / "website" / name, output / name)
+    home = (ROOT / "website/index.html").read_text(encoding="utf-8")
+    (output / "index.html").write_text(home.replace("{{VERSION}}", __version__), encoding="utf-8")
     guide = (ROOT / "website/get-started.html").read_text(encoding="utf-8")
     (output / "get-started.html").write_text(guide.replace("{{VERSION}}", __version__), encoding="utf-8")
     shutil.copytree(ROOT / "website" / "use-cases", output / "use-cases")
