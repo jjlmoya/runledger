@@ -2,6 +2,13 @@
 
 Changes to Runledger are recorded here.
 
+## 0.8.24 — 2027-01-01
+
+### Inspect CSV columns before creating a report
+
+- Add `runledger csv inspect FILE` to sample column types and counts without exposing row values.
+- Support bounded samples and JSON output. Verify the guide with the installed wheel.
+
 ## 0.8.23 — 2027-01-01
 
 ### Nested CSV report inputs
