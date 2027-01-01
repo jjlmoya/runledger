@@ -2,6 +2,14 @@
 
 Changes to Runledger are recorded here.
 
+## 0.8.30 — 2027-01-01
+
+### English CLI defaults
+
+- Default CLI summaries, diagnostics and Markdown exports to English.
+- Use `--language es` to retain Spanish output in scripts and integrations.
+- JSON codes and recorded workflow data remain unchanged.
+
 ## 0.8.29 — 2027-01-01
 
 ### Preview a CSV report
