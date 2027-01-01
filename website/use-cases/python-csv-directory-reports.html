@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Combine recurring CSV exports with Python · Runledger</title>
+  <meta name="description" content="Combine incoming CSV exports into a recurring Python report. See a real workflow reuse results and rebuild when a new file arrives.">
+  <link rel="canonical" href="https://jjlmoya.github.io/runledger/use-cases/python-csv-directory-reports.html">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Combine recurring CSV exports with Python · Runledger">
+  <meta property="og:description" content="Track incoming CSV files, reuse verified results and rebuild a report when a new export arrives.">
+  <meta property="og:url" content="https://jjlmoya.github.io/runledger/use-cases/python-csv-directory-reports.html">
+  <meta property="og:image" content="https://jjlmoya.github.io/runledger/assets/catalog-csv-exports.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="../styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../"><span class="mark" aria-hidden="true">R</span> Runledger</a>
+    <nav aria-label="Main navigation"><a href="../#examples">Examples</a><a href="https://github.com/jjlmoya/runledger">GitHub ↗</a></nav>
+  </header>
+  <main class="replay-page guide-page">
+    <p class="eyebrow">Python workflow guide · Recurring exports</p>
+    <h1>Combine recurring CSV exports</h1>
+    <p class="lead">Turn a folder of daily exports into one report. Run again to reuse verified results, then add a file to see the report rebuild.</p>
+    <figure class="hero-image guide-image">
+      <img src="../assets/catalog-csv-exports.jpg" alt="Real Runledger execution report for the CSV exports workflow" width="1422" height="900">
+      <figcaption>Actual execution report after a new export arrived</figcaption>
+    </figure>
+    <section class="guide-section">
+      <h2>What changes when a file arrives?</h2>
+      <p>The example combines two daily exports by service. Moving a third export into the folder adds 35 requests to the API total.</p>
+      <pre><code>| service | Rows | Sum of requests |
+| --- | ---: | ---: |
+| api | 3 | 295 |
+| worker | 2 | 170 |</code></pre>
+      <div class="actions"><a class="button primary" href="../reports/csv-exports.html">Inspect the rebuilt run →</a><a class="button secondary" href="../reports/csv-exports-cached.html">Inspect the cached run →</a></div>
+    </section>
+    <section class="guide-section">
+      <h2>Try the example</h2>
+      <p><a href="../get-started.html">Install Runledger</a> and activate its environment. Download and extract the starter, then open a terminal in the extracted folder.</p>
+      <div class="actions"><a class="button primary" href="../starters/csv-exports.zip" download>Download CSV exports starter ↓</a></div>
+      <pre data-guide="csv-exports-starter"><code>runledger init . --csv-directory exports --group-by service --sum-column requests --language en
+runledger run workflow.json report --explain --language en
+runledger run workflow.json report --explain --language en</code></pre>
+      <p>The second run reuses both tasks. Move <code>new-export.csv</code> into <code>exports/</code> and run the report again. Open <code>build/report.md</code> to see the updated totals.</p>
+    </section>
+    <section class="guide-section">
+      <h2>Use your own exports</h2>
+      <p>Choose an existing folder of UTF-8 CSV files and a grouping column present in each file. The optional sum column must contain numbers. Only direct children ending in <code>.csv</code> are included.</p>
+      <p>Run the same initialization command in your project folder. Replace the folder and column names with yours. Omit <code>--sum-column</code> to count rows only.</p>
+      <p><a href="python-csv-report-automation.html">Explore single-file CSV reports →</a></p>
+    </section>
+  </main>
+  <footer>Runledger · MIT licensed · <a href="../">Project home</a></footer>
+</body>
+</html>

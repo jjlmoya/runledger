@@ -82,6 +82,10 @@ class WebsiteTests(unittest.TestCase):
             self.assertIn("cached", (site / "reports/cached.html").read_text(encoding="utf-8"))
             self.assertIn("Failure diagnosis", (site / "reports/failed.html").read_text(encoding="utf-8"))
             self.assertIn("reconcile", (site / "reports/inventory.html").read_text(encoding="utf-8"))
+            self.assertIn("summarize", (site / "reports/csv-exports.html").read_text(encoding="utf-8"))
+            self.assertIn("cached", (site / "reports/csv-exports-cached.html").read_text(encoding="utf-8"))
+            self.assertTrue((site / "assets/catalog-csv-exports.jpg").is_file())
+            self.assertIn("use-cases/python-csv-directory-reports.html", page)
             scripts_report = (site / "reports/existing-scripts.html").read_text(encoding="utf-8")
             self.assertIn("publish", scripts_report)
             self.assertIn("cached", scripts_report)
@@ -192,6 +196,25 @@ class WebsiteTests(unittest.TestCase):
                         self.assertEqual(set(source.namelist()), {*files, "README.txt"})
                         source.extractall(extracted)
                     env = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1])}
+                    if name == "csv-exports":
+                        def cli(*args):
+                            return subprocess.run([sys.executable, "-m", "runledger", *args], cwd=extracted,
+                                                  env=env, capture_output=True, text=True, timeout=30)
+
+                        initialized = cli("init", ".", "--csv-directory", "exports", "--group-by", "service",
+                                          "--sum-column", "requests")
+                        self.assertEqual(initialized.returncode, 0, initialized.stderr)
+                        for status in ("succeeded", "cached"):
+                            result = cli("run", "workflow.json", "report", "--json")
+                            self.assertEqual(result.returncode, 0, result.stderr)
+                            self.assertEqual([task["status"] for task in json.loads(result.stdout)["tasks"]], [status, status])
+                        (extracted / "new-export.csv").rename(extracted / "exports/day-03.csv")
+                        result = cli("run", "workflow.json", "report", "--json")
+                        self.assertEqual(result.returncode, 0, result.stderr)
+                        self.assertEqual([task["status"] for task in json.loads(result.stdout)["tasks"]],
+                                         ["succeeded", "succeeded"])
+                        self.assertIn("| api | 3 | 295 |", (extracted / "build/report.md").read_text(encoding="utf-8"))
+                        continue
                     if name == "partitioned-sales":
                         for args in (("generate.py", "--rows", "10"), ("-m", "runledger", "run", "workflow.json", "report"),
                                      ("add_sale.py", "east")):

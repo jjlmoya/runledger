@@ -14,7 +14,7 @@ from runledger.engine import run_workflow
 from runledger.events import run_journal
 from runledger.html_report import render_html_report
 from runledger.model import Workflow, load_workflow
-from runledger.scaffold import initialize_script_project
+from runledger.scaffold import initialize_csv_directory, initialize_script_project
 from runledger.workflow_edit import add_script_task
 
 
@@ -24,6 +24,7 @@ STARTERS = {
     "basic": ("process.py", "measurements.csv", "workflow.json"),
     "inventory": ("inventory.py", "workflow.json", "receipts/day-01.csv", "receipts/day-02.csv",
                   "receipts/drafts/unapproved.csv"),
+    "csv-exports": ("exports/day-01.csv", "exports/day-02.csv", "new-export.csv"),
     "failure-recovery": ("process.py", "workflow.json", "rules.json", "sales.csv"),
     "existing-scripts": ("scripts/report.py", "scripts/publish.py", "data/sales.csv"),
     "module-report": ("src/sales_pipeline/__init__.py", "src/sales_pipeline/formatting.py",
@@ -37,7 +38,13 @@ def build_starter(name: str, destination: Path) -> None:
     instructions = (f"Runledger {name} starter\n\n"
                     "Install Runledger first using https://jjlmoya.github.io/runledger/get-started.html\n"
                     "Activate the environment where Runledger is installed. From this directory run\n\n")
-    if name == "partitioned-sales":
+    if name == "csv-exports":
+        instructions += ("  runledger init . --csv-directory exports --group-by service --sum-column requests --language en\n"
+                         "  runledger run workflow.json report --explain --language en\n"
+                         "  runledger run workflow.json report --explain --language en\n\n"
+                         "Move new-export.csv into exports/ and run the report again.\n"
+                         "The report in build/report.md includes the new requests.\n")
+    elif name == "partitioned-sales":
         instructions += ("  python generate.py --rows 1000\n"
                          "  runledger run workflow.json report --explain --language en\n"
                          "  runledger run workflow.json report --explain --language en\n"
@@ -172,7 +179,7 @@ def build(output: Path) -> None:
         page = page.replace("{{" + key + "}}", value)
     guide.write_text(page, encoding="utf-8")
     (output / "assets").mkdir()
-    for name in ("overview.jpg", "catalog-basic.jpg", "catalog-inventory.jpg", "catalog-existing-scripts.jpg",
+    for name in ("overview.jpg", "catalog-basic.jpg", "catalog-inventory.jpg", "catalog-csv-exports.jpg", "catalog-existing-scripts.jpg",
                  "catalog-module-report.jpg", "diagnosis.jpg", "cache.jpg"):
         shutil.copyfile(ROOT / "docs/screenshots" / name, output / "assets" / name)
     (output / "reports").mkdir()
@@ -192,6 +199,22 @@ def build(output: Path) -> None:
         failed = run_workflow(failure_workflow, keep_going=True)
         inventory_workflow = load_workflow(root / "inventory/workflow.json")
         inventory = run_workflow(inventory_workflow)
+        exports = root / "csv-exports"
+        shutil.copytree(ROOT / "examples/csv-exports", exports)
+        initialize_csv_directory(exports, "exports", group_by="service", sum_column="requests")
+        exports_workflow = load_workflow(exports / "workflow.json")
+        exports_fresh = run_workflow(exports_workflow, ["report"])
+        exports_cached = run_workflow(exports_workflow, ["report"])
+        shutil.move(exports / "new-export.csv", exports / "exports/day-03.csv")
+        exports_changed = run_workflow(exports_workflow, ["report"])
+        export_report = (exports / "build/report.md").read_text(encoding="utf-8")
+        export_guide = (output / "use-cases/python-csv-directory-reports.html").read_text(encoding="utf-8")
+        if ([t["status"] for t in exports_fresh["tasks"]] != ["succeeded", "succeeded"]
+                or [t["status"] for t in exports_cached["tasks"]] != ["cached", "cached"]
+                or [t["status"] for t in exports_changed["tasks"]] != ["succeeded", "succeeded"]
+                or "| api | 3 | 295 |" not in export_report
+                or any(line not in export_guide for line in export_report.splitlines() if line.startswith("|"))):
+            raise RuntimeError("CSV exports example did not produce the expected report")
         scripts = root / "existing-scripts"
         shutil.copytree(ROOT / "examples/existing-scripts", scripts,
                         ignore=shutil.ignore_patterns(".runledger", "build", "__pycache__"))
@@ -225,6 +248,8 @@ def build(output: Path) -> None:
         (output / "recordings.json").write_text(json.dumps(recordings, indent=2) + "\n", encoding="utf-8")
         for name, run, project in (("fresh", fresh, "basic"), ("cached", cached, "basic"),
                                    ("failed", failed, "failure-recovery"), ("inventory", inventory, "inventory"),
+                                   ("csv-exports", exports_changed, "csv-exports"),
+                                   ("csv-exports-cached", exports_cached, "csv-exports"),
                                    ("existing-scripts", scripts_cached, "existing-scripts"),
                                    ("module-report", modules_cached, "module-report")):
             report = render_html_report(run["id"], root / project, language="en")

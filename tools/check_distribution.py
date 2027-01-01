@@ -78,6 +78,8 @@ def main():
                     "docs/usage.md", "docs/screenshots/timeline.jpg", "examples/basic/workflow.json",
                     "examples/timing-budget/workflow.json", "tests/test_junit.py",
                     "examples/inventory/workflow.json", "examples/inventory/receipts/day-01.csv",
+                    "examples/csv-exports/exports/day-01.csv", "examples/csv-exports/new-export.csv",
+                    "docs/screenshots/catalog-csv-exports.jpg", "website/use-cases/python-csv-directory-reports.html",
                     "runledger/templates/inventory/workflow.json", "runledger/templates/inventory/inventory.py",
                     "runledger/templates/inventory/receipts/day-01.csv", "runledger/templates/inventory/receipts/day-02.csv",
                     "runledger/templates/inventory/receipts/drafts/unapproved.csv",

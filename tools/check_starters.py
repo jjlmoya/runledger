@@ -16,6 +16,7 @@ SITE = "https://jjlmoya.github.io/runledger/"
 GUIDES = {
     "basic": "python-csv-report-automation.html",
     "inventory": "python-inventory-csv.html",
+    "csv-exports": "python-csv-directory-reports.html",
     "failure-recovery": "python-workflow-failure-recovery.html",
     "existing-scripts": "run-existing-python-scripts.html",
     "module-report": "run-python-package-modules.html",
