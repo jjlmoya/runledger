@@ -128,6 +128,7 @@ def check_existing_scripts(python: Path, root: Path, env: dict[str, str], *, pub
         raise ValueError("Invalid existing scripts guide commands")
     if published:
         live_source = fetch("use-cases/run-existing-python-scripts.html").decode("utf-8")
+        live_source = live_source.replace("\r\n", "\n").replace("\r", "\n")
         live = GuideBlocks()
         live.feed(live_source)
         if live.blocks != local.blocks:

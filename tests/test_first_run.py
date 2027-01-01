@@ -62,7 +62,8 @@ class FirstRunGuideTests(unittest.TestCase):
             execute.assert_not_called()
 
     def test_existing_scripts_follows_verified_public_guide_and_archive(self):
-        source = (ROOT / "website/use-cases/run-existing-python-scripts.html").read_bytes()
+        source = (ROOT / "website/use-cases/run-existing-python-scripts.html").read_text(encoding="utf-8")
+        source = source.replace("\n", "\r\n").encode("utf-8")
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             archive = root / "starter.zip"
