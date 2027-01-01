@@ -2,6 +2,14 @@
 
 Changes to Runledger are recorded here.
 
+## 0.8.25 — 2027-01-01
+
+### CSV field separators
+
+- Select comma, semicolon, tab or pipe for CSV inspection and report initialization.
+- Preserve the selected separator in generated workflows for files, directories and globs.
+- Suggest alternative separators when a single header contains one.
+
 ## 0.8.24 — 2027-01-01
 
 ### Inspect CSV columns before creating a report
