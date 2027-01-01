@@ -9,7 +9,7 @@ from threading import Event
 from typing import Any, Callable
 
 from .engine import run_workflow, validate_run_timeout
-from .fingerprint import digest_file
+from .fingerprint import digest_file, input_link_fingerprints
 from .impact import analyze_impact
 from .model import Workflow, WorkflowError, _path_key, load_workflow
 from .patterns import expand_patterns
@@ -27,12 +27,19 @@ def watch_snapshot(workflow: Workflow, targets: list[str] | None = None) -> dict
         if task.python_imports:
             names.update(task_python_inputs(workflow, task))
         names.update(expand_patterns(workflow, task.input_globs, task.input_excludes))
-    snapshot = {}
+    watched = []
     for name in sorted(names):
         path = workflow.path(name)
         if name != workflow.source_name and _path_key(path) in outputs:
             continue
-        snapshot[name] = (digest_file(path), path.stat().st_mode & 0o777) if path.is_file() else None
+        watched.append((name, path))
+    links = input_link_fingerprints(workflow, tuple(name for name, _ in watched))
+    snapshot = {}
+    for name, path in watched:
+        if path.is_file():
+            snapshot[name] = (digest_file(path), path.stat().st_mode & 0o777, links.get(name))
+        else:
+            snapshot[name] = (None, None, links[name]) if name in links else None
     return snapshot
 
 

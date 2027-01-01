@@ -206,6 +206,65 @@ class WatchTests(unittest.TestCase):
             process.stdout.close()
             process.stderr.close()
 
+    def test_snapshot_detects_retargeted_links_with_identical_contents(self):
+        for name in ("first", "second"):
+            (self.root / name).write_text("same", encoding="utf-8")
+        link = self.root / "current"
+        try:
+            link.symlink_to("first")
+        except (OSError, NotImplementedError) as exc:
+            self.skipTest(f"Symlinks unavailable: {exc}")
+        self.config["tasks"] = {"build": {"argv": [sys.executable, "-c", "pass"], "inputs": ["current"]}}
+        self.manifest.write_text(json.dumps(self.config), encoding="utf-8")
+        workflow = load_workflow(self.manifest)
+        before = watch_snapshot(workflow)
+        link.unlink()
+        link.symlink_to("second")
+        self.assertNotEqual(before, watch_snapshot(workflow))
+
+    def test_watch_reruns_explicit_and_glob_inputs_after_link_retarget(self):
+        for name in ("first", "second"):
+            (self.root / name).write_text("same", encoding="utf-8")
+        link = self.root / "current"
+        try:
+            link.symlink_to("first")
+        except (OSError, NotImplementedError) as exc:
+            self.skipTest(f"Symlinks unavailable: {exc}")
+        for field in ("inputs", "input_globs"):
+            with self.subTest(field=field):
+                self.config["tasks"] = {"build": {
+                    "argv": [sys.executable, "-c",
+                             "import os; from pathlib import Path; Path('out').write_text(os.readlink('current'))"],
+                    field: ["current"], "outputs": ["out"], "cache": True}}
+                self.manifest.write_text(json.dumps(self.config), encoding="utf-8")
+                stop = threading.Event()
+                starts, finishes = [], []
+
+                def receive(event):
+                    if event["event"] == "watch_run_started":
+                        starts.append(event["paths"])
+                    if event["event"] == "watch_run_finished":
+                        finishes.append(event)
+                        if len(finishes) == 1:
+                            link.unlink()
+                            link.symlink_to("second")
+                        else:
+                            stop.set()
+
+                timer = threading.Timer(8, stop.set)
+                timer.start()
+                try:
+                    watch_workflow(self.manifest, interval=0.03, debounce=0, stop=stop, on_event=receive)
+                finally:
+                    timer.cancel()
+                self.assertEqual(starts, [[], ["current"]])
+                self.assertEqual([event["status"] for event in finishes], ["succeeded", "succeeded"])
+                last = show_run(finishes[-1]["run_id"], self.root)
+                self.assertEqual(last["tasks"][0]["status"], "succeeded")
+                self.assertEqual((self.root / "out").read_text(encoding="utf-8"), "second")
+                link.unlink()
+                link.symlink_to("first")
+
     def test_change_during_run_is_not_lost(self):
         stop = threading.Event()
         finished = []

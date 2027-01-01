@@ -820,7 +820,7 @@ python -m runledger watch examples/inventory/workflow.json report --jobs 2
 python -m runledger watch examples/inventory/workflow.json report --interval 0.5 --debounce 1 --json
 ```
 
-The watcher polls file contents and permissions, including files added or removed from input globs. Exclusions apply. Changes to the workflow file reload the definition and select all requested tasks. Generated outputs are ignored to prevent repeated runs. Declare source files as inputs for the watcher to notice them. The initial run starts immediately and later changes wait for the debounce period. Failed runs remain in the history and the watcher continues waiting for changes. Invalid edits to the workflow are reported and retried after the file changes again. Press Ctrl+C to stop.
+The watcher polls file contents, permissions and symbolic link destinations, including files added or removed from input globs. Retargeting a link triggers a rerun even when both files have identical contents. Exclusions apply. Changes to the workflow file reload the definition and select all requested tasks. Generated outputs are ignored to prevent repeated runs. Declare source files as inputs for the watcher to notice them. The initial run starts immediately and later changes wait for the debounce period. Failed runs remain in the history and the watcher continues waiting for changes. Invalid edits to the workflow are reported and retried after the file changes again. Press Ctrl+C to stop.
 
 The watcher accepts `--no-cache`, `--restore`, `--keep-going` and `--run-timeout SECONDS` with the same meanings as `run`. The time limit applies separately to each run. After a timeout, the watcher waits for another change.
 
