@@ -113,3 +113,36 @@ test("import rejects unsupported or invalid workflows without rewriting them", a
     assert.throws(() => importWorkflow(source));
   }
 });
+
+test("build and import modules in root and src layouts", async () => {
+  const {exampleModuleTasks, moduleLayout} = await import("../website/workflow-builder.mjs");
+  const {importWorkflow} = await import("../website/workflow-import.mjs");
+  assert.equal(moduleLayout("pkg", "src/pkg/__main__.py"), "src/");
+  assert.equal(moduleLayout("pkg.report", "pkg/report.py"), "");
+  assert.equal(moduleLayout("pkg.report", "other/report.py"), null);
+  assert.equal(moduleLayout("ventas.informe_ñ", "src/ventas/informe_ñ.py"), "src/");
+  const original = buildWorkflow(exampleModuleTasks()).workflow;
+  assert.deepEqual(original.tasks.run.argv, ["{python}", "-m", "sales_pipeline.report"]);
+  assert.deepEqual(original.tasks.run.env, {PYTHONPATH: "src"});
+  const imported = importWorkflow(JSON.stringify(original));
+  assert.deepEqual(buildWorkflow(imported.tasks, imported.metadata).workflow, original);
+  imported.tasks[0].kind = "script";
+  const changed = buildWorkflow(imported.tasks, imported.metadata).workflow.tasks.run;
+  assert.equal("env" in changed, false);
+  assert.deepEqual(changed.argv, ["{python}", "src/sales_pipeline/report.py"]);
+  const ambiguous = buildWorkflow(exampleModuleTasks(), {}, [
+    "sales_pipeline/report.py", "src/sales_pipeline/report.py"
+  ]);
+  assert.match(ambiguous.errors.join(), /multiple module sources/);
+  original.tasks.run.env.EXTRA = "value";
+  assert.throws(() => importWorkflow(JSON.stringify(original)), /environment/);
+});
+
+test("module source must match the dotted name", async () => {
+  const {exampleModuleTasks} = await import("../website/workflow-builder.mjs");
+  const tasks = exampleModuleTasks();
+  tasks[0].script = "src/other/report.py";
+  assert.equal(buildWorkflow(tasks).workflow, null);
+  tasks[0].module = "other.report";
+  assert.ok(buildWorkflow(tasks).workflow);
+});

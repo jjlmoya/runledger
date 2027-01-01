@@ -13,7 +13,21 @@ export function lines(value) {
   return value.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
 }
 
-export function buildWorkflow(tasks, metadata = {}) {
+// Match the source locations used by Runledger's module scaffolder.
+export function moduleSources(module) {
+  if (typeof module !== "string" || !module ||
+      !module.split(".").every(part => /^[_\p{XID_Start}][_\p{XID_Continue}]*$/u.test(part))) return [];
+  const path = module.split(".").join("/");
+  return ["", "src/"].flatMap(prefix => [prefix + path + ".py", prefix + path + "/__main__.py"]);
+}
+
+export function moduleLayout(module, source) {
+  if (!moduleSources(module).includes(source)) return null;
+  const rootPath = module.split(".").join("/");
+  return source === rootPath + ".py" || source === rootPath + "/__main__.py" ? "" : "src/";
+}
+
+export function buildWorkflow(tasks, metadata = {}, knownFiles = []) {
   const errors = [], names = new Map(), nameKeys = new Set(), outputs = new Map();
   if (!tasks.length) errors.push("Add at least one task.");
   for (const task of tasks) {
@@ -24,7 +38,11 @@ export function buildWorkflow(tasks, metadata = {}) {
     names.set(name, task);
     const script = task.script.trim(), inputs = lines(task.inputs), declared = lines(task.outputs);
     if (!validPath(script) || !script.toLowerCase().endsWith(".py"))
-      errors.push(`${name || "Task"} needs a project-relative .py script path.`);
+      errors.push((name || "Task") + " needs a project-relative .py source path.");
+    if (task.kind === "module" && moduleLayout((task.module || "").trim(), script) === null)
+      errors.push((name || "Task") + " needs a dotted module name and its matching source path, with an optional src/ prefix.");
+    if (task.kind === "module" && moduleSources((task.module || "").trim()).filter(path => knownFiles.includes(path)).length > 1)
+      errors.push((name || "Task") + " has multiple module sources in the selected folder.");
     for (const path of [...inputs, ...declared])
       if (!validPath(path)) errors.push(`${name || "Task"} has an invalid project-relative path: ${path}.`);
     if (new Set(inputs).size !== inputs.length || new Set(declared).size !== declared.length)
@@ -73,20 +91,28 @@ export function buildWorkflow(tasks, metadata = {}) {
     const dependencies = (task.depends || []).map(id => tasks.find(candidate => candidate.id === id).name.trim());
     const cache = declared.length > 0 && task.cache !== false;
     const trackImports = task.trackImports !== false;
+    const kind = task.kind || "script", module = (task.module || "").trim();
+    const layout = kind === "module" ? moduleLayout(module, script) : null;
+    const argv = kind === "module" ? ["{python}", "-m", module, ...args]
+      : ["{python}", ...(task.separator === false ? [] : ["--"]), script, ...args];
     const original = task.original, baseline = task.baseline;
     let definition;
     if (original && baseline) {
       // Preserve omitted fields and the original ordering when a field is unchanged.
       definition = {...original};
-      if (script !== baseline.script || task.args !== baseline.args) {
-        definition.argv = ["{python}", ...(task.separator === false ? [] : ["--"]), script, ...args];
+      if (script !== baseline.script || task.args !== baseline.args || kind !== baseline.kind || module !== baseline.module)
+        definition.argv = argv;
+      if (script !== baseline.script || kind !== baseline.kind || module !== baseline.module) {
+        if (kind === "module" && layout === "src/") definition.env = {PYTHONPATH: "src"};
+        else if (baseline.kind === "module" && (baseline.layout === "src/" || kind !== "module")) delete definition.env;
       }
       if (script !== baseline.script || task.inputs !== baseline.inputs)
         definition.inputs = [...new Set([script, ...inputs])];
       if (task.outputs !== baseline.outputs) definition.outputs = declared;
       if (cache !== baseline.cache) definition.cache = cache;
       if (trackImports !== baseline.trackImports || script !== baseline.script) {
-        if (trackImports) definition.python_imports = script;
+        if (kind === "module" && layout === "src/") definition.env = {PYTHONPATH: "src"};
+      if (trackImports) definition.python_imports = script;
         else delete definition.python_imports;
       }
       if (JSON.stringify(dependencies) !== JSON.stringify(original.depends_on || [])) {
@@ -95,10 +121,11 @@ export function buildWorkflow(tasks, metadata = {}) {
       }
     } else {
       definition = {
-        argv: ["{python}", ...(task.separator === false ? [] : ["--"]), script, ...args],
+        argv,
         inputs: [...new Set([script, ...inputs])],
         outputs: declared, cache
       };
+      if (kind === "module" && layout === "src/") definition.env = {PYTHONPATH: "src"};
       if (trackImports) definition.python_imports = script;
       if (dependencies.length) definition.depends_on = dependencies;
     }
@@ -110,6 +137,13 @@ export function buildWorkflow(tasks, metadata = {}) {
 export const exampleTasks = () => [
   {id: 1, name: "run", script: "scripts/report.py", inputs: "data/sales.csv", outputs: "build/report.md", args: "", depends: []},
   {id: 2, name: "publish", script: "scripts/publish.py", inputs: "build/report.md", outputs: "build/published.md", args: "", depends: [1]}
+];
+
+export const exampleModuleTasks = () => [
+  {id: 1, name: "run", kind: "module", module: "sales_pipeline.report", script: "src/sales_pipeline/report.py",
+    inputs: "data/sales.csv", outputs: "build/report.md", args: "", depends: []},
+  {id: 2, name: "publish", kind: "module", module: "sales_pipeline.publish", script: "src/sales_pipeline/publish.py",
+    inputs: "build/report.md", outputs: "build/published.md", args: "", depends: [1]}
 ];
 
 // Directory selection supplies names only. Ignore common dependency and metadata folders.

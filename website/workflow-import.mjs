@@ -1,4 +1,4 @@
-import {buildWorkflow} from "./workflow-builder.mjs";
+import {buildWorkflow, moduleLayout} from "./workflow-builder.mjs";
 
 const supported = new Set(["argv", "inputs", "outputs", "depends_on", "cache", "python_imports"]);
 const list = value => Array.isArray(value) && value.every(item =>
@@ -20,16 +20,26 @@ export function importWorkflow(source) {
   const ids = new Map(entries.map(([name], index) => [name, index + 1]));
   const tasks = entries.map(([name, raw], index) => {
     if (!object(raw)) throw new Error(`${name} must be a task object.`);
-    const extra = Object.keys(raw).filter(key => !supported.has(key));
+    const moduleTask = Array.isArray(raw.argv) && raw.argv[1] === "-m";
+    const extra = Object.keys(raw).filter(key => !supported.has(key) && !(moduleTask && key === "env"));
     if (extra.length) throw new Error(`${name} uses advanced fields (${extra.join(", ")}). Edit this workflow in your text editor to preserve them.`);
     const argv = raw.argv;
     if (!list(argv) || argv[0] !== "{python}") throw new Error(`${name} must run a Python script using {python}.`);
-    const separator = argv[1] === "--", script = argv[separator ? 2 : 1];
+    const separator = !moduleTask && argv[1] === "--";
+    const module = moduleTask ? argv[2] : "";
+    const inputs = raw.inputs ?? [], outputs = raw.outputs ?? [], depends = raw.depends_on ?? [];
+    const candidates = moduleTask && Array.isArray(inputs)
+      ? inputs.filter(path => typeof path === "string" && moduleLayout(module, path) !== null) : [];
+    const script = moduleTask ? (candidates.length === 1 ? candidates[0] : null) : argv[separator ? 2 : 1];
     if (!script || !script.toLowerCase().endsWith(".py"))
-      throw new Error(`${name} must run a Python script using {python}.`);
+      throw new Error(name + " must identify one local Python script or module source.");
+    const layout = moduleTask ? moduleLayout(module, script) : null;
+    if (moduleTask && (layout === "src/"
+      ? !object(raw.env) || Object.keys(raw.env).length !== 1 || raw.env.PYTHONPATH !== "src"
+      : "env" in raw && (!object(raw.env) || Object.keys(raw.env).length !== 0)))
+      throw new Error(name + " uses an unsupported module environment.");
     if (["inputs", "outputs", "depends_on"].some(key => key in raw && !Array.isArray(raw[key])))
       throw new Error(`${name} has invalid file or dependency lists.`);
-    const inputs = raw.inputs ?? [], outputs = raw.outputs ?? [], depends = raw.depends_on ?? [];
     if (!list(inputs) || !inputs.includes(script) || !list(outputs) || !list(depends) ||
         new Set(inputs).size !== inputs.length || new Set(outputs).size !== outputs.length ||
         new Set(depends).size !== depends.length || depends.some(dep => !ids.has(dep)) ||
@@ -37,13 +47,14 @@ export function importWorkflow(source) {
         (raw.python_imports != null && raw.python_imports !== script))
       throw new Error(`${name} has fields the builder cannot represent safely. Check its inputs, outputs and dependencies.`);
     const task = {
-      id: index + 1, name, script, separator, inputs: inputs.filter(path => path !== script).join("\n"),
-      outputs: outputs.join("\n"), args: argv.slice(separator ? 3 : 2).join("\n"),
+      id: index + 1, name, script, separator, kind: moduleTask ? "module" : "script", module,
+      inputs: inputs.filter(path => path !== script).join("\n"),
+      outputs: outputs.join("\n"), args: argv.slice(moduleTask || separator ? 3 : 2).join("\n"),
       depends: depends.map(dep => ids.get(dep)), cache: raw.cache === true, trackImports: raw.python_imports === script,
       original: raw
     };
     task.baseline = {script, inputs: task.inputs, outputs: task.outputs, args: task.args,
-      cache: task.cache, trackImports: task.trackImports};
+      kind: task.kind, module: task.module, layout, cache: task.cache, trackImports: task.trackImports};
     return task;
   });
   const metadata = "$schema" in document ? {$schema: document.$schema} : {};
