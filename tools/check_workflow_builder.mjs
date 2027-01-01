@@ -140,6 +140,13 @@ try {
   assert.equal(updated.retries, 2);
   assert.deepEqual(updated.retry_codes, [1]);
   assert.deepEqual(updated.resources, ["warehouse"]);
+  await evaluate("document.querySelector('.builder-input-options summary').click(); { const fields = document.querySelectorAll('.builder-input-options textarea'); fields[0].value = 'receipts/**/*.csv'; fields[0].dispatchEvent(new Event('input', {bubbles:true})); fields[1].value = 'receipts/drafts/**'; fields[1].dispatchEvent(new Event('input', {bubbles:true})); fields[2].value = 'WAREHOUSE_ID'; fields[2].dispatchEvent(new Event('input', {bubbles:true})); }");
+  await evaluate("document.querySelector('.builder-input-options input[type=checkbox]').click()");
+  const withInputs = (await preview()).tasks.summary;
+  assert.deepEqual(withInputs.input_globs, ["receipts/**/*.csv"]);
+  assert.deepEqual(withInputs.input_excludes, ["receipts/drafts/**"]);
+  assert.deepEqual(withInputs.pass_env, ["WAREHOUSE_ID"]);
+  assert.equal(withInputs.require_input_globs, true);
 
 
   await send("Emulation.setDeviceMetricsOverride", {width: 375, height: 812, deviceScaleFactor: 1, mobile: false});

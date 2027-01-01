@@ -24,6 +24,7 @@ def check_builder(python: Path, root: Path, env: dict[str, str], *, published: b
     source = """
       import {buildWorkflow, exampleTasks, exampleModuleTasks} from './website/workflow-builder.mjs';
       import {importWorkflow} from './website/workflow-import.mjs';
+      import {readFileSync} from 'node:fs';
       const workflows = {};
       for (const [name, tasks] of [["scripts", exampleTasks()], ["modules", exampleModuleTasks()]]) {
         const original = buildWorkflow(tasks).workflow;
@@ -32,6 +33,9 @@ def check_builder(python: Path, root: Path, env: dict[str, str], *, published: b
         imported.tasks[0].timeout = "30";
         workflows[name] = buildWorkflow(imported.tasks, imported.metadata).workflow;
       }
+      const inventory = importWorkflow(readFileSync('examples/inventory/workflow.json', 'utf8'));
+      inventory.tasks[0].passEnv = 'WAREHOUSE_ID';
+      workflows.inventory = buildWorkflow(inventory.tasks, inventory.metadata).workflow;
       console.log(JSON.stringify(workflows));
     """
     result = subprocess.run(["node", "--input-type=module", "-e", source], cwd=ROOT, env=env,
@@ -69,3 +73,32 @@ def check_builder(python: Path, root: Path, env: dict[str, str], *, published: b
             run("succeeded")
             if "Item " not in (project / "build/published.md").read_text(encoding="utf-8"):
                 raise RuntimeError("Builder example did not rebuild after a relative import changed")
+
+    inventory = root / "builder-inventory-example"
+    shutil.copytree(ROOT / "examples/inventory", inventory,
+                    ignore=shutil.ignore_patterns(".runledger", "build", "__pycache__", "workflow.json"))
+    document = workflows["inventory"]
+    options = document["tasks"]["reconcile"]
+    if (options["input_globs"], options["input_excludes"], options["require_input_globs"], options["pass_env"]) != (
+            ["receipts/**/*.csv"], ["receipts/drafts/**"], True, ["WAREHOUSE_ID"]):
+        raise RuntimeError("Builder did not preserve inventory input settings")
+    (inventory / "workflow.json").write_text(json.dumps(document), encoding="utf-8")
+    inventory_env = {**env, "WAREHOUSE_ID": "example"}
+
+    def run_inventory(expected: str) -> None:
+        records = inventory / ".runledger/runs"
+        before = set(records.glob("*/record.json"))
+        subprocess.run([str(python), "-m", "runledger", "run", "workflow.json", "report"],
+                       cwd=inventory, env=inventory_env, capture_output=True, check=True, timeout=60)
+        added = set(records.glob("*/record.json")) - before
+        if len(added) != 1:
+            raise RuntimeError("Expected one new inventory run")
+        tasks = json.loads(added.pop().read_text(encoding="utf-8"))["tasks"]
+        if {task["name"]: task["status"] for task in tasks} != {"reconcile": expected, "report": expected}:
+            raise RuntimeError("Unexpected inventory builder task states")
+
+    run_inventory("succeeded")
+    run_inventory("cached")
+    receipt = inventory / "receipts/day-01.csv"
+    receipt.write_text(receipt.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+    run_inventory("succeeded")
