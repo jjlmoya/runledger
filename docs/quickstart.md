@@ -68,6 +68,15 @@ To try incoming CSV files, run `runledger init inventory-demo --template invento
 
 ## Use an existing Python script
 
+Preview the generated workflow and planned files before writing anything
+
+```sh
+runledger init . --script scripts/report.py --input data/sales.csv --output build/report.md --dry-run --language en
+```
+
+Use `--json` to capture the preview for a tool. Review the command arguments
+before sharing the output, since arguments can contain private values.
+
 From your project directory, create a workflow for a script you already have
 
 ```sh

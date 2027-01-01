@@ -34,6 +34,7 @@
       <h2>Build the workflow locally</h2>
       <p><a href="../get-started.html">Install Runledger</a> and activate its Python environment. Download and extract the starter, then open a terminal in the extracted folder.</p>
       <div class="actions"><a class="button primary" href="../starters/existing-scripts.zip" download>Download Python scripts starter ↓</a></div>
+      <p>To review the workflow before creating it, add <code>--dry-run</code> to the first command. Run it again without that flag when the definition looks right.</p>
       <pre data-guide="existing-scripts-run"><code>runledger init . --script scripts/report.py --input data/sales.csv --output build/report.md --language en
 runledger task add workflow.json publish --script scripts/publish.py --input build/report.md --output build/published.md --depends-on run --language en
 runledger run workflow.json publish --explain --language en

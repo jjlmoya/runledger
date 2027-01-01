@@ -38,6 +38,15 @@ Prefer a visual setup? Use the [Python workflow builder](https://jjlmoya.github.
 
 **Ready to use your own files?** Follow the [five-minute quickstart](docs/quickstart.md) to create a project, see a cache hit, and inspect its run history. No checkout is needed after installation.
 
+Preview any initialization before creating files. For an existing script
+
+```sh
+runledger init . --script scripts/report.py --input data/sales.csv --output build/report.md --dry-run --language en
+```
+
+The preview lists planned files and shows the workflow definition. Add
+`--json` for machine-readable output, then remove `--dry-run` to create it.
+
 ## What does Runledger solve?
 
 When a report depends on several scripts, one small correction can mean rerunning the whole pipeline and manually tracking down stale results. Runledger lets you define tasks, their dependencies, and the files they use, then run the workflow with a single command.

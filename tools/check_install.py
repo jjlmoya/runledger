@@ -31,6 +31,9 @@ def main() -> None:
                 raise RuntimeError(f"{args}: {result.stderr or result.stdout}")
             return json.loads(result.stdout)
 
+        preview = invoke("init", "preview-project", "--template", "inventory", "--dry-run", "--json")
+        if not preview["dry_run"] or "tasks" not in preview["workflow"] or (root / "preview-project").exists():
+            raise AssertionError("La vista previa de inicialización instalada falló")
         (root / "metrics.csv").write_text("service,latency\napi,12\nworker,25\n", encoding="utf-8")
         inspection = invoke("csv", "inspect", "metrics.csv", "--json")
         if [column["observed_type"] for column in inspection["columns"]] != ["text", "numeric"]:

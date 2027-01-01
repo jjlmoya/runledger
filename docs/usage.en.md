@@ -86,6 +86,19 @@ Under **Compare runs**, choose an earlier and a later run. The dashboard shows c
 
 ## Your first workflow
 
+Every `init` mode supports `--dry-run`. It validates the inputs and file
+conflicts, then lists planned files and displays the generated workflow.
+The target directory is not created and no project commands are executed.
+Use `--dry-run --json` for structured output with `files`, `preserved` and
+`workflow` fields. The preview can contain private command arguments.
+
+```sh
+runledger init my-project --template inventory --dry-run --language en
+```
+
+Remove `--dry-run` to create the files. File availability is checked again
+at creation time.
+
 ### Inspect an existing CSV
 
 From the folder containing your CSV, inspect the header and a sample of rows

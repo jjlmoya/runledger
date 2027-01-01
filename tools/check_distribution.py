@@ -96,7 +96,7 @@ def main():
                     "docs/search-focus-baseline.json",
                     "tests/test_python_inputs.py", "tests/test_required_globs.py",
                     "tools/check_first_run.py", "tests/test_first_run.py", "tools/check_starters.py", "tests/test_website.py",
-                    "tests/test_csv_inspect.py", "tests/test_csv_delimiters.py", "tools/traffic_report.py",
+                    "tests/test_csv_inspect.py", "tests/test_csv_delimiters.py", "tests/test_init_preview.py", "tools/traffic_report.py",
                     "examples/existing-scripts/scripts/report.py", "examples/existing-scripts/scripts/publish.py",
                     "examples/existing-scripts/data/sales.csv",
                     "docs/screenshots/catalog-existing-scripts.jpg",
