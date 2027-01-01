@@ -213,6 +213,54 @@ def check_csv_scaffold(python: Path, root: Path, env: dict[str, str], *, publish
         raise RuntimeError("CSV scaffold report did not include the new row")
 
 
+def check_csv_exports_starter(python: Path, root: Path, env: dict[str, str], *, published: bool) -> None:
+    """Follow the downloadable CSV exports guide with the installed package."""
+    guide = "use-cases/python-csv-directory-reports.html"
+    local = GuideBlocks()
+    local.feed((ROOT / "website" / guide).read_text(encoding="utf-8"))
+    expected = [
+        "runledger init . --csv-directory exports --group-by service --sum-column requests --language en",
+        "runledger run workflow.json report --explain --language en",
+        "runledger run workflow.json report --explain --language en",
+    ]
+    if local.blocks.get("csv-exports-starter", "").splitlines() != expected:
+        raise ValueError("CSV exports guide commands changed")
+    if published:
+        from tools.check_starters import fetch
+        live = GuideBlocks()
+        live.feed(fetch(guide).decode("utf-8"))
+        if live.blocks != local.blocks:
+            raise ValueError("Published CSV exports guide differs from the checkout")
+    project = root / "exports-starter"
+    for relative in ("exports/day-01.csv", "exports/day-02.csv", "new-export.csv"):
+        destination = project / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes((ROOT / "examples/csv-exports" / relative).read_bytes())
+
+    def run(command: str) -> None:
+        subprocess.run([str(python), "-m", "runledger", *shlex.split(command)[1:]], cwd=project, env=env,
+                       capture_output=True, check=True, timeout=60)
+
+    def check_run(status: str, command: str) -> None:
+        records = project / ".runledger/runs"
+        before = set(records.glob("*/record.json"))
+        run(command)
+        added = set(records.glob("*/record.json")) - before
+        if len(added) != 1:
+            raise RuntimeError("Expected one new CSV exports starter run")
+        tasks = json.loads(added.pop().read_text(encoding="utf-8"))["tasks"]
+        if [task["status"] for task in tasks] != [status, status]:
+            raise RuntimeError("Unexpected CSV exports starter task states")
+
+    run(expected[0])
+    check_run("succeeded", expected[1])
+    check_run("cached", expected[2])
+    (project / "new-export.csv").rename(project / "exports/day-03.csv")
+    check_run("succeeded", expected[2])
+    if "| api | 3 | 295 |" not in (project / "build/report.md").read_text(encoding="utf-8"):
+        raise RuntimeError("CSV exports starter did not include the new export")
+
+
 def check_csv_directory(python: Path, root: Path, env: dict[str, str]) -> None:
     """Run the directory example after the CSV guide has been checked against the live site."""
     guide = GuideBlocks()
@@ -561,6 +609,7 @@ def check(wheel: Path | None = None) -> None:
         check_dashboard(python, project, root, env)
         check_csv_scaffold(python, root, env, published=wheel is None)
         check_csv_directory(python, root, env)
+        check_csv_exports_starter(python, root, env, published=wheel is None)
         check_inventory_template(python, root, env, published=wheel is None)
         check_existing_scripts(python, root, env, published=wheel is None)
         check_script_starter(python, root, env, name="module-report", published=wheel is None)

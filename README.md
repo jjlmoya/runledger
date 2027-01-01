@@ -63,6 +63,9 @@ The report contains row counts and sums in `build/report.md`. Omit `--sum-column
 For recurring exports, use `--csv-directory exports` in place of
 `--csv measurements.csv`. The report includes each direct `*.csv` file in
 that folder and rebuilds when files are added or removed.
+See the [CSV exports walkthrough](https://jjlmoya.github.io/runledger/use-cases/python-csv-directory-reports.html) for a downloadable example and real run reports.
+
+[![Real execution report for incoming CSV exports](docs/screenshots/catalog-csv-exports.jpg)](https://jjlmoya.github.io/runledger/use-cases/python-csv-directory-reports.html)
 
 Try [inventory reconciliation](https://jjlmoya.github.io/runledger/use-cases/python-inventory-csv.html) with `runledger init inventory-demo --template inventory --language en`. Add a receipt and see the report rebuild while drafts stay excluded.
 

@@ -44,6 +44,11 @@ CHROME_BIN="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 sips -s format jpeg "$CAPTURE/report.png" --out docs/screenshots/catalog-module-report.jpg
 ```
 
+Para capturar el informe de exportaciones CSV, usa el mismo procedimiento con
+`reports/csv-exports.html` y guarda la imagen en
+`docs/screenshots/catalog-csv-exports.jpg`. El sitio genera el informe al
+incorporar un tercer archivo al ejemplo.
+
 El script comprueba también que el grafo muestre la ayuda de desplazamiento en una pantalla de 375 píxeles y se pueda desplazar con el teclado.
 
 También captura el historial filtrado a una referencia fijada mediante la CLI y el diagnóstico del ejemplo de recuperación.

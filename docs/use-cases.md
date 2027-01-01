@@ -69,6 +69,11 @@
 
 ## Try the examples
 
+For incoming daily files, [combine recurring CSV exports](https://jjlmoya.github.io/runledger/use-cases/python-csv-directory-reports.html).
+The downloadable starter shows a cached run and a rebuild after a new export arrives.
+
+[![Actual execution report after a new CSV export arrived](screenshots/catalog-csv-exports.jpg)](https://jjlmoya.github.io/runledger/reports/csv-exports.html)
+
 For a measured comparison of full and partial rebuilds, follow the [partitioned sales guide](https://jjlmoya.github.io/runledger/use-cases/partitioned-python-sales.html). It includes a downloadable starter and the timings recorded during the site build.
 
 To keep run evidence in CI, follow the [GitHub Actions evidence guide](https://jjlmoya.github.io/runledger/use-cases/github-actions-workflow-evidence.html). It generates a workflow that uploads a verifiable bundle and JUnit results.
