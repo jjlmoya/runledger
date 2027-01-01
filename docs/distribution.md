@@ -73,6 +73,18 @@ The first-run guide links to a public [setup problem template](https://github.co
 
 On 2026-12-31, the repository had 0 stars, 0 forks and 0 open issues or pull requests. The v0.1.0 wheel and source archive each showed 2 downloads. Release verification included downloads by the maintainer, so these counts provide no evidence of external adoption. [Release details](https://github.com/jjlmoya/runledger/releases/tag/v0.1.0) remain available for independent checking.
 
+## Observation on 2027-01-01
+
+The [general search snapshot](search-visibility-2027-01-01.json) and
+[focused search snapshot](search-focus-2027-01-01.json) place the repository at
+6 for `python workflow runner csv` and 85 for `python workflow cache`.
+Several broader queries returned no position in the first 100 results.
+The repository had 0 stars, 0 forks and 0 open issues or pull requests.
+The v0.8.20 wheel had 11 downloads at the time of collection. Automated
+verification and maintainer downloads are included, so external adoption remains
+unknown. These observations motivated making the CSV guide work with an
+existing file and user-selected columns.
+
 ## How to use the findings
 
 Review changes in counts alongside issues and feedback. Prioritize improvements to installation and the first workflow when users report friction. Use the [quickstart](quickstart.md) and [visual use cases](use-cases.md) to make the value concrete. Avoid interpreting a download increase as a count of active users.
