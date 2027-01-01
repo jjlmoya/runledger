@@ -5,8 +5,9 @@ import sys
 import tempfile
 import unittest
 
+from link_support import symlink
 from runledger.model import WorkflowError, load_workflow
-from runledger.scaffold import initialize_csv_project
+from runledger.scaffold import initialize_csv_directory, initialize_csv_project
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -98,6 +99,72 @@ class CsvScaffoldTests(unittest.TestCase):
             (self.root / "build" / name).write_text("region,amount\nNorth,1\n", encoding="utf-8")
             with self.subTest(name=name), self.assertRaises(WorkflowError):
                 initialize_csv_project(self.root, f"build/{name}", group_by="region")
+        self.assertFalse((self.root / "workflow.json").exists())
+
+    def test_directory_tracks_added_removed_and_nested_files(self):
+        created = self.cli("init", self.root, "--csv-directory", "data", "--group-by", "region",
+                           "--sum-column", "amount", "--json")
+        self.assertEqual(created.returncode, 0, created.stderr)
+        task = load_workflow(self.root / "workflow.json").tasks["summarize"]
+        self.assertEqual(task.input_globs, ("data/*.csv",))
+        self.assertTrue(task.require_input_globs)
+        _, first = self.run_report()
+        self.assertEqual([t["status"] for t in first["tasks"]], ["succeeded", "succeeded"])
+        _, second = self.run_report()
+        self.assertEqual([t["status"] for t in second["tasks"]], ["cached", "cached"])
+        (self.root / "data/drafts").mkdir()
+        (self.root / "data/drafts/ignored.csv").write_text("wrong\n", encoding="utf-8")
+        _, nested = self.run_report()
+        self.assertEqual([t["status"] for t in nested["tasks"]], ["cached", "cached"])
+        added = self.root / "data/new.csv"
+        added.write_text("region,amount\nNorth,1.7\n", encoding="utf-8")
+        _, rebuilt = self.run_report()
+        self.assertEqual([t["status"] for t in rebuilt["tasks"]], ["succeeded", "succeeded"])
+        report = self.root / "build/report.md"
+        self.assertIn("| North | 3 | 2.0 |", report.read_text(encoding="utf-8"))
+        added.unlink()
+        _, removed = self.run_report()
+        self.assertEqual([t["status"] for t in removed["tasks"]], ["succeeded", "succeeded"])
+        self.assertIn("| North | 2 | 0.3 |", report.read_text(encoding="utf-8"))
+        added.write_text("other,amount\nNorth,1\n", encoding="utf-8")
+        code, invalid = self.run_report()
+        self.assertEqual(code, 1)
+        self.assertEqual(invalid["tasks"][0]["status"], "failed")
+
+    def test_directory_validates_all_headers_and_paths_before_writing(self):
+        (self.root / "data/other.csv").write_text("other,amount\nNorth,1\n", encoding="utf-8")
+        for directory in ("data", "missing", "../data", "data/*", ".git"):
+            with self.subTest(directory=directory), self.assertRaises(WorkflowError):
+                initialize_csv_directory(self.root, directory, group_by="region", sum_column="amount")
+        self.assertFalse((self.root / "workflow.json").exists())
+        self.assertFalse((self.root / "csv_report.py").exists())
+
+    def test_directory_root_and_count_only(self):
+        source = self.root / "root.csv"
+        source.write_text("region,amount\nWest,1\n", encoding="utf-8")
+        initialize_csv_directory(self.root, ".", group_by="region")
+        self.assertEqual(load_workflow(self.root / "workflow.json").tasks["summarize"].input_globs, ("*.csv",))
+        code, result = self.run_report()
+        self.assertEqual(code, 0, result)
+        self.assertIn("| West | 1 |", (self.root / "build/report.md").read_text(encoding="utf-8"))
+        source.unlink()
+        self.assertNotEqual(self.cli("run", self.root / "workflow.json", "report", "--json").returncode, 0)
+
+    def test_directory_rejects_link_to_output_or_outside_project(self):
+        (self.root / "build").mkdir()
+        output = self.root / "build/report.md"
+        output.write_text("region,amount\nNorth,1\n", encoding="utf-8")
+        link = self.root / "data/link.csv"
+        symlink(link, output)
+        with self.assertRaises(WorkflowError):
+            initialize_csv_directory(self.root, "data", group_by="region")
+        link.unlink()
+        with tempfile.TemporaryDirectory() as external:
+            target = Path(external) / "outside.csv"
+            target.write_text("region,amount\nNorth,1\n", encoding="utf-8")
+            symlink(link, target)
+            with self.assertRaises(WorkflowError):
+                initialize_csv_directory(self.root, "data", group_by="region")
         self.assertFalse((self.root / "workflow.json").exists())
 
 

@@ -20,29 +20,50 @@ def read_columns(path: Path) -> list[str]:
     return columns
 
 
-def summarize(path: Path, group: str, sum_column: str | None = None) -> None:
-    columns = read_columns(path)
-    if group not in columns or (sum_column is not None and sum_column not in columns):
-        raise ValueError("The selected columns must exist in the CSV.")
+def csv_files(directory: Path, root: Path) -> list[Path]:
+    """List direct CSV children in the same case-sensitive order as input globs."""
+    paths = []
+    root = root.resolve()
+    outputs = {(root / name).resolve() for name in ("build/summary.json", "build/report.md")}
+    for path in sorted(directory.iterdir(), key=lambda item: item.name):
+        if not path.name.endswith(".csv"):
+            continue
+        resolved = path.resolve()
+        if not resolved.is_relative_to(root):
+            raise ValueError(f"CSV path leaves the project: {path.name}")
+        if resolved in outputs:
+            raise ValueError(f"CSV path points to a generated output: {path.name}")
+        if path.is_file():
+            paths.append(path)
+    if not paths:
+        raise ValueError("The CSV directory has no matching files.")
+    return paths
+
+
+def summarize(paths: list[Path], group: str, sum_column: str | None = None) -> None:
     totals: dict[str, dict] = {}
-    with path.open(encoding="utf-8-sig", newline="") as stream:
-        for line, row in enumerate(csv.DictReader(stream, strict=True), 2):
-            if None in row or any(value is None for value in row.values()):
-                raise ValueError(f"CSV record {line} has the wrong number of fields.")
-            key = row[group]
-            entry = totals.setdefault(key, {"count": 0, "sum": Decimal(0)})
-            entry["count"] += 1
-            if sum_column is not None:
-                try:
-                    value = Decimal(row[sum_column])
-                except InvalidOperation as exc:
-                    raise ValueError(f"CSV record {line} has an invalid number.") from exc
-                if (not value.is_finite() or abs(value.adjusted()) > 100
-                        or abs(value.as_tuple().exponent) > 100 or len(value.as_tuple().digits) > 100):
-                    raise ValueError(f"CSV record {line} has an unsupported number.")
-                with localcontext() as context:
-                    context.prec = 512
-                    entry["sum"] += value
+    for path in paths:
+        columns = read_columns(path)
+        if group not in columns or (sum_column is not None and sum_column not in columns):
+            raise ValueError(f"The selected columns must exist in {path.name}.")
+        with path.open(encoding="utf-8-sig", newline="") as stream:
+            for line, row in enumerate(csv.DictReader(stream, strict=True), 2):
+                if None in row or any(value is None for value in row.values()):
+                    raise ValueError(f"{path.name} record {line} has the wrong number of fields.")
+                key = row[group]
+                entry = totals.setdefault(key, {"count": 0, "sum": Decimal(0)})
+                entry["count"] += 1
+                if sum_column is not None:
+                    try:
+                        value = Decimal(row[sum_column])
+                    except InvalidOperation as exc:
+                        raise ValueError(f"{path.name} record {line} has an invalid number.") from exc
+                    if (not value.is_finite() or abs(value.adjusted()) > 100
+                            or abs(value.as_tuple().exponent) > 100 or len(value.as_tuple().digits) > 100):
+                        raise ValueError(f"{path.name} record {line} has an unsupported number.")
+                    with localcontext() as context:
+                        context.prec = 512
+                        entry["sum"] += value
     result = {"group": group, "sum_column": sum_column, "rows": [
         {"group": key, "count": entry["count"],
          **({"sum": format(entry["sum"], "f")} if sum_column is not None else {})}
@@ -76,7 +97,9 @@ def report() -> None:
 def main(args: list[str]) -> None:
     try:
         if len(args) in (3, 4) and args[0] == "summarize":
-            summarize(Path(args[1]), args[2], args[3] if len(args) == 4 else None)
+            summarize([Path(args[1])], args[2], args[3] if len(args) == 4 else None)
+        elif len(args) in (3, 4) and args[0] == "summarize-directory":
+            summarize(csv_files(Path(args[1]), Path.cwd()), args[2], args[3] if len(args) == 4 else None)
         elif args == ["report"]:
             report()
         else:

@@ -11,6 +11,7 @@ from typing import Any
 
 from .model import Workflow, WorkflowError, _path_key, parse_workflow
 from .csv_report import read_columns
+from .patterns import expand_patterns, valid_pattern
 
 
 _TASKS = '''\
@@ -287,12 +288,55 @@ def initialize_csv_project(directory: str | Path, csv_path: str, *, group_by: st
     if sum_column == group_by:
         raise WorkflowError("Las columnas deben ser distintas", code="invalid_csv_columns",
                             english="The group and sum columns must be different.")
-    argv = ["{python}", "csv_report.py", "summarize", csv_path, group_by]
+    return _write_csv_project(root, ["summarize", csv_path, group_by], group_by, sum_column,
+                              inputs=["csv_report.py", csv_path])
+
+
+def initialize_csv_directory(directory: str | Path, csv_directory: str, *, group_by: str | None,
+                             sum_column: str | None = None) -> dict[str, Any]:
+    """Create a report that tracks CSV files added to or removed from a directory."""
+    root = Path(directory).resolve()
+    project = Workflow(root, {})
+    source = root if csv_directory == "." else project.path(csv_directory)
+    if (not source.is_dir() or _path_key(source) != _path_key(root / csv_directory)
+            or any(char in csv_directory for char in "*?[]")):
+        raise WorkflowError("Directorio CSV no válido", code="invalid_directory",
+                            english="Use an existing project-relative CSV directory without links or wildcards.")
+    pattern = "*.csv" if csv_directory == "." else f"{csv_directory}/*.csv"
+    if not valid_pattern(pattern):
+        raise WorkflowError("Patrón CSV no válido", code="unsafe_path", english="Invalid CSV directory.")
+    try:
+        paths = expand_patterns(project, [pattern])
+        if not paths:
+            raise ValueError("The CSV directory has no matching files.")
+        outputs = {_path_key(project.path(name)) for name in ("build/summary.json", "build/report.md")}
+        for path in paths:
+            resolved = project.path(path)
+            if _path_key(resolved) in outputs:
+                raise ValueError(f"{path} points to a generated output.")
+            columns = read_columns(resolved)
+            if not group_by or group_by not in columns or (sum_column is not None and sum_column not in columns):
+                raise ValueError(f"Select columns present in {path}.")
+    except (OSError, UnicodeError, csv.Error, ValueError) as exc:
+        raise WorkflowError(f"No se pudo preparar el directorio CSV: {exc}", code="invalid_csv",
+                            english=f"Could not prepare the CSV directory: {exc}") from exc
+    if sum_column == group_by:
+        raise WorkflowError("Las columnas deben ser distintas", code="invalid_csv_columns",
+                            english="The group and sum columns must be different.")
+    return _write_csv_project(root, ["summarize-directory", csv_directory, group_by], group_by, sum_column,
+                              inputs=["csv_report.py"], pattern=pattern)
+
+
+def _write_csv_project(root: Path, arguments: list[str], group_by: str, sum_column: str | None, *,
+                       inputs: list[str], pattern: str | None = None) -> dict[str, Any]:
+    argv = ["{python}", "csv_report.py", *arguments]
     if sum_column is not None:
         argv.append(sum_column)
+    summary = {"argv": argv, "inputs": inputs, "outputs": ["build/summary.json"], "cache": True}
+    if pattern is not None:
+        summary.update(input_globs=[pattern], require_input_globs=True)
     document = {"tasks": {
-        "summarize": {"argv": argv, "inputs": ["csv_report.py", csv_path],
-                      "outputs": ["build/summary.json"], "cache": True},
+        "summarize": summary,
         "report": {"argv": ["{python}", "csv_report.py", "report"], "depends_on": ["summarize"],
                    "inputs": ["csv_report.py", "build/summary.json"],
                    "outputs": ["build/report.md"], "cache": True},

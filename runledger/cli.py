@@ -47,7 +47,7 @@ from .retention import prune_runs
 from .prune_recovery import recover_prune
 from .resume import load_candidates
 from .run_summary import render_run_summary
-from .scaffold import initialize_csv_project, initialize_project, initialize_script_project
+from .scaffold import initialize_csv_directory, initialize_csv_project, initialize_project, initialize_script_project
 from .schedule import estimate_scaling, estimate_schedule, plan_schedule
 from .stats import run_stats
 from .timing import budget_exit_code, run_timing
@@ -92,6 +92,7 @@ def _parser() -> argparse.ArgumentParser:
     source.add_argument("--script", help=help_text("Script de Python existente relativo al proyecto"))
     source.add_argument("--module", help=help_text("Módulo de Python local, como paquete.modulo"))
     source.add_argument("--csv", help=help_text("CSV existente relativo al proyecto para crear un informe"))
+    source.add_argument("--csv-directory", help=help_text("Directorio de CSV relativo al proyecto para crear un informe"))
     sub.add_argument("--group-by", help=help_text("Columna del CSV para agrupar filas"))
     sub.add_argument("--sum-column", help=help_text("Columna numérica del CSV para sumar"))
     sub.add_argument("--no-python-imports", action="store_true", help=help_text("Desactivar el seguimiento de importaciones locales"))
@@ -707,13 +708,16 @@ def main(argv: list[str] | None = None) -> int:
                 print(("Task added" if args.language == "en" else "Tarea añadida") + f": {result['task']}")
             return 0
         if args.command == "init":
-            if args.csv is None and (args.group_by is not None or args.sum_column is not None):
+            if args.csv is None and args.csv_directory is None and (args.group_by is not None or args.sum_column is not None):
                 raise WorkflowError("Las columnas requieren --csv", code="missing_csv",
                                     english="Column options require --csv.")
             if args.script is None and args.module is None and (args.input or args.output or args.arg or args.input_glob or args.exclude_glob or args.pass_env or args.no_python_imports or args.require_input_globs):
                 raise WorkflowError("Las opciones requieren --script o --module", code="missing_script",
                                     english="Script options require --script or --module.")
-            if args.csv is not None:
+            if args.csv_directory is not None:
+                result = initialize_csv_directory(args.directory, args.csv_directory, group_by=args.group_by,
+                                                  sum_column=args.sum_column)
+            elif args.csv is not None:
                 result = initialize_csv_project(args.directory, args.csv, group_by=args.group_by,
                                                 sum_column=args.sum_column)
             elif args.script is not None or args.module is not None:
