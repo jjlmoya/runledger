@@ -379,6 +379,20 @@ Use `"{python}"` as the first `argv` entry to run the same Python interpreter th
 - `inputs` and `outputs` contain normalized file paths relative to the workflow directory. Use `/` between segments, as in `build/result.txt`. Repeated or trailing separators, `.` and `..` segments, paths outside the project and paths in Runledger's internal state are rejected. The same rules apply to `cwd`, which also accepts `.` for the workflow directory.
 - Output files must have distinct paths. An output file cannot also be a parent directory of another output file.
 - `python_imports` names an explicit input script whose statically imported local Python files are tracked recursively. The script directory, project root, `src` and project-relative `PYTHONPATH` entries are searched. `init --script` and `task add` enable this by default. Use `--no-python-imports` to opt out and declare inputs manually. Dynamic imports, third-party packages and non-Python files require explicit inputs. Tracked tasks use a temporary, empty bytecode cache location and disable bytecode writes. This prevents stale timestamp-based bytecode after rapid edits.
+
+For a package entry point, use `-m` and set `python_imports` to its matching source file. Runledger also tracks the containing package initializers and their relative imports. The task working directory is searched for the module first.
+
+```json
+{
+  "argv": ["{python}", "-m", "sales.report"],
+  "inputs": ["sales/report.py", "data/sales.csv"],
+  "python_imports": "sales/report.py",
+  "outputs": ["build/report.md"],
+  "cache": true
+}
+```
+
+For a package invoked as `-m sales`, point to `sales/__main__.py`. For a `src` layout, install the package in the active environment or set a project-relative `PYTHONPATH` so Python can import it.
 - `input_globs` adds sets of files, for example `["data/**/*.csv"]`. Patterns are root-relative and case-sensitive. `*` matches within one path segment and `**` matches zero or more directories. Matches are rediscovered on each run, so additions and removals invalidate the cache. Empty matches are allowed. Symlink directories, `.git` and `.runledger` directories are skipped. Matched files must resolve inside the project. Outputs matched by a pattern require a dependency on their producer, including outputs that do not exist yet or are reached through a file symlink. Use `verify ID --inputs` to check for changed matches.
 - `input_excludes` removes matches from `input_globs`, for example `["data/tmp/**", "**/*.bak.csv"]`. It requires `input_globs` and uses the same pattern rules. Files listed explicitly in `inputs` remain tracked even if an exclusion matches them.
 - Set `require_input_globs` to `true` to require at least one file for **each** input pattern after exclusions. Missing matches block the task before its command or cache reuse. Files produced by dependencies count once available. The default is `false`, so empty sets remain valid. Use `--require-input-globs` with `init --script` or `task add` to enable it.

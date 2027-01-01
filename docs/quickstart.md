@@ -79,6 +79,8 @@ The generated task also tracks local Python files reached through static imports
 
 For an existing workflow, add `"python_imports": "scripts/report.py"` to the task and keep the script in its `inputs` list.
 
+For a task that runs `{python} -m sales.report`, use `sales/report.py` as the explicit input and `python_imports` path. Runledger tracks the package initializers and relative imports as well. See the [package entry point example](usage.en.md) for details.
+
 Declare other files that affect the result with `--input` or `--input-glob`. Dynamic imports, installed packages, data files and imports loaded through custom mechanisms need explicit inputs. Use `--no-python-imports` if you manage all inputs yourself. Tracked tasks run with an isolated bytecode cache to avoid loading stale compiled files after rapid edits.
 
 With at least one output, Runledger can reuse a verified result on the next run. Without outputs, caching is disabled. Your script must create its declared outputs. Arguments are saved in `workflow.json`, so avoid putting secrets in them. Review the generated workflow before running it.
