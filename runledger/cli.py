@@ -59,7 +59,7 @@ from .timing import budget_exit_code, run_timing
 from .timeline import render_timeline, run_timeline, timeline_trace
 from .verify import verify_run
 from .watch import watch_workflow
-from .validation import validate_workflow, workflow_diagnostic
+from .validation import english_message, validate_workflow, workflow_diagnostic
 from .workflow_diff import compare_workflows, workflow_from_git
 from .workflow_edit import add_script_task, remove_task, rename_task, update_task
 
@@ -1443,7 +1443,7 @@ def main(argv: list[str] | None = None) -> int:
             pass
         return 1
     except (WorkflowError, OSError) as exc:
-        if isinstance(exc, WorkflowError) and args.command in ("init", "task", "ci") and args.language == "en":
+        if isinstance(exc, WorkflowError) and getattr(args, "language", "en") == "en" and english_message(exc):
             diagnostic = workflow_diagnostic(exc, language="en")
             print(f"runledger: {diagnostic['code']}: {diagnostic['message']}", file=sys.stderr)
             if diagnostic["location"] is not None:

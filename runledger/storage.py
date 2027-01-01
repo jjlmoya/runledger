@@ -54,11 +54,13 @@ def storage_path(root: Path) -> Path:
     root = root.resolve()
     storage = root / ".runledger"
     if storage.is_symlink() or not storage.resolve().is_relative_to(root):
-        raise WorkflowError("El directorio .runledger no puede ser un enlace externo")
+        raise WorkflowError("El directorio .runledger no puede ser un enlace externo",
+                            english="The .runledger directory cannot be an external link.")
     for child in ("runs", "cache", "objects"):
         path = storage / child
         if path.is_symlink():
-            raise WorkflowError(f"El directorio de estado no puede ser un enlace: {path}")
+            raise WorkflowError(f"El directorio de estado no puede ser un enlace: {path}",
+                                english=f"The state directory cannot be a link: {path}")
     return storage
 
 
@@ -72,7 +74,9 @@ def run_lock(storage: Path, *, run_id: str | None = None) -> Iterator[None]:
     except FileExistsError as exc:
         raise WorkflowError(
             f"Hay otra ejecución activa o un bloqueo pendiente en {lock}. "
-            "Comprueba el proceso antes de retirar un bloqueo obsoleto."
+            "Comprueba el proceso antes de retirar un bloqueo obsoleto.",
+            english=f"Another run is active or a lock remains at {lock}. "
+                    "Check the process before removing a stale lock."
         ) from exc
     identity = os.fstat(descriptor)
     published = False
@@ -187,7 +191,8 @@ def query_history(root: str | Path = ".", *, statuses: list[str] | None = None,
 
 def show_run(identifier: str, root: str | Path = ".") -> dict[str, Any]:
     if not re.fullmatch(r"[0-9a-f]{4,32}", identifier):
-        raise WorkflowError("El identificador debe contener entre 4 y 32 caracteres hexadecimales")
+        raise WorkflowError("El identificador debe contener entre 4 y 32 caracteres hexadecimales",
+                            english="The run ID must contain 4 to 32 hexadecimal characters.")
     if len(identifier) == 32:
         directory = storage_path(Path(root)) / "runs" / identifier
         path = directory / "record.json"
@@ -198,10 +203,13 @@ def show_run(identifier: str, root: str | Path = ".") -> dict[str, Any]:
                     return record
             except (OSError, ValueError):
                 pass
-        raise WorkflowError(f"Ejecución desconocida: {identifier}")
+        raise WorkflowError(f"Ejecución desconocida: {identifier}", code="unknown_run",
+                            english=f"Unknown run: {identifier}")
     matches = [record for record in history(root) if record["id"].startswith(identifier)]
     if not matches:
-        raise WorkflowError(f"Ejecución desconocida: {identifier}")
+        raise WorkflowError(f"Ejecución desconocida: {identifier}", code="unknown_run",
+                            english=f"Unknown run: {identifier}")
     if len(matches) > 1:
-        raise WorkflowError(f"Identificador ambiguo: {identifier}")
+        raise WorkflowError(f"Identificador ambiguo: {identifier}", code="ambiguous_run",
+                            english=f"Ambiguous run ID: {identifier}")
     return matches[0]

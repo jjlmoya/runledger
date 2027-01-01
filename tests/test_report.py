@@ -248,7 +248,7 @@ class ReportTests(unittest.TestCase):
         result = subprocess.run([sys.executable, "-m", "runledger", "report", "ffff",
                                  "--root", str(self.root)], capture_output=True, text=True)
         self.assertEqual(result.returncode, 2)
-        self.assertIn("desconocida", result.stderr)
+        self.assertIn("Unknown run: ffff", result.stderr)
         self.assertEqual(result.stdout, "")
 
     def test_report_includes_attempts_without_extra_fields(self):

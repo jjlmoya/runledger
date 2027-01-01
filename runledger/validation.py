@@ -35,13 +35,18 @@ _ENGLISH_MESSAGES = {
 }
 
 
+def english_message(exc: WorkflowError) -> str | None:
+    """Return a translation when the error has one."""
+    return exc.english or _ENGLISH_MESSAGES.get(exc.code)
+
+
 def workflow_diagnostic(exc: WorkflowError, *, language: str = "es") -> dict[str, Any]:
     """Format a workflow error consistently for validation and execution."""
     if language not in ("es", "en"):
         raise ValueError("Unsupported validation language")
     diagnostic = exc.diagnostic()
     if language == "en":
-        diagnostic["message"] = exc.english or _ENGLISH_MESSAGES.get(exc.code, "Invalid workflow.")
+        diagnostic["message"] = english_message(exc) or "Invalid workflow."
     return diagnostic
 
 

@@ -379,7 +379,7 @@ class CliTests(unittest.TestCase):
     def test_invalid_target_has_usage_error(self):
         result = self.cli("plan", self.manifest, "missing")
         self.assertEqual(result.returncode, 2)
-        self.assertIn("desconocida", result.stderr)
+        self.assertIn("Unknown task: missing", result.stderr)
 
     def test_failed_task_exits_one(self):
         self.manifest.write_text(json.dumps({"tasks": {
