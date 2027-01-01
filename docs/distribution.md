@@ -27,6 +27,8 @@ The [Public first run workflow](https://github.com/jjlmoya/runledger/actions/wor
 
 The same workflow checks that each published use case guide links to its downloadable starter and that the archive contents match the tested example sources. Run `python3 -m tools.check_starters` from the checkout with `curl` available to repeat that check. The verifier compares files without extracting or executing downloaded archives.
 
+The first-run check also follows the existing Python scripts guide with the installed wheel. It compares the published commands and starter against the checked-in sources before running them in a temporary directory, then checks fresh execution, cache reuse and rebuilding after a CSV change.
+
 ## Measure search visibility
 
 The weekly workflow also searches public GitHub repositories for a fixed set of Python workflow queries. It uploads a separate search report and snapshot. Run it locally with the GitHub CLI authenticated.

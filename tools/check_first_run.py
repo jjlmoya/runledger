@@ -153,7 +153,7 @@ def check_existing_scripts(python: Path, root: Path, env: dict[str, str], *, pub
     def run(command: str) -> None:
         args = shlex.split(command)
         result = subprocess.run([str(python), "-m", "runledger", *args[1:]], cwd=project, env=env,
-                                capture_output=True, text=True, timeout=60)
+                                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
         if result.returncode:
             raise RuntimeError(f"Existing scripts command failed: {command}\n{result.stdout}\n{result.stderr}")
 
