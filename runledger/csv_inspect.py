@@ -6,7 +6,7 @@ import csv
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
-from .csv_report import supported_number
+from .csv_report import DELIMITERS, delimiter_character, supported_number
 
 
 def is_report_number(value: str) -> bool:
@@ -18,11 +18,11 @@ def is_report_number(value: str) -> bool:
     return supported_number(number)
 
 
-def inspect_csv(path: str | Path, *, rows: int = 100) -> dict:
+def inspect_csv(path: str | Path, *, rows: int = 100, delimiter: str = "comma") -> dict:
     if type(rows) is not int or not 1 <= rows <= 10000:
         raise ValueError("Sample size must be between 1 and 10000 rows.")
     with Path(path).open(encoding="utf-8-sig", newline="") as stream:
-        reader = csv.reader(stream, strict=True)
+        reader = csv.reader(stream, delimiter=delimiter_character(delimiter), strict=True)
         headers = next(reader, [])
         if not headers or any(not name for name in headers) or len(set(headers)) != len(headers):
             raise ValueError("CSV must have nonempty, unique column names.")
@@ -44,13 +44,16 @@ def inspect_csv(path: str | Path, *, rows: int = 100) -> dict:
                 else:
                     column["text"] += 1
         else:
-            return result(columns, sampled, False)
-    return result(columns, sampled, True)
+            return result(columns, sampled, False, delimiter)
+    return result(columns, sampled, True, delimiter)
 
 
-def result(columns: list[dict], sampled: int, truncated: bool) -> dict:
+def result(columns: list[dict], sampled: int, truncated: bool, delimiter: str) -> dict:
     for column in columns:
         numeric, text = column["numeric"], column["text"]
         column["observed_type"] = ("mixed" if numeric and text else "numeric" if numeric
                                    else "text" if text else "empty")
-    return {"sampled_rows": sampled, "truncated": truncated, "columns": columns}
+    alternatives = [name for name, char in DELIMITERS.items()
+                    if name != delimiter and len(columns) == 1 and char in columns[0]["name"]]
+    return {"delimiter": delimiter, "sampled_rows": sampled, "truncated": truncated,
+            "columns": columns, "possible_delimiters": alternatives}

@@ -265,7 +265,7 @@ def _check_project_parents(root: Path, path: Path, created: list[Path] | None = 
 
 
 def initialize_csv_project(directory: str | Path, csv_path: str, *, group_by: str | None,
-                           sum_column: str | None = None) -> dict[str, Any]:
+                           sum_column: str | None = None, delimiter: str = "comma") -> dict[str, Any]:
     """Create a report workflow alongside an existing CSV, without changing the CSV."""
     root = Path(directory).resolve()
     project = Workflow(root, {})
@@ -278,7 +278,7 @@ def initialize_csv_project(directory: str | Path, csv_path: str, *, group_by: st
         raise WorkflowError("El CSV coincide con una salida del informe", code="invalid_output",
                             english="The CSV cannot be a generated report output.")
     try:
-        columns = read_columns(source)
+        columns = read_columns(source, delimiter)
     except (OSError, UnicodeError, csv.Error, ValueError) as exc:
         raise WorkflowError(f"No se pudo leer la cabecera del CSV: {exc}", code="invalid_csv",
                             english=f"Could not read the CSV header: {exc}") from exc
@@ -288,12 +288,12 @@ def initialize_csv_project(directory: str | Path, csv_path: str, *, group_by: st
     if sum_column == group_by:
         raise WorkflowError("Las columnas deben ser distintas", code="invalid_csv_columns",
                             english="The group and sum columns must be different.")
-    return _write_csv_project(root, ["summarize", csv_path, group_by], sum_column,
+    return _write_csv_project(root, ["summarize", csv_path, group_by], sum_column, delimiter=delimiter,
                               inputs=["csv_report.py", csv_path])
 
 
 def initialize_csv_directory(directory: str | Path, csv_directory: str, *, group_by: str | None,
-                             sum_column: str | None = None) -> dict[str, Any]:
+                             sum_column: str | None = None, delimiter: str = "comma") -> dict[str, Any]:
     """Create a report that tracks CSV files added to or removed from a directory."""
     root = Path(directory).resolve()
     project = Workflow(root, {})
@@ -314,7 +314,7 @@ def initialize_csv_directory(directory: str | Path, csv_directory: str, *, group
             resolved = project.path(path)
             if _path_key(resolved) in outputs:
                 raise ValueError(f"{path} points to a generated output.")
-            columns = read_columns(resolved)
+            columns = read_columns(resolved, delimiter)
             if not group_by or group_by not in columns or (sum_column is not None and sum_column not in columns):
                 raise ValueError(f"Select columns present in {path}.")
     except (OSError, UnicodeError, csv.Error, ValueError) as exc:
@@ -323,12 +323,13 @@ def initialize_csv_directory(directory: str | Path, csv_directory: str, *, group
     if sum_column == group_by:
         raise WorkflowError("Las columnas deben ser distintas", code="invalid_csv_columns",
                             english="The group and sum columns must be different.")
-    return _write_csv_project(root, ["summarize-directory", csv_directory, group_by], sum_column,
+    return _write_csv_project(root, ["summarize-directory", csv_directory, group_by], sum_column, delimiter=delimiter,
                               inputs=["csv_report.py"], patterns=[pattern])
 
 
 def initialize_csv_globs(directory: str | Path, patterns: list[str], excludes: list[str], *,
-                         group_by: str | None, sum_column: str | None = None) -> dict[str, Any]:
+                         group_by: str | None, sum_column: str | None = None,
+                         delimiter: str = "comma") -> dict[str, Any]:
     """Create a CSV report for project-relative patterns, with optional exclusions."""
     root = Path(directory).resolve()
     project = Workflow(root, {})
@@ -348,21 +349,23 @@ def initialize_csv_globs(directory: str | Path, patterns: list[str], excludes: l
             resolved = project.path(path)
             if _path_key(resolved) in outputs:
                 raise ValueError(f"{path} points to a generated output.")
-            columns = read_columns(resolved)
+            columns = read_columns(resolved, delimiter)
             if group_by not in columns or (sum_column is not None and sum_column not in columns):
                 raise ValueError(f"Select columns present in {path}.")
     except (OSError, UnicodeError, csv.Error, ValueError) as exc:
         raise WorkflowError(f"No se pudieron preparar los CSV: {exc}", code="invalid_csv",
                             english=f"Could not prepare the CSV files: {exc}") from exc
     arguments = ["summarize-globs", json.dumps(patterns), json.dumps(excludes), group_by]
-    return _write_csv_project(root, arguments, sum_column, inputs=["csv_report.py", "runledger_patterns.py"],
+    return _write_csv_project(root, arguments, sum_column, delimiter=delimiter, inputs=["csv_report.py", "runledger_patterns.py"],
                               patterns=patterns, excludes=excludes, include_patterns=True)
 
 
 def _write_csv_project(root: Path, arguments: list[str], sum_column: str | None, *,
                        inputs: list[str], patterns: list[str] | None = None,
-                       excludes: list[str] | None = None, include_patterns: bool = False) -> dict[str, Any]:
-    argv = ["{python}", "csv_report.py", *arguments]
+                       excludes: list[str] | None = None, include_patterns: bool = False,
+                       delimiter: str = "comma") -> dict[str, Any]:
+    delimiter_args = [] if delimiter == "comma" else ["--delimiter", delimiter]
+    argv = ["{python}", "csv_report.py", *delimiter_args, *arguments]
     if sum_column is not None:
         argv.append(sum_column)
     summary = {"argv": argv, "inputs": inputs, "outputs": ["build/summary.json"], "cache": True}

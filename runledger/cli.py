@@ -26,6 +26,7 @@ from .ci_scaffold import initialize_github_actions
 from .compare import changed_tasks_only, compare_bundle_timing, compare_bundles, compare_runs
 from .control import cancel_run, interruption_description
 from .csv_inspect import inspect_csv
+from .csv_report import DELIMITERS
 from .doctor import inspect_prerequisites
 from .diagnose import diagnose_run, render_diagnosis, render_diagnosis_text
 from .engine import run_workflow, validate_run_timeout
@@ -99,6 +100,7 @@ def _parser() -> argparse.ArgumentParser:
     source.add_argument("--csv-glob", action="append", help=help_text("Patrón CSV relativo para crear un informe; se puede repetir"))
     sub.add_argument("--group-by", help=help_text("Columna del CSV para agrupar filas"))
     sub.add_argument("--sum-column", help=help_text("Columna numérica del CSV para sumar"))
+    sub.add_argument("--delimiter", choices=tuple(DELIMITERS), help="CSV field separator, default comma")
     sub.add_argument("--no-python-imports", action="store_true", help=help_text("Desactivar el seguimiento de importaciones locales"))
     sub.add_argument("--input", action="append", default=[], help=help_text("Archivo de entrada relativo; se puede repetir"))
     sub.add_argument("--input-glob", action="append", default=[], help=help_text("Patrón de entrada relativo; se puede repetir"))
@@ -112,6 +114,7 @@ def _parser() -> argparse.ArgumentParser:
     inspect = csv_commands.add_parser("inspect", help="Inspect column names and observed types without showing row values")
     inspect.add_argument("path", help="UTF-8 CSV file")
     inspect.add_argument("--rows", type=int, default=100, help="Maximum data rows to sample, from 1 to 10000")
+    inspect.add_argument("--delimiter", choices=tuple(DELIMITERS), default="comma", help="CSV field separator")
     inspect.add_argument("--json", action="store_true", help="Print the inspection as JSON")
     task = commands.add_parser("task", help=help_text("Modificar tareas de un flujo"))
     task_commands = task.add_subparsers(dest="task_command", required=True)
@@ -719,7 +722,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.command == "csv":
             try:
-                result = inspect_csv(args.path, rows=args.rows)
+                result = inspect_csv(args.path, rows=args.rows, delimiter=args.delimiter)
             except (OSError, UnicodeError, csv.Error, ValueError) as exc:
                 print(f"runledger: could not inspect CSV: {exc}", file=sys.stderr)
                 return 2
@@ -732,8 +735,14 @@ def main(argv: list[str] | None = None) -> int:
                     name = json.dumps(column["name"], ensure_ascii=False)
                     print(f"  {name}: {column['observed_type']} "
                           f"({column['numeric']} numeric, {column['text']} text, {column['empty']} empty)")
+                if result["possible_delimiters"]:
+                    print("  The header may use another separator. Try --delimiter "
+                          + " or --delimiter ".join(result["possible_delimiters"]))
             return 0
         if args.command == "init":
+            if args.delimiter is not None and not (args.csv or args.csv_directory is not None or args.csv_glob):
+                raise WorkflowError("El delimitador requiere una fuente CSV", code="missing_csv",
+                                    english="--delimiter requires --csv, --csv-directory or --csv-glob.")
             if args.csv is None and args.csv_directory is None and not args.csv_glob and (args.group_by is not None or args.sum_column is not None):
                 raise WorkflowError("Las columnas requieren una fuente CSV", code="missing_csv",
                                     english="Column options require --csv, --csv-directory or --csv-glob.")
@@ -742,13 +751,14 @@ def main(argv: list[str] | None = None) -> int:
                                     english="Script options require --script or --module.")
             if args.csv_glob:
                 result = initialize_csv_globs(args.directory, args.csv_glob, args.exclude_glob,
-                                              group_by=args.group_by, sum_column=args.sum_column)
+                                              group_by=args.group_by, sum_column=args.sum_column,
+                                              delimiter=args.delimiter or "comma")
             elif args.csv_directory is not None:
                 result = initialize_csv_directory(args.directory, args.csv_directory, group_by=args.group_by,
-                                                  sum_column=args.sum_column)
+                                                  sum_column=args.sum_column, delimiter=args.delimiter or "comma")
             elif args.csv is not None:
                 result = initialize_csv_project(args.directory, args.csv, group_by=args.group_by,
-                                                sum_column=args.sum_column)
+                                                sum_column=args.sum_column, delimiter=args.delimiter or "comma")
             elif args.script is not None or args.module is not None:
                 result = initialize_script_project(args.directory, args.script, module=args.module, inputs=args.input,
                                                    outputs=args.output, args=args.arg, input_globs=args.input_glob,

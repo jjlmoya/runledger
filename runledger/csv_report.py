@@ -12,9 +12,18 @@ from pathlib import Path
 import sys
 
 
-def read_columns(path: Path) -> list[str]:
+DELIMITERS = {"comma": ",", "semicolon": ";", "tab": "\t", "pipe": "|"}
+
+
+def delimiter_character(name: str) -> str:
+    if name not in DELIMITERS:
+        raise ValueError("Delimiter must be comma, semicolon, tab or pipe.")
+    return DELIMITERS[name]
+
+
+def read_columns(path: Path, delimiter: str = "comma") -> list[str]:
     with path.open(encoding="utf-8-sig", newline="") as stream:
-        columns = next(csv.reader(stream, strict=True), [])
+        columns = next(csv.reader(stream, delimiter=delimiter_character(delimiter), strict=True), [])
     if not columns or any(not column for column in columns) or len(set(columns)) != len(columns):
         raise ValueError("CSV must have nonempty, unique column names.")
     return columns
@@ -73,14 +82,14 @@ def glob_csv_files(patterns: list[str], excludes: list[str], root: Path) -> list
     return sorted(paths, key=lambda path: path.relative_to(root).as_posix())
 
 
-def summarize(paths: list[Path], group: str, sum_column: str | None = None) -> None:
+def summarize(paths: list[Path], group: str, sum_column: str | None = None, *, delimiter: str = "comma") -> None:
     totals: dict[str, dict] = {}
     for path in paths:
-        columns = read_columns(path)
+        columns = read_columns(path, delimiter)
         if group not in columns or (sum_column is not None and sum_column not in columns):
             raise ValueError(f"The selected columns must exist in {path.name}.")
         with path.open(encoding="utf-8-sig", newline="") as stream:
-            for line, row in enumerate(csv.DictReader(stream, strict=True), 2):
+            for line, row in enumerate(csv.DictReader(stream, delimiter=delimiter_character(delimiter), strict=True), 2):
                 if None in row or any(value is None for value in row.values()):
                     raise ValueError(f"{path.name} record {line} has the wrong number of fields.")
                 key = row[group]
@@ -128,13 +137,21 @@ def report() -> None:
 
 def main(args: list[str]) -> None:
     try:
+        delimiter = "comma"
+        if args[:1] == ["--delimiter"]:
+            if len(args) < 3:
+                raise ValueError("Provide a delimiter name and a command.")
+            delimiter = args[1]
+            delimiter_character(delimiter)
+            args = args[2:]
         if len(args) in (3, 4) and args[0] == "summarize":
-            summarize([Path(args[1])], args[2], args[3] if len(args) == 4 else None)
+            summarize([Path(args[1])], args[2], args[3] if len(args) == 4 else None, delimiter=delimiter)
         elif len(args) in (3, 4) and args[0] == "summarize-directory":
-            summarize(csv_files(Path(args[1]), Path.cwd()), args[2], args[3] if len(args) == 4 else None)
+            summarize(csv_files(Path(args[1]), Path.cwd()), args[2], args[3] if len(args) == 4 else None,
+                      delimiter=delimiter)
         elif len(args) in (4, 5) and args[0] == "summarize-globs":
             summarize(glob_csv_files(json.loads(args[1]), json.loads(args[2]), Path.cwd()),
-                      args[3], args[4] if len(args) == 5 else None)
+                      args[3], args[4] if len(args) == 5 else None, delimiter=delimiter)
         elif args == ["report"]:
             report()
         else:
