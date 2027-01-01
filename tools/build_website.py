@@ -26,6 +26,8 @@ STARTERS = {
                   "receipts/drafts/unapproved.csv"),
     "failure-recovery": ("process.py", "workflow.json", "rules.json", "sales.csv"),
     "existing-scripts": ("scripts/report.py", "scripts/publish.py", "data/sales.csv"),
+    "module-report": ("src/sales_pipeline/__init__.py", "src/sales_pipeline/formatting.py",
+                      "src/sales_pipeline/report.py", "src/sales_pipeline/publish.py", "data/sales.csv"),
 }
 
 
@@ -34,7 +36,14 @@ def build_starter(name: str, destination: Path) -> None:
     instructions = (f"Runledger {name} starter\n\n"
                     "Install Runledger first using https://jjlmoya.github.io/runledger/get-started.html\n"
                     "Activate the environment where Runledger is installed. From this directory run\n\n")
-    if name == "existing-scripts":
+    if name == "module-report":
+        instructions += ("  runledger init . --module sales_pipeline.report --input data/sales.csv --output build/report.md --language en\n"
+                         "  runledger task add workflow.json publish --module sales_pipeline.publish --input build/report.md --output build/published.md --depends-on run --language en\n"
+                         "  runledger run workflow.json publish --explain --language en\n"
+                         "  runledger run workflow.json publish --explain --language en\n\n"
+                         "The second run reuses both tasks. Edit data/sales.csv or\n"
+                         "src/sales_pipeline/formatting.py and run again to rebuild the report.\n")
+    elif name == "existing-scripts":
         instructions += ("  runledger init . --script scripts/report.py --input data/sales.csv --output build/report.md --language en\n"
                          "  runledger task add workflow.json publish --script scripts/publish.py --input build/report.md --output build/published.md --depends-on run --language en\n"
                          "  runledger run workflow.json publish --explain --language en\n"
@@ -95,7 +104,8 @@ def build(output: Path) -> None:
     (output / "get-started.html").write_text(guide.replace("{{VERSION}}", __version__), encoding="utf-8")
     shutil.copytree(ROOT / "website" / "use-cases", output / "use-cases")
     (output / "assets").mkdir()
-    for name in ("overview.jpg", "catalog-basic.jpg", "catalog-inventory.jpg", "catalog-existing-scripts.jpg", "diagnosis.jpg", "cache.jpg"):
+    for name in ("overview.jpg", "catalog-basic.jpg", "catalog-inventory.jpg", "catalog-existing-scripts.jpg",
+                 "catalog-module-report.jpg", "diagnosis.jpg", "cache.jpg"):
         shutil.copyfile(ROOT / "docs/screenshots" / name, output / "assets" / name)
     (output / "reports").mkdir()
     (output / "starters").mkdir()
@@ -122,19 +132,32 @@ def build(output: Path) -> None:
         scripts_workflow = load_workflow(scripts / "workflow.json")
         scripts_run = run_workflow(scripts_workflow, ["publish"])
         scripts_cached = run_workflow(scripts_workflow, ["publish"])
+        modules = root / "module-report"
+        shutil.copytree(ROOT / "examples/module-report", modules,
+                        ignore=shutil.ignore_patterns(".runledger", "build", "__pycache__"))
+        initialize_script_project(modules, module="sales_pipeline.report", inputs=["data/sales.csv"],
+                                  outputs=["build/report.md"])
+        add_script_task(modules / "workflow.json", "publish", module="sales_pipeline.publish",
+                        inputs=["build/report.md"], outputs=["build/published.md"], depends_on=["run"])
+        modules_workflow = load_workflow(modules / "workflow.json")
+        modules_run = run_workflow(modules_workflow, ["publish"])
+        modules_cached = run_workflow(modules_workflow, ["publish"])
         if (fresh["status"] != "succeeded" or cached["status"] != "succeeded"
                 or not all(task["status"] == "cached" for task in cached["tasks"])
                 or inventory["status"] != "succeeded" or failed["status"] != "failed"
                 or not any(task["name"] == "publish" and task["status"] == "skipped" for task in failed["tasks"])
                 or scripts_run["status"] != "succeeded" or scripts_cached["status"] != "succeeded"
-                or not all(task["status"] == "cached" for task in scripts_cached["tasks"])):
+                or not all(task["status"] == "cached" for task in scripts_cached["tasks"])
+                or modules_run["status"] != "succeeded" or modules_cached["status"] != "succeeded"
+                or not all(task["status"] == "cached" for task in modules_cached["tasks"])):
             raise RuntimeError("Example runs did not produce the expected results")
         recordings = [recording("fresh", basic, fresh), recording("cached", basic, cached),
                       recording("failed", failure_workflow, failed)]
         (output / "recordings.json").write_text(json.dumps(recordings, indent=2) + "\n", encoding="utf-8")
         for name, run, project in (("fresh", fresh, "basic"), ("cached", cached, "basic"),
                                    ("failed", failed, "failure-recovery"), ("inventory", inventory, "inventory"),
-                                   ("existing-scripts", scripts_cached, "existing-scripts")):
+                                   ("existing-scripts", scripts_cached, "existing-scripts"),
+                                   ("module-report", modules_cached, "module-report")):
             report = render_html_report(run["id"], root / project, language="en")
             if str(root) in report:
                 raise RuntimeError("Report contains a temporary local path")

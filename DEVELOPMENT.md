@@ -32,6 +32,18 @@ RUNLEDGER_PYTHON=python3.11 node tools/capture_dashboard.mjs
 
 Puedes indicar la ruta de Chrome mediante `CHROME_BIN` y pasar un directorio de salida como primer argumento. El script captura la vista general, la caché, la comprobación de reproducibilidad, la línea temporal, la estimación, los tiempos históricos, el presupuesto por tarea y el informe HTML. Para el presupuesto usa el ejemplo de ventas con una demora simulada. Revisa las imágenes y actualiza las cifras de la demo en el README después de capturarlas. Las duraciones varían según el equipo.
 
+Para regenerar la captura del ejemplo de módulos, construye el sitio y captura su informe HTML con Chrome en macOS
+
+```sh
+CAPTURE=$(mktemp -d)
+python3 -m tools.build_website --output "$CAPTURE/site"
+CHROME_BIN="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+"$CHROME_BIN" --headless=new --disable-gpu --hide-scrollbars --no-first-run \
+  --user-data-dir="$CAPTURE/chrome" --window-size=1422,900 \
+  --screenshot="$CAPTURE/report.png" "file://$CAPTURE/site/reports/module-report.html"
+sips -s format jpeg "$CAPTURE/report.png" --out docs/screenshots/catalog-module-report.jpg
+```
+
 El script comprueba también que el grafo muestre la ayuda de desplazamiento en una pantalla de 375 píxeles y se pueda desplazar con el teclado.
 
 También captura el historial filtrado a una referencia fijada mediante la CLI y el diagnóstico del ejemplo de recuperación.

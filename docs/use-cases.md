@@ -3,7 +3,7 @@
 <div align="center">
   <h3>See what runs, what gets reused, and what needs attention.</h3>
   <p>Pick a scenario below to see what Runledger does, what the result looks like, and how to try it.</p>
-  <p><em>Real dashboard screenshots · 8 practical walkthroughs</em></p>
+  <p><em>Real execution screenshots · Practical walkthroughs</em></p>
 </div>
 
 ## Explore the scenarios
@@ -72,6 +72,10 @@
 To connect scripts you already have, follow the [existing Python scripts guide](https://jjlmoya.github.io/runledger/use-cases/run-existing-python-scripts.html). Its downloadable starter creates a workflow with `init --script` and adds a dependent task with `task add`.
 
 [![Actual cached report showing the run and publish tasks](screenshots/catalog-existing-scripts.jpg)](https://jjlmoya.github.io/runledger/reports/existing-scripts.html)
+
+For a Python package with a `src/` layout, follow the [module workflow guide](https://jjlmoya.github.io/runledger/use-cases/run-python-package-modules.html). The starter connects two modules and tracks a relative import.
+
+[![Actual cached execution report with the run and publish dependency graph](screenshots/catalog-module-report.jpg)](https://jjlmoya.github.io/runledger/reports/module-report.html)
 
 For a Python project with third-party dependencies, the [release version checker](../examples/release-check/README.md) demonstrates installing a pinned requirements file in a generated GitHub Actions workflow.
 

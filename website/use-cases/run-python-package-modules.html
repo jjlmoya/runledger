@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Run Python package modules with caching · Runledger</title>
+  <meta name="description" content="Run a Python src-layout package with python -m, track relative imports and reuse a sales report workflow. Download the runnable example.">
+  <link rel="canonical" href="https://jjlmoya.github.io/runledger/use-cases/run-python-package-modules.html">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Run Python package modules with caching · Runledger">
+  <meta property="og:description" content="Connect two Python modules, track relative imports and see a real cached report.">
+  <meta property="og:image" content="https://jjlmoya.github.io/runledger/assets/catalog-module-report.jpg">
+  <meta property="og:url" content="https://jjlmoya.github.io/runledger/use-cases/run-python-package-modules.html">
+  <link rel="stylesheet" href="../styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../"><span class="mark" aria-hidden="true">R</span> Runledger</a>
+    <nav aria-label="Main navigation"><a href="../#examples">Examples</a><a href="https://github.com/jjlmoya/runledger">GitHub ↗</a></nav>
+  </header>
+  <main class="replay-page guide-page">
+    <p class="eyebrow">Python workflow guide · Package modules</p>
+    <h1>Run Python package modules with caching</h1>
+    <p class="lead">Build a sales report from a <code>src/</code> package. Run two modules in order and see how a change to a relative import triggers a rebuild.</p>
+    <figure class="hero-image guide-image">
+      <img src="../assets/catalog-module-report.jpg" alt="Real execution report showing the run and publish tasks cached in the dependency graph" width="1422" height="900">
+      <figcaption>Actual cached execution · dependency graph and task timeline</figcaption>
+    </figure>
+    <section class="guide-section">
+      <h2>What runs?</h2>
+      <ol>
+        <li><strong>Report.</strong> <code>sales_pipeline.report</code> reads <code>data/sales.csv</code> and uses the local <code>formatting</code> module to write <code>build/report.md</code>.</li>
+        <li><strong>Publish.</strong> <code>sales_pipeline.publish</code> waits for the report and writes a local copy to <code>build/published.md</code>.</li>
+        <li><strong>Repeat.</strong> Runledger checks the CSV and package imports before reusing both results.</li>
+      </ol>
+      <div class="actions"><a class="button primary" href="../reports/module-report.html">Inspect the cached run →</a></div>
+    </section>
+    <section class="guide-section">
+      <h2>Run the example</h2>
+      <p><a href="../get-started.html">Install Runledger</a> and activate its environment. Download and extract the starter, then open a terminal in the extracted folder.</p>
+      <div class="actions"><a class="button primary" href="../starters/module-report.zip" download>Download Python package starter ↓</a></div>
+      <pre data-guide="module-report-run"><code>runledger init . --module sales_pipeline.report --input data/sales.csv --output build/report.md --language en
+runledger task add workflow.json publish --module sales_pipeline.publish --input build/report.md --output build/published.md --depends-on run --language en
+runledger run workflow.json publish --explain --language en
+runledger run workflow.json publish --explain --language en</code></pre>
+      <p>The second run should show both tasks as <code>cached</code>. Edit the CSV or <code>src/sales_pipeline/formatting.py</code> and run again. Both outputs are rebuilt.</p>
+    </section>
+    <section class="guide-section">
+      <h2>Use your own package</h2>
+      <p>Use <code>--module package.module</code> for a Python module or <code>--module package</code> for a package with <code>__main__.py</code>. Declare data files with <code>--input</code> and outputs with <code>--output</code>.</p>
+      <p>Runledger finds source in the project root or <code>src/</code>. For a <code>src/</code> package it sets <code>PYTHONPATH=src</code> in the generated task. Review the workflow before running it.</p>
+    </section>
+    <p><a href="run-existing-python-scripts.html">Related guide · Connect existing Python scripts →</a></p>
+  </main>
+  <footer>Runledger · MIT licensed · <a href="../">Project home</a></footer>
+</body>
+</html>

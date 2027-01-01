@@ -49,6 +49,8 @@ Start with the [Python CSV report guide](https://jjlmoya.github.io/runledger/use
 
 Already have scripts? [Connect existing Python scripts](https://jjlmoya.github.io/runledger/use-cases/run-existing-python-scripts.html) with a downloadable example that generates the workflow and adds a dependent task.
 
+Using a Python package? [Run modules from a src layout](https://jjlmoya.github.io/runledger/use-cases/run-python-package-modules.html) and see how a changed relative import rebuilds the report.
+
 ## See the workflow before running it
 
 Export dependencies as a Mermaid diagram that renders directly in GitHub Markdown. This example comes from the included [monorepo workflow](examples/monorepo/workflow.json).
