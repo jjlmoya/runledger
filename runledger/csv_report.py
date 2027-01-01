@@ -20,6 +20,11 @@ def read_columns(path: Path) -> list[str]:
     return columns
 
 
+def supported_number(value: Decimal) -> bool:
+    return (value.is_finite() and abs(value.adjusted()) <= 100
+            and abs(value.as_tuple().exponent) <= 100 and len(value.as_tuple().digits) <= 100)
+
+
 def csv_files(directory: Path, root: Path) -> list[Path]:
     """List direct CSV children in the same case-sensitive order as input globs."""
     paths = []
@@ -86,8 +91,7 @@ def summarize(paths: list[Path], group: str, sum_column: str | None = None) -> N
                         value = Decimal(row[sum_column])
                     except InvalidOperation as exc:
                         raise ValueError(f"{path.name} record {line} has an invalid number.") from exc
-                    if (not value.is_finite() or abs(value.adjusted()) > 100
-                            or abs(value.as_tuple().exponent) > 100 or len(value.as_tuple().digits) > 100):
+                    if not supported_number(value):
                         raise ValueError(f"{path.name} record {line} has an unsupported number.")
                     with localcontext() as context:
                         context.prec = 512

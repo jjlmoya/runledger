@@ -9,6 +9,7 @@ if sys.version_info < (3, 11):
     raise SystemExit(2)
 
 import argparse
+import csv
 import errno
 import json
 import math
@@ -24,6 +25,7 @@ from .cache_retention import prune_cache
 from .ci_scaffold import initialize_github_actions
 from .compare import changed_tasks_only, compare_bundle_timing, compare_bundles, compare_runs
 from .control import cancel_run, interruption_description
+from .csv_inspect import inspect_csv
 from .doctor import inspect_prerequisites
 from .diagnose import diagnose_run, render_diagnosis, render_diagnosis_text
 from .engine import run_workflow, validate_run_timeout
@@ -105,6 +107,12 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--pass-env", action="append", default=[], help=help_text("Variable de entorno requerida; se puede repetir"))
     sub.add_argument("--output", action="append", default=[], help=help_text("Archivo de salida relativo; se puede repetir"))
     sub.add_argument("--arg", action="append", default=[], help=help_text("Argumento para el script; se puede repetir"))
+    csv_command = commands.add_parser("csv", help="Inspect CSV files")
+    csv_commands = csv_command.add_subparsers(dest="csv_command", required=True)
+    inspect = csv_commands.add_parser("inspect", help="Inspect column names and observed types without showing row values")
+    inspect.add_argument("path", help="UTF-8 CSV file")
+    inspect.add_argument("--rows", type=int, default=100, help="Maximum data rows to sample, from 1 to 10000")
+    inspect.add_argument("--json", action="store_true", help="Print the inspection as JSON")
     task = commands.add_parser("task", help=help_text("Modificar tareas de un flujo"))
     task_commands = task.add_subparsers(dest="task_command", required=True)
     add = task_commands.add_parser("add", help=help_text("Añadir una tarea de script a un flujo"))
@@ -708,6 +716,22 @@ def main(argv: list[str] | None = None) -> int:
                 print(json.dumps(result["definition"], indent=2, ensure_ascii=False))
             else:
                 print(("Task added" if args.language == "en" else "Tarea añadida") + f": {result['task']}")
+            return 0
+        if args.command == "csv":
+            try:
+                result = inspect_csv(args.path, rows=args.rows)
+            except (OSError, UnicodeError, csv.Error, ValueError) as exc:
+                print(f"runledger: could not inspect CSV: {exc}", file=sys.stderr)
+                return 2
+            if args.json:
+                _json(result)
+            else:
+                suffix = " (sample limited)" if result["truncated"] else ""
+                print(f"Sampled {result['sampled_rows']} rows{suffix}")
+                for column in result["columns"]:
+                    name = json.dumps(column["name"], ensure_ascii=False)
+                    print(f"  {name}: {column['observed_type']} "
+                          f"({column['numeric']} numeric, {column['text']} text, {column['empty']} empty)")
             return 0
         if args.command == "init":
             if args.csv is None and args.csv_directory is None and not args.csv_glob and (args.group_by is not None or args.sum_column is not None):
