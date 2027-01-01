@@ -111,6 +111,8 @@ runledger task add workflow.json publish --module sales.publish --input build/re
 
 El módulo debe existir en la raíz o en `src/` de forma inequívoca. Para `src/`, la tarea generada configura `PYTHONPATH=src`. Usa `--module sales` para un paquete con `sales/__main__.py`.
 
+Añade `--dry-run` a `task add` para validar el flujo y ver la definición de la tarea sin modificar el archivo. Usa `--json` para obtener el resultado en JSON y omite `--dry-run` para guardar.
+
 Para quitar una tarea llamada `publish` de un flujo existente, revisa primero el cambio
 
 ```sh

@@ -111,7 +111,9 @@ runledger task add workflow.json publish --script scripts/publish.py --input bui
 runledger run workflow.json publish --explain --language en
 ```
 
-The initial task created by `init --script` is named `run`. Repeat `--depends-on` for additional prerequisites. Runledger validates the whole workflow before saving and rejects missing dependencies or shared outputs. The command rewrites the JSON with two-space indentation. Avoid editing the file concurrently and review the diff before committing it.
+The initial task created by `init --script` is named `run`. Append `--dry-run` to preview the task definition and validate the workflow without changing the file. The same option works with `--module`. Add `--json` for machine-readable output.
+
+Repeat `--depends-on` for additional prerequisites. Runledger validates the whole workflow before saving and rejects missing dependencies or shared outputs. The command rewrites the JSON with two-space indentation. Avoid editing the file concurrently and review the diff before committing it.
 
 To rename the initial task and update its dependency references, preview `runledger task rename workflow.json run collect --dry-run`, then repeat without `--dry-run`. Existing run history keeps the original names.
 

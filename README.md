@@ -310,7 +310,7 @@ runledger run workflow.json --explain --language en
 
 For a package entry point, use `runledger init . --module sales.report --output build/report.md`. The same option works with `task add`. The initializer creates `workflow.json` only if it does not exist. Repeat `--input` and `--output` for additional files. Use `--input-glob 'data/**/*.csv'` for arriving files, `--exclude-glob 'data/drafts/**'` to skip drafts and `--pass-env API_TOKEN` to inherit a required variable. Review the workflow before running it. See the [quickstart](docs/quickstart.md#use-an-existing-python-script) for arguments and caching details.
 
-Add another script with `runledger task add workflow.json publish --script scripts/publish.py --input build/report.md --output build/published.md --depends-on run`. The command validates the updated workflow before saving it. To rename a task and update its dependency references, use `runledger task rename workflow.json run collect --dry-run`, then repeat without `--dry-run`.
+Add another script with `runledger task add workflow.json publish --script scripts/publish.py --input build/report.md --output build/published.md --depends-on run`. Append `--dry-run` to preview the validated task definition without changing the workflow. To rename a task and update its dependency references, use `runledger task rename workflow.json run collect --dry-run`, then repeat without `--dry-run`.
 
 Define what each task runs, which files it needs, and what it produces. Dependencies determine the execution order. Run `doctor workflow.json` to check local prerequisites before launching tasks. Use `plan --schedule --jobs 2` with a workflow path to preview compatible parallel groups.
 

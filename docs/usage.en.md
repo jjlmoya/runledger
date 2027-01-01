@@ -120,6 +120,8 @@ Add another script task to an existing workflow
 python -m runledger task add workflow.json publish --script scripts/publish.py --input build/report.md --output build/published.md --depends-on run
 ```
 
+Append `--dry-run` to preview the generated task definition and validate the entire workflow without writing anything. This also works with `--module`. Add `--json` for machine-readable output. Omit `--dry-run` to save the task.
+
 Repeat `--depends-on` for additional prerequisites. The workflow is validated before it is saved and is formatted with two-space indentation. Review the diff and avoid concurrent edits to the same file.
 
 To rename a task and update its dependency references, preview the change first
