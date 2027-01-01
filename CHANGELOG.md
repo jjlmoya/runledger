@@ -2,6 +2,14 @@
 
 Changes to Runledger are recorded here.
 
+## 0.8.21 — 2027-01-01
+
+### Reports from existing CSV files
+
+- Create a workflow from an existing CSV with `init --csv` and `--group-by`.
+- Optionally sum a numeric column with `--sum-column`. The report rebuilds when the CSV changes.
+- Verify the CSV guide against the installed package on Linux, Windows and macOS.
+
 ## 0.8.20 — 2027-01-01
 
 ### Inventory starter
