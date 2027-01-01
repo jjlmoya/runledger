@@ -212,7 +212,7 @@ def initialize_script_project(directory: str | Path, script: str | None = None, 
                               outputs: list[str] | None = None, args: list[str] | None = None,
                               input_globs: list[str] | None = None, input_excludes: list[str] | None = None,
                               pass_env: list[str] | None = None, track_python_imports: bool = True,
-                              require_input_globs: bool = False) -> dict[str, Any]:
+                              require_input_globs: bool = False, dry_run: bool = False) -> dict[str, Any]:
     """Create a workflow for an existing Python script without modifying project files."""
     root = Path(directory).resolve()
     if not root.is_dir():
@@ -232,6 +232,9 @@ def initialize_script_project(directory: str | Path, script: str | None = None, 
     document = {"$schema": _WORKFLOW["$schema"], "tasks": {"run": task}}
     content = (json.dumps(document, indent=2) + "\n").encode("utf-8")
     parse_workflow(content, destination)
+    if dry_run:
+        return {"directory": str(root), "files": ["workflow.json"], "preserved": [],
+                "dry_run": True, "workflow": document}
     identity = None
     try:
         with destination.open("xb") as stream:
@@ -265,7 +268,8 @@ def _check_project_parents(root: Path, path: Path, created: list[Path] | None = 
 
 
 def initialize_csv_project(directory: str | Path, csv_path: str, *, group_by: str | None,
-                           sum_column: str | None = None, delimiter: str = "comma") -> dict[str, Any]:
+                           sum_column: str | None = None, delimiter: str = "comma",
+                           dry_run: bool = False) -> dict[str, Any]:
     """Create a report workflow alongside an existing CSV, without changing the CSV."""
     root = Path(directory).resolve()
     project = Workflow(root, {})
@@ -288,12 +292,13 @@ def initialize_csv_project(directory: str | Path, csv_path: str, *, group_by: st
     if sum_column == group_by:
         raise WorkflowError("Las columnas deben ser distintas", code="invalid_csv_columns",
                             english="The group and sum columns must be different.")
-    return _write_csv_project(root, ["summarize", csv_path, group_by], sum_column, delimiter=delimiter,
+    return _write_csv_project(root, ["summarize", csv_path, group_by], sum_column, delimiter=delimiter, dry_run=dry_run,
                               inputs=["csv_report.py", csv_path])
 
 
 def initialize_csv_directory(directory: str | Path, csv_directory: str, *, group_by: str | None,
-                             sum_column: str | None = None, delimiter: str = "comma") -> dict[str, Any]:
+                             sum_column: str | None = None, delimiter: str = "comma",
+                             dry_run: bool = False) -> dict[str, Any]:
     """Create a report that tracks CSV files added to or removed from a directory."""
     root = Path(directory).resolve()
     project = Workflow(root, {})
@@ -323,13 +328,13 @@ def initialize_csv_directory(directory: str | Path, csv_directory: str, *, group
     if sum_column == group_by:
         raise WorkflowError("Las columnas deben ser distintas", code="invalid_csv_columns",
                             english="The group and sum columns must be different.")
-    return _write_csv_project(root, ["summarize-directory", csv_directory, group_by], sum_column, delimiter=delimiter,
+    return _write_csv_project(root, ["summarize-directory", csv_directory, group_by], sum_column, delimiter=delimiter, dry_run=dry_run,
                               inputs=["csv_report.py"], patterns=[pattern])
 
 
 def initialize_csv_globs(directory: str | Path, patterns: list[str], excludes: list[str], *,
                          group_by: str | None, sum_column: str | None = None,
-                         delimiter: str = "comma") -> dict[str, Any]:
+                         delimiter: str = "comma", dry_run: bool = False) -> dict[str, Any]:
     """Create a CSV report for project-relative patterns, with optional exclusions."""
     root = Path(directory).resolve()
     project = Workflow(root, {})
@@ -356,14 +361,15 @@ def initialize_csv_globs(directory: str | Path, patterns: list[str], excludes: l
         raise WorkflowError(f"No se pudieron preparar los CSV: {exc}", code="invalid_csv",
                             english=f"Could not prepare the CSV files: {exc}") from exc
     arguments = ["summarize-globs", json.dumps(patterns), json.dumps(excludes), group_by]
-    return _write_csv_project(root, arguments, sum_column, delimiter=delimiter, inputs=["csv_report.py", "runledger_patterns.py"],
+    return _write_csv_project(root, arguments, sum_column, delimiter=delimiter, dry_run=dry_run,
+                              inputs=["csv_report.py", "runledger_patterns.py"],
                               patterns=patterns, excludes=excludes, include_patterns=True)
 
 
 def _write_csv_project(root: Path, arguments: list[str], sum_column: str | None, *,
                        inputs: list[str], patterns: list[str] | None = None,
                        excludes: list[str] | None = None, include_patterns: bool = False,
-                       delimiter: str = "comma") -> dict[str, Any]:
+                       delimiter: str = "comma", dry_run: bool = False) -> dict[str, Any]:
     delimiter_args = [] if delimiter == "comma" else ["--delimiter", delimiter]
     argv = ["{python}", "csv_report.py", *delimiter_args, *arguments]
     if sum_column is not None:
@@ -402,14 +408,23 @@ the input, grouping or sum column. CSV files must use UTF-8 and a header row.
     if include_patterns:
         files["runledger_patterns.py"] = package_files("runledger").joinpath("path_patterns.py").read_text(encoding="utf-8")
         readme += "\nThe workflow tracks `runledger_patterns.py`, which matches CSV paths and exclusions.\n"
-    return _write_project_files(root, files, readme)
+    return _write_project_files(root, files, readme, dry_run=dry_run)
 
 
-def initialize_project(directory: str | Path = ".", *, template: str = "sales") -> dict[str, Any]:
+def initialize_project(directory: str | Path = ".", *, template: str = "sales",
+                       dry_run: bool = False) -> dict[str, Any]:
     if template not in ("sales", "failure-recovery", "inventory"):
         raise WorkflowError(f"Plantilla desconocida: {template}")
     root = Path(directory).resolve()
-    root.mkdir(parents=True, exist_ok=True)
+    if dry_run:
+        ancestor = root
+        while not ancestor.exists() and ancestor != ancestor.parent:
+            ancestor = ancestor.parent
+        if not ancestor.is_dir():
+            raise WorkflowError(f"El directorio del proyecto no es válido: {root}", code="invalid_directory",
+                                english=f"Invalid project directory: {root}")
+    else:
+        root.mkdir(parents=True, exist_ok=True)
     if template == "sales":
         files = {
             "workflow.json": json.dumps(_WORKFLOW, indent=2) + "\n",
@@ -428,10 +443,10 @@ def initialize_project(directory: str | Path = ".", *, template: str = "sales") 
                  "receipts/drafts/unapproved.csv")
         files = {name: source.joinpath(*name.split("/")).read_text(encoding="utf-8") for name in names}
         readme = _INVENTORY_README
-    return _write_project_files(root, files, readme)
+    return _write_project_files(root, files, readme, dry_run=dry_run)
 
 
-def _write_project_files(root: Path, files: dict[str, str], readme: str) -> dict[str, Any]:
+def _write_project_files(root: Path, files: dict[str, str], readme: str, *, dry_run: bool = False) -> dict[str, Any]:
     for name in files:
         _check_project_parents(root, root / name)
     conflicts = [name for name in files if (root / name).exists() or (root / name).is_symlink()]
@@ -444,6 +459,9 @@ def _write_project_files(root: Path, files: dict[str, str], readme: str) -> dict
             preserved.append(name)
         else:
             files[name] = content
+    if dry_run:
+        return {"directory": str(root), "files": list(files), "preserved": preserved,
+                "dry_run": True, "workflow": json.loads(files["workflow.json"])}
     created: list[tuple[Path, os.stat_result]] = []
     created_dirs: list[Path] = []
     try:

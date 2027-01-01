@@ -89,6 +89,7 @@ def _parser() -> argparse.ArgumentParser:
     sub = commands.add_parser("init", help=help_text("Crear un flujo de ejemplo sin sobrescribir archivos"))
     sub.add_argument("directory", nargs="?", default=".", help=help_text("Directorio del proyecto"))
     sub.add_argument("--json", action="store_true")
+    sub.add_argument("--dry-run", action="store_true", help=help_text("Previsualizar sin modificar el flujo"))
     sub.add_argument("--language", choices=("es", "en"), default="es", help=help_text("Idioma del resumen de creación"))
     source = sub.add_mutually_exclusive_group()
     source.add_argument("--template", choices=("sales", "failure-recovery", "inventory"),
@@ -752,22 +753,34 @@ def main(argv: list[str] | None = None) -> int:
             if args.csv_glob:
                 result = initialize_csv_globs(args.directory, args.csv_glob, args.exclude_glob,
                                               group_by=args.group_by, sum_column=args.sum_column,
-                                              delimiter=args.delimiter or "comma")
+                                              delimiter=args.delimiter or "comma", dry_run=args.dry_run)
             elif args.csv_directory is not None:
                 result = initialize_csv_directory(args.directory, args.csv_directory, group_by=args.group_by,
-                                                  sum_column=args.sum_column, delimiter=args.delimiter or "comma")
+                                                  sum_column=args.sum_column, delimiter=args.delimiter or "comma",
+                                                  dry_run=args.dry_run)
             elif args.csv is not None:
                 result = initialize_csv_project(args.directory, args.csv, group_by=args.group_by,
-                                                sum_column=args.sum_column, delimiter=args.delimiter or "comma")
+                                                sum_column=args.sum_column, delimiter=args.delimiter or "comma",
+                                                dry_run=args.dry_run)
             elif args.script is not None or args.module is not None:
                 result = initialize_script_project(args.directory, args.script, module=args.module, inputs=args.input,
                                                    outputs=args.output, args=args.arg, input_globs=args.input_glob,
                                                    input_excludes=args.exclude_glob, pass_env=args.pass_env,
-                                                   track_python_imports=not args.no_python_imports, require_input_globs=args.require_input_globs)
+                                                   track_python_imports=not args.no_python_imports,
+                                                   require_input_globs=args.require_input_globs, dry_run=args.dry_run)
             else:
-                result = initialize_project(args.directory, template=args.template or "sales")
+                result = initialize_project(args.directory, template=args.template or "sales", dry_run=args.dry_run)
             if args.json:
                 _json(result)
+            elif args.dry_run:
+                print(("Project preview in " if args.language == "en" else "Vista previa en ") + result["directory"])
+                for name in result["files"]:
+                    print(f"  {name}")
+                for name in result["preserved"]:
+                    print(f"  {name} " + ("(preserved)" if args.language == "en" else "(conservado)"))
+                print("\nworkflow.json preview" if args.language == "en" else "\nVista previa de workflow.json")
+                _json(result["workflow"])
+                print("No files written." if args.language == "en" else "No se escribieron archivos.")
             elif args.language == "en":
                 print(f"Project created in {result['directory']}")
                 for name in result["files"]:
