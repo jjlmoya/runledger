@@ -35,6 +35,18 @@ def main() -> None:
         inspection = invoke("csv", "inspect", "metrics.csv", "--json")
         if [column["observed_type"] for column in inspection["columns"]] != ["text", "numeric"]:
             raise AssertionError("La inspección CSV instalada falló")
+        separated = root / "separated"
+        separated.mkdir()
+        (separated / "metrics.csv").write_text("service;latency\napi;12\nworker;25\n", encoding="utf-8")
+        inspection = invoke("csv", "inspect", "separated/metrics.csv", "--delimiter", "semicolon", "--json")
+        if [column["name"] for column in inspection["columns"]] != ["service", "latency"]:
+            raise AssertionError("La inspección CSV con punto y coma falló")
+        invoke("init", "separated", "--csv", "metrics.csv", "--delimiter", "semicolon",
+               "--group-by", "service", "--sum-column", "latency", "--json")
+        separated_run = invoke("run", "separated/workflow.json", "report", "--json")
+        if (separated_run["status"] != "succeeded"
+                or "| api | 1 | 12 |" not in (separated / "build/report.md").read_text(encoding="utf-8")):
+            raise AssertionError("El informe CSV con punto y coma falló")
         assets_check = subprocess.run([
             sys.executable, "-c",
             "from importlib.resources import files; "

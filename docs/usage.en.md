@@ -105,6 +105,17 @@ The output contains column names and counts of numeric, text and empty fields.
 Types describe the sample only. Numeric identifiers are not necessarily
 appropriate to sum. Inspection never writes files or prints row values.
 
+CSV inspection and initialization default to comma-separated fields. For other
+separators, pass the same `--delimiter` to both commands. Supported names are
+`comma`, `semicolon`, `tab` and `pipe`. This also works with
+`--csv-directory` and `--csv-glob`. Every file in a report uses the selected
+separator.
+
+```sh
+runledger csv inspect measurements.csv --delimiter semicolon
+runledger init . --csv measurements.csv --delimiter semicolon --group-by service --sum-column latency_ms --language en
+```
+
 To create a starter project in a new or existing directory, run
 
 ```sh

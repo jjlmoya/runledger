@@ -60,6 +60,7 @@ python3 -m runledger run examples/basic/workflow.json report --explain --languag
 runledger run workflow.json report --explain --language en
 runledger run workflow.json report --explain --language en</code></pre>
       <p>Open <code>build/report.md</code> for row counts and sums. Omit <code>--sum-column</code> to count rows only. Your CSV stays in place. The generated <code>csv_report.py</code> can be edited to customize the report.</p>
+      <p>For semicolon, tab or pipe exports, pass the same <code>--delimiter semicolon</code>, <code>--delimiter tab</code> or <code>--delimiter pipe</code> to both <code>csv inspect</code> and <code>init</code>. Commas are the default.</p>
     </section>
     <section class="guide-section">
       <h2>Combine incoming CSV files</h2>
