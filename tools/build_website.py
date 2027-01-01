@@ -94,11 +94,52 @@ def recording(name: str, workflow: Workflow, run: dict) -> dict:
                       for task in workflow.plan()], "steps": steps}
 
 
+def build_impact_demo(root: Path) -> list[dict]:
+    """Record isolated, real runs after representative changes to the example."""
+    cases = (
+        ("unchanged", "No changes", "Run the same workflow again.", ["cached", "cached"]),
+        ("sales", "New sales row", "Add a pen sale to the input CSV.", ["succeeded", "succeeded"]),
+        ("publisher", "Publisher edit", "Add a review note in the publishing script.", ["cached", "succeeded"]),
+        ("invalid", "Invalid CSV", "Add a row with an invalid unit count.", ["failed", "skipped"]),
+    )
+    results = []
+    for key, title, description, expected in cases:
+        project = root / ("impact-" + key)
+        shutil.copytree(ROOT / "examples/existing-scripts", project,
+                        ignore=shutil.ignore_patterns(".runledger", "build", "__pycache__"))
+        initialize_script_project(project, "scripts/report.py", inputs=["data/sales.csv"], outputs=["build/report.md"])
+        add_script_task(project / "workflow.json", "publish", "scripts/publish.py", inputs=["build/report.md"],
+                        outputs=["build/published.md"], depends_on=["run"])
+        workflow = load_workflow(project / "workflow.json")
+        initial = run_workflow(workflow, ["publish"])
+        baseline = run_workflow(workflow, ["publish"])
+        if initial["status"] != "succeeded" or [t["status"] for t in baseline["tasks"]] != ["cached", "cached"]:
+            raise RuntimeError("Impact demo baseline did not run and cache successfully")
+        if key in ("sales", "invalid"):
+            with (project / "data/sales.csv").open("a", encoding="utf-8", newline="") as sales:
+                sales.write("Pen,5\n" if key == "sales" else "Pen,invalid\n")
+        elif key == "publisher":
+            script = project / "scripts/publish.py"
+            original = script.read_text(encoding="utf-8")
+            marker = '    Path("build/published.md").write_text(report, encoding="utf-8")'
+            if marker not in original:
+                raise RuntimeError("Impact demo publisher changed unexpectedly")
+            script.write_text(original.replace(marker, '    report += "\\nReviewed for publication.\\n"\n' + marker), encoding="utf-8")
+        run = run_workflow(workflow, ["publish"], keep_going=True)
+        tasks = [{"name": t["name"], "status": t["status"]} for t in run["tasks"]]
+        if [t["status"] for t in tasks] != expected:
+            raise RuntimeError(f"Unexpected impact demo results for {key}")
+        report = (project / "build/published.md").read_text(encoding="utf-8") if run["status"] == "succeeded" else None
+        results.append({"key": key, "title": title, "description": description, "status": run["status"],
+                        "tasks": tasks, "report": report})
+    return results
+
+
 def build(output: Path) -> None:
     if output.exists() and (not output.is_dir() or any(output.iterdir())):
         raise ValueError("Website output must be a new or empty directory")
     output.mkdir(parents=True, exist_ok=True)
-    for name in ("replay.html", "replay.mjs", "styles.css", "robots.txt", "sitemap.xml"):
+    for name in ("replay.html", "replay.mjs", "impact-demo.html", "impact-demo.mjs", "styles.css", "robots.txt", "sitemap.xml"):
         shutil.copyfile(ROOT / "website" / name, output / name)
     home = (ROOT / "website/index.html").read_text(encoding="utf-8")
     (output / "index.html").write_text(home.replace("{{VERSION}}", __version__), encoding="utf-8")
@@ -115,6 +156,7 @@ def build(output: Path) -> None:
         build_starter(name, output / "starters" / f"{name}.zip")
     with tempfile.TemporaryDirectory(prefix="runledger-website-") as temporary:
         root = Path(temporary)
+        (output / "impact-demo.json").write_text(json.dumps(build_impact_demo(root), indent=2) + "\n", encoding="utf-8")
         for example in ("basic", "failure-recovery", "inventory"):
             shutil.copytree(ROOT / "examples" / example, root / example,
                             ignore=shutil.ignore_patterns(".runledger", "build", "__pycache__"))

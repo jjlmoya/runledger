@@ -117,6 +117,18 @@ class WebsiteTests(unittest.TestCase):
             self.assertIn({"task": "publish", "status": "skipped"}, recordings[2]["steps"])
             self.assertTrue(any(step.get("status") == "cached" for step in recordings[1]["steps"]))
             self.assertTrue(all(set(step) <= {"task", "status"} for item in recordings for step in item["steps"]))
+            impact = json.loads((site / "impact-demo.json").read_text(encoding="utf-8"))
+            self.assertEqual([case["key"] for case in impact], ["unchanged", "sales", "publisher", "invalid"])
+            self.assertEqual([[task["status"] for task in case["tasks"]] for case in impact],
+                             [["cached", "cached"], ["succeeded", "succeeded"],
+                              ["cached", "succeeded"], ["failed", "skipped"]])
+            self.assertIn("| Pen | 5 |", impact[1]["report"])
+            self.assertIn("Reviewed for publication.", impact[2]["report"])
+            self.assertIsNone(impact[3]["report"])
+            self.assertNotIn(str(site), json.dumps(impact))
+            self.assertIn(homepage + "impact-demo.html", sitemap_urls)
+            self.assertTrue((site / "impact-demo.mjs").is_file())
+            self.assertIn('href="impact-demo.html"', page)
             replay = Links()
             replay.feed((site / "replay.html").read_text(encoding="utf-8"))
             for link in replay.paths:

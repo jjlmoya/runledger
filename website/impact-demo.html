@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Explore how real Python workflow runs respond to changed CSV data, a script edit or invalid input. See which tasks rerun and inspect the resulting report.">
+  <title>What reruns when a file changes? · Runledger</title>
+  <link rel="canonical" href="https://jjlmoya.github.io/runledger/impact-demo.html">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="impact-demo.mjs"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./"><span class="mark" aria-hidden="true">R</span> Runledger</a>
+    <nav aria-label="Main navigation"><a href="./">Home</a><a href="https://github.com/jjlmoya/runledger">GitHub ↗</a></nav>
+  </header>
+  <main class="replay-page impact-page">
+    <p class="eyebrow">Interactive example · No installation needed</p>
+    <h1>What reruns when a file changes?</h1>
+    <p class="lead">A sales report has two Python tasks. Choose a change and see which results Runledger reused, which tasks ran, and what happened to the report.</p>
+    <section class="replay-panel" aria-labelledby="change-title">
+      <h2 id="change-title">1. Choose a change</h2>
+      <fieldset id="choices" class="impact-choices" disabled><legend class="visually-hidden">Example change</legend></fieldset>
+      <p class="event-description">Each scenario starts from the same successful run. Results come from actual isolated Runledger executions.</p>
+      <p id="load-status" role="status">Loading recorded scenarios…</p>
+    </section>
+    <section aria-labelledby="results-title">
+      <div class="replay-heading"><h2 id="results-title">2. Inspect the tasks</h2><span id="impact-status" class="status-pill">Ready</span></div>
+      <p id="impact-description" class="event-description" aria-live="polite"></p>
+      <div id="impact-tasks" class="impact-tasks"></div>
+    </section>
+    <section class="replay-panel" aria-labelledby="report-title">
+      <h2 id="report-title">3. Inspect the report</h2>
+      <div class="replay-controls" role="group" aria-label="Report version">
+        <button id="after" class="button primary" aria-pressed="true" disabled>After change</button>
+        <button id="before" class="button secondary" aria-pressed="false" disabled>Before change</button>
+      </div>
+      <p id="report-note" class="event-description" role="status"></p>
+      <div id="report-content" class="impact-report"></div>
+    </section>
+    <section class="guide-section">
+      <h2>Try it with your scripts</h2>
+      <p><a href="use-cases/run-existing-python-scripts.html">Follow the Python scripts guide</a> to download the example and run it locally. You can also <a href="replay.html">replay recorded task events</a>.</p>
+    </section>
+    <noscript><p>JavaScript is needed to switch scenarios. <a href="reports/existing-scripts.html">Open the full example report</a>.</p></noscript>
+  </main>
+  <footer>Runledger · <a href="./">Back to the project</a></footer>
+</body>
+</html>
