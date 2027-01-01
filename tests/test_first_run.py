@@ -8,7 +8,8 @@ from unittest.mock import patch
 from zipfile import BadZipFile
 
 from tools.build_website import build_starter
-from tools.check_first_run import GuideBlocks, ROOT, check_existing_scripts, check_script_starter, guide_blocks, published_guide
+from tools.check_first_run import (GuideBlocks, ROOT, check_existing_scripts, check_script_starter,
+                                   guide_blocks, published_guide, validate_home_metadata)
 
 
 class FirstRunGuideTests(unittest.TestCase):
@@ -41,6 +42,23 @@ class FirstRunGuideTests(unittest.TestCase):
         with patch("tools.check_first_run.subprocess.run", return_value=subprocess.CompletedProcess([], 0, stdout=source.encode())):
             with self.assertRaises(ValueError):
                 published_guide()
+
+    def test_published_guide_requires_project_install_notice(self):
+        source = (ROOT / "website/get-started.html").read_text(encoding="utf-8").replace("{{VERSION}}", "0.8.13")
+        source = source.replace("The PyPI package named", "The package named")
+        with patch("tools.check_first_run.subprocess.run", return_value=subprocess.CompletedProcess([], 0, stdout=source.encode())):
+            with self.assertRaisesRegex(ValueError, "PyPI"):
+                published_guide()
+
+    def test_home_metadata_rejects_wrong_repository_or_version(self):
+        source = (ROOT / "website/index.html").read_text(encoding="utf-8").replace("{{VERSION}}", "0.8.13")
+        self.assertEqual(validate_home_metadata(source, "0.8.13")["name"], "Runledger")
+        with self.assertRaisesRegex(ValueError, "metadata"):
+            validate_home_metadata(source, "0.8.14")
+        with self.assertRaisesRegex(ValueError, "metadata"):
+            validate_home_metadata(source.replace("jjlmoya/runledger", "another/runledger"), "0.8.13")
+        with self.assertRaisesRegex(ValueError, "metadata"):
+            validate_home_metadata("<html></html>", "0.8.13")
 
     def test_existing_scripts_rejects_changed_public_commands_before_execution(self):
         source = (ROOT / "website/use-cases/run-existing-python-scripts.html").read_text(encoding="utf-8")

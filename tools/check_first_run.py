@@ -69,6 +69,8 @@ def published_guide() -> tuple[dict[str, str], str, str]:
                              "--proto-redir", "=https", "--max-time", "30", "--max-filesize", "1000000", GUIDE_URL],
                             capture_output=True, check=True, timeout=40)
     source = result.stdout.decode("utf-8")
+    if "The PyPI package named" not in source or "https://github.com/jjlmoya/runledger/releases/latest" not in source:
+        raise ValueError("Published guide must identify the GitHub release and the PyPI name conflict")
     versions = {match[1]: match[0] for match in PUBLIC_WHEEL.finditer(source)}
     if len(versions) != 1:
         raise ValueError("Published guide must reference one matching Runledger release wheel")
@@ -79,6 +81,25 @@ def published_guide() -> tuple[dict[str, str], str, str]:
         raise ValueError("Published guide commands differ from the checked-in guide")
     # Execute only commands from the checked-in guide after comparing the deployed copy.
     return expected, wheel_url, version
+
+
+def validate_home_metadata(source: str, version: str) -> dict:
+    """Check that the public homepage identifies this project's release."""
+    blocks = re.findall(r'<script type="application/ld\+json">\s*(.*?)\s*</script>', source, re.DOTALL)
+    if len(blocks) != 1:
+        raise ValueError("Homepage must contain one software metadata block")
+    metadata = json.loads(blocks[0])
+    expected = {
+        "@context": "https://schema.org",
+        "softwareVersion": version,
+        "codeRepository": "https://github.com/jjlmoya/runledger",
+        "url": "https://jjlmoya.github.io/runledger/",
+        "installUrl": "https://jjlmoya.github.io/runledger/get-started.html",
+        "downloadUrl": f"https://github.com/jjlmoya/runledger/releases/download/v{version}/runledger-{version}-py3-none-any.whl",
+    }
+    if not isinstance(metadata, dict) or any(metadata.get(key) != value for key, value in expected.items()):
+        raise ValueError("Homepage software metadata does not match the project release")
+    return metadata
 
 
 def check_dashboard(python: Path, project: Path, cwd: Path, env: dict[str, str]) -> None:
@@ -209,6 +230,8 @@ def check(wheel: Path | None = None) -> None:
         blocks, wheel_url, version = guide_blocks(), WHEEL_URL, None
     else:
         blocks, wheel_url, version = published_guide()
+        from tools.check_starters import fetch
+        validate_home_metadata(fetch("").decode("utf-8"), version)
     platform = "windows" if os.name == "nt" else "posix"
     with tempfile.TemporaryDirectory(prefix="runledger-first-run-") as temporary:
         root = Path(temporary)
