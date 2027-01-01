@@ -2,6 +2,14 @@
 
 Changes to Runledger are recorded here.
 
+## 0.8.22 — 2027-01-01
+
+### Reports from incoming CSV files
+
+- Create a report with `init --csv-directory` to combine direct CSV children.
+- Rebuild when files are added or removed. Validate selected columns in every file.
+- Verify the directory example with the installed package and the public guide.
+
 ## 0.8.21 — 2027-01-01
 
 ### Reports from existing CSV files
