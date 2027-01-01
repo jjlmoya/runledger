@@ -6,6 +6,8 @@ on:
     paths:
       - 'website/**'
       - 'tools/build_website.py'
+      - 'tools/build_cache_illustration.py'
+      - 'docs/visuals/cache-journey.svg'
       - 'tools/benchmark_partitioned.py'
       - 'runledger/**'
       - 'examples/basic/**'

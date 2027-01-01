@@ -182,6 +182,7 @@ def build(output: Path) -> None:
     for name in ("overview.jpg", "catalog-basic.jpg", "catalog-inventory.jpg", "catalog-csv-exports.jpg", "catalog-existing-scripts.jpg",
                  "catalog-module-report.jpg", "diagnosis.jpg", "cache.jpg"):
         shutil.copyfile(ROOT / "docs/screenshots" / name, output / "assets" / name)
+    shutil.copyfile(ROOT / "docs/visuals/cache-journey.svg", output / "assets/cache-journey.svg")
     (output / "reports").mkdir()
     (output / "starters").mkdir()
     for name in STARTERS:

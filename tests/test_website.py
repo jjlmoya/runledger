@@ -39,6 +39,9 @@ class WebsiteTests(unittest.TestCase):
             site = Path(temporary) / "site"
             build(site)
             page = (site / "index.html").read_text(encoding="utf-8")
+            illustration = Path(__file__).resolve().parents[1] / "docs/visuals/cache-journey.svg"
+            self.assertEqual((site / "assets/cache-journey.svg").read_bytes(), illustration.read_bytes())
+            self.assertIn('src="assets/cache-journey.svg"', page)
             homepage = "https://jjlmoya.github.io/runledger/"
             self.assertIn(f'<link rel="canonical" href="{homepage}">', page)
             metadata = re.search(r'<script type="application/ld\+json">\s*(.*?)\s*</script>', page, re.DOTALL)

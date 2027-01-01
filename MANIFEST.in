@@ -7,6 +7,7 @@ include docs/search-focus-2027-01-01.json
 include docs/csv-search-before.json
 include docs/csv-search-after.json
 recursive-include docs *.md *.jpg
+recursive-include docs *.svg
 recursive-include examples *.py *.json *.csv *.md *.txt
 recursive-include tests *.py *.cjs *.mjs
 recursive-include tools *.py *.mjs
