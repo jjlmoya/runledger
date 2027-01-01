@@ -131,7 +131,7 @@ class WebsiteTests(unittest.TestCase):
             self.assertIn('href="impact-demo.html"', page)
             self.assertIn(homepage + "workflow-builder.html", sitemap_urls)
             self.assertIn('href="workflow-builder.html"', page)
-            for name in ("workflow-builder.html", "workflow-builder.mjs", "workflow-builder-ui.mjs"):
+            for name in ("workflow-builder.html", "workflow-builder.mjs", "workflow-builder-ui.mjs", "workflow-import.mjs"):
                 self.assertTrue((site / name).is_file())
             builder = Links()
             builder.feed((site / "workflow-builder.html").read_text(encoding="utf-8"))

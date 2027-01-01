@@ -149,7 +149,7 @@ def build(output: Path) -> None:
         raise ValueError("Website output must be a new or empty directory")
     output.mkdir(parents=True, exist_ok=True)
     for name in ("replay.html", "replay.mjs", "impact-demo.html", "impact-demo.mjs", "workflow-builder.html",
-                 "workflow-builder.mjs", "workflow-builder-ui.mjs", "styles.css", "robots.txt", "sitemap.xml"):
+                 "workflow-builder.mjs", "workflow-builder-ui.mjs", "workflow-import.mjs", "styles.css", "robots.txt", "sitemap.xml"):
         shutil.copyfile(ROOT / "website" / name, output / name)
     home = (ROOT / "website/index.html").read_text(encoding="utf-8")
     (output / "index.html").write_text(home.replace("{{VERSION}}", __version__), encoding="utf-8")

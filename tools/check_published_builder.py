@@ -9,7 +9,7 @@ import subprocess
 from tools.check_starters import fetch
 
 ROOT = Path(__file__).resolve().parents[1]
-ASSETS = ("workflow-builder.html", "workflow-builder.mjs", "workflow-builder-ui.mjs")
+ASSETS = ("workflow-builder.html", "workflow-builder.mjs", "workflow-builder-ui.mjs", "workflow-import.mjs")
 
 
 def check_builder(python: Path, root: Path, env: dict[str, str], *, published: bool) -> None:
@@ -23,7 +23,10 @@ def check_builder(python: Path, root: Path, env: dict[str, str], *, published: b
     # Execute only the checked-in builder after verifying the deployed assets.
     source = """
       import {buildWorkflow, exampleTasks} from './website/workflow-builder.mjs';
-      console.log(JSON.stringify(buildWorkflow(exampleTasks()).workflow));
+      import {importWorkflow} from './website/workflow-import.mjs';
+      const original = buildWorkflow(exampleTasks()).workflow;
+      const {tasks, metadata} = importWorkflow(JSON.stringify(original));
+      console.log(JSON.stringify(buildWorkflow(tasks, metadata).workflow));
     """
     result = subprocess.run(["node", "--input-type=module", "-e", source], cwd=ROOT, env=env,
                             capture_output=True, text=True, encoding="utf-8", check=True, timeout=30)

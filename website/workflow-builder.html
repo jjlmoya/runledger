@@ -18,6 +18,12 @@
     <p class="eyebrow">Interactive tool · Runs in your browser</p>
     <h1>Build a Python workflow</h1>
     <p class="lead">Connect your scripts, describe the files they read and write, and download a ready-to-edit workflow.json. Your entries stay in this browser.</p>
+    <section class="replay-panel" aria-labelledby="import-title">
+      <h2 id="import-title">Import an existing workflow</h2>
+      <p>Optional. Open a workflow.json to edit it locally. Import replaces the current form after validation. Workflows with advanced fields or non-script commands must be edited in a text editor.</p>
+      <label class="builder-folder-label">Workflow JSON <input id="import-workflow" type="file" accept=".json,application/json"></label>
+      <p id="import-status" class="event-description" role="status">No workflow imported.</p>
+    </section>
     <section class="replay-panel" aria-labelledby="folder-title">
       <h2 id="folder-title">Choose a local project folder</h2>
       <p>Optional. Select a folder to suggest scripts and input files. Only file names are used in this browser. File contents stay on your device.</p>

@@ -12,7 +12,7 @@ const mime = {html: "text/html", mjs: "text/javascript", css: "text/css", json: 
 const server = createServer(async (request, response) => {
   const name = request.url.slice(1);
   try {
-    if (!["workflow-builder.html", "workflow-builder.mjs", "workflow-builder-ui.mjs", "styles.css"].includes(name)) throw new Error();
+    if (!["workflow-builder.html", "workflow-builder.mjs", "workflow-builder-ui.mjs", "workflow-import.mjs", "styles.css"].includes(name)) throw new Error();
     const data = await readFile(join(root, name));
     response.writeHead(200, {"Content-Type": mime[name.split(".").at(-1)]});
     response.end(data);
@@ -111,6 +111,23 @@ try {
   await evaluate("document.querySelector('.builder-file-picker input').value = 'data/sales.csv'; document.querySelector('.builder-file-picker button').click()");
   assert.deepEqual((await preview()).tasks.report.inputs, ["scripts/report.py", "data/sales.csv"]);
   assert.equal((await preview()).tasks.report.cache, false);
+  const importField = await send("DOM.querySelector", {nodeId: document.root.nodeId, selector: "#import-workflow"});
+  const bad = join(profile, "advanced.json");
+  await writeFile(bad, JSON.stringify({tasks: {report: {argv: ["{python}", "report.py"], inputs: ["report.py"], timeout: 5}}}));
+  await send("DOM.setFileInputFiles", {nodeId: importField.nodeId, files: [bad]});
+  await until("document.querySelector('#import-status').textContent.includes('Import failed')");
+  assert.deepEqual((await preview()).tasks.report.inputs, ["scripts/report.py", "data/sales.csv"]);
+  const good = join(profile, "workflow.json");
+  const original = {$schema: "https://example.com/schema.json", tasks: {
+    report: {argv: ["{python}", "report.py"], inputs: ["report.py", "sales.csv"], outputs: ["report.md"], cache: false}
+  }};
+  await writeFile(good, JSON.stringify(original));
+  await send("DOM.setFileInputFiles", {nodeId: importField.nodeId, files: [good]});
+  await until("document.querySelector('#import-status').textContent.includes('Imported 1 task')");
+  assert.deepEqual(await preview(), original);
+  await evaluate("const field = document.querySelector('.builder-card input[type=text]'); field.value = 'summary'; field.dispatchEvent(new Event('input', {bubbles:true}))");
+  assert.deepEqual((await preview()).tasks.summary, original.tasks.report);
+
 
   await send("Emulation.setDeviceMetricsOverride", {width: 375, height: 812, deviceScaleFactor: 1, mobile: false});
   assert.ok(await evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "Mobile layout overflows");

@@ -1,6 +1,8 @@
 import {buildWorkflow, exampleTasks, projectFiles, taskFromScript} from "./workflow-builder.mjs";
 
-let tasks = exampleTasks(), nextId = 3, availableFiles = [];
+import {importWorkflow} from "./workflow-import.mjs";
+
+let tasks = exampleTasks(), nextId = 3, availableFiles = [], metadata = {};
 const forms = document.querySelector("#task-forms");
 const download = document.querySelector("#download");
 const preview = document.querySelector("#preview");
@@ -14,7 +16,7 @@ const element = (tag, text, className) => {
 };
 
 function update() {
-  const result = buildWorkflow(tasks);
+  const result = buildWorkflow(tasks, metadata);
   validation.textContent = result.errors.length ? "Fix the following fields before downloading." : "Workflow is ready to download.";
   errorsList.replaceChildren(...result.errors.map(error => element("li", error)));
   preview.textContent = result.workflow ? JSON.stringify(result.workflow, null, 2) : "Complete the fields above to preview your workflow.";
@@ -64,11 +66,32 @@ function render() {
       input.addEventListener("input", () => {
         task[key] = input.value;
         if (key === "name") dependencies();
+        if (key === "outputs") {
+          const check = card.querySelector(".builder-cache");
+          check.disabled = !input.value.trim();
+          check.checked = !check.disabled && task.cache !== false;
+        }
         update();
       });
       label.append(input);
       grid.append(label);
     }
+    const taskOptions = element("div", undefined, "builder-task-options");
+    for (const [key, title] of [["cache", "Reuse verified outputs"], ["trackImports", "Track local Python imports"]]) {
+      const label = element("label", undefined, "builder-check");
+      const check = element("input");
+      check.type = "checkbox";
+      check.checked = task[key] !== false;
+      if (key === "cache") {
+        check.className = "builder-cache";
+        check.disabled = !task.outputs.trim();
+        check.checked = !check.disabled && task.cache !== false;
+      }
+      check.addEventListener("change", () => { task[key] = check.checked; update(); });
+      label.append(check, document.createTextNode(title));
+      taskOptions.append(label);
+    }
+    grid.append(taskOptions);
     if (availableFiles.length) {
       const picker = element("div", undefined, "builder-file-picker");
       const label = element("label", "Find an input in the selected folder");
@@ -150,8 +173,32 @@ addScript.addEventListener("click", () => {
   render();
   forms.lastElementChild.querySelector("input").focus();
 });
+const importer = document.querySelector("#import-workflow");
+let importAttempt = 0;
+importer.addEventListener("change", async () => {
+  const attempt = ++importAttempt, file = importer.files[0];
+  if (!file) return;
+  const status = document.querySelector("#import-status");
+  try {
+    if (file.size > 1_000_000) throw new Error("Workflow files must be smaller than 1 MB.");
+    const source = await file.text();
+    if (attempt !== importAttempt) return;
+    const imported = importWorkflow(source);
+    tasks = imported.tasks;
+    metadata = imported.metadata;
+    nextId = tasks.length + 1;
+    render();
+    status.textContent = "Imported " + tasks.length + (tasks.length === 1 ? " task" : " tasks") + " from " + file.name + ".";
+  } catch (error) {
+    if (attempt === importAttempt) status.textContent = `Import failed. ${error.message} Your current form is unchanged.`;
+  } finally {
+    if (attempt === importAttempt) importer.value = "";
+  }
+});
+
 document.querySelector("#blank").addEventListener("click", () => {
   tasks = [];
+  metadata = {};
   render();
 });
 
@@ -163,11 +210,12 @@ document.querySelector("#add-task").addEventListener("click", () => {
 });
 document.querySelector("#reset").addEventListener("click", () => {
   tasks = exampleTasks();
+  metadata = {};
   nextId = 3;
   render();
 });
 download.addEventListener("click", () => {
-  const {workflow} = buildWorkflow(tasks);
+  const {workflow} = buildWorkflow(tasks, metadata);
   if (!workflow) return;
   const url = URL.createObjectURL(new Blob([JSON.stringify(workflow, null, 2) + "\n"], {type: "application/json"}));
   const link = element("a");
