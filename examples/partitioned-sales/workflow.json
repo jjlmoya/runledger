@@ -1,0 +1,23 @@
+{
+  "tasks": {
+    "east": {
+      "argv": ["{python}", "aggregate.py", "east"],
+      "inputs": ["aggregate.py", "data/east.csv"],
+      "outputs": ["build/east.json"],
+      "cache": true
+    },
+    "west": {
+      "argv": ["{python}", "aggregate.py", "west"],
+      "inputs": ["aggregate.py", "data/west.csv"],
+      "outputs": ["build/west.json"],
+      "cache": true
+    },
+    "report": {
+      "argv": ["{python}", "report.py"],
+      "depends_on": ["east", "west"],
+      "inputs": ["report.py", "build/east.json", "build/west.json"],
+      "outputs": ["build/report.md"],
+      "cache": true
+    }
+  }
+}

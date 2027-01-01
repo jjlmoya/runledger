@@ -21,5 +21,8 @@ prune examples/failure-recovery/build
 prune examples/failure-recovery/.runledger
 prune examples/release-check/build
 prune examples/release-check/.runledger
+prune examples/partitioned-sales/data
+prune examples/partitioned-sales/build
+prune examples/partitioned-sales/.runledger
 global-exclude *.py[cod]
 global-exclude .DS_Store

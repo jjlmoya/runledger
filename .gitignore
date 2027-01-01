@@ -10,3 +10,4 @@ candidate/
 
 examples/basic/build/
 examples/inventory/build/
+examples/partitioned-sales/data/
