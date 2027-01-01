@@ -2,6 +2,13 @@
 
 Changes to Runledger are recorded here.
 
+## 0.8.14 — 2027-01-01
+
+### Preview task additions
+
+- Add `task add --dry-run` to validate and display a script or module task without modifying the workflow.
+- Support JSON previews and read-only workflow files.
+
 ## 0.8.13 — 2027-01-01
 
 ### Python module scaffolding
