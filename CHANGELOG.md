@@ -2,6 +2,13 @@
 
 Changes to Runledger are recorded here.
 
+## 0.8.19 — 2027-01-01
+
+### Update existing tasks
+
+- Edit inputs, outputs, dependencies and task fields from the CLI.
+- Preview validated changes without writing and redact environment values in summaries.
+
 ## 0.8.18 — 2027-01-01
 
 ### Safer artifact restoration
