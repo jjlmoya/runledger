@@ -1,0 +1,3 @@
+# Keep the packaged inventory template and its example byte-identical on Windows.
+runledger/templates/inventory/** text eol=lf
+examples/inventory/** text eol=lf
