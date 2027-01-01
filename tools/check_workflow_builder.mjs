@@ -26,19 +26,22 @@ const profile = await mkdtemp(join(tmpdir(), "runledger-chrome-"));
 const chrome = process.env.CHROME_BIN || (process.platform === "darwin"
   ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" : "google-chrome");
 const browser = spawn(chrome, ["--headless=new", "--remote-debugging-port=0", "--user-data-dir=" + profile,
-  "--no-first-run", "--no-default-browser-check", "--disable-dev-shm-usage", "about:blank"], {stdio: "ignore"});
-let browserError, socket;
+  "--no-first-run", "--no-default-browser-check", "--disable-dev-shm-usage", "about:blank"],
+  {stdio: ["ignore", "ignore", "pipe"]});
+let browserError, socket, browserLog = "";
+browser.stderr.setEncoding("utf8");
+browser.stderr.on("data", chunk => { browserLog = (browserLog + chunk).slice(-8000); });
 browser.on("error", error => { browserError = error; });
 browser.on("exit", code => { browserError ||= new Error(`Chrome exited: ${code}`); });
 const sleep = ms => new Promise(done => setTimeout(done, ms));
 try {
   let port;
-  for (let attempt = 0; attempt < 150 && !port; attempt++) {
+  for (let attempt = 0; attempt < 600 && !port; attempt++) {
     if (browserError) throw browserError;
     try { port = (await readFile(join(profile, "DevToolsActivePort"), "utf8")).split("\n")[0]; } catch {}
     if (!port) await sleep(100);
   }
-  assert.ok(port, "Chrome did not start");
+  assert.ok(port, `Chrome did not start within 60 seconds. stderr: ${browserLog}`);
   const page = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, {method: "PUT"})).json();
   socket = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((done, fail) => { socket.onopen = done; socket.onerror = fail; });
