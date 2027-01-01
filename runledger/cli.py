@@ -15,6 +15,7 @@ import json
 import math
 import os
 from importlib.resources import files
+from pathlib import Path
 
 from . import __version__
 from .audit import audit_state
@@ -25,8 +26,8 @@ from .cache_retention import prune_cache
 from .ci_scaffold import initialize_github_actions
 from .compare import changed_tasks_only, compare_bundle_timing, compare_bundles, compare_runs
 from .control import cancel_run, interruption_description
-from .csv_inspect import inspect_csv
-from .csv_report import DELIMITERS
+from .csv_inspect import inspect_csv, resolve_delimiters
+from .csv_report import DELIMITERS, render_report as render_csv_report, summarize_data
 from .doctor import inspect_prerequisites
 from .diagnose import diagnose_run, render_diagnosis, render_diagnosis_text
 from .engine import run_workflow, validate_run_timeout
@@ -110,13 +111,19 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--pass-env", action="append", default=[], help=help_text("Variable de entorno requerida; se puede repetir"))
     sub.add_argument("--output", action="append", default=[], help=help_text("Archivo de salida relativo; se puede repetir"))
     sub.add_argument("--arg", action="append", default=[], help=help_text("Argumento para el script; se puede repetir"))
-    csv_command = commands.add_parser("csv", help="Inspect CSV files")
+    csv_command = commands.add_parser("csv", help="Inspect and preview CSV reports")
     csv_commands = csv_command.add_subparsers(dest="csv_command", required=True)
     inspect = csv_commands.add_parser("inspect", help="Inspect column names and observed types without showing row values")
     inspect.add_argument("path", help="UTF-8 CSV file")
     inspect.add_argument("--rows", type=int, default=100, help="Maximum data rows to sample, from 1 to 10000")
     inspect.add_argument("--delimiter", choices=(*DELIMITERS, "auto"), default="comma", help="CSV field separator")
     inspect.add_argument("--json", action="store_true", help="Print the inspection as JSON")
+    preview_csv = csv_commands.add_parser("preview", help="Preview a report without creating project files")
+    preview_csv.add_argument("path", help="UTF-8 CSV file")
+    preview_csv.add_argument("--group-by", required=True, help="Column to group rows by")
+    preview_csv.add_argument("--sum-column", help="Numeric column to sum")
+    preview_csv.add_argument("--delimiter", choices=(*DELIMITERS, "auto"), default="comma", help="CSV field separator")
+    preview_csv.add_argument("--json", action="store_true", help="Print the summary as JSON")
     task = commands.add_parser("task", help=help_text("Modificar tareas de un flujo"))
     task_commands = task.add_subparsers(dest="task_command", required=True)
     add = task_commands.add_parser("add", help=help_text("Añadir una tarea de script a un flujo"))
@@ -656,7 +663,6 @@ def main(argv: list[str] | None = None) -> int:
                         print(f"  {task['name']}: {task['status']}")
             return 0
         if args.command == "ci":
-            from pathlib import Path
             result = initialize_github_actions(args.workflow, root=Path.cwd(), targets=args.target, jobs=args.jobs,
                                                requirements=args.requirements, python_version=args.python_version, evidence=args.evidence,
                                                **({"action_ref": args.action_ref} if args.action_ref is not None else {}))
@@ -722,6 +728,21 @@ def main(argv: list[str] | None = None) -> int:
                 print(("Task added" if args.language == "en" else "Tarea añadida") + f": {result['task']}")
             return 0
         if args.command == "csv":
+            if args.csv_command == "preview":
+                try:
+                    if args.group_by == args.sum_column:
+                        raise ValueError("The group and sum columns must be different.")
+                    path = Path(args.path)
+                    delimiter = resolve_delimiters([path], args.delimiter)
+                    summary = summarize_data([path], args.group_by, args.sum_column, delimiter=delimiter)
+                except (OSError, UnicodeError, csv.Error, ValueError) as exc:
+                    print(f"runledger: could not preview CSV: {exc}", file=sys.stderr)
+                    return 2
+                if args.json:
+                    _json(summary)
+                else:
+                    print(render_csv_report(summary), end="")
+                return 0
             try:
                 result = inspect_csv(args.path, rows=args.rows, delimiter=args.delimiter)
             except (OSError, UnicodeError, csv.Error, ValueError) as exc:
@@ -801,7 +822,6 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"Con Runledger instalado, ejecuta desde el proyecto: runledger run workflow.json{target}")
             return 0
         if args.command == "dashboard":
-            from pathlib import Path
             from .dashboard import serve_dashboard
             if not 0 <= args.port <= 65535:
                 raise WorkflowError("El puerto debe estar entre 0 y 65535")

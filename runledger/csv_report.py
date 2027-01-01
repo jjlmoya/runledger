@@ -82,7 +82,8 @@ def glob_csv_files(patterns: list[str], excludes: list[str], root: Path) -> list
     return sorted(paths, key=lambda path: path.relative_to(root).as_posix())
 
 
-def summarize(paths: list[Path], group: str, sum_column: str | None = None, *, delimiter: str = "comma") -> None:
+def summarize_data(paths: list[Path], group: str, sum_column: str | None = None, *, delimiter: str = "comma") -> dict:
+    """Compute the same summary used by generated reports without writing files."""
     totals: dict[str, dict] = {}
     for path in paths:
         columns = read_columns(path, delimiter)
@@ -105,11 +106,15 @@ def summarize(paths: list[Path], group: str, sum_column: str | None = None, *, d
                     with localcontext() as context:
                         context.prec = 512
                         entry["sum"] += value
-    result = {"group": group, "sum_column": sum_column, "rows": [
+    return {"group": group, "sum_column": sum_column, "rows": [
         {"group": key, "count": entry["count"],
          **({"sum": format(entry["sum"], "f")} if sum_column is not None else {})}
         for key, entry in sorted(totals.items())
     ]}
+
+
+def summarize(paths: list[Path], group: str, sum_column: str | None = None, *, delimiter: str = "comma") -> None:
+    result = summarize_data(paths, group, sum_column, delimiter=delimiter)
     Path("build").mkdir(exist_ok=True)
     Path("build/summary.json").write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n",
                                           encoding="utf-8", newline="\n")
@@ -119,8 +124,7 @@ def markdown_cell(value: str) -> str:
     return value.replace("\\", "\\\\").replace("|", "\\|").replace("\r", " ").replace("\n", " ")
 
 
-def report() -> None:
-    summary = json.loads(Path("build/summary.json").read_text(encoding="utf-8"))
+def render_report(summary: dict) -> str:
     summed = summary["sum_column"]
     headings = [markdown_cell(summary["group"]), "Rows"]
     if summed is not None:
@@ -132,7 +136,12 @@ def report() -> None:
         if summed is not None:
             cells.append(row["sum"])
         lines.append("| " + " | ".join(cells) + " |")
-    Path("build/report.md").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    return "\n".join(lines) + "\n"
+
+
+def report() -> None:
+    summary = json.loads(Path("build/summary.json").read_text(encoding="utf-8"))
+    Path("build/report.md").write_text(render_report(summary), encoding="utf-8", newline="\n")
 
 
 def main(args: list[str]) -> None:
