@@ -23,7 +23,7 @@ py -3 -m venv .venv
 Then install the [GitHub release](https://github.com/jjlmoya/runledger/releases/latest) and check the version
 
 ```sh
-python -m pip install --use-feature=truststore https://github.com/jjlmoya/runledger/releases/download/v0.8.19/runledger-0.8.19-py3-none-any.whl
+python -m pip install --use-feature=truststore https://github.com/jjlmoya/runledger/releases/download/v0.8.20/runledger-0.8.20-py3-none-any.whl
 runledger --version
 ```
 

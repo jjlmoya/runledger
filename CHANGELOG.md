@@ -2,6 +2,13 @@
 
 Changes to Runledger are recorded here.
 
+## 0.8.20 — 2027-01-01
+
+### Inventory starter
+
+- Create a runnable inventory project with \`init --template inventory\`.
+- Track incoming receipt CSVs, exclude drafts and rebuild the report when receipts change.
+
 ## 0.8.19 — 2027-01-01
 
 ### Update existing tasks
