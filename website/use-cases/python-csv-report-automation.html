@@ -53,7 +53,9 @@ python3 -m runledger run examples/basic/workflow.json report --explain --languag
     </section>
     <section class="guide-section">
       <h2>Start with your own CSV</h2>
-      <p>In a folder containing your CSV and no existing <code>workflow.json</code>, choose the column to group by and optionally a numeric column to sum. For a file named <code>measurements.csv</code> with <code>service</code> and <code>latency_ms</code> columns, run</p>
+      <p>In a folder containing your CSV, inspect its columns first</p>
+      <pre data-guide="csv-inspect"><code>runledger csv inspect measurements.csv</code></pre>
+      <p>The inspection shows column names and types observed in up to 100 rows. It does not print row values or change the file. Use <code>--rows 1000</code> for a larger sample. Choose a grouping column and optionally a numeric column to sum. For <code>service</code> and <code>latency_ms</code> in a folder without an existing <code>workflow.json</code>, run</p>
       <pre data-guide="csv-scaffold"><code>runledger init . --csv measurements.csv --group-by service --sum-column latency_ms --language en
 runledger run workflow.json report --explain --language en
 runledger run workflow.json report --explain --language en</code></pre>

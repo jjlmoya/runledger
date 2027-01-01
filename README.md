@@ -50,13 +50,16 @@ On each run, it checks the declared inputs and outputs. For cache-enabled tasks,
 
 Start with the [Python CSV report guide](https://jjlmoya.github.io/runledger/use-cases/python-csv-report-automation.html) to see a fresh run, a cached run and the workflow definition side by side.
 
-**Already have a CSV?** In its folder, create a report workflow using your own column names.
+**Already have a CSV?** Inspect its columns locally, then create a report workflow using your own column names.
 
 ```sh
+runledger csv inspect measurements.csv
 runledger init . --csv measurements.csv --group-by service --sum-column latency_ms --language en
 runledger run workflow.json report --explain --language en
 runledger run workflow.json report --explain --language en
 ```
+
+The inspection samples up to 100 rows and shows column names and observed types without printing row values. Use `--rows 1000` for a larger sample or `--json` for machine-readable output. Numeric observations can include identifiers, so choose the column to sum deliberately.
 
 The report contains row counts and sums in `build/report.md`. Omit `--sum-column` for counts alone. Editing the CSV rebuilds the affected tasks. The initializer preserves existing files and requires a folder without `workflow.json` or `csv_report.py`.
 

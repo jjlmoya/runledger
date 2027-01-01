@@ -86,6 +86,25 @@ Under **Compare runs**, choose an earlier and a later run. The dashboard shows c
 
 ## Your first workflow
 
+### Inspect an existing CSV
+
+From the folder containing your CSV, inspect the header and a sample of rows
+before choosing columns for a report
+
+```sh
+runledger csv inspect measurements.csv
+runledger csv inspect measurements.csv --rows 1000 --json
+runledger init . --csv measurements.csv --group-by service --sum-column latency_ms --language en
+runledger run workflow.json report --explain --language en
+```
+
+Replace `service` and `latency_ms` with names from the inspection. Omit
+`--sum-column` for counts alone. Inspection reads UTF-8 CSV files, including
+files with a byte order mark. It samples 100 data rows by default, up to 10000.
+The output contains column names and counts of numeric, text and empty fields.
+Types describe the sample only. Numeric identifiers are not necessarily
+appropriate to sum. Inspection never writes files or prints row values.
+
 To create a starter project in a new or existing directory, run
 
 ```sh

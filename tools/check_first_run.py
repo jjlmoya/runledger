@@ -175,6 +175,8 @@ def check_csv_scaffold(python: Path, root: Path, env: dict[str, str], *, publish
         "runledger run workflow.json report --explain --language en",
         "runledger run workflow.json report --explain --language en",
     ]
+    if local.blocks.get("csv-inspect", "").splitlines() != ["runledger csv inspect measurements.csv"]:
+        raise ValueError("CSV inspection guide commands changed")
     if local.blocks.get("csv-scaffold", "").splitlines() != expected:
         raise ValueError("CSV scaffold guide commands changed")
     if published:
@@ -186,6 +188,11 @@ def check_csv_scaffold(python: Path, root: Path, env: dict[str, str], *, publish
     project = root / "own-csv"
     project.mkdir()
     (project / "measurements.csv").write_bytes((ROOT / "examples/basic/measurements.csv").read_bytes())
+    inspected = subprocess.run([str(python), "-m", "runledger", "csv", "inspect", "measurements.csv", "--json"],
+                               cwd=project, env=env, capture_output=True, check=True, timeout=60)
+    columns = {column["name"]: column["observed_type"] for column in json.loads(inspected.stdout)["columns"]}
+    if columns.get("service") != "text" or columns.get("latency_ms") != "numeric":
+        raise RuntimeError("Unexpected CSV inspection results")
 
     def run(command: str) -> None:
         subprocess.run([str(python), "-m", "runledger", *shlex.split(command)[1:]], cwd=project, env=env,

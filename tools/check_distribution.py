@@ -43,7 +43,7 @@ def main():
         raise SystemExit("Expected one wheel and one source distribution")
     with zipfile.ZipFile(wheels[0]) as wheel:
         required = {"runledger/__init__.py", "runledger/junit.py", "runledger/pins.py", "runledger/run_summary.py",
-                    "runledger/path_patterns.py", "runledger/csv_report.py",
+                    "runledger/path_patterns.py", "runledger/csv_report.py", "runledger/csv_inspect.py",
                     "runledger/workflow.schema.json", "runledger/events.schema.json", "runledger/watch.schema.json", "runledger/python_inputs.py",
                     "runledger/dashboard_assets/index.html", "runledger/dashboard_assets/dashboard.js",
                     "runledger/dashboard_assets/dashboard.css", "runledger/demo_tasks.py",
@@ -96,6 +96,7 @@ def main():
                     "docs/search-focus-baseline.json",
                     "tests/test_python_inputs.py", "tests/test_required_globs.py",
                     "tools/check_first_run.py", "tests/test_first_run.py", "tools/check_starters.py", "tests/test_website.py",
+                    "tests/test_csv_inspect.py", "tools/traffic_report.py",
                     "examples/existing-scripts/scripts/report.py", "examples/existing-scripts/scripts/publish.py",
                     "examples/existing-scripts/data/sales.csv",
                     "docs/screenshots/catalog-existing-scripts.jpg",
