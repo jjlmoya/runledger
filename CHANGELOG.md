@@ -2,6 +2,14 @@
 
 Changes to Runledger are recorded here.
 
+## 0.8.26 — 2027-01-01
+
+### Preview project initialization
+
+- Use `init --dry-run` to validate all initialization modes without writing files.
+- Review planned files and the workflow definition in text or with `--json`.
+- Check the installed preview and document it for existing Python scripts.
+
 ## 0.8.25 — 2027-01-01
 
 ### CSV field separators
