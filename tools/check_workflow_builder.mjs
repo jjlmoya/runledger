@@ -113,13 +113,14 @@ try {
   assert.equal((await preview()).tasks.report.cache, false);
   const importField = await send("DOM.querySelector", {nodeId: document.root.nodeId, selector: "#import-workflow"});
   const bad = join(profile, "advanced.json");
-  await writeFile(bad, JSON.stringify({tasks: {report: {argv: ["{python}", "report.py"], inputs: ["report.py"], timeout: 5}}}));
+  await writeFile(bad, JSON.stringify({tasks: {report: {argv: ["{python}", "report.py"], inputs: ["report.py"], timeout: 0}}}));
   await send("DOM.setFileInputFiles", {nodeId: importField.nodeId, files: [bad]});
   await until("document.querySelector('#import-status').textContent.includes('Import failed')");
   assert.deepEqual((await preview()).tasks.report.inputs, ["scripts/report.py", "data/sales.csv"]);
   const good = join(profile, "workflow.json");
   const original = {$schema: "https://example.com/schema.json", tasks: {
-    report: {argv: ["{python}", "report.py"], inputs: ["report.py", "sales.csv"], outputs: ["report.md"], cache: false}
+    report: {argv: ["{python}", "report.py"], inputs: ["report.py", "sales.csv"], outputs: ["report.md"], cache: false,
+      timeout: 5, retries: 2, retry_delay: 0.5, retry_codes: [1], resources: ["warehouse"]}
   }};
   await writeFile(good, JSON.stringify(original));
   await send("DOM.setFileInputFiles", {nodeId: importField.nodeId, files: [good]});
@@ -130,6 +131,15 @@ try {
   await evaluate("const card = document.querySelector('.builder-card'); const kind = card.querySelector('.builder-kind'); kind.value = 'module'; kind.dispatchEvent(new Event('change', {bubbles:true})); const fields = card.querySelectorAll('input[type=text]'); fields[0].value = 'sales_pipeline.report'; fields[0].dispatchEvent(new Event('input', {bubbles:true})); fields[2].value = 'src/sales_pipeline/report.py'; fields[2].dispatchEvent(new Event('input', {bubbles:true}))");
   assert.deepEqual((await preview()).tasks.summary.argv, ["{python}", "-m", "sales_pipeline.report"]);
   assert.deepEqual((await preview()).tasks.summary.env, {PYTHONPATH: "src"});
+  await evaluate("document.querySelector('.builder-execution summary').click(); { const limit = document.querySelector('.builder-execution input'); limit.value = '0'; limit.dispatchEvent(new Event('input', {bubbles:true})); }");
+  await until("document.querySelector('#download').disabled");
+  await evaluate("{ const limit = document.querySelector('.builder-execution input'); limit.value = '15'; limit.dispatchEvent(new Event('input', {bubbles:true})); }");
+  await until("!document.querySelector('#download').disabled");
+  const updated = (await preview()).tasks.summary;
+  assert.equal(updated.timeout, 15);
+  assert.equal(updated.retries, 2);
+  assert.deepEqual(updated.retry_codes, [1]);
+  assert.deepEqual(updated.resources, ["warehouse"]);
 
 
   await send("Emulation.setDeviceMetricsOverride", {width: 375, height: 812, deviceScaleFactor: 1, mobile: false});

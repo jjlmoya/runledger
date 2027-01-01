@@ -9,7 +9,7 @@ import subprocess
 from tools.check_starters import fetch
 
 ROOT = Path(__file__).resolve().parents[1]
-ASSETS = ("workflow-builder.html", "workflow-builder.mjs", "workflow-builder-ui.mjs", "workflow-import.mjs")
+ASSETS = ("workflow-builder.html", "workflow-builder.mjs", "workflow-builder-ui.mjs", "workflow-import.mjs", "styles.css")
 
 
 def check_builder(python: Path, root: Path, env: dict[str, str], *, published: bool) -> None:
@@ -27,7 +27,9 @@ def check_builder(python: Path, root: Path, env: dict[str, str], *, published: b
       const workflows = {};
       for (const [name, tasks] of [["scripts", exampleTasks()], ["modules", exampleModuleTasks()]]) {
         const original = buildWorkflow(tasks).workflow;
+        Object.assign(original.tasks.run, {timeout: 10, retries: 1, retry_codes: [1], resources: ["report"]});
         const imported = importWorkflow(JSON.stringify(original));
+        imported.tasks[0].timeout = "30";
         workflows[name] = buildWorkflow(imported.tasks, imported.metadata).workflow;
       }
       console.log(JSON.stringify(workflows));
@@ -37,6 +39,9 @@ def check_builder(python: Path, root: Path, env: dict[str, str], *, published: b
     workflows = json.loads(result.stdout)
     for name, example, folders in (("scripts", "existing-scripts", ("scripts", "data")),
                                    ("modules", "module-report", ("src", "data"))):
+        options = workflows[name]["tasks"]["run"]
+        if (options["timeout"], options["retries"], options["retry_codes"], options["resources"]) != (30, 1, [1], ["report"]):
+            raise RuntimeError("Builder did not preserve execution settings")
         project = root / ("builder-example" if name == "scripts" else "builder-module-example")
         project.mkdir()
         for folder in folders:
