@@ -121,14 +121,46 @@ def prepare_restore(store: ArtifactStore, workflow: Workflow, outputs: dict[str,
     return destinations
 
 
-def _publish_staged(staged: dict[str, Path], destinations: dict[str, Path]) -> None:
+def _destination_identity(path: Path) -> tuple[int, ...] | None:
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return None
+    if not stat.S_ISREG(info.st_mode):
+        raise WorkflowError(f"El destino cambió durante la restauración: {path.name}")
+    return (info.st_dev, info.st_ino, info.st_mode, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+
+
+def _destination_snapshot(path: Path) -> tuple[tuple[int, ...], str] | None:
+    """Identify a regular destination and its contents without accepting links."""
+    before = _destination_identity(path)
+    if before is None:
+        return None
+    digest = digest_file(path)
+    if before != _destination_identity(path):
+        raise WorkflowError(f"El destino cambió durante la restauración: {path.name}")
+    return before, digest
+
+
+def _same_moved_destination(before: tuple[tuple[int, ...], str],
+                            after: tuple[tuple[int, ...], str] | None) -> bool:
+    # Renaming may update ctime. The file identity, mode, size, mtime and
+    # contents must still match the destination observed before staging.
+    return after is not None and before[0][:-1] == after[0][:-1] and before[1] == after[1]
+
+
+def _publish_staged(staged: dict[str, Path], destinations: dict[str, Path],
+                    originals: dict[str, tuple[tuple[int, ...], str] | None]) -> None:
     """Replace outputs, recovering originals if a later replacement fails."""
     backups: dict[str, Path | None] = {}
     published: dict[str, os.stat_result] = {}
     try:
         for name, destination in destinations.items():
+            expected = originals[name]
+            if _destination_identity(destination) != (expected[0] if expected is not None else None):
+                raise WorkflowError(f"El destino cambió durante la restauración: {name}")
             backup = None
-            if destination.exists():
+            if originals[name] is not None:
                 descriptor, filename = tempfile.mkstemp(prefix=".runledger-backup-", dir=destination.parent)
                 os.close(descriptor)
                 backup = Path(filename)
@@ -138,6 +170,10 @@ def _publish_staged(staged: dict[str, Path], destinations: dict[str, Path]) -> N
                     backup.unlink(missing_ok=True)
                     raise
             backups[name] = backup
+            if backup is not None and not _same_moved_destination(originals[name], _destination_snapshot(backup)):
+                raise WorkflowError(f"El destino cambió durante la restauración: {name}")
+            if destination.exists() or destination.is_symlink():
+                raise WorkflowError(f"El destino cambió durante la restauración: {name}")
             identity = staged[name].stat()
             os.replace(staged[name], destination)
             published[name] = identity
@@ -174,6 +210,7 @@ def restore_outputs(store: ArtifactStore, workflow: Workflow, outputs: dict[str,
     destinations = prepare_restore(store, workflow, outputs, modes)
     if destinations is None:
         return False
+    originals = {name: _destination_snapshot(path) for name, path in destinations.items()}
     staged = {}
     try:
         for name, destination in destinations.items():
@@ -185,7 +222,7 @@ def restore_outputs(store: ArtifactStore, workflow: Workflow, outputs: dict[str,
         # Check paths again after copying, before publishing any staged files.
         if _restore_destinations(workflow, outputs) != destinations:
             raise WorkflowError("Los destinos cambiaron durante la restauración")
-        _publish_staged(staged, destinations)
+        _publish_staged(staged, destinations, originals)
     finally:
         for temporary in staged.values():
             temporary.unlink(missing_ok=True)

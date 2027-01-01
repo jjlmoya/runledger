@@ -116,6 +116,97 @@ class RestoreTests(unittest.TestCase):
             self.assertEqual((self.root / name).read_text(encoding="utf-8"), "current " + name)
         self.assertEqual(list(self.root.glob(".runledger-*-*")), [])
 
+    def test_changes_during_staging_are_preserved(self):
+        store = ArtifactStore(self.root / ".runledger")
+        source = self.root / "source"
+        source.write_text("saved", encoding="utf-8")
+        digest = digest_file(source)
+        store.put(source, digest)
+        destination = self.root / "output"
+        restore = store.restore
+        for exists in (False, True):
+            with self.subTest(exists=exists):
+                destination.unlink(missing_ok=True)
+                if exists:
+                    destination.write_text("before", encoding="utf-8")
+                def edit_while_staging(value, path, mode):
+                    restore(value, path, mode)
+                    destination.write_text("new user edit", encoding="utf-8")
+                with patch.object(store, "restore", side_effect=edit_while_staging):
+                    with self.assertRaisesRegex(WorkflowError, "cambió"):
+                        restore_outputs(store, self.workflow, {"output": digest}, {"output": 0o644})
+                self.assertEqual(destination.read_text(encoding="utf-8"), "new user edit")
+                self.assertEqual(list(self.root.glob(".runledger-*-*")), [])
+
+    def test_later_destination_change_rolls_back_earlier_outputs(self):
+        store = ArtifactStore(self.root / ".runledger")
+        outputs, modes = {}, {}
+        for name in ("one", "two"):
+            source = self.root / (name + ".source")
+            source.write_text("saved " + name, encoding="utf-8")
+            outputs[name], modes[name] = digest_file(source), 0o644
+            store.put(source, outputs[name])
+            (self.root / name).write_text("current " + name, encoding="utf-8")
+        replace = os.replace
+        def edit_after_first_publish(source, destination):
+            result = replace(source, destination)
+            if Path(source).name.startswith(".runledger-restore-") and Path(destination).name == "one":
+                (self.root / "two").write_text("new user edit", encoding="utf-8")
+            return result
+        with patch("runledger.artifacts.os.replace", side_effect=edit_after_first_publish):
+            with self.assertRaisesRegex(WorkflowError, "cambió"):
+                restore_outputs(store, self.workflow, outputs, modes)
+        self.assertEqual((self.root / "one").read_text(encoding="utf-8"), "current one")
+        self.assertEqual((self.root / "two").read_text(encoding="utf-8"), "new user edit")
+        self.assertEqual(list(self.root.glob(".runledger-*-*")), [])
+
+    def test_edit_while_moving_original_is_restored(self):
+        store = ArtifactStore(self.root / ".runledger")
+        source = self.root / "source"
+        source.write_text("saved", encoding="utf-8")
+        digest = digest_file(source)
+        store.put(source, digest)
+        destination = self.root / "output"
+        destination.write_text("before", encoding="utf-8")
+        original_stat = destination.stat()
+        replace = os.replace
+
+        def edit_before_backup(source, target):
+            if Path(source) == destination and Path(target).name.startswith(".runledger-backup-"):
+                destination.write_text("edited", encoding="utf-8")
+                os.utime(destination, ns=(original_stat.st_atime_ns, original_stat.st_mtime_ns))
+            return replace(source, target)
+
+        with patch("runledger.artifacts.os.replace", side_effect=edit_before_backup):
+            with self.assertRaisesRegex(WorkflowError, "cambió"):
+                restore_outputs(store, self.workflow, {"output": digest}, {"output": 0o644})
+        self.assertEqual(destination.read_text(encoding="utf-8"), "edited")
+        self.assertEqual(list(self.root.glob(".runledger-*-*")), [])
+
+    def test_new_file_after_backup_preserves_both_versions(self):
+        store = ArtifactStore(self.root / ".runledger")
+        source = self.root / "source"
+        source.write_text("saved", encoding="utf-8")
+        digest = digest_file(source)
+        store.put(source, digest)
+        destination = self.root / "output"
+        destination.write_text("before", encoding="utf-8")
+        replace = os.replace
+
+        def create_after_backup(source, target):
+            result = replace(source, target)
+            if Path(source) == destination and Path(target).name.startswith(".runledger-backup-"):
+                destination.write_text("concurrent file", encoding="utf-8")
+            return result
+
+        with patch("runledger.artifacts.os.replace", side_effect=create_after_backup):
+            with self.assertRaisesRegex(WorkflowError, "No se pudo revertir"):
+                restore_outputs(store, self.workflow, {"output": digest}, {"output": 0o644})
+        self.assertEqual(destination.read_text(encoding="utf-8"), "concurrent file")
+        backups = list(self.root.glob(".runledger-backup-*"))
+        self.assertEqual(len(backups), 1)
+        self.assertEqual(backups[0].read_text(encoding="utf-8"), "before")
+
     def test_failed_rollback_preserves_backup_for_recovery(self):
         store = ArtifactStore(self.root / ".runledger")
         outputs, modes = {}, {}
