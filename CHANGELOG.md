@@ -2,6 +2,14 @@
 
 Changes to Runledger are recorded here.
 
+## 0.8.31 — 2027-01-01
+
+### Clearer CLI diagnostics
+
+- Translate available workflow diagnostics for commands including doctor, preview and plan.
+- Explain unknown run IDs and lock conflicts in English by default.
+- Preserve Spanish messages when `--language es` is selected.
+
 ## 0.8.30 — 2027-01-01
 
 ### English CLI defaults
