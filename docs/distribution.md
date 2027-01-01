@@ -21,6 +21,29 @@ The [Distribution report workflow](https://github.com/jjlmoya/runledger/actions/
 
 Compare observations over time. Stars and forks indicate interest, while wheel and source downloads indicate distribution activity. Asset counts include repeated downloads, automated checks and maintainers' own verification. Different assets can be downloaded by the same person. GitHub's open issue count also includes pull requests.
 
+## Inspect repository traffic locally
+
+GitHub provides rolling traffic windows for maintainers with repository push
+access. Use an authenticated GitHub CLI to inspect views, clones, popular
+referrers and paths locally
+
+```sh
+mkdir -p .runledger
+python3 -m tools.traffic_report --snapshot .runledger/traffic-first.json
+python3 -m tools.traffic_report --compare .runledger/traffic-first.json \
+  --snapshot .runledger/traffic-next.json
+```
+
+On Windows, use `py -3` in place of `python3` and create the directory first.
+The ignored `.runledger/` directory keeps these snapshots out of normal Git
+commits. Traffic data can include sensitive referrers and paths. Review it
+before sharing. The weekly public report does not collect or publish this data.
+
+The comparison shows daily counters entering, leaving or changing within
+GitHub's rolling window. Unique counts cannot be added across days or windows.
+Clones and views can include automated checks and maintainer activity. GitHub
+returns only its popular referrers and paths, so the lists are incomplete.
+
 ## Verify the public first run
 
 The [Public first run workflow](https://github.com/jjlmoya/runledger/actions/workflows/public-first-run.yml) checks the deployed installation guide on macOS, Windows and Linux each Wednesday. It compares the public wheel with its release SHA-256 checksum and pins the pip download to that digest. It installs the linked wheel in a fresh environment without the pip cache, creates a report, checks cache reuse and starts the dashboard. Run it manually with `python3 tools/check_first_run.py --published` when `curl` is available. The check compares deployed commands with the checked-in guide before executing them. Automated downloads contribute to release asset counters.
