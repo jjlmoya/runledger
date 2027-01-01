@@ -15,6 +15,55 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @unittest.skipUnless(shutil.which("node"), "Node.js is required for the browser builder")
 class WorkflowBuilderTests(unittest.TestCase):
+    def test_inventory_import_preserves_patterns_and_runs(self):
+        source = """
+          import {buildWorkflow} from './website/workflow-builder.mjs';
+          import {importWorkflow} from './website/workflow-import.mjs';
+          import {readFileSync} from 'node:fs';
+          const imported = importWorkflow(readFileSync(0, 'utf8'));
+          imported.tasks[0].passEnv = 'WAREHOUSE_ID';
+          console.log(JSON.stringify(buildWorkflow(imported.tasks, imported.metadata).workflow));
+        """
+        example = ROOT / "examples/inventory"
+        result = subprocess.run(["node", "--input-type=module", "-e", source],
+                                input=(example / "workflow.json").read_text(encoding="utf-8"),
+                                cwd=ROOT, text=True, capture_output=True, check=True, timeout=30)
+        document = json.loads(result.stdout)
+        self.assertEqual(document["tasks"]["reconcile"]["input_globs"], ["receipts/**/*.csv"])
+        self.assertEqual(document["tasks"]["reconcile"]["input_excludes"], ["receipts/drafts/**"])
+        self.assertEqual(document["tasks"]["reconcile"]["pass_env"], ["WAREHOUSE_ID"])
+        with tempfile.TemporaryDirectory() as temporary:
+            project = Path(temporary) / "inventory"
+            shutil.copytree(example, project, ignore=shutil.ignore_patterns(".runledger", "build", "__pycache__"))
+            path = project / "workflow.json"
+            path.write_text(json.dumps(document), encoding="utf-8")
+            from unittest.mock import patch
+            with patch.dict("os.environ", {"WAREHOUSE_ID": "test"}):
+                workflow = load_workflow(path)
+                self.assertEqual(run_workflow(workflow)["status"], "succeeded")
+                self.assertEqual([task["status"] for task in run_workflow(workflow)["tasks"]], ["cached", "cached"])
+                receipt = project / "receipts/day-01.csv"
+                receipt.write_text(receipt.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+                self.assertEqual([task["status"] for task in run_workflow(workflow)["tasks"]], ["succeeded", "succeeded"])
+
+    def test_browser_pattern_matching_agrees_with_python(self):
+        import random
+        from runledger.patterns import matches_pattern, valid_pattern
+        randomizer = random.Random(42)
+        patterns = ["receipts/**/*.csv", "**/day-?.[ct]sv", "build/**", "a[!b]*"]
+        patterns.extend("a[" + "".join(randomizer.choices("abz-!]^&", k=randomizer.randrange(1, 8))) + "]*"
+                        for _ in range(250))
+        paths = ["receipts/one.csv", "receipts/2026/day-1.csv", "build/a/b", *("a" + c + "x" for c in "abz-!]^&")]
+        pairs = [(pattern, path) for pattern in patterns if valid_pattern(pattern) for path in paths]
+        source = """
+          import {matchesPattern} from './website/workflow-builder.mjs';
+          import {readFileSync} from 'node:fs';
+          console.log(JSON.stringify(JSON.parse(readFileSync(0, 'utf8')).map(([p, s]) => matchesPattern(p, s))));
+        """
+        result = subprocess.run(["node", "--input-type=module", "-e", source], input=json.dumps(pairs),
+                                cwd=ROOT, text=True, capture_output=True, check=True, timeout=30)
+        self.assertEqual(json.loads(result.stdout), [matches_pattern(pattern, path) for pattern, path in pairs])
+
     def test_imported_execution_settings_run_with_retries(self):
         source = """
           import {buildWorkflow} from './website/workflow-builder.mjs';

@@ -1,7 +1,8 @@
 import {buildWorkflow, moduleLayout} from "./workflow-builder.mjs";
 
 const supported = new Set(["argv", "inputs", "outputs", "depends_on", "cache", "python_imports",
-  "timeout", "total_timeout", "retries", "retry_delay", "retry_codes", "resources"]);
+  "timeout", "total_timeout", "retries", "retry_delay", "retry_codes", "resources",
+  "input_globs", "input_excludes", "require_input_globs", "pass_env"]);
 const list = value => Array.isArray(value) && value.every(item =>
   typeof item === "string" && item.length > 0 && !/[\r\n\0]/.test(item) && item.trim() === item);
 const object = value => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -41,6 +42,9 @@ export function importWorkflow(source) {
     const extra = Object.keys(raw).filter(key => !supported.has(key) && !(moduleTask && key === "env"));
     if (extra.length) throw new Error(`${name} uses advanced fields (${extra.join(", ")}). Edit this workflow in your text editor to preserve them.`);
     if (!validExecutionOptions(raw)) throw new Error(`${name} has invalid timeouts, retries or resources.`);
+    if (["input_globs", "input_excludes", "pass_env"].some(key => key in raw && !list(raw[key])) ||
+        ("require_input_globs" in raw && typeof raw.require_input_globs !== "boolean"))
+      throw new Error(`${name} has invalid input patterns or environment variable names.`);
     const argv = raw.argv;
     if (!list(argv) || argv[0] !== "{python}") throw new Error(`${name} must run a Python script using {python}.`);
     const separator = !moduleTask && argv[1] === "--";
@@ -73,11 +77,16 @@ export function importWorkflow(source) {
       total_timeout: raw.total_timeout == null ? "" : String(raw.total_timeout),
       retries: raw.retries == null ? "" : String(raw.retries),
       retry_delay: raw.retry_delay == null ? "" : String(raw.retry_delay),
+      inputGlobs: (raw.input_globs || []).join("\n"),
+      inputExcludes: (raw.input_excludes || []).join("\n"),
+      passEnv: (raw.pass_env || []).join("\n"), requireInputGlobs: raw.require_input_globs === true,
       original: raw
     };
     task.baseline = {script, inputs: task.inputs, outputs: task.outputs, args: task.args,
       kind: task.kind, module: task.module, layout, cache: task.cache, trackImports: task.trackImports,
-      timeout: task.timeout, total_timeout: task.total_timeout, retries: task.retries, retry_delay: task.retry_delay};
+      timeout: task.timeout, total_timeout: task.total_timeout, retries: task.retries, retry_delay: task.retry_delay,
+      inputGlobs: task.inputGlobs, inputExcludes: task.inputExcludes, passEnv: task.passEnv,
+      requireInputGlobs: task.requireInputGlobs};
     return task;
   });
   const metadata = "$schema" in document ? {$schema: document.$schema} : {};

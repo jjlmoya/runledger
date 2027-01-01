@@ -121,6 +121,30 @@ function render() {
       taskOptions.append(label);
     }
     grid.append(taskOptions);
+    const inputOptions = element("details", undefined, "builder-input-options");
+    inputOptions.append(element("summary", "Input patterns and environment"));
+    for (const [key, title, placeholder] of [
+      ["inputGlobs", "Input patterns · one per line", "receipts/**/*.csv"],
+      ["inputExcludes", "Exclude patterns · one per line", "receipts/drafts/**"],
+      ["passEnv", "Required environment variable names · one per line", "WAREHOUSE_ID"]
+    ]) {
+      const label = element("label", title);
+      const input = element("textarea");
+      input.rows = 2;
+      input.value = task[key] || "";
+      input.placeholder = placeholder;
+      input.addEventListener("input", () => { task[key] = input.value; update(); });
+      label.append(input);
+      inputOptions.append(label);
+    }
+    const requiredLabel = element("label", undefined, "builder-check");
+    const required = element("input");
+    required.type = "checkbox";
+    required.checked = !!task.requireInputGlobs;
+    required.addEventListener("change", () => { task.requireInputGlobs = required.checked; update(); });
+    requiredLabel.append(required, document.createTextNode("Require a match for every input pattern"));
+    inputOptions.append(requiredLabel, element("p", "Only variable names are saved. Set their values in the environment when running the workflow.", "event-description"));
+    grid.append(inputOptions);
     const execution = element("details", undefined, "builder-execution");
     execution.append(element("summary", "Timeouts and retries"));
     for (const [key, title, placeholder] of [

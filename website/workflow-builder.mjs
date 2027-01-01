@@ -9,11 +9,104 @@ function validPath(path) {
     /^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/i.test(part));
 }
 
+export function validPattern(pattern) {
+  if (!pattern || pattern.length > 4096 || /[\\\0\r\n]/.test(pattern) || /^[A-Za-z]:/.test(pattern)) return false;
+  return pattern.split("/").every(part => part && part !== "." && part !== ".." &&
+    ![".git", ".runledger"].includes(part.toLowerCase()) && (!part.includes("**") || part === "**"));
+}
+
+// Match a single path component without allowing wildcards to cross a slash.
+function matchComponent(pattern, name) {
+  const chars = Array.from(pattern), input = Array.from(name);
+  const tokens = [];
+  for (let i = 0; i < chars.length; i++) {
+    const c = chars[i];
+    if (c === "*") { if (tokens.at(-1) !== "*") tokens.push("*"); }
+    else if (c === "?") tokens.push(() => true);
+    else if (c === "[") {
+      let end = i + 1;
+      if (chars[end] === "!") end++;
+      if (chars[end] === "]") end++;
+      while (end < chars.length && chars[end] !== "]") end++;
+      if (end === chars.length) tokens.push(value => value === "[");
+      else {
+        const content = chars.slice(i + 1, end);
+        const chunks = [];
+        let start = 0, search = content[0] === "!" ? 2 : 1;
+        for (; search < content.length; search++) {
+          if (content[search] !== "-") continue;
+          chunks.push(content.slice(start, search));
+          start = search + 1;
+          search += 2;
+        }
+        if (start < content.length) chunks.push(content.slice(start));
+        else if (chunks.length) chunks.at(-1).push("-");
+        for (let j = chunks.length - 1; j > 0; j--) {
+          if (chunks[j - 1].at(-1).codePointAt(0) > chunks[j][0].codePointAt(0)) {
+            chunks[j - 1].pop();
+            chunks[j - 1].push(...chunks[j].slice(1));
+            chunks.splice(j, 1);
+          }
+        }
+        const negate = chunks[0]?.[0] === "!";
+        if (negate) chunks[0].shift();
+        const escaped = chunks.map(chunk => chunk.map(char => "\\u{" + char.codePointAt(0).toString(16) + "}").join("")).join("-");
+        const matcher = escaped ? new RegExp("^[" + (negate ? "^" : "") + escaped + "]$", "u") : null;
+        tokens.push(value => matcher ? matcher.test(value) : negate);
+        i = end;
+      }
+    } else tokens.push(value => value === c);
+  }
+  let positions = new Set([0]);
+  for (const token of tokens) {
+    if (token === "*") {
+      const first = Math.min(...positions);
+      positions = new Set(Array.from({length: Math.max(0, input.length - first + 1)}, (_, n) => first + n));
+    } else positions = new Set([...positions].filter(index => index < input.length && token(input[index])).map(index => index + 1));
+    if (!positions.size) return false;
+  }
+  return positions.has(input.length);
+}
+
+export function matchesPattern(pattern, path) {
+  const parts = pattern.split("/"), names = path.split("/");
+  if (names.some(part => [".git", ".runledger"].includes(part.toLowerCase()))) return false;
+  let positions = new Set([0]);
+  for (const part of parts) {
+    if (part === "**") {
+      const first = Math.min(...positions);
+      positions = new Set(Array.from({length: Math.max(0, names.length - first + 1)}, (_, n) => first + n));
+    } else positions = new Set([...positions].filter(index => index < names.length &&
+      matchComponent(part, names[index])).map(index => index + 1));
+    if (!positions.size) return false;
+  }
+  return positions.has(names.length);
+}
+
 export function lines(value) {
   return value.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
 }
 
 const executionFields = ["timeout", "total_timeout", "retries", "retry_delay"];
+const inputFields = {inputGlobs: "input_globs", inputExcludes: "input_excludes", passEnv: "pass_env"};
+
+function inputSettings(task, errors) {
+  const globs = lines(task.inputGlobs || ""), excludes = lines(task.inputExcludes || "");
+  const env = lines(task.passEnv || "");
+  const name = task.name || "Task";
+  for (const [field, values] of [["input globs", globs], ["exclusions", excludes]]) {
+    if (values.some(value => !validPattern(value)) || new Set(values).size !== values.length)
+      errors.push(`${name} has invalid or duplicate ${field}.`);
+  }
+  if ((excludes.length || task.requireInputGlobs) && !globs.length)
+    errors.push(`${name} needs an input glob for exclusions or required matches.`);
+  const envKeys = env.map(key => key.toUpperCase());
+  const moduleEnv = task.kind === "module" && moduleLayout((task.module || "").trim(), task.script.trim()) === "src/";
+  if (env.some(key => !/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) || new Set(envKeys).size !== env.length ||
+      (moduleEnv && envKeys.includes("PYTHONPATH")))
+    errors.push(`${name} needs unique environment variable names without overlap with its module environment.`);
+  return {input_globs: globs, input_excludes: excludes, pass_env: env, require_input_globs: !!task.requireInputGlobs};
+}
 
 function executionSettings(task, errors) {
   const values = {};
@@ -46,10 +139,11 @@ export function moduleLayout(module, source) {
 
 export function buildWorkflow(tasks, metadata = {}, knownFiles = []) {
   const errors = [], names = new Map(), nameKeys = new Set(), outputs = new Map();
-  const settings = new Map();
+  const settings = new Map(), inputsByTask = new Map(), outputFiles = [];
   if (!tasks.length) errors.push("Add at least one task.");
   for (const task of tasks) {
     settings.set(task, executionSettings(task, errors));
+    inputsByTask.set(task, inputSettings(task, errors));
     const name = task.name.trim();
     if (!validName.test(name)) errors.push("Task names must start with a letter or number and use letters, numbers, _ or -.");
     if (nameKeys.has(name.toLowerCase())) errors.push("Duplicate task name: " + name + ".");
@@ -70,6 +164,7 @@ export function buildWorkflow(tasks, metadata = {}, knownFiles = []) {
       const key = path.normalize("NFC").toLowerCase();
       if (outputs.has(key)) errors.push(`Multiple tasks write ${path}.`);
       outputs.set(key, name);
+      outputFiles.push([path, name]);
     }
     if ([script, ...inputs].some(path => declared.includes(path)))
       errors.push(`${name || "Task"} cannot read and write the same file.`);
@@ -100,6 +195,12 @@ export function buildWorkflow(tasks, metadata = {}, knownFiles = []) {
       if (owner && owner !== name && !ancestors.get(name)?.has(owner))
         errors.push(`${name} reads ${path} from ${owner}. Add a dependency on ${owner}.`);
     }
+    const {input_globs: globs, input_excludes: excludes} = inputsByTask.get(task);
+    for (const [path, owner] of outputFiles) {
+      if (globs.some(pattern => matchesPattern(pattern, path)) &&
+          !excludes.some(pattern => matchesPattern(pattern, path)) && !ancestors.get(name)?.has(owner))
+        errors.push(`${name} reads ${path} from ${owner}. Add a dependency on ${owner}.`);
+    }
   }
   if (errors.length) return {errors: [...new Set(errors)], workflow: null};
   const entries = tasks.map(task => {
@@ -124,6 +225,17 @@ export function buildWorkflow(tasks, metadata = {}, knownFiles = []) {
           if (field in settings.get(task)) definition[field] = settings.get(task)[field];
           else delete definition[field];
         }
+      }
+      for (const [key, field] of Object.entries(inputFields)) {
+        if ((task[key] || "") !== (baseline[key] || "")) {
+          const values = inputsByTask.get(task)[field];
+          if (values.length) definition[field] = values;
+          else delete definition[field];
+        }
+      }
+      if (!!task.requireInputGlobs !== !!baseline.requireInputGlobs) {
+        if (task.requireInputGlobs) definition.require_input_globs = true;
+        else delete definition.require_input_globs;
       }
       if (script !== baseline.script || task.args !== baseline.args || kind !== baseline.kind || module !== baseline.module)
         definition.argv = argv;
@@ -150,6 +262,9 @@ export function buildWorkflow(tasks, metadata = {}, knownFiles = []) {
         inputs: [...new Set([script, ...inputs])],
         outputs: declared, cache, ...settings.get(task)
       };
+      for (const [field, value] of Object.entries(inputsByTask.get(task))) {
+        if (Array.isArray(value) ? value.length : value) definition[field] = value;
+      }
       if (kind === "module" && layout === "src/") definition.env = {PYTHONPATH: "src"};
       if (trackImports) definition.python_imports = script;
       if (dependencies.length) definition.depends_on = dependencies;

@@ -80,7 +80,7 @@ test("script tasks get portable unique names without guessing outputs", () => {
 test("import round-trips real workflows and preserves optional fields", async () => {
   const {readFile} = await import("node:fs/promises");
   const {importWorkflow} = await import("../website/workflow-import.mjs");
-  for (const name of ["basic", "partitioned-sales"]) {
+  for (const name of ["basic", "partitioned-sales", "inventory"]) {
     const source = await readFile(new URL("../examples/" + name + "/workflow.json", import.meta.url), "utf8");
     const {tasks, metadata} = importWorkflow(source);
     assert.deepEqual(buildWorkflow(tasks, metadata).workflow, JSON.parse(source));
@@ -100,6 +100,33 @@ test("import round-trips real workflows and preserves optional fields", async ()
   assert.equal(edited.tasks.summary.cache, true);
   assert.deepEqual(edited.tasks.publish.depends_on, ["summary"]);
   assert.deepEqual(edited.tasks.summary.argv, ["{python}", "--", "summary.py", "--verbose"]);
+});
+
+test("edit input patterns and environment names with dependency checks", async () => {
+  const {importWorkflow} = await import("../website/workflow-import.mjs");
+  const {matchesPattern, validPattern} = await import("../website/workflow-builder.mjs");
+  assert.ok(validPattern("receipts/**/*.csv"));
+  for (const path of ["../outside", "/absolute", "a/**b", ".git/file", "C:/file"])
+    assert.equal(validPattern(path), false, path);
+  assert.ok(matchesPattern("receipts/**/*.csv", "receipts/one.csv"));
+  assert.ok(matchesPattern("receipts/**/day-?.[ct]sv", "receipts/2026/day-1.csv"));
+  assert.equal(matchesPattern("receipts/*.csv", "receipts/2026/day.csv"), false);
+  const original = {tasks: {
+    collect: {argv: ["{python}", "collect.py"], inputs: ["collect.py"], outputs: ["build/one.csv"]},
+    report: {argv: ["{python}", "report.py"], inputs: ["report.py"], depends_on: ["collect"],
+      input_globs: ["build/**/*.csv"], input_excludes: ["build/drafts/**"], require_input_globs: true,
+      pass_env: ["WAREHOUSE_ID"]}
+  }};
+  const {tasks, metadata} = importWorkflow(JSON.stringify(original));
+  assert.deepEqual(buildWorkflow(tasks, metadata).workflow, original);
+  tasks[1].passEnv = "WAREHOUSE_ID\nREGION";
+  assert.deepEqual(buildWorkflow(tasks, metadata).workflow.tasks.report.pass_env, ["WAREHOUSE_ID", "REGION"]);
+  tasks[1].depends = [];
+  assert.match(buildWorkflow(tasks, metadata).errors.join(), /Add a dependency on collect/);
+  tasks[1].inputExcludes = "build/**";
+  assert.ok(buildWorkflow(tasks, metadata).workflow);
+  tasks[1].passEnv = "TOKEN\ntoken";
+  assert.equal(buildWorkflow(tasks, metadata).workflow, null);
 });
 
 test("import rejects unsupported or invalid workflows without rewriting them", async () => {
