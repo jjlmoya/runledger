@@ -33,6 +33,10 @@ The first-run check also follows the existing Python scripts and package module 
 
 It also follows the GitHub Actions evidence guide, generating a workflow from the published CSV starter and checking that it requests a bundle, JUnit output and an artifact upload. The test matrix separately exercises a failed run with the pinned public action and verifies the downloaded evidence.
 
+## Verify the generated action pin
+
+The action smoke test verifies that the default `ci init` pin matches the commit of a published stable release and that the package at that commit reports the same version. Run `python3 -m tools.check_action_pin` with an authenticated GitHub CLI to repeat the check. When updating the pin, update `ACTION_VERSION`, `ACTION_REF`, the generated example workflow and the smoke-test references together. A release commit can only be pinned after it exists and has been verified.
+
 ## Measure search visibility
 
 The weekly workflow also searches public GitHub repositories for a fixed set of Python workflow queries. It uploads a separate search report and snapshot. Run it locally with the GitHub CLI authenticated.
