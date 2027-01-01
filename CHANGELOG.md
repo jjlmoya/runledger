@@ -2,6 +2,14 @@
 
 Changes to Runledger are recorded here.
 
+## 0.8.27 — 2027-01-01
+
+### Package discovery and CSV walkthrough
+
+- Add descriptive package keywords, classifiers and links to the guides and issue tracker.
+- Verify discovery metadata in both distribution formats.
+- Fix and execute the README CSV walkthrough in a documentation test.
+
 ## 0.8.26 — 2027-01-01
 
 ### Preview project initialization
