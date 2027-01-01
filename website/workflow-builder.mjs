@@ -13,6 +13,23 @@ export function lines(value) {
   return value.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
 }
 
+const executionFields = ["timeout", "total_timeout", "retries", "retry_delay"];
+
+function executionSettings(task, errors) {
+  const values = {};
+  for (const field of executionFields) {
+    const text = (task[field] ?? "").trim();
+    if (!text) continue;
+    const value = Number(text);
+    const numeric = /^(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(text) && Number.isFinite(value);
+    const valid = numeric && (field === "retries" ? Number.isSafeInteger(value) && value <= 10
+      : field === "retry_delay" ? value <= 3600 : value > 0);
+    if (!valid) errors.push(`${task.name || "Task"} has an invalid ${field} value.`);
+    else values[field] = value;
+  }
+  return values;
+}
+
 // Match the source locations used by Runledger's module scaffolder.
 export function moduleSources(module) {
   if (typeof module !== "string" || !module ||
@@ -29,8 +46,10 @@ export function moduleLayout(module, source) {
 
 export function buildWorkflow(tasks, metadata = {}, knownFiles = []) {
   const errors = [], names = new Map(), nameKeys = new Set(), outputs = new Map();
+  const settings = new Map();
   if (!tasks.length) errors.push("Add at least one task.");
   for (const task of tasks) {
+    settings.set(task, executionSettings(task, errors));
     const name = task.name.trim();
     if (!validName.test(name)) errors.push("Task names must start with a letter or number and use letters, numbers, _ or -.");
     if (nameKeys.has(name.toLowerCase())) errors.push("Duplicate task name: " + name + ".");
@@ -100,6 +119,12 @@ export function buildWorkflow(tasks, metadata = {}, knownFiles = []) {
     if (original && baseline) {
       // Preserve omitted fields and the original ordering when a field is unchanged.
       definition = {...original};
+      for (const field of executionFields) {
+        if ((task[field] ?? "") !== (baseline[field] ?? "")) {
+          if (field in settings.get(task)) definition[field] = settings.get(task)[field];
+          else delete definition[field];
+        }
+      }
       if (script !== baseline.script || task.args !== baseline.args || kind !== baseline.kind || module !== baseline.module)
         definition.argv = argv;
       if (script !== baseline.script || kind !== baseline.kind || module !== baseline.module) {
@@ -123,7 +148,7 @@ export function buildWorkflow(tasks, metadata = {}, knownFiles = []) {
       definition = {
         argv,
         inputs: [...new Set([script, ...inputs])],
-        outputs: declared, cache
+        outputs: declared, cache, ...settings.get(task)
       };
       if (kind === "module" && layout === "src/") definition.env = {PYTHONPATH: "src"};
       if (trackImports) definition.python_imports = script;

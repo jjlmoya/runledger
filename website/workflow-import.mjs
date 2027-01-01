@@ -1,9 +1,26 @@
 import {buildWorkflow, moduleLayout} from "./workflow-builder.mjs";
 
-const supported = new Set(["argv", "inputs", "outputs", "depends_on", "cache", "python_imports"]);
+const supported = new Set(["argv", "inputs", "outputs", "depends_on", "cache", "python_imports",
+  "timeout", "total_timeout", "retries", "retry_delay", "retry_codes", "resources"]);
 const list = value => Array.isArray(value) && value.every(item =>
   typeof item === "string" && item.length > 0 && !/[\r\n\0]/.test(item) && item.trim() === item);
 const object = value => value !== null && typeof value === "object" && !Array.isArray(value);
+
+function validExecutionOptions(raw) {
+  const positive = value => value === null || (Number.isFinite(value) && value > 0);
+  const integer = value => Number.isSafeInteger(value);
+  const codes = raw.retry_codes;
+  const resources = raw.resources;
+  return (!("timeout" in raw) || positive(raw.timeout)) &&
+    (!("total_timeout" in raw) || positive(raw.total_timeout)) &&
+    (!("retries" in raw) || (integer(raw.retries) && raw.retries >= 0 && raw.retries <= 10)) &&
+    (!("retry_delay" in raw) || (Number.isFinite(raw.retry_delay) && raw.retry_delay >= 0 && raw.retry_delay <= 3600)) &&
+    (!("retry_codes" in raw) || (Array.isArray(codes) && codes.every(code =>
+      integer(code) && code >= -(2 ** 31) && code < 2 ** 32 && code !== 0) && new Set(codes).size === codes.length)) &&
+    (!("resources" in raw) || (Array.isArray(resources) && resources.every(resource =>
+      typeof resource === "string" && /^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(resource)) &&
+      new Set(resources).size === resources.length));
+}
 
 // Import only definitions the form can represent without losing information.
 export function importWorkflow(source) {
@@ -23,6 +40,7 @@ export function importWorkflow(source) {
     const moduleTask = Array.isArray(raw.argv) && raw.argv[1] === "-m";
     const extra = Object.keys(raw).filter(key => !supported.has(key) && !(moduleTask && key === "env"));
     if (extra.length) throw new Error(`${name} uses advanced fields (${extra.join(", ")}). Edit this workflow in your text editor to preserve them.`);
+    if (!validExecutionOptions(raw)) throw new Error(`${name} has invalid timeouts, retries or resources.`);
     const argv = raw.argv;
     if (!list(argv) || argv[0] !== "{python}") throw new Error(`${name} must run a Python script using {python}.`);
     const separator = !moduleTask && argv[1] === "--";
@@ -51,10 +69,15 @@ export function importWorkflow(source) {
       inputs: inputs.filter(path => path !== script).join("\n"),
       outputs: outputs.join("\n"), args: argv.slice(moduleTask || separator ? 3 : 2).join("\n"),
       depends: depends.map(dep => ids.get(dep)), cache: raw.cache === true, trackImports: raw.python_imports === script,
+      timeout: raw.timeout == null ? "" : String(raw.timeout),
+      total_timeout: raw.total_timeout == null ? "" : String(raw.total_timeout),
+      retries: raw.retries == null ? "" : String(raw.retries),
+      retry_delay: raw.retry_delay == null ? "" : String(raw.retry_delay),
       original: raw
     };
     task.baseline = {script, inputs: task.inputs, outputs: task.outputs, args: task.args,
-      kind: task.kind, module: task.module, layout, cache: task.cache, trackImports: task.trackImports};
+      kind: task.kind, module: task.module, layout, cache: task.cache, trackImports: task.trackImports,
+      timeout: task.timeout, total_timeout: task.total_timeout, retries: task.retries, retry_delay: task.retry_delay};
     return task;
   });
   const metadata = "$schema" in document ? {$schema: document.$schema} : {};

@@ -15,6 +15,43 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @unittest.skipUnless(shutil.which("node"), "Node.js is required for the browser builder")
 class WorkflowBuilderTests(unittest.TestCase):
+    def test_imported_execution_settings_run_with_retries(self):
+        source = """
+          import {buildWorkflow} from './website/workflow-builder.mjs';
+          import {importWorkflow} from './website/workflow-import.mjs';
+          import {readFileSync} from 'node:fs';
+          const imported = importWorkflow(readFileSync(0, 'utf8'));
+          imported.tasks[0].timeout = '10';
+          imported.tasks[0].retries = '1';
+          console.log(JSON.stringify(buildWorkflow(imported.tasks, imported.metadata).workflow));
+        """
+        original = {"tasks": {"report": {
+            "argv": ["{python}", "report.py"], "inputs": ["report.py"], "outputs": ["report.md"],
+            "timeout": 5, "total_timeout": 20, "retries": 0, "retry_delay": 0,
+            "retry_codes": [1], "resources": ["warehouse"],
+        }}}
+        result = subprocess.run(["node", "--input-type=module", "-e", source], input=json.dumps(original),
+                                cwd=ROOT, text=True, capture_output=True, check=True, timeout=30)
+        document = json.loads(result.stdout)
+        self.assertEqual(document["tasks"]["report"]["retry_codes"], [1])
+        self.assertEqual(document["tasks"]["report"]["resources"], ["warehouse"])
+        with tempfile.TemporaryDirectory() as temporary:
+            project = Path(temporary).resolve()
+            (project / "report.py").write_text(
+                "from pathlib import Path\n"
+                "marker = Path('attempted')\n"
+                "if not marker.exists():\n    marker.touch()\n    raise SystemExit(1)\n"
+                "Path('report.md').write_text('complete')\n", encoding="utf-8")
+            path = project / "workflow.json"
+            path.write_text(json.dumps(document), encoding="utf-8")
+            workflow = load_workflow(path)
+            self.assertEqual(workflow.tasks["report"].timeout, 10)
+            record = run_workflow(workflow)
+            self.assertEqual(record["status"], "succeeded", record)
+            self.assertEqual([attempt["status"] for attempt in record["tasks"][0]["attempts"]],
+                             ["failed", "succeeded"])
+            self.assertEqual((project / "report.md").read_text(encoding="utf-8"), "complete")
+
     def test_generated_workflow_matches_scaffold_and_runs(self):
         source = """
           import {buildWorkflow, exampleTasks} from './website/workflow-builder.mjs';

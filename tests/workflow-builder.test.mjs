@@ -146,3 +146,43 @@ test("module source must match the dotted name", async () => {
   tasks[0].module = "other.report";
   assert.ok(buildWorkflow(tasks).workflow);
 });
+
+test("edit execution limits and preserve imported retry codes and resources", async () => {
+  const {importWorkflow} = await import("../website/workflow-import.mjs");
+  const original = {tasks: {report: {
+    argv: ["{python}", "report.py"], inputs: ["report.py"], outputs: ["report.md"], cache: true,
+    timeout: 20, total_timeout: 60, retries: 2, retry_delay: 0.5, retry_codes: [1, 5], resources: ["warehouse"]
+  }}};
+  const {tasks, metadata} = importWorkflow(JSON.stringify(original));
+  assert.deepEqual(buildWorkflow(tasks, metadata).workflow, original);
+  tasks[0].timeout = "30.5";
+  tasks[0].retries = "3";
+  tasks[0].total_timeout = "";
+  const result = buildWorkflow(tasks, metadata).workflow.tasks.report;
+  assert.equal(result.timeout, 30.5);
+  assert.equal(result.retries, 3);
+  assert.equal("total_timeout" in result, false);
+  assert.deepEqual(result.retry_codes, [1, 5]);
+  assert.deepEqual(result.resources, ["warehouse"]);
+});
+
+test("reject invalid execution settings on import and in the form", async () => {
+  const {importWorkflow} = await import("../website/workflow-import.mjs");
+  const base = {argv: ["{python}", "report.py"], inputs: ["report.py"]};
+  for (const options of [{timeout: 0}, {total_timeout: -1}, {retries: 11}, {retries: 1.5},
+    {retry_delay: 3601}, {retry_codes: [0]}, {retry_codes: [1, 1]}, {resources: ["bad name"]},
+    {resources: ["db", "db"]}]) {
+    assert.throws(() => importWorkflow(JSON.stringify({tasks: {report: {...base, ...options}}})));
+  }
+  for (const [field, value] of [["timeout", "0"], ["total_timeout", "-1"], ["retries", "1.5"],
+    ["retries", "11"], ["retry_delay", "3601"], ["timeout", "Infinity"], ["timeout", "0x10"]]) {
+    const tasks = exampleTasks();
+    tasks[0][field] = value;
+    assert.equal(buildWorkflow(tasks).workflow, null, field + "=" + value);
+  }
+  const tasks = exampleTasks();
+  Object.assign(tasks[0], {timeout: "0.5", total_timeout: "10", retries: "0", retry_delay: "0"});
+  assert.deepEqual(Object.fromEntries(["timeout", "total_timeout", "retries", "retry_delay"]
+    .map(field => [field, buildWorkflow(tasks).workflow.tasks.run[field]])),
+  {timeout: 0.5, total_timeout: 10, retries: 0, retry_delay: 0});
+});

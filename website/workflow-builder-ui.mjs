@@ -121,6 +121,29 @@ function render() {
       taskOptions.append(label);
     }
     grid.append(taskOptions);
+    const execution = element("details", undefined, "builder-execution");
+    execution.append(element("summary", "Timeouts and retries"));
+    for (const [key, title, placeholder] of [
+      ["timeout", "Task timeout · seconds", "No limit"],
+      ["total_timeout", "Total timeout including retries · seconds", "No limit"],
+      ["retries", "Retry attempts", "0"],
+      ["retry_delay", "Delay between retries · seconds", "0"]
+    ]) {
+      const label = element("label", title);
+      const input = element("input");
+      input.type = "text";
+      input.inputMode = "decimal";
+      input.value = task[key] ?? "";
+      input.placeholder = placeholder;
+      input.addEventListener("input", () => { task[key] = input.value; update(); });
+      label.append(input);
+      execution.append(label);
+    }
+    const preserved = ["retry_codes", "resources"].filter(key => key in (task.original || {}));
+    if (preserved.length) execution.append(element("p",
+      "Imported settings preserved in the download · " + preserved.join(", ") + ". Edit these with the CLI.",
+      "event-description"));
+    grid.append(execution);
     if (availableFiles.length) {
       const picker = element("div", undefined, "builder-file-picker");
       const label = element("label", "Find an input in the selected folder");
@@ -217,7 +240,8 @@ importer.addEventListener("change", async () => {
     metadata = imported.metadata;
     nextId = tasks.length + 1;
     render();
-    status.textContent = "Imported " + tasks.length + (tasks.length === 1 ? " task" : " tasks") + " from " + file.name + ".";
+    status.textContent = "Imported " + tasks.length + (tasks.length === 1 ? " task" : " tasks") + " from " + file.name +
+      ". Review timeouts and retries in each task before downloading.";
   } catch (error) {
     if (attempt === importAttempt) status.textContent = `Import failed. ${error.message} Your current form is unchanged.`;
   } finally {

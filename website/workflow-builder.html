@@ -20,7 +20,7 @@
     <p class="lead">Connect your scripts, describe the files they read and write, and download a ready-to-edit workflow.json. Your entries stay in this browser.</p>
     <section class="replay-panel" aria-labelledby="import-title">
       <h2 id="import-title">Import an existing workflow</h2>
-      <p>Optional. Open a workflow.json to edit it locally. Import replaces the current form after validation. Workflows with advanced fields or non-script commands must be edited in a text editor.</p>
+      <p>Optional. Open a workflow.json to edit it locally. Import replaces the current form after validation. Timeouts, retries and resources are supported. Workflows with other advanced fields or non-Python commands may require the CLI or a text editor.</p>
       <label class="builder-folder-label">Workflow JSON <input id="import-workflow" type="file" accept=".json,application/json"></label>
       <p id="import-status" class="event-description" role="status">No workflow imported.</p>
     </section>
@@ -38,6 +38,7 @@
     <section class="guide-section" aria-labelledby="tasks-title">
       <div class="replay-heading"><h2 id="tasks-title">1. Configure tasks</h2><div class="actions builder-heading-actions"><button id="blank" class="button secondary" type="button">Start blank</button><button id="reset" class="button secondary" type="button">Load example</button></div></div>
       <p>Start blank to add scripts from your folder, or edit the included report and publish example. For a module, enter its dotted name and source file, such as sales_pipeline.report and src/sales_pipeline/report.py. Use paths relative to the project folder.</p>
+      <p>Expand <strong>Timeouts and retries</strong> to limit execution time or retry a task. Imported retry codes and resources are preserved in the downloaded file.</p>
       <div id="task-forms"></div>
       <button id="add-task" class="button secondary" type="button">+ Add task</button>
     </section>
@@ -47,6 +48,7 @@
       <ul id="errors"></ul>
       <pre class="builder-preview"><code id="preview"></code></pre>
       <div class="actions"><button id="download" class="button primary" type="button" disabled>Download workflow.json ↓</button></div>
+      <p>After downloading, run <code>runledger validate workflow.json</code> to check the workflow against your local project.</p>
     </section>
     <section class="guide-section">
       <h2>3. Run it locally</h2>
