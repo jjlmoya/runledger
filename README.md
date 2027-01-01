@@ -32,6 +32,7 @@ runledger dashboard
 The release includes SHA-256 checksums and a source archive. See the [verification guide](docs/release-candidates.md#verify-and-install) for checking downloaded files. The PyPI project named `runledger` is a different project.
 
 For virtual environment commands on macOS, Linux and Windows, follow the [visual first-run guide](https://jjlmoya.github.io/runledger/get-started.html). It also covers certificate errors.
+If setup fails, [report a first-run problem](https://github.com/jjlmoya/runledger/issues/new?template=first-run.md). To suggest a practical example, [open a workflow request](https://github.com/jjlmoya/runledger/issues/new?template=use-case.md). Remove private data from public reports.
 
 Prefer a visual setup? Use the [Python workflow builder](https://jjlmoya.github.io/runledger/workflow-builder.html) to connect scripts and download a workflow.json locally.
 

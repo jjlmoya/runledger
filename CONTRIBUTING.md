@@ -28,6 +28,8 @@ Keep changes focused and add a regression test for behavior fixes. Update the [E
 
 The [distribution report](docs/distribution.md) documents how maintainers can review public GitHub signals.
 
+For installation problems, use the [first-run issue template](https://github.com/jjlmoya/runledger/issues/new?template=first-run.md). For an example you would like to see, use the [workflow request template](https://github.com/jjlmoya/runledger/issues/new?template=use-case.md). Public issues should omit credentials, private paths and sensitive data.
+
 ## Preview the website
 
 Build the site into a new or empty directory and serve it locally
