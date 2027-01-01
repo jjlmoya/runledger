@@ -2,6 +2,13 @@
 
 Changes to Runledger are recorded here.
 
+## 0.8.18 — 2027-01-01
+
+### Safer artifact restoration
+
+- Detect destination changes while staging and publishing restored outputs.
+- Roll back earlier replacements when a later destination changes, preserving conflicting files and backups.
+
 ## 0.8.17 — 2027-01-01
 
 ### Watch symbolic links
