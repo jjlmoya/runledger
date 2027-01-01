@@ -37,7 +37,7 @@
     </section>
     <section class="guide-section" aria-labelledby="tasks-title">
       <div class="replay-heading"><h2 id="tasks-title">1. Configure tasks</h2><div class="actions builder-heading-actions"><button id="blank" class="button secondary" type="button">Start blank</button><button id="reset" class="button secondary" type="button">Load example</button></div></div>
-      <p>Start blank to add scripts from your folder, or edit the included report and publish example. Use paths relative to the project folder.</p>
+      <p>Start blank to add scripts from your folder, or edit the included report and publish example. For a module, enter its dotted name and source file, such as sales_pipeline.report and src/sales_pipeline/report.py. Use paths relative to the project folder.</p>
       <div id="task-forms"></div>
       <button id="add-task" class="button secondary" type="button">+ Add task</button>
     </section>
@@ -54,7 +54,7 @@
       <pre><code>runledger doctor workflow.json FINAL_TASK
 runledger run workflow.json FINAL_TASK --explain --language en
 runledger run workflow.json FINAL_TASK --explain --language en</code></pre>
-      <p>The second run reuses results for tasks with declared outputs when their inputs and outputs still match. Static local Python imports are tracked. Declare dynamic imports and data files as inputs. Scripts must create their declared outputs.</p>
+      <p>The second run reuses results for tasks with declared outputs when their inputs and outputs still match. Static local Python imports are tracked when enabled. Module sources under src/ use PYTHONPATH=src. Make sure the module has only one source in the project root and src/. Declare dynamic imports and data files as inputs. Scripts must create their declared outputs.</p>
       <p><a href="use-cases/run-existing-python-scripts.html">Try the downloadable scripts example →</a></p>
     </section>
     <noscript><p>JavaScript is required for the builder. Follow the <a href="use-cases/run-existing-python-scripts.html">Python scripts guide</a> for terminal commands.</p></noscript>

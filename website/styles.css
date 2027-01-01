@@ -74,3 +74,6 @@ footer{color:var(--muted);font-size:14px;padding-top:16px;padding-bottom:32px}
 .builder-heading-actions{margin-top:0}
 
 .builder-task-options{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:12px 20px}
+
+.builder-fields select{width:100%;font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:9px}
+.builder-fields>label[hidden]{display:none}

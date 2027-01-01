@@ -50,6 +50,40 @@ class WorkflowBuilderTests(unittest.TestCase):
                              {"run": "succeeded", "publish": "succeeded"})
             self.assertNotEqual((project / "build/published.md").read_bytes(), report)
 
+    def test_module_builder_matches_scaffold_and_tracks_relative_imports(self):
+        from runledger.scaffold import module_task
+        source = """
+          import {buildWorkflow, exampleModuleTasks} from './website/workflow-builder.mjs';
+          import {importWorkflow} from './website/workflow-import.mjs';
+          const generated = buildWorkflow(exampleModuleTasks()).workflow;
+          const imported = importWorkflow(JSON.stringify(generated));
+          console.log(JSON.stringify(buildWorkflow(imported.tasks, imported.metadata).workflow));
+        """
+        result = subprocess.run(["node", "--input-type=module", "-e", source], cwd=ROOT,
+                                text=True, capture_output=True, check=True, timeout=30)
+        document = json.loads(result.stdout)
+        with tempfile.TemporaryDirectory() as temporary:
+            project = (Path(temporary) / "project").resolve()
+            shutil.copytree(ROOT / "examples/module-report", project,
+                            ignore=shutil.ignore_patterns(".runledger", "build", "__pycache__", "workflow.json"))
+            for name, module, inputs, outputs in (
+                ("run", "sales_pipeline.report", ["data/sales.csv"], ["build/report.md"]),
+                ("publish", "sales_pipeline.publish", ["build/report.md"], ["build/published.md"]),
+            ):
+                expected = module_task(project, project / "workflow.json", module, inputs=inputs, outputs=outputs)
+                actual = dict(document["tasks"][name])
+                actual.pop("depends_on", None)
+                self.assertEqual(actual, expected)
+            (project / "workflow.json").write_text(json.dumps(document), encoding="utf-8")
+            workflow = load_workflow(project / "workflow.json")
+            self.assertEqual(run_workflow(workflow)["status"], "succeeded")
+            self.assertEqual([task["status"] for task in run_workflow(workflow)["tasks"]], ["cached", "cached"])
+            formatting = project / "src/sales_pipeline/formatting.py"
+            formatting.write_text(formatting.read_text(encoding="utf-8").replace("return value", 'return "Item " + value'),
+                                  encoding="utf-8")
+            self.assertEqual([task["status"] for task in run_workflow(workflow)["tasks"]], ["succeeded", "succeeded"])
+            self.assertIn("Item ", (project / "build/published.md").read_text(encoding="utf-8"))
+
     def test_public_builder_rejects_modified_assets_before_execution(self):
         from unittest.mock import patch
         from tools.check_published_builder import check_builder
@@ -67,3 +101,4 @@ class WorkflowBuilderTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             check_builder(Path(sys.executable), Path(temporary), {**os.environ, "PYTHONPATH": str(ROOT)}, published=False)
             self.assertTrue((Path(temporary) / "builder-example/build/published.md").is_file())
+            self.assertTrue((Path(temporary) / "builder-module-example/build/published.md").is_file())

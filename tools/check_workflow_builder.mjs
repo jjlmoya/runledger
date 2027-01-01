@@ -125,8 +125,11 @@ try {
   await send("DOM.setFileInputFiles", {nodeId: importField.nodeId, files: [good]});
   await until("document.querySelector('#import-status').textContent.includes('Imported 1 task')");
   assert.deepEqual(await preview(), original);
-  await evaluate("const field = document.querySelector('.builder-card input[type=text]'); field.value = 'summary'; field.dispatchEvent(new Event('input', {bubbles:true}))");
+  await evaluate("const field = document.querySelectorAll('.builder-card input[type=text]')[1]; field.value = 'summary'; field.dispatchEvent(new Event('input', {bubbles:true}))");
   assert.deepEqual((await preview()).tasks.summary, original.tasks.report);
+  await evaluate("const card = document.querySelector('.builder-card'); const kind = card.querySelector('.builder-kind'); kind.value = 'module'; kind.dispatchEvent(new Event('change', {bubbles:true})); const fields = card.querySelectorAll('input[type=text]'); fields[0].value = 'sales_pipeline.report'; fields[0].dispatchEvent(new Event('input', {bubbles:true})); fields[2].value = 'src/sales_pipeline/report.py'; fields[2].dispatchEvent(new Event('input', {bubbles:true}))");
+  assert.deepEqual((await preview()).tasks.summary.argv, ["{python}", "-m", "sales_pipeline.report"]);
+  assert.deepEqual((await preview()).tasks.summary.env, {PYTHONPATH: "src"});
 
 
   await send("Emulation.setDeviceMetricsOverride", {width: 375, height: 812, deviceScaleFactor: 1, mobile: false});

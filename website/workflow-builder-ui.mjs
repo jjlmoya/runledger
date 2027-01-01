@@ -16,7 +16,7 @@ const element = (tag, text, className) => {
 };
 
 function update() {
-  const result = buildWorkflow(tasks, metadata);
+  const result = buildWorkflow(tasks, metadata, availableFiles);
   validation.textContent = result.errors.length ? "Fix the following fields before downloading." : "Workflow is ready to download.";
   errorsList.replaceChildren(...result.errors.map(error => element("li", error)));
   preview.textContent = result.workflow ? JSON.stringify(result.workflow, null, 2) : "Complete the fields above to preview your workflow.";
@@ -50,19 +50,48 @@ function render() {
     const card = element("fieldset", undefined, "builder-card");
     card.append(element("legend", `Task ${task.id}`));
     const grid = element("div", undefined, "builder-fields");
+    const kindLabel = element("label", "Run as");
+    const kind = element("select");
+    kind.className = "builder-kind";
+    for (const [value, title] of [["script", "Python script"], ["module", "Python module"]]) {
+      const option = element("option", title);
+      option.value = value;
+      kind.append(option);
+    }
+    kind.value = task.kind || "script";
+    kindLabel.append(kind);
+    grid.append(kindLabel);
+    const moduleLabel = element("label", "Dotted module name");
+    const moduleInput = element("input");
+    moduleInput.type = "text";
+    moduleInput.placeholder = "sales_pipeline.report";
+    moduleInput.value = task.module || "";
+    moduleInput.addEventListener("input", () => { task.module = moduleInput.value; update(); });
+    moduleLabel.append(moduleInput);
+    moduleLabel.hidden = kind.value !== "module";
+    grid.append(moduleLabel);
+    let sourceLabel;
+    kind.addEventListener("change", () => {
+      task.kind = kind.value;
+      moduleLabel.hidden = kind.value !== "module";
+      sourceLabel.firstChild.textContent = kind.value === "module" ? "Module source file" : "Python script";
+      update();
+    });
     for (const [key, title, placeholder, multiline] of [
       ["name", "Task name", "report", false],
-      ["script", "Python script", "scripts/report.py", false],
+      ["script", kind.value === "module" ? "Module source file" : "Python script", "scripts/report.py", false],
       ["inputs", "Input files · one per line", "data/sales.csv", true],
       ["outputs", "Output files · one per line", "build/report.md", true],
       ["args", "Script arguments · one per line", "--verbose", true]
     ]) {
       const label = element("label", title);
+      if (key === "script") sourceLabel = label;
       const input = element(multiline ? "textarea" : "input");
       if (multiline) input.rows = 2;
       else input.type = "text";
       input.value = task[key];
       input.placeholder = placeholder;
+      if (key === "script" && availableFiles.length) input.setAttribute("list", "project-files");
       input.addEventListener("input", () => {
         task[key] = input.value;
         if (key === "name") dependencies();
@@ -215,7 +244,7 @@ document.querySelector("#reset").addEventListener("click", () => {
   render();
 });
 download.addEventListener("click", () => {
-  const {workflow} = buildWorkflow(tasks, metadata);
+  const {workflow} = buildWorkflow(tasks, metadata, availableFiles);
   if (!workflow) return;
   const url = URL.createObjectURL(new Blob([JSON.stringify(workflow, null, 2) + "\n"], {type: "application/json"}));
   const link = element("a");
