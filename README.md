@@ -22,10 +22,10 @@ Codespaces requires a GitHub account and may incur usage charges. Keep the forwa
 
 ## Install
 
-Download the wheel from the [latest GitHub release](https://github.com/jjlmoya/runledger/releases/latest), or install v0.8.15 directly into an active Python 3.11+ virtual environment.
+Download the wheel from the [latest GitHub release](https://github.com/jjlmoya/runledger/releases/latest), or install v0.8.16 directly into an active Python 3.11+ virtual environment.
 
 ```sh
-python -m pip install --use-feature=truststore https://github.com/jjlmoya/runledger/releases/download/v0.8.15/runledger-0.8.15-py3-none-any.whl
+python -m pip install --use-feature=truststore https://github.com/jjlmoya/runledger/releases/download/v0.8.16/runledger-0.8.16-py3-none-any.whl
 runledger dashboard
 ```
 

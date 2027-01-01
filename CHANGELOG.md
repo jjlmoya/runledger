@@ -2,6 +2,14 @@
 
 Changes to Runledger are recorded here.
 
+## 0.8.16
+
+### GitHub Actions release pin
+
+- Generate workflows using the verified v0.8.15 action commit.
+- Add `ci init --action-ref` to select a different action repository and full commit SHA.
+- Verify the default pin against its published release in CI.
+
 ## 0.8.15 — 2027-01-01
 
 ### GitHub Actions evidence
