@@ -32,6 +32,27 @@ def metadata_fields(source: bytes) -> tuple[str | None, str | None, str | None]:
     return metadata["Name"], metadata["Version"], metadata["Requires-Python"]
 
 
+def discovery_metadata(source: bytes) -> tuple:
+    """Check that package listings retain useful descriptions and project links."""
+    metadata = BytesParser(policy=default).parsebytes(source)
+    summary = metadata["Summary"]
+    keywords = tuple(sorted(filter(None, (metadata["Keywords"] or "").split(","))))
+    classifiers = tuple(sorted(metadata.get_all("Classifier", [])))
+    urls = tuple(sorted(metadata.get_all("Project-URL", [])))
+    expected_urls = {
+        "Homepage, https://jjlmoya.github.io/runledger/",
+        "Repository, https://github.com/jjlmoya/runledger",
+        "Documentation, https://github.com/jjlmoya/runledger/blob/main/docs/quickstart.md",
+        "Issues, https://github.com/jjlmoya/runledger/issues",
+        "Changelog, https://github.com/jjlmoya/runledger/blob/main/CHANGELOG.md",
+    }
+    if (not summary or not {"python", "workflow", "csv", "caching"} <= set(keywords)
+            or "Programming Language :: Python :: 3" not in classifiers
+            or not expected_urls <= set(urls)):
+        raise ValueError("Distribution discovery metadata is incomplete")
+    return summary, keywords, classifiers, urls
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("directory", type=Path)
@@ -57,7 +78,9 @@ def main():
         metadata_paths = [name for name in wheel.namelist() if name.endswith(".dist-info/METADATA")]
         if len(metadata_paths) != 1:
             raise SystemExit("Wheel must contain exactly one metadata file")
-        wheel_metadata = metadata_fields(wheel.read(metadata_paths[0]))
+        wheel_source = wheel.read(metadata_paths[0])
+        wheel_metadata = metadata_fields(wheel_source)
+        wheel_discovery = discovery_metadata(wheel_source)
         wheel_version = package_version(wheel.read("runledger/__init__.py"))
         entry_path = metadata_paths[0].removesuffix("METADATA") + "entry_points.txt"
         entry_points = configparser.ConfigParser()
@@ -113,12 +136,15 @@ def main():
         if not required <= names:
             raise SystemExit("Source distribution is missing files: " + ", ".join(sorted(required - names)))
         with source.extractfile(root + "/PKG-INFO") as stream:
-            source_metadata = metadata_fields(stream.read())
+            source_bytes = stream.read()
+            source_metadata = metadata_fields(source_bytes)
+            source_discovery = discovery_metadata(source_bytes)
         with source.extractfile(root + "/runledger/__init__.py") as stream:
             source_version = package_version(stream.read())
         with source.extractfile(root + "/CHANGELOG.md") as stream:
             changelog = stream.read().decode("utf-8")
-        if (wheel_metadata != source_metadata or wheel_metadata[0] != "runledger" or not wheel_metadata[2]
+        if (wheel_metadata != source_metadata or wheel_discovery != source_discovery
+                or wheel_metadata[0] != "runledger" or not wheel_metadata[2]
                 or not wheel_version or wheel_version != source_version or wheel_metadata[1] != source_version):
             raise SystemExit("Distribution metadata and package versions disagree")
         if not re.search(r"^## " + re.escape(source_version) + r"(?:\s|$)", changelog, re.MULTILINE):
