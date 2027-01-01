@@ -128,6 +128,58 @@ jobs:
         run: |
           test "$RUN_STATUS" = succeeded
           [[ "$RUN_ID" =~ ^[0-9a-f]{32}$ ]]
+      - name: Prepare an intentionally failing workflow
+        run: |
+          mkdir -p "$RUNNER_TEMP/failed-workflow"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          root = Path(os.environ["RUNNER_TEMP"]) / "failed-workflow"
+          (root / "workflow.json").write_text(json.dumps({"tasks": {"check": {
+              "argv": ["{python}", "-c", "raise SystemExit(7)"]
+          }}}), encoding="utf-8")
+          PY
+      - name: Run published action on a failing task
+        id: ledger
+        continue-on-error: true
+        uses: jjlmoya/runledger@99a52a6561117c110c46569a2e50fc7289782cb7
+        with:
+          workflow: ${{ runner.temp }}/failed-workflow/workflow.json
+          bundle-path: ${{ runner.temp }}/runledger-evidence.zip
+          junit-path: ${{ runner.temp }}/runledger-junit.xml
+      - name: Check failed run evidence
+        env:
+          OUTCOME: ${{ steps.ledger.outcome }}
+          RUN_STATUS: ${{ steps.ledger.outputs.status }}
+          BUNDLE_PATH: ${{ steps.ledger.outputs.bundle-path }}
+          BUNDLE_SHA256: ${{ steps.ledger.outputs.bundle-sha256 }}
+          JUNIT_PATH: ${{ steps.ledger.outputs.junit-path }}
+        run: |
+          test "$OUTCOME" = failure
+          test "$RUN_STATUS" = failed
+          python -m runledger bundle verify "$BUNDLE_PATH" --sha256 "$BUNDLE_SHA256"
+          python -c 'import os, xml.etree.ElementTree as ET; suite = ET.parse(os.environ["JUNIT_PATH"]).find("testsuite"); assert int(suite.attrib["failures"]) > 0'
+      - name: Upload failed run evidence
+        if: ${{ always() && (steps.ledger.outputs.bundle-path != '' || steps.ledger.outputs.junit-path != '') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: failed-run-evidence
+          path: |
+            ${{ runner.temp }}/runledger-evidence.zip
+            ${{ runner.temp }}/runledger-junit.xml
+          if-no-files-found: error
+          retention-days: 7
+      - name: Download failed run evidence
+        uses: actions/download-artifact@v4
+        with:
+          name: failed-run-evidence
+          path: ${{ runner.temp }}/failed-evidence
+      - name: Verify downloaded failed run evidence
+        env:
+          BUNDLE_SHA256: ${{ steps.ledger.outputs.bundle-sha256 }}
+        run: |
+          python -m runledger bundle verify "$RUNNER_TEMP/failed-evidence/runledger-evidence.zip" --sha256 "$BUNDLE_SHA256"
+          test -s "$RUNNER_TEMP/failed-evidence/runledger-junit.xml"
       - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
