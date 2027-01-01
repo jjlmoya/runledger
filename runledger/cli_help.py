@@ -22,6 +22,7 @@ _ENGLISH = {
     "Nombre de la nueva tarea": "Name of the new task",
     "Tarea previa; se puede repetir": "Dependency task; repeat as needed",
     "Script de Python existente relativo al proyecto": "Existing Python script relative to the project",
+    "Módulo de Python local, como paquete.modulo": "Local Python module, such as package.module",
     "Archivo de entrada relativo; se puede repetir": "Project-relative input file; repeat as needed",
     "Patrón de entrada relativo; se puede repetir": "Project-relative input glob; repeat as needed",
     "Requerir archivos para cada patrón de entrada": "Require at least one file for each input glob",

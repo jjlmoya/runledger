@@ -10,7 +10,7 @@ import tempfile
 from typing import Any
 
 from .model import Workflow, WorkflowError, parse_workflow
-from .scaffold import script_task
+from .scaffold import module_task, script_task
 
 
 def _read_workflow(filename: str | Path, *, require_writable: bool = True) -> tuple[Path, os.stat_result, bytes, Workflow]:
@@ -58,7 +58,8 @@ def _replace_workflow(path: Path, identity: os.stat_result, original: bytes, doc
         temporary_path.unlink(missing_ok=True)
 
 
-def add_script_task(filename: str | Path, name: str, script: str, *, inputs: list[str] | None = None,
+def add_script_task(filename: str | Path, name: str, script: str | None = None, *, module: str | None = None,
+                    inputs: list[str] | None = None,
                     outputs: list[str] | None = None, args: list[str] | None = None,
                     depends_on: list[str] | None = None, input_globs: list[str] | None = None,
                     input_excludes: list[str] | None = None, pass_env: list[str] | None = None,
@@ -68,9 +69,14 @@ def add_script_task(filename: str | Path, name: str, script: str, *, inputs: lis
     if name in workflow.tasks:
         raise WorkflowError(f"La tarea ya existe: {name}", code="duplicate_task_name",
                             english=f"Task already exists: {name}")
-    task = script_task(path.parent, path, script, inputs=inputs, outputs=outputs, args=args,
-                       input_globs=input_globs, input_excludes=input_excludes, pass_env=pass_env,
-                       track_python_imports=track_python_imports, require_input_globs=require_input_globs)
+    if (script is None) == (module is None):
+        raise WorkflowError("Se requiere un script o módulo", code="invalid_module",
+                            english="Specify exactly one Python script or module.")
+    options = dict(inputs=inputs, outputs=outputs, args=args, input_globs=input_globs,
+                   input_excludes=input_excludes, pass_env=pass_env,
+                   track_python_imports=track_python_imports, require_input_globs=require_input_globs)
+    task = (module_task(path.parent, path, module, **options) if module is not None
+            else script_task(path.parent, path, script, **options))
     if depends_on:
         task["depends_on"] = depends_on
     document = json.loads(original)

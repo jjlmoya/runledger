@@ -148,7 +148,37 @@ def script_task(root: Path, destination: Path, script: str, *, inputs: list[str]
     return task
 
 
-def initialize_script_project(directory: str | Path, script: str, *, inputs: list[str] | None = None,
+def module_task(root: Path, destination: Path, module: str, **options: Any) -> dict[str, Any]:
+    """Describe a local Python module without importing or executing it."""
+    parts = module.split(".") if isinstance(module, str) else []
+    if not parts or not all(part.isidentifier() for part in parts):
+        raise WorkflowError("Nombre de módulo no válido", code="invalid_module",
+                            english="Use a dotted Python module name, such as sales.report.")
+    project = Workflow(root, {})
+    relative = "/".join(parts)
+    candidates = []
+    for prefix in ("", "src/"):
+        for suffix in (".py", "/__main__.py"):
+            path = prefix + relative + suffix
+            if project.path(path).is_file():
+                candidates.append((path, prefix))
+    if len(candidates) != 1:
+        message = "Python module source not found" if not candidates else "Python module source is ambiguous"
+        raise WorkflowError("No se pudo identificar una única fuente del módulo", code="invalid_module",
+                            english=f"{message}: {module}.")
+    script, prefix = candidates[0]
+    if prefix and any(key.upper() == "PYTHONPATH" for key in options.get("pass_env") or []):
+        raise WorkflowError("PYTHONPATH ya está configurado para src", code="invalid_module",
+                            english="The src layout sets PYTHONPATH=src; remove --pass-env PYTHONPATH.")
+    task = script_task(root, destination, script, **options)
+    task["argv"] = ["{python}", "-m", module, *(options.get("args") or [])]
+    if prefix:
+        task["env"] = {"PYTHONPATH": "src"}
+    return task
+
+
+def initialize_script_project(directory: str | Path, script: str | None = None, *, module: str | None = None,
+                              inputs: list[str] | None = None,
                               outputs: list[str] | None = None, args: list[str] | None = None,
                               input_globs: list[str] | None = None, input_excludes: list[str] | None = None,
                               pass_env: list[str] | None = None, track_python_imports: bool = True,
@@ -161,9 +191,14 @@ def initialize_script_project(directory: str | Path, script: str, *, inputs: lis
     destination = root / "workflow.json"
     if destination.exists() or destination.is_symlink():
         raise WorkflowError("Ya existe workflow.json", code="workflow_exists", english="workflow.json already exists.")
-    task = script_task(root, destination, script, inputs=inputs, outputs=outputs, args=args,
-                       input_globs=input_globs, input_excludes=input_excludes, pass_env=pass_env,
-                       track_python_imports=track_python_imports, require_input_globs=require_input_globs)
+    if (script is None) == (module is None):
+        raise WorkflowError("Se requiere un script o módulo", code="invalid_module",
+                            english="Specify exactly one Python script or module.")
+    options = dict(inputs=inputs, outputs=outputs, args=args, input_globs=input_globs,
+                   input_excludes=input_excludes, pass_env=pass_env,
+                   track_python_imports=track_python_imports, require_input_globs=require_input_globs)
+    task = (module_task(root, destination, module, **options) if module is not None
+            else script_task(root, destination, script, **options))
     document = {"$schema": _WORKFLOW["$schema"], "tasks": {"run": task}}
     content = (json.dumps(document, indent=2) + "\n").encode("utf-8")
     parse_workflow(content, destination)
