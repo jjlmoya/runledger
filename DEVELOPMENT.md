@@ -220,3 +220,15 @@ python tools/check_first_run.py --wheel-dir dist
 The check uses the Python interpreter running it in place of the guide's
 default launcher. The guide's version guard is also tested with an older
 interpreter on POSIX.
+
+## Social preview
+
+The README and website share a 1280 × 640 preview built from the checked-in
+dashboard screenshot. Edit `tools/social-preview.html` and regenerate it with
+
+```sh
+python3 -m tools.build_social_preview
+```
+
+Chrome is required. Set `CHROME_BIN` to its executable if it is not found
+automatically. Review the resulting PNG before committing it.

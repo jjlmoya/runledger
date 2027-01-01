@@ -8,9 +8,11 @@ include docs/csv-search-before.json
 include docs/csv-search-after.json
 recursive-include docs *.md *.jpg
 recursive-include docs *.svg
+recursive-include docs *.png
 recursive-include examples *.py *.json *.csv *.md *.txt
 recursive-include tests *.py *.cjs *.mjs
 recursive-include tools *.py *.mjs
+include tools/social-preview.html
 recursive-include website *.html *.css *.txt *.xml *.mjs
 recursive-include runledger/templates *.py *.json *.csv
 recursive-include .github *.yml *.md

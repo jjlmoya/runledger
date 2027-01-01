@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Runledger social preview</title>
+<style>
+* { box-sizing: border-box }
+html, body { margin: 0; width: 1280px; height: 640px; overflow: hidden }
+body { background: #192b24; color: #f4f6ed; font-family: Arial, Helvetica, sans-serif }
+.canvas { position: relative; width: 1280px; height: 640px; overflow: hidden;
+  background: radial-gradient(ellipse at 86% 30%, #34513e 0%, #192b24 55%, #14241d 100%) }
+.grid { position: absolute; inset: 0; opacity: .14;
+  background-image: linear-gradient(#89a894 1px, transparent 1px), linear-gradient(90deg, #89a894 1px, transparent 1px);
+  background-size: 40px 40px; mask-image: linear-gradient(90deg, transparent 30%, black 100%) }
+.copy { position: absolute; top: 66px; left: 62px; width: 510px; z-index: 2 }
+.brand { display: flex; align-items: center; gap: 13px; font-size: 30px; font-weight: 700; letter-spacing: -1.5px }
+.mark { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px;
+  background: #c5f47c; color: #192b24; font-size: 30px; font-weight: 900 }
+h1 { margin: 58px 0 18px; font-size: 60px; line-height: 1.02; letter-spacing: -3.8px }
+.accent { color: #c5f47c }
+p { margin: 0; color: #c4d2c8; font-size: 23px; line-height: 1.4; max-width: 470px }
+.tags { display: flex; gap: 9px; margin-top: 37px }
+.tag { border: 1px solid #597361; border-radius: 30px; padding: 8px 13px; color: #dce8dd; font-size: 15px }
+.panel { position: absolute; left: 596px; top: 116px; width: 765px; padding: 7px;
+  border: 1px solid #718877; border-radius: 20px; background: #243a2d;
+  box-shadow: 0 24px 70px #0b1713a0; transform: rotate(-2deg); transform-origin: 50% 50% }
+.panel img { display: block; width: 100%; height: auto; border-radius: 13px }
+.caption { position: absolute; left: 603px; bottom: 25px; z-index: 3; color: #d6e5d6;
+  background: #243a2d; border: 1px solid #597361; padding: 9px 15px; border-radius: 30px; font-size: 15px }
+</style>
+</head>
+<body>
+<main class="canvas">
+  <div class="grid"></div>
+  <section class="copy">
+    <div class="brand"><span class="mark">R</span> Runledger</div>
+    <h1>Run scripts.<br>Reuse results.<br><span class="accent">See every step.</span></h1>
+    <p>Local Python workflows with verified caching and a visual run history.</p>
+    <div class="tags"><span class="tag">Python 3.11+</span><span class="tag">Open source</span></div>
+  </section>
+  <div class="panel"><img src="../docs/screenshots/overview.jpg" alt="Runledger dashboard showing a real workflow"></div>
+  <div class="caption">Actual Runledger dashboard</div>
+</main>
+</body>
+</html>
